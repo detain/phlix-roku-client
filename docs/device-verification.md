@@ -28,6 +28,11 @@ This document records the first-boot verification procedure for the Phlix Roku c
      http://<roku-ip>/plugin_install
      ```
    - Upload the zip file from step 2.
+   - The installer page lives on port 80 behind **HTTP digest auth** — the browser
+     prompts for credentials: username `rokudev`, password the device password set in
+     step 1. That is the same digest pair `make install` authenticates its upload with
+     (`ROKU_DEV`/`ROKU_PASSWORD`), which is why the README §1 note and the Makefile
+     install-leg comment cite this step.
 
 4. **Open telnet before launching** to capture the first frame. The Roku BrightScript
    debug console listens on **port 8080**:
