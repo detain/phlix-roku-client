@@ -10,18 +10,27 @@
     <!-- M-ROKU-06: canvas is the 1280x720 design plane (manifest hd-only);
          the old width="1920" bar was an FHD-plane remnant. -->
     <Rectangle width="1280" height="80" color="#1a1a2e" />
-    <Label id="headerLabel" text="For You" width="400" fontSize="36"
-           translation="[60, 20]" color="#ffffff" />
+    <!-- [review roku phlix-roku-024] Label fontSize is an enum attribute
+         (small/medium/large/x-large), not a pixel count - "36" was a silent
+         invalid value; and y=20 sat inside the top overscan band, so the
+         header now rides y=36, the safe top edge the MN-9 HomeScene chrome
+         sweep established. -->
+    <Label id="headerLabel" text="For You" width="400" fontSize="large"
+           translation="[60, 36]" color="#ffffff" />
     <Label id="loadingLabel" text="Loading…"
            translation="[640, 360]"
            horizAlign="center" color="#888888" />
     <Label id="emptyLabel" text="No recommendations yet"
            translation="[640, 360]"
            horizAlign="center" color="#888888" visible="false" />
+    <!-- [review roku phlix-roku-024] itemSize/itemSpacing are vector2d
+         attributes: the bare "160,260"/"20" forms never parsed (the field
+         silently kept its [0,0] default), and the vertical MarkupList reads
+         the SECOND component of itemSpacing (SettingsScene [0, 2] idiom). -->
     <MarkupList id="recommendationsList"
                 translation="[0, 100]"
-                itemSize="160,260"
-                itemSpacing="20" />
+                itemSize="[160, 260]"
+                itemSpacing="[0, 20]" />
   </children>
   <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
   <script type="text/brightscript" uri="pkg:/components/RecommendationsScene.brs" />
