@@ -145,6 +145,21 @@ exclusive behavior; 1.3 is declared for certification, not capability.
 
 ---
 
+## 9. Accepted-Risk Register (governance rows)
+
+Three security findings are NOT cert failures but standing risk acceptances under owner
+rulings; they are recorded here so the certification submission carries an explicit
+risk-acceptance line for each (phlix-roku-031, phlix-roku-062, phlix-roku-063). No code
+change is demanded for any of them while the cited owner law or ruling stands.
+
+| # | Risk | Accepted basis | Shipped posture that bounds it |
+|---|------|----------------|--------------------------------|
+| 9.1 | The SyncPlay party leg carries the full-scope account JWT over cleartext `ws://` (phlix-roku-031, medium) | **Owner law M-ROKU-22** governs the tradeoff: `SyncPlayTask` rides `roStreamSocket` — plaintext TCP, no TLS — so this build ships no `wss://` path. That is a BUILD limitation, not a platform one: Roku's TLS client socket `roSecureSocket` exists and the `wss` migration is the ruling's own DEFERRED arm (docs/static-checks.md Check 46 scope note). | Custody rests on refusal law, not on transport inability: `SyncPlayWsRefusedForOrigin` (M-ROKU-14) refuses an `https://` server origin BEFORE the credential is read, so a TLS-established JWT is never offered on a cleartext handshake; the surviving `ws://` dial targets a Roku-reachable plaintext `:8097` whose REST lane is already cleartext (no new exposure class; off-LAN `http://` cannot be persisted without the M-ROKU-15 consent gate). The JWT rides the two-entry `Sec-WebSocket-Protocol: bearer, <jwt>` carrier (never a `?token=` query — server law since phlix-server `424c14d0`), and the accepted 101 must additionally match the RFC6455 `Sec-WebSocket-Accept` hash — fail-closed (`VerifyHandshakeAccept`; CHECK 46, composition censused by CHECK 54). |
+| 9.2 | ECP warm deep-linking is an unauthenticated LAN trigger (phlix-roku-062, low) | **Documented platform behavior.** Any LAN peer that can drive the Roku ECP (`POST :8060/input`) can inject a warm deep-link into the running channel — ECP is Roku's second-screen control API and offers no per-channel authentication a client could check; refusing it would break the platform's own remote/Companion-app launch path. Recorded here as the certification doc's explicit acceptance sentence; no code change. | Injected params are not trusted blindly: the warm path shares the cold-launch R6.3 validation/routing (`ExtractDeepLinkParams` refuses invalid shapes before any route is taken; cert rows 2.1–2.4 PASS), and the deep link can only steer navigation inside this channel under the user's existing session — it mints no credential and, unauthenticated, lands behind the same login gate (row 2.4: stashed to Storage, resumed after login). |
+| 9.3 | Auth tokens are stored plaintext in the app's `roRegistrySection` (phlix-roku-063, low) | **Owner ruling D6c** (estate cookie-auth design, COOKIE-DESIGN §2.1/§4.6, 2026-11-05, restated in `source/lib/Storage.brs` header): device-class bearer custody in the registry is BY DESIGN, not a deferral — a Roku channel has no cookie jar and Roku exposes no user-scoped secure-storage API; the registry is per-channel app-sandboxed, not readable by other channels. | The bearer-token keys (`auth_token`, `refresh_token`, `session_id`) share the sandboxed section with non-secret settings (`server_url`, `username`, quality/track prefs, `pending_deep_link`, the hub-mode keys); logout clears all six custody keys (`auth_token`, `refresh_token`, `session_id`, `connection_kind`, `active_server_id`, `active_server_name`) synchronously on the render thread before any async server call (R1.3, so a rapid re-login cannot observe stale session data), and the 16 KB per-channel registry budget is tracked with a 12 KB warning threshold. |
+
+---
+
 ## FAIL Items Requiring Attention
 
 1. **Trickplay (3.5):** Server provides sprite sheet format; Roku requires BIF binary format. Server-side gap: getTrickplay endpoint does not expose a BIF URL.
