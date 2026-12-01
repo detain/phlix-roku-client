@@ -35,6 +35,41 @@ yet. The client renders only what the wire carries; it never fabricates state.
   absent (older server). Both grids set `caption1NumLines`/`caption2NumLines`
   so the second description line renders.
 
+## WC-2 (phlix-roku-079 / GAP R-012 [MJ-1]): per-item resume position on the detail page — TRACKED-BLOCKED (awaiting the server capability)
+
+- **Need:** `DetailScene` should start playback at the active profile's saved
+  position for the item being opened. The server computes that number
+  internally (`WatchHistory::getResumePosition` in phlix-server
+  `src/Auth/WatchHistory.php`) but exposes no per-item resume HTTP surface:
+  the `GET /api/v1/media/{id}` detail response's `user_data` block carries
+  `{favorite, rating, like_level, watched}` only, and
+  `GET /api/v1/media/{id}/playback-info` carries no position either. WC-1's
+  per-row `position_ticks` landed on `GET /api/v1/media?parentId=` drill-down
+  rows — it does not answer an arbitrary item's detail fetch.
+- **Client behavior (shipped, deferral stated in code):** the resume offset is
+  recovered by a heuristic scan — one `GET /me/continue-watching` lookup per
+  detail load, matched on `media_item_id` with `position_ticks` in 100ns
+  units (`LoadResumePosition` / `ApplyResumeFromContinueWatching` in
+  `components/DetailScene.brs`; ApiTask's GET cache usually serves it from the
+  rail fetch that just happened, so the common path costs no extra network).
+  That feed is a bounded window (server default limit 10, most-recently
+  started items), so an item outside the window loses the resume point and
+  Play restarts from 0 — degraded silently and on purpose: resume is an
+  enhancement and must never block, error or double-fire the Play button.
+  The `[MJ-1]` comments at the scan say exactly this; this row is the ledger
+  copy of the same admission, so the deferral stays honest in both places.
+- **Decision:** tracked-blocked, not a client defect. Per the plan's risk gate
+  the client renders only what the wire carries and does not fabricate
+  state; the cure is upstream. No client-side widening of the scan was
+  shipped (same traffic/memory reasoning WC-1 used to reject per-row N+1
+  detail fetches on 512 MB devices).
+- **Ticket (to phlix-server / phlix-contracts):** add an ADD-ONLY resume
+  position to the item-detail response — e.g. extend its existing `user_data`
+  block with `position_ticks` (+ `duration_ticks`) on `GET /api/v1/media/{id}`,
+  sourced from `WatchHistory::getResumePosition` for the session's active
+  profile (mirroring WC-1's row shape). Once present, the client replaces the
+  continue-watching scan in `DetailScene.brs` with the direct read.
+
 ## Design note DN-1 (ROK-51 / ROK-S36): profile switch, PIN-guarded switch vs QR pairing — DEFERRED, no code
 
 - **Question:** how a household member switches the active profile on the
