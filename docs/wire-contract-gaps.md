@@ -85,3 +85,39 @@ yet. The client renders only what the wire carries; it never fabricates state.
 - **Next step:** if the owner picks QR pairing, file the endpoint ask against
   phlix-server / phlix-contracts here as a WC-n entry; if the PIN-guarded
   switch is picked, no wire gap exists and the work is client-only.
+
+## Design note DN-2 (phlix-roku-078): Books/OPDS on TV — DECIDED NO-GO, no code
+
+- **Question:** the server ships an ebook surface and this client exposes none
+  of it. Server-side it is two families (coords: phlix-server
+  `src/Server/Http/Router.php` `books()`/`opds()`, `BookController.php`): the
+  JSON `/api/v1/books*` set (list / detail / cover / read / download /
+  progress) and the OPDS v1.2 catalogs (`/opds/v1.2...`, served as
+  `application/atom+xml; profile=opds-catalog`, acquisition entries resolving
+  to `application/epub+zip` files the server explicitly leaves to
+  "client-side EPUB rendering"). The parity audit asks why the TV has no book
+  grid and no reader.
+- **Decision for this wave:** deliberate no-build, recorded here so the
+  parity ledger is complete. Three grounds:
+  1. *Ergometrics, not wire.* Long-form reading wants reflowed text at
+     reading distance with fast, fluid paging. A TV seat plus a D-pad gives
+     neither; paging an EPUB with discrete keypresses (no pointer, no touch,
+     no text entry) is hostile UX on any server build, at any version.
+  2. *The listening arm already ships.* Audio is the 10-foot-native form of
+     the same content, and this client built that arm: `AudiobookScene` +
+     `AudiobookPlayerScene` drive `/api/v1/audiobooks*` (grid, chapters,
+     progress write-back). Library access for books-on-TV is satisfied
+     through it; a page-form reader would compete with it for no user gain.
+  3. *OPDS is outside the envelope law.* Every fetch in this client rides the
+     JSON `{status, ok, data, error}` envelope (CHECK 26,
+     `docs/api-envelope.md`). OPDS catalogs are Atom XML and acquisitions are
+     EPUB containers, so adoption means a second, parallel XML+ZIP transport
+     plus an on-device EPUB renderer — a reader app inside a video channel on
+     512 MB devices.
+- **Not a ticket:** unlike WC-1/WC-2 there is no missing server field to ask
+  for — the server surface exists and is honestly unused by product choice.
+  If the owner ever reverses the call (an image-first/comics reader would
+  soften ground 1), the arm to wire is the JSON `/api/v1/books*` family, NOT
+  OPDS; it already rides the standard envelope, is already carried by the
+  vendored S280 route manifest, and the work is a client-only scene + ApiTask
+  ops — no server or contracts change.
