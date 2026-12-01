@@ -8,7 +8,7 @@ A native Roku (BrightScript + SceneGraph XML) client for the Phlix Media Server.
 
 ## Commands
 
-All workflows go through `Makefile`. `package.json` aliases these for `npm`-aware tooling. There is no Node code in the channel itself, but Node host scripts (gates, headless runner) do exist and are real code.
+The `Makefile` is the canonical workflow surface. `package.json` aliases only a subset of it for `npm`-aware tooling: `test`/`test-unit`/`test-integration`/`lint-fix`/`validate`/`validate-manifest`/`check`/`package` shell out to `make`, while `npm run lint` runs `bsc` directly (not `make lint`) and `audit`/`audit-self-test`/`test-audit-gate` run the audit-gate scripts directly. Gates with no npm alias at all — `make bslint`, `make validate-routes`, `make validate-xml`, `make verify-runtime`, `make check-strict`, `make package-signed`, and the device targets (`install`/`launch`/`stop`) — must be invoked via `make`. There is no Node code in the channel itself, but Node host scripts (gates, headless runner) do exist and are real code.
 
 | Command | What it actually does |
 |---|---|
@@ -26,7 +26,7 @@ Running a single test: there is no host runner — `rooibos --group unit` / `--g
 
 ### CI caveat
 
-`lint.yml` runs `bsc`, `bslint`, `validate-xml`, and `verify-runtime` as hard gates — no `|| true`. `test.yml` runs the headless unit gate (`node tests/scripts/run-headless-unit.mjs`, unconditional — it needs no device), then `make lint`, `make validate-routes`, `make validate-manifest`, and `make check`. The on-device rooibos run is the maintainer's manual path, not a CI step. Don't trust CI alone — verify by sideloading.
+`lint.yml` runs `bsc`, `bslint`, `validate-xml`, and `verify-runtime` as hard gates — no `|| true`. `test.yml` runs the headless unit gate (`node tests/scripts/run-headless-unit.mjs`, unconditional — it needs no device), then `make lint`, `make validate-routes`, `make validate-manifest`, and `make check-strict`. (`check-strict` is the gate: plain `make check` only prints prerequisite WARNINGs and exits 0 — never red. `check-strict` re-runs `check` and fails on any WARNING.) The on-device rooibos run is the maintainer's manual path, not a CI step. Don't trust CI alone — verify by sideloading.
 
 ## Automated Quality Gates
 
@@ -197,12 +197,12 @@ and this client flipped to it in `07eef68` via `BearerSubprotocolOffer` at
 
 ## BrightScript conventions used in this repo
 
-These are conventions enforced informally (sometimes by `make lint`'s greps); follow them so existing code stays consistent.
+These are conventions upheld by code review, not by the build gates — `make lint` is only `bsc` and greps nothing (structural laws have their own CHECK legs in `make verify-runtime`); follow them so existing code stays consistent.
 
 - **PascalCase** for functions/subs and filenames; **camelCase** for variables and SceneGraph node IDs; `UPPER_SNAKE` for constants.
 - Type every parameter and return: `function GetUserById(id as String) as Object`.
 - `invalid` is the null. Always guard before use: `if user <> invalid then …`. Functions that fetch data return `invalid` or `{}` on failure rather than throwing.
-- `print` is the only logging primitive — `make lint` rejects `console.log`. Leave production code free of speculative debug prints.
+- `print` is the only logging primitive on-device. No gate enforces print hygiene: `make lint` (`bsc`) checks nothing about prints, and `bslint.json` deliberately sets `"no-print": "off"` — prints are permitted by the style gate. `console.log` is not BrightScript at all, so there is no lint rule against it (the old "make lint rejects console.log" claim was a myth; see `docs/debugging.md`, "Temporary debug output"). Leaving prints in production code is a code-review convention, not a build failure — still leave production code free of speculative debug prints.
 - Don't introduce hardcoded server URLs or credentials — the server URL is entered on the first-run **Connect screen** (`ConnectScene`, which normalizes the input and probes `GET {url}/health`) and is persisted via `Storage` under the `server_url` key. The boot flow gates on it (`PhlixApp.Init` → `IsServerConnected()` → `ShowConnect()` when unset). The login screen only collects username/password.
 
 ## When editing scenes
