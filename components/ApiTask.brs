@@ -349,6 +349,25 @@ sub ApplyEnvelope(result as Object, env as Object)
     result.data = UnwrapApiEnvelope(env)
     result.ok = DeriveResponseOk(env)
     result.error = DeriveResponseError(env)
+    ' S-roku-56 [phlix-roku-083]: mirror the HTTP status across the
+    ' task boundary so failure branches can tell an answered 401/403
+    ' (a verdict on the token) from a transport bucket or a 5xx (a
+    ' verdict on the server). Guarded on the transport-envelope
+    ' predicate UnwrapApiEnvelope itself uses (status AND ok both
+    ' present), nested because `and` is not short-circuit and a
+    ' method call must not share a condition line with its own
+    ' existence test. status is deliberately ABSENT-by-default, not
+    ' 0 at the :435 init: the early-refusal paths (ContentIdRequest-
+    ' Refused, checkAuth's direct field writes) never sent HTTP, and
+    ' a blanket status:0 would lie "transport failed" for them -
+    ' absent keeps "no HTTP answer" distinct and routes readers to
+    ' the fail-safe keep branch. Additive for every existing
+    ' consumer: key only ever appears when an envelope carried it.
+    if type(env) = "roAssociativeArray"
+        if env.DoesExist("status") and env.DoesExist("ok")
+            result.status = env.status
+        end if
+    end if
 end sub
 
 ' =============================================

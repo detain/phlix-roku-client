@@ -1091,11 +1091,26 @@ sub OnProgressResponse(event as Object)
                 m.progressTask.request = { op: "createSession" }
                 m.progressTask.control = "run"
             else
-                ' R4.11: Retry exhausted - surface error to user.
+                ' R4.11: Retry exhausted. S-roku-56 [phlix-roku-083]:
+                ' classify before deciding. An ANSWERED 401/403 is the
+                ' token verdict - ApiClient.request already spent the
+                ' refresh-once upstream, so this answer is about the
+                ' credential itself. A transport bucket (status 0), a
+                ' 5xx, or a status-less refusal is the server failing
+                ' to mint a session under still-valid credentials -
+                ' the same keep-arms R-ROKU-24 gave restoreSession.
+                ' Non-auth degrades to the established non-blocking
+                ' warning copy (reportProgress counter arm, :1112):
+                ' playback continues, errorIsAuth stays false, no
+                ' sign-in ceremony.
                 print "OnProgressResponse: createSession failed after retry"
                 m.apiSessionCreateRetry = false
                 m.waitingForApiSession = false
-                ShowProgressAuthError()
+                if IsAuthStatusVerdict(resp) then
+                    ShowProgressAuthError()
+                else
+                    SetProgressWarning("Progress not being saved — check connection")
+                end if
             end if
         end if
         return
@@ -1176,6 +1191,25 @@ end sub
 ' Surface a 401-after-refresh auth failure. The session is dead and progress
 ' can no longer be saved. Use the existing P5-S5 error overlay (non-blocking
 ' modal) so the user sees the problem and has a path to re-authenticate.
+' S-roku-56 [phlix-roku-083]: the answered-token-verdict test for a
+' scene task response. ApiTask.ApplyEnvelope mirrors the HTTP status
+' off a transport envelope onto the scene response (absent otherwise:
+' a refusal that never reached HTTP has no answer to classify, and
+' readers fail-safe to KEEP). Only 401/403 verdict the credential -
+' the same numeric pair ApiClient.restoreSession (R-ROKU-24) splits
+' keep-vs-wipe on. Nested guards: BrightScript `and` is not short-
+' circuit, so a method call must never share a condition line with
+' its own existence test.
+function IsAuthStatusVerdict(resp as Object) as Boolean
+    if type(resp) = "roAssociativeArray"
+        if resp.DoesExist("status")
+            status = resp.status
+            if status = 401 or status = 403 then return true
+        end if
+    end if
+    return false
+end function
+
 sub ShowProgressAuthError()
     StopPlayback()
     if m.errorOverlay <> invalid then

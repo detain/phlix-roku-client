@@ -72,6 +72,10 @@ const ALLOWED = [
     // S-roku-27: the progress-report baseline reset law lives in component
     // scope (SeekRelative/OnPositionUpdate); same one-component-per-suite door.
     "PlayerSceneProgressBaseline",
+    // S-roku-56: the createSession failure-classification law lives in
+    // component scope (OnProgressResponse/IsAuthStatusVerdict); second
+    // PlayerScene door entry, separate per-test interpreter runs.
+    "PlayerSceneSessionClassification",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -198,6 +202,9 @@ const EXTRA_SOURCES = {
     // S-roku-27: the progress-report baseline + throttle gate are component-
     // scope (SeekRelative invalidates, OnPositionUpdate reports on next tick).
     PlayerSceneProgressBaseline: ["components/PlayerScene.brs"],
+    // S-roku-56: createSession transport/5xx/auth classification, component
+    // scope (OnProgressResponse retry-exhausted arm).
+    PlayerSceneSessionClassification: ["components/PlayerScene.brs"],
 };
 
 // --- symbol index -----------------------------------------------------------
