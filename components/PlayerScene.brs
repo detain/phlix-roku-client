@@ -1419,9 +1419,33 @@ sub ClosePlayer()
         m.chapterLabel.visible = false
     end if
 
+    ' --- P3-S4 Sleep Timer teardown [S-roku-23, phlix-roku-022] ---
+    ' Init wires three sleep observers (:97 preset list, :98 cancel button,
+    ' :102 sleep button); the ritual released none of them. Scene-pop destroys
+    ' the node subtree so the impact was bounded, but the explicit-unobserve
+    ' doctrine is only worth having applied SYMMETRICALLY - an asymmetric
+    ' ritual is the kind of drift that makes the next real leak invisible
+    ' (RT-044 precedent, videoPlayer block below). The countdown ticker is
+    ' internal to SleepTimer (its stop() drops the interval node) and stays
+    ' there; this pairs the scene-level observers and nothing else.
+    if m.sleepTimerPresetList <> invalid then
+        m.sleepTimerPresetList.UnObserveField("itemSelected")
+    end if
+    if m.sleepTimerCancelButton <> invalid then
+        m.sleepTimerCancelButton.UnObserveField("buttonSelected")
+    end if
+    if m.sleepButton <> invalid then
+        m.sleepButton.UnObserveField("buttonSelected")
+    end if
+
     ' --- P3-S4 PiP cleanup: hide overlay and reset state ---
     if m.pipSnapshotContainer <> invalid then
         m.pipSnapshotContainer.visible = false
+    end if
+    ' S-roku-23: pipExitButton was the lone un-observed arm of the pip pair -
+    ' complete the symmetry beside its sibling.
+    if m.pipButton <> invalid then
+        m.pipButton.UnObserveField("buttonSelected")
     end if
     if m.pipExitButton <> invalid then
         m.pipExitButton.UnObserveField("buttonSelected")
