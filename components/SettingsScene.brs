@@ -29,8 +29,16 @@ sub Init()
         { title: Translate("settings_item_clear_history"), type: "action", description: Translate("settings_desc_clear_history") },
         { title: Translate("settings_item_view_history"), type: "action", description: Translate("settings_desc_view_history") },
         { title: Translate("settings_section_notifications"), type: "header" },
-        { title: Translate("settings_item_push_notifications"), type: "toggle", description: Translate("settings_desc_push_notifications") },
-        { title: Translate("settings_item_email_notifications"), type: "toggle", description: Translate("settings_desc_email_notifications") },
+        ' S-roku-38 (phlix-roku-042): these two used to be toggles that
+        ' flipped a local notification_prefs string nothing ever read and
+        ' then promised a server sync that cannot exist - ApiClient lost its
+        ' get/update notification-preferences pair at S280 because that
+        ' route lives on neither registry, and the server user-settings
+        ' contract admits no notification key. A control that changes
+        ' nothing observable is a fake affordance; the rows now render as
+        ' static info with honest copy from the catalog.
+        { title: Translate("settings_item_push_notifications"), type: "info", description: Translate("settings_desc_push_notifications") },
+        { title: Translate("settings_item_email_notifications"), type: "info", description: Translate("settings_desc_email_notifications") },
         { title: Translate("settings_section_about"), type: "header" },
         { title: Translate("settings_item_version"), type: "info", description: Translate("settings_desc_version") }
     ]
@@ -112,12 +120,6 @@ sub OnItemSelected(event as Object)
         TogglePip()
     else if index = 10 then
         ShowWatchHistory()
-    else if index = 12 then
-        ' Notifications header - do nothing, sub-items handle toggles
-    else if index = 13 then
-        TogglePushNotifications()
-    else if index = 14 then
-        ToggleEmailNotifications()
     else if index = 15 then
         ShowAbout()
     else if index = 16 then
@@ -350,63 +352,14 @@ sub TogglePip()
     end if
 end sub
 
-sub ShowNotifications()
-    ' R7.4b: Notifications header - show current state
-    prefsJson = GetStorage().get("notification_prefs")
-    if prefsJson <> invalid and prefsJson <> "" then
-        ' prefsJson is stored as a simple "push_email" string for now
-        ' Parse it when API is ready
-        m.statusLabel.text = Translate("settings_status_notification_prefs_local")
-    else
-        m.statusLabel.text = Translate("settings_status_notification_prefs_not_set")
-    end if
-end sub
-
-sub TogglePushNotifications()
-    ' R7.4b: Toggle push notification preference
-    prefsJson = GetStorage().get("notification_prefs")
-    pushEnabled = true
-    emailEnabled = true
-
-    if prefsJson <> invalid and prefsJson <> "" then
-        parts = prefsJson.Split("_")
-        if parts.Count() >= 2 then
-            pushEnabled = (parts[0] = "1")
-            emailEnabled = (parts[1] = "1")
-        end if
-    end if
-
-    ' Toggle push
-    pushEnabled = not pushEnabled
-    newPrefs = IIF(pushEnabled, "1", "0") + "_" + IIF(emailEnabled, "1", "0")
-    GetStorage().set("notification_prefs", newPrefs)
-    GetStorage().flush()
-
-    m.statusLabel.text = Translate("settings_status_prefs_saved_locally")
-end sub
-
-sub ToggleEmailNotifications()
-    ' R7.4b: Toggle email notification preference
-    prefsJson = GetStorage().get("notification_prefs")
-    pushEnabled = true
-    emailEnabled = true
-
-    if prefsJson <> invalid and prefsJson <> "" then
-        parts = prefsJson.Split("_")
-        if parts.Count() >= 2 then
-            pushEnabled = (parts[0] = "1")
-            emailEnabled = (parts[1] = "1")
-        end if
-    end if
-
-    ' Toggle email
-    emailEnabled = not emailEnabled
-    newPrefs = IIF(pushEnabled, "1", "0") + "_" + IIF(emailEnabled, "1", "0")
-    GetStorage().set("notification_prefs", newPrefs)
-    GetStorage().flush()
-
-    m.statusLabel.text = Translate("settings_status_prefs_saved_locally")
-end sub
+' S-roku-38 (phlix-roku-042): ShowNotifications, TogglePushNotifications and
+' ToggleEmailNotifications removed here. They only ever wrote a local
+' notification_prefs string that no consumer in the estate reads - the
+' client API lost the matching get and update users/me/notifications pair at
+' S280 because that route exists on neither hub nor server registry, and the
+' server user-settings contract carries no notification key at all. The
+' status copy promised a sync that was never possible; the settings rows
+' now show honest static info text instead of dead toggles.
 
 sub ShowAbout()
     ' M-ROKU-11: the version used to be a hardcoded "1.0.1" literal, so every
