@@ -299,3 +299,154 @@ sub TestRt093NumericValueCrashClassPins()
     assertFalse(ContentIdRequestRefused({ op: "getItem", itemId: "42" }))
     print "TestRt093NumericValueCrashClassPins passed"
 end sub
+
+' ===========================================
+' S-roku-32 [phlix-roku-034] — LRU order-array integrity, executed.
+' The response cache pairs a key->entry map (m_responseCache) with an
+' LRU key list (m_responseCacheOrder). Three ways the order array was
+' drifting away from the map: (1) every hit pushed the key again and a
+' refresh push duplicated it — unbounded growth; (2) every map removal
+' (expiry arm, invalidate item/scan) left the key as a corpse in the
+' order; (3) eviction blindly shifted ONE order entry — when that entry
+' was a corpse (which (1)/(2) guarantee over time) the delete freed
+' nothing and the 50-entry cap silently degraded.
+' The functions under test ride components/ApiTask.brs through the
+' EXTRA_SOURCES.ContentIdGuard door. The clock leaf CacheNowSeconds()
+' uses roDateTime.AsSeconds() — the same epoch-seconds LongInteger the
+' old SinceEpochTime() lines asked the device for, and the one the brs
+' headless interpreter implements (probe-measured: brs 0.45 throws
+' "'SinceEpochTime' is not a function and cannot be called").
+' ===========================================
+
+function HdrCacheWellFormed(client as Object) as Boolean
+    ' The integrity law this step pins: the order array holds every
+    ' map key exactly once and nothing else. All three drift bugs
+    ' break it; the pruned-on-every-delete cure restores it.
+    if client.m_responseCache = invalid then return false
+    if client.m_responseCacheOrder = invalid then return false
+    seen = {}
+    for each key in client.m_responseCacheOrder
+        if not client.m_responseCache.DoesExist(key) then return false
+        if seen.DoesExist(key) then return false
+        seen[key] = true
+    end for
+    if seen.count() <> client.m_responseCache.count() then return false
+    return true
+end function
+
+function HdrCacheFreshClient() as Object
+    return { m_responseCache: {}, m_responseCacheOrder: [] }
+end function
+
+sub TestHdrCacheStoreDedupesOrderOnRefresh()
+    client = HdrCacheFreshClient()
+    CacheStore(client, "GET", "/x", "first")
+    assertEqual(client.m_responseCache.count(), 1, "premise: the key is cached once")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "premise: order mirrors it once")
+    CacheStore(client, "GET", "/x", "second")
+    assertEqual(client.m_responseCache.count(), 1, "refresh must not add a second map entry")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "S-roku-32: refresh must not duplicate the order key")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order stays a strict mirror of the map")
+    assertEqual(CacheTryGet(client, "GET", "/x"), "second", "the refreshed payload wins")
+    print "TestHdrCacheStoreDedupesOrderOnRefresh passed"
+end sub
+
+sub TestHdrCacheTryGetHitDedupesOrder()
+    client = HdrCacheFreshClient()
+    CacheStore(client, "GET", "/hits", "payload")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "premise: one order entry before the hits")
+    assertEqual(CacheTryGet(client, "GET", "/hits"), "payload", "a hit returns the payload")
+    assertEqual(CacheTryGet(client, "GET", "/hits"), "payload", "a repeated hit returns it again")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "S-roku-32: hits must not grow the order array (the unbounded-growth bug)")
+    assertEqual(client.m_responseCache.count(), 1, "hits must not touch the map")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order remains a strict mirror of the map")
+    print "TestHdrCacheTryGetHitDedupesOrder passed"
+end sub
+
+sub TestHdrCacheTryGetExpiredPrunesOrder()
+    client = { m_responseCache: { "GET:/old": { data: "stale", expiresAt: 1 } }, m_responseCacheOrder: ["GET:/old"] }
+    assertTrue(client.m_responseCache.DoesExist("GET:/old"), "premise: the expired key is still in the map")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "premise: the expired key is still in the order")
+    result = CacheTryGet(client, "GET", "/old")
+    assertTrue(result = invalid, "an expired entry must read as a miss")
+    assertFalse(client.m_responseCache.DoesExist("GET:/old"), "expired entry must leave the map")
+    assertEqual(client.m_responseCacheOrder.count(), 0, "S-roku-32: expiry must prune the order array too (the corpse bug)")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order remains a strict mirror of the map")
+    print "TestHdrCacheTryGetExpiredPrunesOrder passed"
+end sub
+
+sub TestHdrCacheInvalidateItemPrunesOrder()
+    client = {
+        m_responseCache: {
+            "GET:/media/abc": { data: "list", expiresAt: 99999999999 },
+            "GET:/libraries": { data: "libs", expiresAt: 99999999999 },
+            "GET:/other": { data: "keep", expiresAt: 99999999999 }
+        },
+        m_responseCacheOrder: ["GET:/media/abc", "GET:/libraries", "GET:/other"]
+    }
+    assertEqual(client.m_responseCache.count(), 3, "premise: three cached keys")
+    assertEqual(client.m_responseCacheOrder.count(), 3, "premise: order mirrors the map")
+    CacheInvalidateItem(client, "abc")
+    assertFalse(client.m_responseCache.DoesExist("GET:/media/abc"), "item lists invalidate out of the map")
+    assertFalse(client.m_responseCache.DoesExist("GET:/libraries"), "libraries invalidate out of the map")
+    assertEqual(client.m_responseCache.count(), 1, "only the unrelated key survives the map")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "S-roku-32: invalidated keys must be pruned from the order (the corpse bug)")
+    assertEqual(client.m_responseCacheOrder[0], "GET:/other", "the untouched key survives in the order")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order remains a strict mirror of the map")
+    print "TestHdrCacheInvalidateItemPrunesOrder passed"
+end sub
+
+sub TestHdrCacheInvalidateScanPrunesOrder()
+    client = {
+        m_responseCache: {
+            "GET:/media/x1": { data: "a", expiresAt: 99999999999 },
+            "GET:/me/continue-watching": { data: "b", expiresAt: 99999999999 },
+            "GET:/libraries/2": { data: "c", expiresAt: 99999999999 },
+            "POST:/keep": { data: "d", expiresAt: 99999999999 }
+        },
+        m_responseCacheOrder: ["GET:/media/x1", "GET:/me/continue-watching", "GET:/libraries/2", "POST:/keep"]
+    }
+    assertEqual(client.m_responseCache.count(), 4, "premise: four cached keys")
+    assertEqual(client.m_responseCacheOrder.count(), 4, "premise: order mirrors the map")
+    CacheInvalidateScan(client)
+    assertEqual(client.m_responseCache.count(), 1, "only the non-scan key stays in the map")
+    assertEqual(client.m_responseCacheOrder.count(), 1, "S-roku-32: scan invalidation must prune the order too (the corpse bug)")
+    assertEqual(client.m_responseCacheOrder[0], "POST:/keep", "the untouched key survives in the order")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order remains a strict mirror of the map")
+    print "TestHdrCacheInvalidateScanPrunesOrder passed"
+end sub
+
+sub TestHdrCacheEvictionSkipsDeadKeys()
+    client = HdrCacheFreshClient()
+    for i = 0 to 49
+        CacheStore(client, "GET", "/live/" + i.ToStr(), "p" + i.ToStr())
+    end for
+    assertEqual(client.m_responseCache.count(), 50, "premise: cache at capacity")
+    assertEqual(client.m_responseCacheOrder.count(), 50, "premise: order mirrors the map")
+    assertTrue(HdrCacheWellFormed(client), "premise: well-formed at capacity")
+    ' Inject the corpse the legacy drift produced (expired/invalidated map
+    ' key whose order entry was left behind): one dead key ahead of the
+    ' live LRU head.
+    drifted = []
+    drifted.push("GET:/corpse")
+    for each k in client.m_responseCacheOrder
+        drifted.push(k)
+    end for
+    client.m_responseCacheOrder = drifted
+    assertEqual(client.m_responseCacheOrder.count(), 51, "premise: order now leads with a corpse")
+    ' Store over the cap: eviction must consume corpses, then evict the
+    ' real LRU head — never a single blind shift that frees nothing.
+    CacheStore(client, "GET", "/fresh", "n1")
+    assertEqual(client.m_responseCache.count(), 50, "S-roku-32: the 50-cap must hold even when the shifted order entry is a corpse (the blind-shift bug)")
+    assertFalse(client.m_responseCache.DoesExist("GET:/live/0"), "S-roku-32: the true LRU head evicts once corpses are skipped")
+    assertTrue(client.m_responseCache.DoesExist("GET:/live/1"), "the second-oldest stays")
+    assertTrue(client.m_responseCache.DoesExist("GET:/fresh"), "the new key lands")
+    assertEqual(client.m_responseCacheOrder.count(), 50, "S-roku-32: the consumed corpse must not inflate the order past the map")
+    assertTrue(HdrCacheWellFormed(client), "S-roku-32: order remains a strict mirror of the map")
+    ' LRU walk advances again: next head evicts, cap holds.
+    CacheStore(client, "GET", "/fresh2", "n2")
+    assertEqual(client.m_responseCache.count(), 50, "S-roku-32: cap holds on the next eviction too")
+    assertFalse(client.m_responseCache.DoesExist("GET:/live/1"), "S-roku-32: successive evictions walk the real LRU")
+    assertTrue(HdrCacheWellFormed(client))
+    print "TestHdrCacheEvictionSkipsDeadKeys passed"
+end sub

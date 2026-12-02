@@ -68,10 +68,52 @@ end function
 ' ---------------------------------------------
 ' R5.9: LRU cache helpers (operate on m.api.m_responseCache)
 ' Each entry: { data: <response>, expiresAt: <LongInt seconds since epoch> }
+'
+' S-roku-32 [phlix-roku-034] STRICT-MIRROR LAW: m_responseCacheOrder is a
+' deduplicated recency list over m_responseCache — a key appears in it at most
+' once, and every path that removes a key from the map removes it from the
+' order list too. CacheOrderRemove/CacheOrderTouch are the only sanctioned
+' mutators of the order array; the old blind push/delete paths let the list
+' grow unboundedly with duplicates and retain keys already gone from the map.
 ' ---------------------------------------------
+
+' Current Unix epoch seconds — the cache clock leaf.
+' [S-roku-32] AsSeconds() returns the same LongInteger epoch seconds as the
+' former SinceEpochTime() call on-device (per Roku docs) and, unlike
+' SinceEpochTime, is implemented by the headless brs interpreter — so the
+' 60s TTL and LRU laws now carry real headless pins
+' (tests/unit/ContentIdGuard.test.brs). Declared Dynamic: the device hands
+' back a LongInteger while brs reports the same epoch value as an Integer,
+' and every consumer here only compares/adds it as a number.
+function CacheNowSeconds() as Dynamic
+    dateTime = CreateObject("roDateTime")
+    return dateTime.AsSeconds()
+end function
+
+' Removes every occurrence of key from the order array. Reverse walk:
+' delete(i) shifts later elements left, so scanning backwards never skips
+' a duplicate.
+sub CacheOrderRemove(client as Object, key as String)
+    order = client.m_responseCacheOrder
+    if order = invalid then return
+    i = order.count() - 1
+    while i >= 0
+        if order[i] = key then order.delete(i)
+        i = i - 1
+    end while
+end sub
+
+' Marks key as most-recently-used: removes any existing occurrence first,
+' then pushes exactly once, so the order array never accumulates duplicates.
+sub CacheOrderTouch(client as Object, key as String)
+    CacheOrderRemove(client, key)
+    if client.m_responseCacheOrder = invalid then client.m_responseCacheOrder = []
+    client.m_responseCacheOrder.push(key)
+end sub
 
 ' Returns cached response data if valid (not expired), otherwise invalid.
 ' On valid hit, moves key to end of m_responseCacheOrder (most recently used).
+' On expiry, prunes the dead key from the order array too (strict mirror).
 function CacheTryGet(client as Object, method as String, path as String) as Object
     if client.m_responseCache = invalid then return invalid
 
@@ -79,17 +121,16 @@ function CacheTryGet(client as Object, method as String, path as String) as Obje
     if not client.m_responseCache.DoesExist(key) then return invalid
 
     entry = client.m_responseCache[key]
-    ' Use roDateTime.SinceEpochTime() for Unix epoch seconds.
-    dateTime = CreateObject("roDateTime")
-    now = dateTime.SinceEpochTime()
+    now = CacheNowSeconds()
     if now >= entry.expiresAt then
-        ' Expired — evict and return invalid.
+        ' Expired — evict from map AND order array, return invalid.
         client.m_responseCache.delete(key)
+        CacheOrderRemove(client, key)
         return invalid
     end if
 
-    ' Valid hit: update LRU order.
-    client.m_responseCacheOrder.push(key)
+    ' Valid hit: update LRU order (deduped — a hit never grows the list).
+    CacheOrderTouch(client, key)
     return entry.data
 end function
 
@@ -102,23 +143,29 @@ sub CacheStore(client as Object, method as String, path as String, data as Objec
     end if
 
     key = method + ":" + path
-    dateTime = CreateObject("roDateTime")
-    now = dateTime.SinceEpochTime()
+    now = CacheNowSeconds()
 
     ' Evict LRU entry if at capacity (skip if key already exists — refresh).
     ' Bounded LRU cache: capacity of 50 entries, 60s TTL.
+    ' [S-roku-32] Eviction pops until it finds a live map key: dead keys
+    ' (expired/invalidated while still sitting in the order list) are consumed
+    ' and skipped, so the map can never exceed capacity.
     if client.m_responseCache.count() >= 50 and not client.m_responseCache.DoesExist(key) then
-        if client.m_responseCacheOrder.count() > 0 then
-            oldest = client.m_responseCacheOrder.shift()
-            client.m_responseCache.delete(oldest)
-        end if
+        order = client.m_responseCacheOrder
+        while client.m_responseCache.count() >= 50
+            if order = invalid or order.count() = 0 then exit while
+            oldest = order.shift()
+            if client.m_responseCache.DoesExist(oldest) then
+                client.m_responseCache.delete(oldest)
+            end if
+        end while
     end if
 
     client.m_responseCache[key] = {
         data: data
         expiresAt: now + 60
     }
-    client.m_responseCacheOrder.push(key)
+    CacheOrderTouch(client, key)
 end sub
 
 ' ---------------------------------------------
@@ -161,7 +208,9 @@ end sub
     end if
 
     for each key in toDelete
+        ' Strict mirror: a map delete also prunes the order array (S-roku-32).
         client.m_responseCache.delete(key)
+        CacheOrderRemove(client, key)
     end for
 end sub
 
@@ -186,7 +235,9 @@ sub CacheInvalidateScan(client as Object)
     end for
 
     for each key in toDelete
+        ' Strict mirror: a map delete also prunes the order array (S-roku-32).
         client.m_responseCache.delete(key)
+        CacheOrderRemove(client, key)
     end for
 end sub
 
