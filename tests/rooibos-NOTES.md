@@ -7,10 +7,11 @@ Before S-roku-03 the device test arm was theater: the Makefile dispatched
 discovered an empty plan and the "device pass" exited 0 without ever running a
 suite. The finding's guessed annotation grammar (`@R`/`RDescribe`/`RIt`) does
 not exist in Rooibos 5.17.0 — the real grammar is `@suite` / `@describe` /
-`@it` on BrighterScript classes. This harness is the foundation leg (1 of 4):
-the framework is vendored, the annotation plan is armed and pinned by
-offline convictions, and `make device-test-arm` fails loud on an empty plan
-(the old vacuous-pass shape is extinct by construction).
+`@it` on BrighterScript classes. Part 1 is the foundation leg: the framework is
+vendored, the annotation plan is armed and pinned by offline convictions, and
+`make device-test-arm` fails loud on an empty plan (the old vacuous-pass shape
+is extinct by construction). Parts 2-4 (S-roku-03b/c/d) completed the device
+plan to 22 suites / 306 @it cases across every device-safe flat file.
 
 ## Batch 1 (landed, 59 @it cases)
 
@@ -28,6 +29,43 @@ which exist only because the pure-brs interpreter defects do not reproduce on
 a real device). SyncPlayProtocol joins it because all 13 of its headless
 exclusions are the same brs-gap family and the file is device-safe (only
 `CreateObject("roByteArray")`, zero scene/interface state).
+
+## Batches 2-4 (landed, parts 2-4 = S-roku-03b/c/d; 247 more @it cases)
+
+| Suite (adapter class) | Flat file | Cases | Spec file |
+|---|---|---|---|
+| PhlixRooibosUtilities2Suite | tests/unit/Utilities2.test.brs | 77 | unit-batch2.spec.bs |
+| PhlixRooibosSkipButtonSuite | tests/unit/SkipButton.test.brs | 22 | unit-batch2.spec.bs |
+| PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 21 | unit-batch2.spec.bs |
+| PhlixRooibosSyncPlayErrorsSuite | tests/unit/SyncPlayErrors.test.brs | 19 | unit-batch2.spec.bs |
+| PhlixRooibosDiscoverySuite | tests/unit/Discovery.test.brs | 18 | unit-batch2.spec.bs |
+| PhlixRooibosSyncPlayManagerSuite | tests/unit/SyncPlayManager.test.brs | 17 | unit-batch3.spec.bs |
+| PhlixRooibosAppContextSuite | tests/unit/AppContext.test.brs | 11 | unit-batch3.spec.bs |
+| PhlixRooibosRedirectCustodySuite | tests/unit/RedirectCustody.test.brs | 9 | unit-batch3.spec.bs |
+| PhlixRooibosAuthManagerSuite | tests/unit/AuthManager.test.brs | 9 | unit-batch3.spec.bs |
+| PhlixRooibosApiClientSuite | tests/unit/ApiClient.test.brs | 9 | unit-batch3.spec.bs |
+| PhlixRooibosCaptionsModeSuite | tests/unit/CaptionsMode.test.brs | 7 | unit-batch3.spec.bs |
+| PhlixRooibosApiEnvelopeSuite | tests/unit/ApiEnvelope.test.brs | 6 | unit-batch4.spec.bs |
+| PhlixRooibosSyncPlayWsTlsSuite | tests/unit/SyncPlayWsTls.test.brs | 5 | unit-batch4.spec.bs |
+| PhlixRooibosTrackSelectionSuite | tests/unit/TrackSelection.test.brs | 4 | unit-batch4.spec.bs |
+| PhlixRooibosSyncPlayJoinCodeSuite | tests/unit/SyncPlayJoinCode.test.brs | 4 | unit-batch4.spec.bs |
+| PhlixRooibosStorageSuite | tests/unit/Storage.test.brs | 4 | unit-batch4.spec.bs |
+| PhlixRooibosPanelStackSuite | tests/unit/PanelStack.test.brs | 4 | unit-batch4.spec.bs |
+| PhlixRooibosHubRelayOriginLawSuite | tests/unit/HubRelayOriginLaw.test.brs | 1 | unit-batch4.spec.bs |
+
+Every file above is source-scope pure logic: no scene/component state, and the
+one device-specific dependency — SyncPlayErrors' `ReadAsciiFile` of
+`pkg:/tests/fixtures/error-codes.json` — is satisfied by a matching full-file
+fixture remap in bsconfig.rooibos.json, so the contracts-registry cross-pin
+parses real bytes on device instead of passing vacuously on an absent file
+(the sub is written to fail loud, never silently, when the file is missing).
+Device-safety census for the whole set: `m.` member reads appear only inside
+inline mock-AA methods (AA dot-call binding, identical semantics in both
+venues) or comments; the dangerous pattern scan (scene interface, roURLTransfer,
+roRegistry, task wiring) hits only comments/mocks. `Storage.test.brs` needed a
+local-variable rename (`storage` → `fixture`, 4 spots): a local named like the
+`Storage()` global is a BS1104 compiler ERROR once the file joins the program,
+and renaming the local is behavior-neutral in both venues.
 
 ## Offline conviction chain (`make device-test-arm`)
 
@@ -52,6 +90,14 @@ was executed and recorded in the keystone commit body.
    (`m.top`, `GetInterface`, task wiring). `CreateObject` of plain device nodes
    is fine. Suites that fail this precheck (Theme — see S-roku-19) need the
    EXTRA_SOURCES/scene story first, not a blind remap.
+1b. Global-name census: on device every remapped flat, the whole `source/`
+   tree and the component tree share one global function table. Before adding
+   a remap, scan its top-level `sub`/`function` names against every already
+   remapped file and `source/` (dupes fail the bsc build or shadow at
+   runtime), and check for locals that shadow any scoped function name —
+   BS1104 is an ERROR in the program build (Storage.test.brs lesson above).
+   Also grep the file for `pkg:/` reads: anything the suite reads must ship
+   in the device zip (fixture remap), or the file is not device-safe yet.
 2. `bsconfig.rooibos.json` files: add
    `{"src": "tests/unit/<File>.test.brs", "dest": "source/phlix_tests/unit/<File>.test.brs"}`
    (FULL-FILE dest — bsc 0.73.8 treats `dest` as the whole package path, and it
@@ -102,21 +148,44 @@ the AST). The plugin flips `needsTranspiled` on `source/main.brs` at
   is `rooibos`, so npm could not resolve `rooibos-roku` as an executable.
 All three shapes are replaced by the armed dispatch above.
 
-## Remaining ledger (parts 2-4 = S-roku-03b/c/d; 31 files, 358 subs)
+## Deferred ledger (what parts 2-4 did NOT convert: 13 files, 111 subs)
 
-Utilities2 77, SkipButton 22, ContentIdGuard 22, SleepTimer 21,
-SyncPlayErrors 19, PhlixApp 19, Discovery 18, SyncPlayManager 17,
-LibrarySceneRoutines 12, AppContext 11, RedirectCustody 9, AuthManager 9,
-ApiClient 9, AdminScanRoutines 8, Theme 7, SearchSceneRoutines 7,
-RemoteKeys 7, PlayerSceneSessionClassification 7, PlayerSceneProgressBaseline 7,
-CaptionsMode 7, ApiEnvelope 6, SyncPlayWsTls 5, HomeSceneRoutines 5,
-TrackSelection 4, SyncPlayJoinCode 4, Storage 4, PanelStack 4,
-DetailSceneYear 4, FavoritesSceneRoutines 3, CollectionSceneRoutines 3,
-HubRelayOriginLaw 1.
+Landed total after this commit: 22 files / 306 @it cases (59 + 247). Deferred,
+with the blocking reason — each line is the precheck that fails, not an
+omission:
 
-Component-state families (Theme, scene/Player/Storage/ApiClient/AppContext
-cohorts) additionally need the source-remap question resolved per the
-precheck above; pure-function families convert directly.
+Component-scope door files (12 suites, 104 subs) — their subject lives in a
+component script (`components/*.brs`), loaded by the headless harness through
+the EXTRA_SOURCES door only. A blind remap cannot work on device: the
+RooibosScene runner never instantiates those components, so the suites' bare
+calls resolve only if the component scripts are also globalized — and
+importing a component-owned .brs from spec scope double-declares it against
+its XML attachment. Converting these needs its own design leg (scene harness
+or runner-instantiates-component story), tracked by the same S-roku-03b/c/d
+ledger:
+
+DetailSceneYear 4 (DetailScene), PhlixApp 19 (PhlixApp),
+AdminScanRoutines 8 (LibraryAdminActionsScene), LibrarySceneRoutines 12
+(LibraryScene), SearchSceneRoutines 7 (SearchScene), HomeSceneRoutines 5
+(HomeScene), FavoritesSceneRoutines 3 (FavoritesScene),
+CollectionSceneRoutines 3 (CollectionScene), ContentIdGuard 22 (ApiTask),
+PlayerSceneProgressBaseline 7 (PlayerScene), PlayerSceneSessionClassification
+7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs).
+
+Theme 7 (13th file) — grep-verified rooibos-era fiction: the suite drives
+`Theme()`/theme constants that exist nowhere in source/ or components/; the
+tests never ran anywhere, device included. Delete-or-rebuild is S-roku-19
+follow-up, deliberately NOT blind-remapped into the device plan.
+
+(The earlier per-file census line: Utilities2 77, SkipButton 22,
+ContentIdGuard 22, SleepTimer 21, SyncPlayErrors 19, PhlixApp 19, Discovery
+18, SyncPlayManager 17, LibrarySceneRoutines 12, AppContext 11,
+RedirectCustody 9, AuthManager 9, ApiClient 9, AdminScanRoutines 8, Theme 7,
+SearchSceneRoutines 7, RemoteKeys 7, PlayerSceneSessionClassification 7,
+PlayerSceneProgressBaseline 7, CaptionsMode 7, ApiEnvelope 6, SyncPlayWsTls 5,
+HomeSceneRoutines 5, TrackSelection 4, SyncPlayJoinCode 4, Storage 4,
+PanelStack 4, DetailSceneYear 4, FavoritesSceneRoutines 3,
+CollectionSceneRoutines 3, HubRelayOriginLaw 1.)
 
 ## Known consumers of this shape
 

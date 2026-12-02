@@ -1,0 +1,479 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, batch 3 (S-roku-03, part 3/4 (S-roku-03c)).
+'
+' Same delegation contract as batch 1 (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub the headless harness executes; assert failures flow through the
+' __brsHdr* protocol in tests/rooibos/assert-shim.brs.
+' scripts/rooibos-plan-preflight.mjs enforces full-file coverage: every
+' Test* sub of every file remapped in bsconfig.rooibos.json must have a
+' matching @it here, and remapping is all-of-file-or-not-yet per the
+' tests/rooibos-NOTES.md conversion contract.
+'
+' Device-safety census (tests/rooibos-NOTES.md): every sub below reads
+' only source-scope globals (source/**/*.brs ships in the same zip); no
+' component-scoped dependencies, no scene state, and the batch-name scan
+' proved no top-level name collides with any other remapped file, the
+' source tree, or the component tree (all global on device).
+' SyncPlayErrors reads pkg:/tests/fixtures/error-codes.json, which ships
+' via a matching full-file remap so the cross-registry pin is real bytes
+' on device, not a fixture-absent vacuous pass.
+' Files: SyncPlayManager / AppContext / RedirectCustody / AuthManager / ApiClient / CaptionsMode
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/unit/SyncPlayManager.test.brs"
+import "pkg:/source/phlix_tests/unit/AppContext.test.brs"
+import "pkg:/source/phlix_tests/unit/RedirectCustody.test.brs"
+import "pkg:/source/phlix_tests/unit/AuthManager.test.brs"
+import "pkg:/source/phlix_tests/unit/ApiClient.test.brs"
+import "pkg:/source/phlix_tests/unit/CaptionsMode.test.brs"
+
+@suite
+class PhlixRooibosSyncPlayManagerSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SyncPlayManager"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSyncPlayManagerInit")
+    sub t_TestSyncPlayManagerInit()
+        TestSyncPlayManagerInit()
+    end sub
+
+    @it("TestSyncPlayManagerInitWithInvalidApi")
+    sub t_TestSyncPlayManagerInitWithInvalidApi()
+        TestSyncPlayManagerInitWithInvalidApi()
+    end sub
+
+    @it("TestSyncPlayManagerGetGroupsWithInvalidApi")
+    sub t_TestSyncPlayManagerGetGroupsWithInvalidApi()
+        TestSyncPlayManagerGetGroupsWithInvalidApi()
+    end sub
+
+    @it("TestSyncPlayManagerGetGroupsWithNonArrayResult")
+    sub t_TestSyncPlayManagerGetGroupsWithNonArrayResult()
+        TestSyncPlayManagerGetGroupsWithNonArrayResult()
+    end sub
+
+    @it("TestSyncPlayManagerCreateGroupWithInvalidApi")
+    sub t_TestSyncPlayManagerCreateGroupWithInvalidApi()
+        TestSyncPlayManagerCreateGroupWithInvalidApi()
+    end sub
+
+    @it("TestSyncPlayManagerJoinGroupWithInvalidApi")
+    sub t_TestSyncPlayManagerJoinGroupWithInvalidApi()
+        TestSyncPlayManagerJoinGroupWithInvalidApi()
+    end sub
+
+    @it("TestSyncPlayManagerLeaveGroupWithInvalidApi")
+    sub t_TestSyncPlayManagerLeaveGroupWithInvalidApi()
+        TestSyncPlayManagerLeaveGroupWithInvalidApi()
+    end sub
+
+    @it("TestSyncPlayManagerLeaveGroupWithNoSession")
+    sub t_TestSyncPlayManagerLeaveGroupWithNoSession()
+        TestSyncPlayManagerLeaveGroupWithNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerIsInGroup")
+    sub t_TestSyncPlayManagerIsInGroup()
+        TestSyncPlayManagerIsInGroup()
+    end sub
+
+    @it("TestSyncPlayManagerIsHostWhenNoSession")
+    sub t_TestSyncPlayManagerIsHostWhenNoSession()
+        TestSyncPlayManagerIsHostWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerGetGroupIdWhenNoSession")
+    sub t_TestSyncPlayManagerGetGroupIdWhenNoSession()
+        TestSyncPlayManagerGetGroupIdWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerGetSessionIdWhenNoSession")
+    sub t_TestSyncPlayManagerGetSessionIdWhenNoSession()
+        TestSyncPlayManagerGetSessionIdWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerGetServerUrlWhenNoSession")
+    sub t_TestSyncPlayManagerGetServerUrlWhenNoSession()
+        TestSyncPlayManagerGetServerUrlWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerGetGroupNameWhenNoSession")
+    sub t_TestSyncPlayManagerGetGroupNameWhenNoSession()
+        TestSyncPlayManagerGetGroupNameWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerGetMemberCountWhenNoSession")
+    sub t_TestSyncPlayManagerGetMemberCountWhenNoSession()
+        TestSyncPlayManagerGetMemberCountWhenNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerBuildWsPartsWithNoSession")
+    sub t_TestSyncPlayManagerBuildWsPartsWithNoSession()
+        TestSyncPlayManagerBuildWsPartsWithNoSession()
+    end sub
+
+    @it("TestSyncPlayManagerUpdateFromGroupStateWithNoSession")
+    sub t_TestSyncPlayManagerUpdateFromGroupStateWithNoSession()
+        TestSyncPlayManagerUpdateFromGroupStateWithNoSession()
+    end sub
+end class
+
+@suite
+class PhlixRooibosAppContextSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "AppContext"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestGetServerUrl")
+    sub t_TestGetServerUrl()
+        TestGetServerUrl()
+    end sub
+
+    @it("TestIsServerConnected")
+    sub t_TestIsServerConnected()
+        TestIsServerConnected()
+    end sub
+
+    @it("TestGetConnectionKind")
+    sub t_TestGetConnectionKind()
+        TestGetConnectionKind()
+    end sub
+
+    @it("TestGetActiveServerId")
+    sub t_TestGetActiveServerId()
+        TestGetActiveServerId()
+    end sub
+
+    @it("TestGetMediaBaseUrl")
+    sub t_TestGetMediaBaseUrl()
+        TestGetMediaBaseUrl()
+    end sub
+
+    @it("TestGetApiClient")
+    sub t_TestGetApiClient()
+        TestGetApiClient()
+    end sub
+
+    @it("TestGetHubApiClient")
+    sub t_TestGetHubApiClient()
+        TestGetHubApiClient()
+    end sub
+
+    @it("TestGetMediaBaseUrlInHubMode")
+    sub t_TestGetMediaBaseUrlInHubMode()
+        TestGetMediaBaseUrlInHubMode()
+    end sub
+
+    @it("TestAppContextMultipleGetApiClient")
+    sub t_TestAppContextMultipleGetApiClient()
+        TestAppContextMultipleGetApiClient()
+    end sub
+
+    @it("TestAppContextHubApiClientVsMediaApiClient")
+    sub t_TestAppContextHubApiClientVsMediaApiClient()
+        TestAppContextHubApiClientVsMediaApiClient()
+    end sub
+
+    @it("TestDirectPlayProbeCodecIsNamedEstateCanonicalCodec")
+    sub t_TestDirectPlayProbeCodecIsNamedEstateCanonicalCodec()
+        TestDirectPlayProbeCodecIsNamedEstateCanonicalCodec()
+    end sub
+end class
+
+@suite
+class PhlixRooibosRedirectCustodySuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "RedirectCustody"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestHostOfUrlVectors")
+    sub t_TestHostOfUrlVectors()
+        TestHostOfUrlVectors()
+    end sub
+
+    @it("TestIsPrivateHostAddressTruthTable")
+    sub t_TestIsPrivateHostAddressTruthTable()
+        TestIsPrivateHostAddressTruthTable()
+    end sub
+
+    @it("TestCleartextRemoteGateTruthTable")
+    sub t_TestCleartextRemoteGateTruthTable()
+        TestCleartextRemoteGateTruthTable()
+    end sub
+
+    @it("TestOriginOfUrlNormalization")
+    sub t_TestOriginOfUrlNormalization()
+        TestOriginOfUrlNormalization()
+    end sub
+
+    @it("TestCredentialSafeRedirectHopLaw")
+    sub t_TestCredentialSafeRedirectHopLaw()
+        TestCredentialSafeRedirectHopLaw()
+    end sub
+
+    @it("TestResolveRedirectTargetShapes")
+    sub t_TestResolveRedirectTargetShapes()
+        TestResolveRedirectTargetShapes()
+    end sub
+
+    @it("TestRedirectBucketClassification")
+    sub t_TestRedirectBucketClassification()
+        TestRedirectBucketClassification()
+    end sub
+
+    @it("TestResponseBodyCapLaw")
+    sub t_TestResponseBodyCapLaw()
+        TestResponseBodyCapLaw()
+    end sub
+
+    @it("TestRelayMintVerdictArms")
+    sub t_TestRelayMintVerdictArms()
+        TestRelayMintVerdictArms()
+    end sub
+end class
+
+@suite
+class PhlixRooibosAuthManagerSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "AuthManager"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestAuthManagerInit")
+    sub t_TestAuthManagerInit()
+        TestAuthManagerInit()
+    end sub
+
+    @it("TestAuthManagerInitWithInvalid")
+    sub t_TestAuthManagerInitWithInvalid()
+        TestAuthManagerInitWithInvalid()
+    end sub
+
+    @it("TestAuthManagerCheckAuthWithValidApi")
+    sub t_TestAuthManagerCheckAuthWithValidApi()
+        TestAuthManagerCheckAuthWithValidApi()
+    end sub
+
+    @it("TestAuthManagerCheckAuthWithInvalidApi")
+    sub t_TestAuthManagerCheckAuthWithInvalidApi()
+        TestAuthManagerCheckAuthWithInvalidApi()
+    end sub
+
+    @it("TestAuthManagerLoginWithInvalidApi")
+    sub t_TestAuthManagerLoginWithInvalidApi()
+        TestAuthManagerLoginWithInvalidApi()
+    end sub
+
+    @it("TestAuthManagerLogout")
+    sub t_TestAuthManagerLogout()
+        TestAuthManagerLogout()
+    end sub
+
+    @it("TestAuthManagerLogoutWithApi")
+    sub t_TestAuthManagerLogoutWithApi()
+        TestAuthManagerLogoutWithApi()
+    end sub
+
+    @it("TestAuthManagerGetCurrentUser")
+    sub t_TestAuthManagerGetCurrentUser()
+        TestAuthManagerGetCurrentUser()
+    end sub
+
+    @it("TestAuthManagerGetCurrentUserAfterLogin")
+    sub t_TestAuthManagerGetCurrentUserAfterLogin()
+        TestAuthManagerGetCurrentUserAfterLogin()
+    end sub
+end class
+
+@suite
+class PhlixRooibosApiClientSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "ApiClient"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestApiClientInit")
+    sub t_TestApiClientInit()
+        TestApiClientInit()
+    end sub
+
+    @it("TestApiClientDeviceId")
+    sub t_TestApiClientDeviceId()
+        TestApiClientDeviceId()
+    end sub
+
+    @it("TestApiClientDeviceProfile")
+    sub t_TestApiClientDeviceProfile()
+        TestApiClientDeviceProfile()
+    end sub
+
+    @it("TestApiClientToken")
+    sub t_TestApiClientToken()
+        TestApiClientToken()
+    end sub
+
+    @it("TestApiClientSession")
+    sub t_TestApiClientSession()
+        TestApiClientSession()
+    end sub
+
+    @it("TestApiClientParseVariants")
+    sub t_TestApiClientParseVariants()
+        TestApiClientParseVariants()
+    end sub
+
+    @it("TestApiClientParseVariantsLegacy")
+    sub t_TestApiClientParseVariantsLegacy()
+        TestApiClientParseVariantsLegacy()
+    end sub
+
+    @it("TestRestoreSessionKeepsOnServerError")
+    sub t_TestRestoreSessionKeepsOnServerError()
+        TestRestoreSessionKeepsOnServerError()
+    end sub
+
+    @it("TestRestoreSessionWipesOnVerdictsOnly")
+    sub t_TestRestoreSessionWipesOnVerdictsOnly()
+        TestRestoreSessionWipesOnVerdictsOnly()
+    end sub
+end class
+
+@suite
+class PhlixRooibosCaptionsModeSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "CaptionsMode"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestCaptionsModeWireValuesArePlatformLiterals")
+    sub t_TestCaptionsModeWireValuesArePlatformLiterals()
+        TestCaptionsModeWireValuesArePlatformLiterals()
+    end sub
+
+    @it("TestCaptionsModeWireIsFreshArray")
+    sub t_TestCaptionsModeWireIsFreshArray()
+        TestCaptionsModeWireIsFreshArray()
+    end sub
+
+    @it("TestCaptionsModeLabelsAreIndexParallel")
+    sub t_TestCaptionsModeLabelsAreIndexParallel()
+        TestCaptionsModeLabelsAreIndexParallel()
+    end sub
+
+    @it("TestCaptionsModeWireNeverCarriesCatalogKeys")
+    sub t_TestCaptionsModeWireNeverCarriesCatalogKeys()
+        TestCaptionsModeWireNeverCarriesCatalogKeys()
+    end sub
+
+    @it("TestCaptionsModeLabelMapsWireToLocalizedLabel")
+    sub t_TestCaptionsModeLabelMapsWireToLocalizedLabel()
+        TestCaptionsModeLabelMapsWireToLocalizedLabel()
+    end sub
+
+    @it("TestCaptionsModeLabelNormalizesSystemOff")
+    sub t_TestCaptionsModeLabelNormalizesSystemOff()
+        TestCaptionsModeLabelNormalizesSystemOff()
+    end sub
+
+    @it("TestCaptionsModeLabelPassesUnknownThrough")
+    sub t_TestCaptionsModeLabelPassesUnknownThrough()
+        TestCaptionsModeLabelPassesUnknownThrough()
+    end sub
+end class

@@ -1,0 +1,333 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, batch 4 (S-roku-03, part 4/4 (S-roku-03d)).
+'
+' Same delegation contract as batch 1 (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub the headless harness executes; assert failures flow through the
+' __brsHdr* protocol in tests/rooibos/assert-shim.brs.
+' scripts/rooibos-plan-preflight.mjs enforces full-file coverage: every
+' Test* sub of every file remapped in bsconfig.rooibos.json must have a
+' matching @it here, and remapping is all-of-file-or-not-yet per the
+' tests/rooibos-NOTES.md conversion contract.
+'
+' Device-safety census (tests/rooibos-NOTES.md): every sub below reads
+' only source-scope globals (source/**/*.brs ships in the same zip); no
+' component-scoped dependencies, no scene state, and the batch-name scan
+' proved no top-level name collides with any other remapped file, the
+' source tree, or the component tree (all global on device).
+' SyncPlayErrors reads pkg:/tests/fixtures/error-codes.json, which ships
+' via a matching full-file remap so the cross-registry pin is real bytes
+' on device, not a fixture-absent vacuous pass.
+' Files: ApiEnvelope / SyncPlayWsTls / TrackSelection / SyncPlayJoinCode / Storage / PanelStack / HubRelayOriginLaw
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/unit/ApiEnvelope.test.brs"
+import "pkg:/source/phlix_tests/unit/SyncPlayWsTls.test.brs"
+import "pkg:/source/phlix_tests/unit/TrackSelection.test.brs"
+import "pkg:/source/phlix_tests/unit/SyncPlayJoinCode.test.brs"
+import "pkg:/source/phlix_tests/unit/Storage.test.brs"
+import "pkg:/source/phlix_tests/unit/PanelStack.test.brs"
+import "pkg:/source/phlix_tests/unit/HubRelayOriginLaw.test.brs"
+
+@suite
+class PhlixRooibosApiEnvelopeSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "ApiEnvelope"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestUnwrapApiEnvelopeReturnsPayload")
+    sub t_TestUnwrapApiEnvelopeReturnsPayload()
+        TestUnwrapApiEnvelopeReturnsPayload()
+    end sub
+
+    @it("TestUnwrapApiEnvelopeRequiresBothMarkers")
+    sub t_TestUnwrapApiEnvelopeRequiresBothMarkers()
+        TestUnwrapApiEnvelopeRequiresBothMarkers()
+    end sub
+
+    @it("TestUnwrapApiEnvelopeFailureYieldsInvalid")
+    sub t_TestUnwrapApiEnvelopeFailureYieldsInvalid()
+        TestUnwrapApiEnvelopeFailureYieldsInvalid()
+    end sub
+
+    @it("TestUnwrapApiEnvelopeNonObjectPassThrough")
+    sub t_TestUnwrapApiEnvelopeNonObjectPassThrough()
+        TestUnwrapApiEnvelopeNonObjectPassThrough()
+    end sub
+
+    @it("TestUnwrapApiEnvelopePayloadPassthrough")
+    sub t_TestUnwrapApiEnvelopePayloadPassthrough()
+        TestUnwrapApiEnvelopePayloadPassthrough()
+    end sub
+
+    @it("TestUnwrapApiEnvelopeLoginShape")
+    sub t_TestUnwrapApiEnvelopeLoginShape()
+        TestUnwrapApiEnvelopeLoginShape()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSyncPlayWsTlsSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SyncPlayWsTls"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSyncPlayWsRefusedForOriginTruthTable")
+    sub t_TestSyncPlayWsRefusedForOriginTruthTable()
+        TestSyncPlayWsRefusedForOriginTruthTable()
+    end sub
+
+    @it("TestSecWebSocketAcceptValueParsing")
+    sub t_TestSecWebSocketAcceptValueParsing()
+        TestSecWebSocketAcceptValueParsing()
+    end sub
+
+    @it("TestIsHex40Shape")
+    sub t_TestIsHex40Shape()
+        TestIsHex40Shape()
+    end sub
+
+    @it("TestVerifyHandshakeAcceptFailClosed")
+    sub t_TestVerifyHandshakeAcceptFailClosed()
+        TestVerifyHandshakeAcceptFailClosed()
+    end sub
+
+    @it("TestRfc6455AcceptVector")
+    sub t_TestRfc6455AcceptVector()
+        TestRfc6455AcceptVector()
+    end sub
+end class
+
+@suite
+class PhlixRooibosTrackSelectionSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "TrackSelection"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestNodeAudioTrackKeyMatch")
+    sub t_TestNodeAudioTrackKeyMatch()
+        TestNodeAudioTrackKeyMatch()
+    end sub
+
+    @it("TestNodeAudioTrackKeyUnmatchedIsNotApplied")
+    sub t_TestNodeAudioTrackKeyUnmatchedIsNotApplied()
+        TestNodeAudioTrackKeyUnmatchedIsNotApplied()
+    end sub
+
+    @it("TestNodeSubtitleTrackNameMatch")
+    sub t_TestNodeSubtitleTrackNameMatch()
+        TestNodeSubtitleTrackNameMatch()
+    end sub
+
+    @it("TestNodeSubtitleTrackNameUnmatchedIsNotApplied")
+    sub t_TestNodeSubtitleTrackNameUnmatchedIsNotApplied()
+        TestNodeSubtitleTrackNameUnmatchedIsNotApplied()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSyncPlayJoinCodeSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SyncPlayJoinCode"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestIsCanonicalPasswordHashTruthTable")
+    sub t_TestIsCanonicalPasswordHashTruthTable()
+        TestIsCanonicalPasswordHashTruthTable()
+    end sub
+
+    @it("TestSyncPlayPasswordHashEmptyRefused")
+    sub t_TestSyncPlayPasswordHashEmptyRefused()
+        TestSyncPlayPasswordHashEmptyRefused()
+    end sub
+
+    @it("TestSyncPlayPasswordHashCanonicalOrFailClosed")
+    sub t_TestSyncPlayPasswordHashCanonicalOrFailClosed()
+        TestSyncPlayPasswordHashCanonicalOrFailClosed()
+    end sub
+
+    @it("TestSyncPlayPasswordHashUtf8BytesDualShape")
+    sub t_TestSyncPlayPasswordHashUtf8BytesDualShape()
+        TestSyncPlayPasswordHashUtf8BytesDualShape()
+    end sub
+end class
+
+@suite
+class PhlixRooibosStorageSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "Storage"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestStorageInit")
+    sub t_TestStorageInit()
+        TestStorageInit()
+    end sub
+
+    @it("TestStorageSetAndGet")
+    sub t_TestStorageSetAndGet()
+        TestStorageSetAndGet()
+    end sub
+
+    @it("TestStorageDelete")
+    sub t_TestStorageDelete()
+        TestStorageDelete()
+    end sub
+
+    @it("TestStorageClear")
+    sub t_TestStorageClear()
+        TestStorageClear()
+    end sub
+end class
+
+@suite
+class PhlixRooibosPanelStackSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "PanelStack"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestPanelStackChildClosesFirst")
+    sub t_TestPanelStackChildClosesFirst()
+        TestPanelStackChildClosesFirst()
+    end sub
+
+    @it("TestPanelStackSingletonsUnchanged")
+    sub t_TestPanelStackSingletonsUnchanged()
+        TestPanelStackSingletonsUnchanged()
+    end sub
+
+    @it("TestPanelStackCloseFocusFollowsStack")
+    sub t_TestPanelStackCloseFocusFollowsStack()
+        TestPanelStackCloseFocusFollowsStack()
+    end sub
+
+    @it("TestPanelStackCloseFocusParentlessPanels")
+    sub t_TestPanelStackCloseFocusParentlessPanels()
+        TestPanelStackCloseFocusParentlessPanels()
+    end sub
+end class
+
+@suite
+class PhlixRooibosHubRelayOriginLawSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "HubRelayOriginLaw"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestHubRelayCleartextRefusedForOriginTruthTable")
+    sub t_TestHubRelayCleartextRefusedForOriginTruthTable()
+        TestHubRelayCleartextRefusedForOriginTruthTable()
+    end sub
+end class

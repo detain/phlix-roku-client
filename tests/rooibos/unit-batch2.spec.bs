@@ -1,0 +1,930 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, batch 2 (S-roku-03, part 2/4 (S-roku-03b)).
+'
+' Same delegation contract as batch 1 (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub the headless harness executes; assert failures flow through the
+' __brsHdr* protocol in tests/rooibos/assert-shim.brs.
+' scripts/rooibos-plan-preflight.mjs enforces full-file coverage: every
+' Test* sub of every file remapped in bsconfig.rooibos.json must have a
+' matching @it here, and remapping is all-of-file-or-not-yet per the
+' tests/rooibos-NOTES.md conversion contract.
+'
+' Device-safety census (tests/rooibos-NOTES.md): every sub below reads
+' only source-scope globals (source/**/*.brs ships in the same zip); no
+' component-scoped dependencies, no scene state, and the batch-name scan
+' proved no top-level name collides with any other remapped file, the
+' source tree, or the component tree (all global on device).
+' SyncPlayErrors reads pkg:/tests/fixtures/error-codes.json, which ships
+' via a matching full-file remap so the cross-registry pin is real bytes
+' on device, not a fixture-absent vacuous pass.
+' Files: Utilities2 / SkipButton / SleepTimer / SyncPlayErrors / Discovery
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/unit/Utilities2.test.brs"
+import "pkg:/source/phlix_tests/unit/SkipButton.test.brs"
+import "pkg:/source/phlix_tests/unit/SleepTimer.test.brs"
+import "pkg:/source/phlix_tests/unit/SyncPlayErrors.test.brs"
+import "pkg:/source/phlix_tests/unit/Discovery.test.brs"
+
+@suite
+class PhlixRooibosUtilities2Suite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "Utilities2"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestNormalizeServerUrlInvalid")
+    sub t_TestNormalizeServerUrlInvalid()
+        TestNormalizeServerUrlInvalid()
+    end sub
+
+    @it("TestNormalizeServerUrlEmpty")
+    sub t_TestNormalizeServerUrlEmpty()
+        TestNormalizeServerUrlEmpty()
+    end sub
+
+    @it("TestNormalizeServerUrlWithExplicitHttp")
+    sub t_TestNormalizeServerUrlWithExplicitHttp()
+        TestNormalizeServerUrlWithExplicitHttp()
+    end sub
+
+    @it("TestNormalizeServerUrlWithExplicitHttps")
+    sub t_TestNormalizeServerUrlWithExplicitHttps()
+        TestNormalizeServerUrlWithExplicitHttps()
+    end sub
+
+    @it("TestNormalizeServerUrlLocalhostDefaultsToHttp")
+    sub t_TestNormalizeServerUrlLocalhostDefaultsToHttp()
+        TestNormalizeServerUrlLocalhostDefaultsToHttp()
+    end sub
+
+    @it("TestNormalizeServerUrlPrivateIPDefaultsToHttp")
+    sub t_TestNormalizeServerUrlPrivateIPDefaultsToHttp()
+        TestNormalizeServerUrlPrivateIPDefaultsToHttp()
+    end sub
+
+    @it("TestNormalizeServerUrlPublicDefaultsToHttps")
+    sub t_TestNormalizeServerUrlPublicDefaultsToHttps()
+        TestNormalizeServerUrlPublicDefaultsToHttps()
+    end sub
+
+    @it("TestNormalizeServerUrlStripsTrailingSlash")
+    sub t_TestNormalizeServerUrlStripsTrailingSlash()
+        TestNormalizeServerUrlStripsTrailingSlash()
+    end sub
+
+    @it("TestNormalizeServerUrlTrimsWhitespace")
+    sub t_TestNormalizeServerUrlTrimsWhitespace()
+        TestNormalizeServerUrlTrimsWhitespace()
+    end sub
+
+    @it("TestHealthOkInvalid")
+    sub t_TestHealthOkInvalid()
+        TestHealthOkInvalid()
+    end sub
+
+    @it("TestHealthOkNonAssociativeArray")
+    sub t_TestHealthOkNonAssociativeArray()
+        TestHealthOkNonAssociativeArray()
+    end sub
+
+    @it("TestHealthOkStatusOk")
+    sub t_TestHealthOkStatusOk()
+        TestHealthOkStatusOk()
+    end sub
+
+    @it("TestHealthOkWithVersion")
+    sub t_TestHealthOkWithVersion()
+        TestHealthOkWithVersion()
+    end sub
+
+    @it("TestHealthOkNeither")
+    sub t_TestHealthOkNeither()
+        TestHealthOkNeither()
+    end sub
+
+    @it("TestEscapeString")
+    sub t_TestEscapeString()
+        TestEscapeString()
+    end sub
+
+    @it("TestUnescapeString")
+    sub t_TestUnescapeString()
+        TestUnescapeString()
+    end sub
+
+    @it("TestUrlEncode")
+    sub t_TestUrlEncode()
+        TestUrlEncode()
+    end sub
+
+    @it("TestUrlEncodeInvalid")
+    sub t_TestUrlEncodeInvalid()
+        TestUrlEncodeInvalid()
+    end sub
+
+    @it("TestUrlEncodeNoSpecialChars")
+    sub t_TestUrlEncodeNoSpecialChars()
+        TestUrlEncodeNoSpecialChars()
+    end sub
+
+    @it("TestUrlEncodeNewBehavior")
+    sub t_TestUrlEncodeNewBehavior()
+        TestUrlEncodeNewBehavior()
+    end sub
+
+    @it("TestJoinStrings")
+    sub t_TestJoinStrings()
+        TestJoinStrings()
+    end sub
+
+    @it("TestJoinStringsInvalid")
+    sub t_TestJoinStringsInvalid()
+        TestJoinStringsInvalid()
+    end sub
+
+    @it("TestJoinStringsSingleElement")
+    sub t_TestJoinStringsSingleElement()
+        TestJoinStringsSingleElement()
+    end sub
+
+    @it("TestJoinStringsEmptyArray")
+    sub t_TestJoinStringsEmptyArray()
+        TestJoinStringsEmptyArray()
+    end sub
+
+    @it("TestGenerateRandomId")
+    sub t_TestGenerateRandomId()
+        TestGenerateRandomId()
+    end sub
+
+    @it("TestGenerateRandomIdFormat")
+    sub t_TestGenerateRandomIdFormat()
+        TestGenerateRandomIdFormat()
+    end sub
+
+    @it("TestSortKeyValueInvalidItem")
+    sub t_TestSortKeyValueInvalidItem()
+        TestSortKeyValueInvalidItem()
+    end sub
+
+    @it("TestSortKeyValueMissingKey")
+    sub t_TestSortKeyValueMissingKey()
+        TestSortKeyValueMissingKey()
+    end sub
+
+    @it("TestSortKeyValueInvalidValue")
+    sub t_TestSortKeyValueInvalidValue()
+        TestSortKeyValueInvalidValue()
+    end sub
+
+    @it("TestSortKeyValueValidNumber")
+    sub t_TestSortKeyValueValidNumber()
+        TestSortKeyValueValidNumber()
+    end sub
+
+    @it("TestSortByEpisodeOrderInvalid")
+    sub t_TestSortByEpisodeOrderInvalid()
+        TestSortByEpisodeOrderInvalid()
+    end sub
+
+    @it("TestSortByEpisodeOrderEmpty")
+    sub t_TestSortByEpisodeOrderEmpty()
+        TestSortByEpisodeOrderEmpty()
+    end sub
+
+    @it("TestSortByEpisodeOrderPreservesInput")
+    sub t_TestSortByEpisodeOrderPreservesInput()
+        TestSortByEpisodeOrderPreservesInput()
+    end sub
+
+    @it("TestNormalizeAlbumTrackInvalid")
+    sub t_TestNormalizeAlbumTrackInvalid()
+        TestNormalizeAlbumTrackInvalid()
+    end sub
+
+    @it("TestNormalizeAlbumTrackWithId")
+    sub t_TestNormalizeAlbumTrackWithId()
+        TestNormalizeAlbumTrackWithId()
+    end sub
+
+    @it("TestNormalizeAlbumTrackWithMetadata")
+    sub t_TestNormalizeAlbumTrackWithMetadata()
+        TestNormalizeAlbumTrackWithMetadata()
+    end sub
+
+    @it("TestNormalizeCollectionItemInvalid")
+    sub t_TestNormalizeCollectionItemInvalid()
+        TestNormalizeCollectionItemInvalid()
+    end sub
+
+    @it("TestNormalizeCollectionItemBasic")
+    sub t_TestNormalizeCollectionItemBasic()
+        TestNormalizeCollectionItemBasic()
+    end sub
+
+    @it("TestSortByTrackOrderInvalid")
+    sub t_TestSortByTrackOrderInvalid()
+        TestSortByTrackOrderInvalid()
+    end sub
+
+    @it("TestSortByTrackOrderEmpty")
+    sub t_TestSortByTrackOrderEmpty()
+        TestSortByTrackOrderEmpty()
+    end sub
+
+    @it("TestTrackCaptionInvalid")
+    sub t_TestTrackCaptionInvalid()
+        TestTrackCaptionInvalid()
+    end sub
+
+    @it("TestTrackCaptionNoTrackNumber")
+    sub t_TestTrackCaptionNoTrackNumber()
+        TestTrackCaptionNoTrackNumber()
+    end sub
+
+    @it("TestTrackCaptionWithTrackNumber")
+    sub t_TestTrackCaptionWithTrackNumber()
+        TestTrackCaptionWithTrackNumber()
+    end sub
+
+    @it("TestTrackCaptionWithDuration")
+    sub t_TestTrackCaptionWithDuration()
+        TestTrackCaptionWithDuration()
+    end sub
+
+    @it("TestAlbumCaptionInvalid")
+    sub t_TestAlbumCaptionInvalid()
+        TestAlbumCaptionInvalid()
+    end sub
+
+    @it("TestAlbumCaptionBasic")
+    sub t_TestAlbumCaptionBasic()
+        TestAlbumCaptionBasic()
+    end sub
+
+    @it("TestAlbumCaptionWithArtist")
+    sub t_TestAlbumCaptionWithArtist()
+        TestAlbumCaptionWithArtist()
+    end sub
+
+    @it("TestAlbumCaptionWithYear")
+    sub t_TestAlbumCaptionWithYear()
+        TestAlbumCaptionWithYear()
+    end sub
+
+    @it("TestPhotoAlbumCaptionInvalid")
+    sub t_TestPhotoAlbumCaptionInvalid()
+        TestPhotoAlbumCaptionInvalid()
+    end sub
+
+    @it("TestPhotoAlbumCaptionUnknown")
+    sub t_TestPhotoAlbumCaptionUnknown()
+        TestPhotoAlbumCaptionUnknown()
+    end sub
+
+    @it("TestPhotoAlbumCaptionEmpty")
+    sub t_TestPhotoAlbumCaptionEmpty()
+        TestPhotoAlbumCaptionEmpty()
+    end sub
+
+    @it("TestPhotoAlbumCaptionValid")
+    sub t_TestPhotoAlbumCaptionValid()
+        TestPhotoAlbumCaptionValid()
+    end sub
+
+    @it("TestIsAdminUserInvalid")
+    sub t_TestIsAdminUserInvalid()
+        TestIsAdminUserInvalid()
+    end sub
+
+    @it("TestIsAdminUserMissingKey")
+    sub t_TestIsAdminUserMissingKey()
+        TestIsAdminUserMissingKey()
+    end sub
+
+    @it("TestIsAdminUserBooleanTrue")
+    sub t_TestIsAdminUserBooleanTrue()
+        TestIsAdminUserBooleanTrue()
+    end sub
+
+    @it("TestIsAdminUserBooleanFalse")
+    sub t_TestIsAdminUserBooleanFalse()
+        TestIsAdminUserBooleanFalse()
+    end sub
+
+    @it("TestIsAdminUserIntegerOne")
+    sub t_TestIsAdminUserIntegerOne()
+        TestIsAdminUserIntegerOne()
+    end sub
+
+    @it("TestIsAdminUserIntegerZero")
+    sub t_TestIsAdminUserIntegerZero()
+        TestIsAdminUserIntegerZero()
+    end sub
+
+    @it("TestIsTruthyFlagInvalid")
+    sub t_TestIsTruthyFlagInvalid()
+        TestIsTruthyFlagInvalid()
+    end sub
+
+    @it("TestIsTruthyFlagNonAssociativeArray")
+    sub t_TestIsTruthyFlagNonAssociativeArray()
+        TestIsTruthyFlagNonAssociativeArray()
+    end sub
+
+    @it("TestIsTruthyFlagMissingKey")
+    sub t_TestIsTruthyFlagMissingKey()
+        TestIsTruthyFlagMissingKey()
+    end sub
+
+    @it("TestIsTruthyFlagTrue")
+    sub t_TestIsTruthyFlagTrue()
+        TestIsTruthyFlagTrue()
+    end sub
+
+    @it("TestIsTruthyFlagFalse")
+    sub t_TestIsTruthyFlagFalse()
+        TestIsTruthyFlagFalse()
+    end sub
+
+    @it("TestIsTruthyFlagIntegerOne")
+    sub t_TestIsTruthyFlagIntegerOne()
+        TestIsTruthyFlagIntegerOne()
+    end sub
+
+    @it("TestRatingLabelValid")
+    sub t_TestRatingLabelValid()
+        TestRatingLabelValid()
+    end sub
+
+    @it("TestRatingLabelOutOfRange")
+    sub t_TestRatingLabelOutOfRange()
+        TestRatingLabelOutOfRange()
+    end sub
+
+    @it("TestPlayableTypes")
+    sub t_TestPlayableTypes()
+        TestPlayableTypes()
+    end sub
+
+    @it("TestUtf8BytesForCodePointTruthTable")
+    sub t_TestUtf8BytesForCodePointTruthTable()
+        TestUtf8BytesForCodePointTruthTable()
+    end sub
+
+    @it("TestUtf8BytesFromStringTruthTable")
+    sub t_TestUtf8BytesFromStringTruthTable()
+        TestUtf8BytesFromStringTruthTable()
+    end sub
+
+    @it("TestIsBoxedNumberTruthTable")
+    sub t_TestIsBoxedNumberTruthTable()
+        TestIsBoxedNumberTruthTable()
+    end sub
+
+    @it("TestTextOrEmptyTruthTable")
+    sub t_TestTextOrEmptyTruthTable()
+        TestTextOrEmptyTruthTable()
+    end sub
+
+    @it("TestNormalizeCollectionItemLiftsMalformedShapes")
+    sub t_TestNormalizeCollectionItemLiftsMalformedShapes()
+        TestNormalizeCollectionItemLiftsMalformedShapes()
+    end sub
+
+    @it("TestIsImageUrlAdmissibleLeafRefusals")
+    sub t_TestIsImageUrlAdmissibleLeafRefusals()
+        TestIsImageUrlAdmissibleLeafRefusals()
+    end sub
+
+    @it("TestWatchStateCaptionWatchedWins")
+    sub t_TestWatchStateCaptionWatchedWins()
+        TestWatchStateCaptionWatchedWins()
+    end sub
+
+    @it("TestWatchStateCaptionPercentFromServerOrTicks")
+    sub t_TestWatchStateCaptionPercentFromServerOrTicks()
+        TestWatchStateCaptionPercentFromServerOrTicks()
+    end sub
+
+    @it("TestWatchStateCaptionNeverRendersBlind")
+    sub t_TestWatchStateCaptionNeverRendersBlind()
+        TestWatchStateCaptionNeverRendersBlind()
+    end sub
+
+    @it("TestSettingsRowActionMapping")
+    sub t_TestSettingsRowActionMapping()
+        TestSettingsRowActionMapping()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSkipButtonSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SkipButton"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSkipButtonInit")
+    sub t_TestSkipButtonInit()
+        TestSkipButtonInit()
+    end sub
+
+    @it("TestSetMarkersWithIntro")
+    sub t_TestSetMarkersWithIntro()
+        TestSetMarkersWithIntro()
+    end sub
+
+    @it("TestSetMarkersWithOutro")
+    sub t_TestSetMarkersWithOutro()
+        TestSetMarkersWithOutro()
+    end sub
+
+    @it("TestSetMarkersWithBoth")
+    sub t_TestSetMarkersWithBoth()
+        TestSetMarkersWithBoth()
+    end sub
+
+    @it("TestSetMarkersNullClears")
+    sub t_TestSetMarkersNullClears()
+        TestSetMarkersNullClears()
+    end sub
+
+    @it("TestIsPositionInIntroRangeTrue")
+    sub t_TestIsPositionInIntroRangeTrue()
+        TestIsPositionInIntroRangeTrue()
+    end sub
+
+    @it("TestIsPositionInIntroRangeFalse")
+    sub t_TestIsPositionInIntroRangeFalse()
+        TestIsPositionInIntroRangeFalse()
+    end sub
+
+    @it("TestIsPositionInIntroRangeNoMarkers")
+    sub t_TestIsPositionInIntroRangeNoMarkers()
+        TestIsPositionInIntroRangeNoMarkers()
+    end sub
+
+    @it("TestIsPositionInOutroRangeTrue")
+    sub t_TestIsPositionInOutroRangeTrue()
+        TestIsPositionInOutroRangeTrue()
+    end sub
+
+    @it("TestIsPositionInOutroRangeFalse")
+    sub t_TestIsPositionInOutroRangeFalse()
+        TestIsPositionInOutroRangeFalse()
+    end sub
+
+    @it("TestUpdatePositionShowsIntroButton")
+    sub t_TestUpdatePositionShowsIntroButton()
+        TestUpdatePositionShowsIntroButton()
+    end sub
+
+    @it("TestUpdatePositionShowsOutroButton")
+    sub t_TestUpdatePositionShowsOutroButton()
+        TestUpdatePositionShowsOutroButton()
+    end sub
+
+    @it("TestUpdatePositionReturnsFalseWhenNotInRange")
+    sub t_TestUpdatePositionReturnsFalseWhenNotInRange()
+        TestUpdatePositionReturnsFalseWhenNotInRange()
+    end sub
+
+    @it("TestGetTargetPositionIntro")
+    sub t_TestGetTargetPositionIntro()
+        TestGetTargetPositionIntro()
+    end sub
+
+    @it("TestGetTargetPositionOutro")
+    sub t_TestGetTargetPositionOutro()
+        TestGetTargetPositionOutro()
+    end sub
+
+    @it("TestGetTargetPositionNoActiveMarker")
+    sub t_TestGetTargetPositionNoActiveMarker()
+        TestGetTargetPositionNoActiveMarker()
+    end sub
+
+    @it("TestIntroDoesNotTriggerOutro")
+    sub t_TestIntroDoesNotTriggerOutro()
+        TestIntroDoesNotTriggerOutro()
+    end sub
+
+    @it("TestOutroDoesNotTriggerIntro")
+    sub t_TestOutroDoesNotTriggerIntro()
+        TestOutroDoesNotTriggerIntro()
+    end sub
+
+    @it("TestSetMarkersStringValuesBecomeInvalid")
+    sub t_TestSetMarkersStringValuesBecomeInvalid()
+        TestSetMarkersStringValuesBecomeInvalid()
+    end sub
+
+    @it("TestSetMarkersNonAssocArrayClears")
+    sub t_TestSetMarkersNonAssocArrayClears()
+        TestSetMarkersNonAssocArrayClears()
+    end sub
+
+    @it("TestSetMarkersFloatSecondsKept")
+    sub t_TestSetMarkersFloatSecondsKept()
+        TestSetMarkersFloatSecondsKept()
+    end sub
+
+    @it("TestSetMarkersHalfPairIsNotAPair")
+    sub t_TestSetMarkersHalfPairIsNotAPair()
+        TestSetMarkersHalfPairIsNotAPair()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSleepTimerSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SleepTimer"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSleepTimerInit")
+    sub t_TestSleepTimerInit()
+        TestSleepTimerInit()
+    end sub
+
+    @it("TestSleepTimerInitWithNodes")
+    sub t_TestSleepTimerInitWithNodes()
+        TestSleepTimerInitWithNodes()
+    end sub
+
+    @it("TestSleepTimerSetVideoPlayer")
+    sub t_TestSleepTimerSetVideoPlayer()
+        TestSleepTimerSetVideoPlayer()
+    end sub
+
+    @it("TestSleepTimerBuildPresetContent")
+    sub t_TestSleepTimerBuildPresetContent()
+        TestSleepTimerBuildPresetContent()
+    end sub
+
+    @it("TestSleepTimerShowPanelWithInvalidPanel")
+    sub t_TestSleepTimerShowPanelWithInvalidPanel()
+        TestSleepTimerShowPanelWithInvalidPanel()
+    end sub
+
+    @it("TestSleepTimerHidePanelWithInvalidPanel")
+    sub t_TestSleepTimerHidePanelWithInvalidPanel()
+        TestSleepTimerHidePanelWithInvalidPanel()
+    end sub
+
+    @it("TestSleepTimerTogglePanelWithInvalidPanel")
+    sub t_TestSleepTimerTogglePanelWithInvalidPanel()
+        TestSleepTimerTogglePanelWithInvalidPanel()
+    end sub
+
+    @it("TestSleepTimerStartWithSecondsInvalid")
+    sub t_TestSleepTimerStartWithSecondsInvalid()
+        TestSleepTimerStartWithSecondsInvalid()
+    end sub
+
+    @it("TestSleepTimerStartWithSecondsValid")
+    sub t_TestSleepTimerStartWithSecondsValid()
+        TestSleepTimerStartWithSecondsValid()
+    end sub
+
+    @it("TestSleepTimerStartFromPresetInvalidIndex")
+    sub t_TestSleepTimerStartFromPresetInvalidIndex()
+        TestSleepTimerStartFromPresetInvalidIndex()
+    end sub
+
+    @it("TestSleepTimerCancelWhenNotActive")
+    sub t_TestSleepTimerCancelWhenNotActive()
+        TestSleepTimerCancelWhenNotActive()
+    end sub
+
+    @it("TestSleepTimerStopWhenNotRunning")
+    sub t_TestSleepTimerStopWhenNotRunning()
+        TestSleepTimerStopWhenNotRunning()
+    end sub
+
+    @it("TestSleepTimerGetRemainingFormattedWhenNotActive")
+    sub t_TestSleepTimerGetRemainingFormattedWhenNotActive()
+        TestSleepTimerGetRemainingFormattedWhenNotActive()
+    end sub
+
+    @it("TestSleepTimerIsActive")
+    sub t_TestSleepTimerIsActive()
+        TestSleepTimerIsActive()
+    end sub
+
+    @it("TestSleepTimerGetCurrentPresetIndex")
+    sub t_TestSleepTimerGetCurrentPresetIndex()
+        TestSleepTimerGetCurrentPresetIndex()
+    end sub
+
+    @it("TestSleepTimerCleanup")
+    sub t_TestSleepTimerCleanup()
+        TestSleepTimerCleanup()
+    end sub
+
+    @it("TestSleepTimerOnSleepTimerTickNotActive")
+    sub t_TestSleepTimerOnSleepTimerTickNotActive()
+        TestSleepTimerOnSleepTimerTickNotActive()
+    end sub
+
+    @it("TestFormatDuration")
+    sub t_TestFormatDuration()
+        TestFormatDuration()
+    end sub
+
+    @it("TestFormatDurationNegative")
+    sub t_TestFormatDurationNegative()
+        TestFormatDurationNegative()
+    end sub
+
+    @it("TestPadz")
+    sub t_TestPadz()
+        TestPadz()
+    end sub
+
+    @it("TestSleepTimerFactory")
+    sub t_TestSleepTimerFactory()
+        TestSleepTimerFactory()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSyncPlayErrorsSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SyncPlayErrors"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyLegacyScreaming")
+    sub t_TestSyncPlayErrorCodeToKeyLegacyScreaming()
+        TestSyncPlayErrorCodeToKeyLegacyScreaming()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyDottedRegistry")
+    sub t_TestSyncPlayErrorCodeToKeyDottedRegistry()
+        TestSyncPlayErrorCodeToKeyDottedRegistry()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyDottedFlipTwins")
+    sub t_TestSyncPlayErrorCodeToKeyDottedFlipTwins()
+        TestSyncPlayErrorCodeToKeyDottedFlipTwins()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyNormalizesNoise")
+    sub t_TestSyncPlayErrorCodeToKeyNormalizesNoise()
+        TestSyncPlayErrorCodeToKeyNormalizesNoise()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyTotal")
+    sub t_TestSyncPlayErrorCodeToKeyTotal()
+        TestSyncPlayErrorCodeToKeyTotal()
+    end sub
+
+    @it("TestSyncPlayKnownErrorCodesSet")
+    sub t_TestSyncPlayKnownErrorCodesSet()
+        TestSyncPlayKnownErrorCodesSet()
+    end sub
+
+    @it("TestSyncPlayReservedErrorCodesSet")
+    sub t_TestSyncPlayReservedErrorCodesSet()
+        TestSyncPlayReservedErrorCodesSet()
+    end sub
+
+    @it("TestSyncPlayFlipTwinsInWireCensus")
+    sub t_TestSyncPlayFlipTwinsInWireCensus()
+        TestSyncPlayFlipTwinsInWireCensus()
+    end sub
+
+    @it("TestLocalizeSyncPlayErrorUnknownCodeUsesServerMessage")
+    sub t_TestLocalizeSyncPlayErrorUnknownCodeUsesServerMessage()
+        TestLocalizeSyncPlayErrorUnknownCodeUsesServerMessage()
+    end sub
+
+    @it("TestLocalizeSyncPlayErrorEmptyCodeUsesServerMessage")
+    sub t_TestLocalizeSyncPlayErrorEmptyCodeUsesServerMessage()
+        TestLocalizeSyncPlayErrorEmptyCodeUsesServerMessage()
+    end sub
+
+    @it("TestLocalizeSyncPlayErrorKnownCodeNeverEmpty")
+    sub t_TestLocalizeSyncPlayErrorKnownCodeNeverEmpty()
+        TestLocalizeSyncPlayErrorKnownCodeNeverEmpty()
+    end sub
+
+    @it("TestSyncPlayLocalErrorCodesCensus")
+    sub t_TestSyncPlayLocalErrorCodesCensus()
+        TestSyncPlayLocalErrorCodesCensus()
+    end sub
+
+    @it("TestSyncPlayErrorCodeToKeyLocalFamily")
+    sub t_TestSyncPlayErrorCodeToKeyLocalFamily()
+        TestSyncPlayErrorCodeToKeyLocalFamily()
+    end sub
+
+    @it("TestSyncPlayFamiliesAreDisjoint")
+    sub t_TestSyncPlayFamiliesAreDisjoint()
+        TestSyncPlayFamiliesAreDisjoint()
+    end sub
+
+    @it("TestLocalizeSyncPlayLocalErrorNeverEmpty")
+    sub t_TestLocalizeSyncPlayLocalErrorNeverEmpty()
+        TestLocalizeSyncPlayLocalErrorNeverEmpty()
+    end sub
+
+    @it("TestSyncPlayFixtureVendsTheContractsRegistry")
+    sub t_TestSyncPlayFixtureVendsTheContractsRegistry()
+        TestSyncPlayFixtureVendsTheContractsRegistry()
+    end sub
+
+    @it("TestSyncPlayCensusDottedEqualsRegistrySyncplayFamily")
+    sub t_TestSyncPlayCensusDottedEqualsRegistrySyncplayFamily()
+        TestSyncPlayCensusDottedEqualsRegistrySyncplayFamily()
+    end sub
+
+    @it("TestSyncPlayCensusScreamingContainedInRegistry")
+    sub t_TestSyncPlayCensusScreamingContainedInRegistry()
+        TestSyncPlayCensusScreamingContainedInRegistry()
+    end sub
+
+    @it("TestSyncPlayCensusSizeIsTwenty")
+    sub t_TestSyncPlayCensusSizeIsTwenty()
+        TestSyncPlayCensusSizeIsTwenty()
+    end sub
+end class
+
+@suite
+class PhlixRooibosDiscoverySuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "Discovery"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestClassifyUrlFailureNotStartedIsBadUrl")
+    sub t_TestClassifyUrlFailureNotStartedIsBadUrl()
+        TestClassifyUrlFailureNotStartedIsBadUrl()
+    end sub
+
+    @it("TestClassifyUrlFailureDns")
+    sub t_TestClassifyUrlFailureDns()
+        TestClassifyUrlFailureDns()
+    end sub
+
+    @it("TestClassifyUrlFailureRefused")
+    sub t_TestClassifyUrlFailureRefused()
+        TestClassifyUrlFailureRefused()
+    end sub
+
+    @it("TestClassifyUrlFailureTls")
+    sub t_TestClassifyUrlFailureTls()
+        TestClassifyUrlFailureTls()
+    end sub
+
+    @it("TestClassifyUrlFailureTimeout")
+    sub t_TestClassifyUrlFailureTimeout()
+        TestClassifyUrlFailureTimeout()
+    end sub
+
+    @it("TestClassifyUrlFailureUnreachableIsTheHonestDefault")
+    sub t_TestClassifyUrlFailureUnreachableIsTheHonestDefault()
+        TestClassifyUrlFailureUnreachableIsTheHonestDefault()
+    end sub
+
+    @it("TestExtractServerOriginReducesPath")
+    sub t_TestExtractServerOriginReducesPath()
+        TestExtractServerOriginReducesPath()
+    end sub
+
+    @it("TestExtractServerOriginStripsQueryAndFragment")
+    sub t_TestExtractServerOriginStripsQueryAndFragment()
+        TestExtractServerOriginStripsQueryAndFragment()
+    end sub
+
+    @it("TestExtractServerOriginLowercasesSchemeOnly")
+    sub t_TestExtractServerOriginLowercasesSchemeOnly()
+        TestExtractServerOriginLowercasesSchemeOnly()
+    end sub
+
+    @it("TestExtractServerOriginRejectsForeignSchemes")
+    sub t_TestExtractServerOriginRejectsForeignSchemes()
+        TestExtractServerOriginRejectsForeignSchemes()
+    end sub
+
+    @it("TestExtractServerOriginRejectsUserinfo")
+    sub t_TestExtractServerOriginRejectsUserinfo()
+        TestExtractServerOriginRejectsUserinfo()
+    end sub
+
+    @it("TestParseSsdpResponseAcceptsPhlixUsn")
+    sub t_TestParseSsdpResponseAcceptsPhlixUsn()
+        TestParseSsdpResponseAcceptsPhlixUsn()
+    end sub
+
+    @it("TestParseSsdpResponseAcceptsPhlixServerHeaderAlone")
+    sub t_TestParseSsdpResponseAcceptsPhlixServerHeaderAlone()
+        TestParseSsdpResponseAcceptsPhlixServerHeaderAlone()
+    end sub
+
+    @it("TestParseSsdpResponseIgnoresNotify")
+    sub t_TestParseSsdpResponseIgnoresNotify()
+        TestParseSsdpResponseIgnoresNotify()
+    end sub
+
+    @it("TestParseSsdpResponseIgnoresForeignSearch")
+    sub t_TestParseSsdpResponseIgnoresForeignSearch()
+        TestParseSsdpResponseIgnoresForeignSearch()
+    end sub
+
+    @it("TestParseSsdpResponseIgnoresNonPhlixAnswer")
+    sub t_TestParseSsdpResponseIgnoresNonPhlixAnswer()
+        TestParseSsdpResponseIgnoresNonPhlixAnswer()
+    end sub
+
+    @it("TestParseSsdpResponseRejectsUnusableLocation")
+    sub t_TestParseSsdpResponseRejectsUnusableLocation()
+        TestParseSsdpResponseRejectsUnusableLocation()
+    end sub
+
+    @it("TestParseSsdpResponseRejectsGarbage")
+    sub t_TestParseSsdpResponseRejectsGarbage()
+        TestParseSsdpResponseRejectsGarbage()
+    end sub
+end class

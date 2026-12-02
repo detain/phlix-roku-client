@@ -30,6 +30,82 @@
             "dest": "source/phlix_tests/unit/SyncPlayProtocol.test.brs"
         },
         {
+            "src": "tests/unit/Utilities2.test.brs",
+            "dest": "source/phlix_tests/unit/Utilities2.test.brs"
+        },
+        {
+            "src": "tests/unit/SkipButton.test.brs",
+            "dest": "source/phlix_tests/unit/SkipButton.test.brs"
+        },
+        {
+            "src": "tests/unit/SleepTimer.test.brs",
+            "dest": "source/phlix_tests/unit/SleepTimer.test.brs"
+        },
+        {
+            "src": "tests/unit/SyncPlayErrors.test.brs",
+            "dest": "source/phlix_tests/unit/SyncPlayErrors.test.brs"
+        },
+        {
+            "src": "tests/unit/Discovery.test.brs",
+            "dest": "source/phlix_tests/unit/Discovery.test.brs"
+        },
+        {
+            "src": "tests/unit/SyncPlayManager.test.brs",
+            "dest": "source/phlix_tests/unit/SyncPlayManager.test.brs"
+        },
+        {
+            "src": "tests/unit/AppContext.test.brs",
+            "dest": "source/phlix_tests/unit/AppContext.test.brs"
+        },
+        {
+            "src": "tests/unit/RedirectCustody.test.brs",
+            "dest": "source/phlix_tests/unit/RedirectCustody.test.brs"
+        },
+        {
+            "src": "tests/unit/AuthManager.test.brs",
+            "dest": "source/phlix_tests/unit/AuthManager.test.brs"
+        },
+        {
+            "src": "tests/unit/ApiClient.test.brs",
+            "dest": "source/phlix_tests/unit/ApiClient.test.brs"
+        },
+        {
+            "src": "tests/unit/CaptionsMode.test.brs",
+            "dest": "source/phlix_tests/unit/CaptionsMode.test.brs"
+        },
+        {
+            "src": "tests/unit/ApiEnvelope.test.brs",
+            "dest": "source/phlix_tests/unit/ApiEnvelope.test.brs"
+        },
+        {
+            "src": "tests/unit/SyncPlayWsTls.test.brs",
+            "dest": "source/phlix_tests/unit/SyncPlayWsTls.test.brs"
+        },
+        {
+            "src": "tests/unit/TrackSelection.test.brs",
+            "dest": "source/phlix_tests/unit/TrackSelection.test.brs"
+        },
+        {
+            "src": "tests/unit/SyncPlayJoinCode.test.brs",
+            "dest": "source/phlix_tests/unit/SyncPlayJoinCode.test.brs"
+        },
+        {
+            "src": "tests/unit/Storage.test.brs",
+            "dest": "source/phlix_tests/unit/Storage.test.brs"
+        },
+        {
+            "src": "tests/unit/PanelStack.test.brs",
+            "dest": "source/phlix_tests/unit/PanelStack.test.brs"
+        },
+        {
+            "src": "tests/unit/HubRelayOriginLaw.test.brs",
+            "dest": "source/phlix_tests/unit/HubRelayOriginLaw.test.brs"
+        },
+        {
+            "src": "tests/fixtures/error-codes.json",
+            "dest": "tests/fixtures/error-codes.json"
+        },
+        {
             "src": "tests/rooibos/assert-shim.brs",
             "dest": "source/phlix_tests/rooibos/assert-shim.brs"
         }
