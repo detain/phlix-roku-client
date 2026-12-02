@@ -5,8 +5,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$SCRIPT_DIR")"
 cd "$REPO"
-# Check 14 reads the phlix-server migrations dir; in CI it is checked out as a
-# sibling repo (../phlix-server), same layout as the dev sandbox.
+# Check 14 compares the client ENUM documentation against the PINNED submitted-build
+# server schema (CHECK14_SERVER_PIN inside the check) — never against whatever HEAD
+# happens to sit in the sibling checkout (phlix-roku-071). The phlix-server checkout
+# (CI clones it as ../phlix-server, same layout as the dev sandbox; override with
+# PHLIX_SERVER_DIR) is demoted to a drift WITNESS: if its member-richest media_items.type
+# ENUM differs from the pin, the check reddens and says to rotate the pin deliberately.
+# The prerequisite is signposted (phlix-roku-089): an absent checkout fails loud.
 SERVER_DIR="${PHLIX_SERVER_DIR:-$(dirname "$REPO")/phlix-server}"
 export REPO SERVER_DIR
 FOUND=0
@@ -306,10 +311,38 @@ PYOUT=$(
 	python3 - <<'PYEOF'
 import re, os, sys
 
-# ── 1. Find the authoritative ENUM from server migrations ──────────────────────
+# ── 0. The submitted-build pin (phlix-roku-071) ────────────────────────────────
+# Check 14's authority is the server schema THIS build was cut against — not
+# whatever master HEAD says the day the check runs. Reading live HEAD made the
+# gate non-hermetic: identical client bytes could pass or fail depending on
+# when CI cloned phlix-server. The pin below is the build of record:
+# detain/phlix-server @ 9a3948604a6590194653be7afc15e8a4982e92c8. The sibling
+# checkout survives only as a drift WITNESS below; the client comment and the
+# PlayableTypes subset are validated against THIS table.
+CHECK14_SERVER_PIN = {
+    "migration": "034_media_items_type_audiobook.sql",
+    "captured_at_server_sha": "9a3948604a6590194653be7afc15e8a4982e92c8",
+    "members": [
+        "album", "artist", "audio", "audiobook", "book",
+        "episode", "movie", "music", "photo", "season",
+        "series", "track", "video",
+    ],
+}
+PIN_MEMBERS = sorted(CHECK14_SERVER_PIN["members"])
+PIN_SET = set(PIN_MEMBERS)
+
+# ── 1. Witness leg: the sibling checkout must still agree with the pin ─────────
+# Prerequisite signposting (phlix-roku-089): Check 14 needs a phlix-server
+# checkout for the witness comparison. CI clones it shallow to ../phlix-server
+# (see .github/workflows/lint.yml); locally, place a clone beside this repo or
+# export PHLIX_SERVER_DIR. An absent checkout is a loud failure, never a
+# silent (vacuously-green) pass.
 migration_dir = os.path.join(os.environ['SERVER_DIR'], 'migrations')
 if not os.path.isdir(migration_dir):
     print(f"  CHECK14: server migration dir not found at {migration_dir}")
+    print("           prerequisite: a phlix-server checkout — CI clones it to")
+    print("           ../phlix-server; locally export PHLIX_SERVER_DIR or clone")
+    print("           detain/phlix-server beside this repo (docs/static-checks.md).")
     sys.exit(1)
 
 # Collect every media_items.type ENUM definition found across all migration files.
@@ -340,16 +373,27 @@ if not enum_defs:
     print("  CHECK14: no media_items.type ENUM found in migrations")
     sys.exit(1)
 
-# Use the migration with the most members as the authoritative current state.
+# Use the migration with the most members as the checkout's current state —
+# purely as a WITNESS against the submitted-build pin (phlix-roku-071: a moved
+# server schema must force a deliberate rotation of pin + client comment in
+# the same commit, never a silent pass-by-coincidence either direction).
 # (034 has 13; earlier ones have fewer — the longest wins.)
 server_enum = max(enum_defs.values(), key=len)
 server_members = sorted(server_enum)
 server_fname   = max(enum_defs, key=lambda k: len(enum_defs[k]))
-if len(server_members) < 13:
-    print(f"  CHECK14: server ENUM has only {len(server_members)} members, expected 13")
+
+if server_members != PIN_MEMBERS:
+    print("  CHECK14: sibling phlix-server checkout has drifted from the submitted-build pin")
+    print(f"  CHECK14: pinned ({CHECK14_SERVER_PIN['migration']} @ {CHECK14_SERVER_PIN['captured_at_server_sha']}): {PIN_MEMBERS}")
+    print(f"  CHECK14: witness ({server_fname}): {server_members}")
+    print("           server schema moved after this build was pinned. Either rotate")
+    print("           CHECK14_SERVER_PIN and the Utilities.brs 'The full ENUM is:'")
+    print("           comment together in ONE deliberate commit (cut against the new")
+    print("           server ref), or point PHLIX_SERVER_DIR at a checkout of the")
+    print("           pinned server sha to reproduce the submitted build's schema.")
     sys.exit(1)
 
-# ── 2. Extract the full type list from Utilities.brs ───────────────────────────
+# ── 2. Extract the full type list from Utilities.brs (validated vs the PIN) ────
 utilities_path = os.path.join(os.environ['REPO'], 'source/lib/Utilities.brs')
 if not os.path.isfile(utilities_path):
     print(f"  CHECK14: Utilities.brs not found at {utilities_path}")
@@ -385,17 +429,16 @@ for line in enum_match.group(1).splitlines():
             client_members.append(member)
 client_members = sorted(client_members)
 
-if len(client_members) != len(server_members):
-    print(f"  CHECK14: member count mismatch — server={len(server_members)}, client={len(client_members)}")
-    print(f"  CHECK14: server ENUM ({server_fname}): {server_members}")
+if len(client_members) != len(PIN_MEMBERS):
+    print(f"  CHECK14: member count mismatch — pinned={len(PIN_MEMBERS)}, client={len(client_members)}")
+    print(f"  CHECK14: server ENUM ({CHECK14_SERVER_PIN['migration']}): {PIN_MEMBERS}")
     print(f"  CHECK14: client ENUM comment:          {client_members}")
     sys.exit(1)
 
-# ── 3. Exact set equality check (both directions) ──────────────────────────────
-server_set = set(server_members)
+# ── 3. Exact set equality vs the submitted-build pin (both directions) ─────────
 client_set = set(client_members)
-missing_in_client = server_set - client_set
-extra_in_client   = client_set - server_set
+missing_in_client = PIN_SET - client_set
+extra_in_client   = client_set - PIN_SET
 
 if missing_in_client:
     print(f"  CHECK14: server has members missing from client: {sorted(missing_in_client)}")
@@ -404,7 +447,7 @@ if extra_in_client:
 if missing_in_client or extra_in_client:
     sys.exit(1)
 
-# ── 4. PlayableTypes() is a strict subset — verify every member is in server ENUM
+# ── 4. PlayableTypes() is a strict subset — verify every member is in the pin
 # Extract PlayableTypes() return value: ["movie", "episode", ...]
 playable_match = re.search(
     r"function\s+PlayableTypes\s*\(\s*\)\s*as\s+Object\s*\n\s*return\s*\[(.*?)\]\s*end function",
@@ -416,13 +459,15 @@ if not playable_match:
     sys.exit(1)
 
 playable_members = [m.strip().strip('"').strip("'") for m in playable_match.group(1).split(",")]
-not_in_server = [p for p in playable_members if p not in server_set]
+not_in_server = [p for p in playable_members if p not in PIN_SET]
 if not_in_server:
     print(f"  CHECK14: PlayableTypes() members not in server ENUM: {not_in_server}")
     sys.exit(1)
 
-# All checks passed
-print(f"  PASS — server ENUM ({server_fname}): {server_members}")
+# All checks passed — the client contract matches the pinned submitted-build
+# schema and the live witness checkout independently agrees with the pin.
+print(f"  PASS — server ENUM ({CHECK14_SERVER_PIN['migration']}): {PIN_MEMBERS}")
+print(f"         [pinned submitted-build schema @ {CHECK14_SERVER_PIN['captured_at_server_sha']}; witness checkout agrees]")
 print(f"         PlayableTypes() subset OK: {playable_members}")
 PYEOF
 ) || PYRET=$?

@@ -137,6 +137,33 @@ CERT_ISSUER="$(openssl x509 -in "$CERT_PATH" -noout -issuer 2>/dev/null)" || {
 	echo "ERROR: cannot read the issuer of $CERT_PATH (openssl failure)." >&2
 	exit 1
 }
+
+# Step 2b expiry leg (phlix-roku-070): the distributor certificate must carry
+# enough remaining validity to survive a channel review cycle. An aging cert
+# builds fine and only fails at store submission — weeks later, wasting the
+# whole cycle. Fail loud here instead: read notAfter, then refuse to mint any
+# artifact whose certificate would expire inside the window (default 30 days;
+# tunable via PKG_CERT_MIN_VALID_SECONDS for deliberate short-lived test builds).
+CERT_ENDDATE="$(openssl x509 -in "$CERT_PATH" -noout -enddate 2>/dev/null | sed 's/^notAfter=//')" || {
+	echo "ERROR: cannot read the expiry date of $CERT_PATH (openssl failure)." >&2
+	exit 1
+}
+if [ -z "$CERT_ENDDATE" ]; then
+	echo "ERROR: certificate at $CERT_PATH reports no notAfter date." >&2
+	exit 1
+fi
+CERT_MIN_VALID_SECONDS="${PKG_CERT_MIN_VALID_SECONDS:-2592000}"
+if ! openssl x509 -in "$CERT_PATH" -noout -checkend "$CERT_MIN_VALID_SECONDS" >/dev/null 2>&1; then
+	echo "ERROR: $CERT_PATH expires too soon (notAfter=$CERT_ENDDATE)." >&2
+	echo "       A store-submission certificate must stay valid for at least" >&2
+	echo "       $CERT_MIN_VALID_SECONDS seconds (default 30 days — a review cycle is" >&2
+	echo "       3-5 business days plus margin; an expired cert fails at submission)." >&2
+	echo "       Re-issue the certificate (see 'Certificate Details' in docs/publishing.md)," >&2
+	echo "       or set PKG_CERT_MIN_VALID_SECONDS to shrink the window for local test builds." >&2
+	exit 1
+fi
+echo "  ✓ Certificate valid through $CERT_ENDDATE (minimum window: ${CERT_MIN_VALID_SECONDS}s)"
+
 if [ "${CERT_SUBJECT#subject=}" = "${CERT_ISSUER#issuer=}" ]; then
 	SELF_SIGNED=1
 else
