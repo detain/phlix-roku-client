@@ -14,9 +14,12 @@
           calling screen.Show(). SceneGraph starts the render thread — and
           runs this component's Init — at Show(), so a pre-Show write is
           committed by the time Init reads m.top.deepLinkParams. The pre-fix
-          shape wrote it AFTER Show(), racing the boot against unguaranteed
-          main-thread write ordering; that init-at-Show timing folklore is
-          retired in favor of this explicit contract.
+          write already preceded Show() as well; what was missing was any
+          documented guarantee — the order relied on undocumented
+          init-at-Show folklore. This row retires that folklore by pinning
+          the write-before-Show order as this explicit contract, together
+          with the observer-armed-before-any-bump law for the warm channel
+          below.
         -->
         <field id="deepLinkParams" type="assocarray" />
         <!--

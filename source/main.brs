@@ -114,8 +114,12 @@ sub main(args as Object)
     ' scene's interface field BEFORE screen.Show() — the render thread where
     ' PhlixApp.Init reads m.top.deepLinkParams boots at Show(), so this write
     ' is committed before Init runs (see the COLD ORDER CONTRACT docblock in
-    ' components/PhlixApp.xml). The pre-fix shape wrote it AFTER Show(),
-    ' racing cold-launch routing against unguaranteed main-thread ordering.
+    ' components/PhlixApp.xml). The pre-fix write already sat before Show()
+    ' like this one; what it lacked was any stated guarantee — the ordering
+    ' rested on undocumented init-at-Show folklore. This row retires the
+    ' folklore by pinning the write-before-Show order as the explicit
+    ' contract above, plus the observer-armed-before-any-bump law for the
+    ' warm channel.
     if deepLinkParams <> invalid then
         scene.deepLinkParams = deepLinkParams
     end if
