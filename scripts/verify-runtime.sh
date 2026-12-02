@@ -7120,12 +7120,17 @@ echo "=== Check 52: a failed read never renders as emptiness (M-ROKU-21) ==="
 # Pinned statically:
 #   R1  DashboardScene: ExtractData's failure arms return invalid (the four
 #       exact lines — re-growing a collapsed `return []` branch breaks the
-#       matching arm), OnApiResponse records the classification
-#       (m.nowPlayingFailed/m.storageFailed/m.activityFailed), RenderDashboard
-#       writes Translate("dashboard_failed_row") per failed section x3 and
+#       matching arm), OnApiResponse records the classification across the
+#       five reads (m.nowPlayingFailed/m.storageFailed/m.activityFailed/
+#       m.topMediaFailed/m.topUsersFailed), RenderDashboard writes
+#       Translate("dashboard_failed_row") per failed section x5 and
 #       Translate("dashboard_failed_status") into the status label, and the
 #       retry wiring exists (buttonSelected observer + StartLoadChain defined
 #       and called from both Init and the retry handler);
+#       currency 2026-12-02 (S-roku-46): the serialized admin chain grew from
+#       three reads to five (now-playing -> storage -> activity -> top-media
+#       -> top-users) — the flag loop and the x5 failed_row census both ride
+#       the five-read chain;
 #   R2  HomeScene: OnLibrariesResponse and OnContinueWatchingResponse each own
 #       a failure branch that sets its flag and calls ShowHomeRailFailure, the
 #       success paths call HideHomeRailFailureIfHealthy, the retry handler
@@ -7217,7 +7222,16 @@ if dash is not None:
             require(body, DASH, arm, "ExtractData's failure arm back to collapsing into [] — a failed read rendering as '(none)' is the M-ROKU-21 defect re-grown")
         if "return []" in body:
             problems.append(f"  {DASH} - CHECK52 R1: ExtractData still returns [] on some path — failure must be invalid, [] must mean honest-empty")
-    for flag in ("m.nowPlayingFailed", "m.storageFailed", "m.activityFailed"):
+    # S-roku-46: 3->5 — the serialized admin chain grew to five reads
+    # (now-playing -> storage -> activity -> top-media -> top-users), so the
+    # classification loop must cover all five flags: a stripped new-tile arm
+    # shipping green would be the M-ROKU-21 defect re-grown on the new
+    # sections (the r2 review executed the strip-D proof: full suite RC=0
+    # while this loop enumerated only the three legacy flags).
+    for flag in (
+        "m.nowPlayingFailed", "m.storageFailed", "m.activityFailed",
+        "m.topMediaFailed", "m.topUsersFailed",
+    ):
         oabody = func_body(dcode, "OnApiResponse")
         require(oabody, DASH, flag + " = (", "OnApiResponse does not classify this read — the section's failure state is unsaid")
     rbody = func_body(dcode, "RenderDashboard")
