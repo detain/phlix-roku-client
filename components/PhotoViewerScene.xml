@@ -16,6 +16,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/PhotoViewerScene.brs" />
     <children>
         <!-- Black backdrop so portrait/landscape images letterbox cleanly -->

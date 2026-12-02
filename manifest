@@ -3,6 +3,21 @@ major_version=1
 minor_version=0
 build_version=1
 
+' S-roku-55 (phlix-roku-057): the firmware floor was implicit until now — the
+' shipped OnKeyEvent arms depend on the CURRENT RSG transport-key dispatch
+' (play/pause/rewind/fastforward/replay, docs/certification.md row 3.1), the
+' rsg_version=1.3 observer-callback posture below names Roku OS 9.3 as its
+' reference generation, and the whole media surface is https-only modern OS.
+' Declaring the floor makes the assumption explicit and keeps the store from
+' installing the channel onto firmware the key posture was never framed
+' against. The sibling half of this row is components/RemoteKeys.brs, which
+' normalizes the legacy SDK-era alias spellings ("rev"/"fwd"/"instantreplay"/
+' "playpause") onto the current arm names for every sender inside the declared
+' range. The exact sub-floor legacy-remote mapping cannot be verified from the
+' host build box (real hardware required — the step's own Could-not-verify
+' clause), which is precisely why the floor is declared rather than assumed.
+minimum_firmware_version=9.3.0
+
 ' MN-21 (review roku__crossfe): cert hygiene - the *_sd icon family is dead
 ' weight under the hd-only plane (M-ROKU-06 below); focus_sd retired rather
 ' than side_sd minted, so the declared family stays symmetric.

@@ -131,6 +131,10 @@ end sub
 function OnKeyEvent(key as String, press as Boolean) as Boolean
     handled = false
 
+    ' S-roku-55 [phlix-roku-057]: boundary normalization of legacy/ECP
+    ' transport aliases onto the current RSG arm names this scene matches.
+    key = NormalizeTransportKeyAlias(key)
+
     if press then
         count = m.photos.Count()
 

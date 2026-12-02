@@ -1621,6 +1621,11 @@ end sub
 function OnKeyEvent(key as String, press as Boolean) as Boolean
     handled = false
 
+    ' S-roku-55 [phlix-roku-057]: normalize legacy/ECP transport aliases onto
+    ' the current RSG arm names ONCE, at the boundary (parse, don't validate).
+    ' Every arm below trusts `key`; unlisted keys pass through untouched.
+    key = NormalizeTransportKeyAlias(key)
+
     if press then
         ' R2.1: Reset the auto-hide timer on any key press while controls are
         ' visible. C20: hoisted above the panel branches so every press that

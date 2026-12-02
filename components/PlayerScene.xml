@@ -23,6 +23,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/ToastManager.brs" />
     <script type="text/brightscript" uri="pkg:/source/player/PanelStack.brs" />
     <script type="text/brightscript" uri="pkg:/source/player/SleepTimer.brs" />
+    <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/PlayerScene.brs" />
 
     <children>
