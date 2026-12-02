@@ -6416,8 +6416,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.24.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.24.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.25.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.25.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -7225,8 +7225,11 @@ if dash is not None:
         problems.append(f"  {DASH} - CHECK52 R1: sub RenderDashboard() vanished")
     else:
         n = rbody.count('Translate("dashboard_failed_row")')
-        if n != 3:
-            problems.append(f'  {DASH} - CHECK52 R1: RenderDashboard writes Translate("dashboard_failed_row") {n}x, expected 3x — every failed section must render failure copy, not "(none)"')
+        # S-roku-46: 3->5 — the dashboard chain grew from three serialized admin
+        # reads to five (now-playing -> storage -> activity -> top-media ->
+        # top-users), so every failed section now owns one failure-copy arm.
+        if n != 5:
+            problems.append(f'  {DASH} - CHECK52 R1: RenderDashboard writes Translate("dashboard_failed_row") {n}x, expected 5x — every failed section must render failure copy, not "(none)"')
         require(rbody, DASH, 'SetStatus(Translate("dashboard_failed_status"))', "the status label never reports the failed reads")
     require(dcode, DASH, 'ObserveField("buttonSelected", "OnRetryPressed")', "the dashboard retry button has no handler — recovery path unwired")
     require(dcode, DASH, "sub StartLoadChain()", "the dashboard cannot restart its read chain")
@@ -12871,7 +12874,8 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       v1.22.0 with the RT-094 four browse-failure mint (w15L9 R-B,
 #       2026-11-10), then v1.23.0 with the RT-095 thirteen-key mint (w15L9
 #       R-C, 2026-11-10), then v1.24.0 with the S-roku-28 media-mismatch
-#       notice mint (2026-12-02); R1's
+#       notice mint (2026-12-02), then v1.25.0 with the S-roku-46 four-key
+#       dashboard mint (2026-12-02); R1's
 #       own version literal below is the CURRENT ride, not a historical
 #       claim.
 #   R2  the manifest ships only documented, hd-relevant keys: splash_width,
@@ -12906,7 +12910,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.24.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.25.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -12924,8 +12928,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.24.0":
-        r1.append(f"{path} _metadata.version is not 1.24.0")
+    if cat.get("_metadata", {}).get("version") != "1.25.0":
+        r1.append(f"{path} _metadata.version is not 1.25.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -12986,7 +12990,7 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.24.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.25.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
 print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint;")
@@ -13648,12 +13652,15 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.24.0 and all seven ships hold exactly 439 leaf keys
+#      en_US rides v1.25.0 and all seven ships hold exactly 443 leaf keys
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
 #      R-B, v1.22.0), 409 after the RT-095 thirteen-key mint (w15L9 R-C,
-#      v1.23.0) - this era-pass retires the pre-rotation 387 that
+#      v1.23.0), 438 through the sibling batch mints, 439 after the
+#      S-roku-28 media-mismatch notice mint (v1.24.0), 443 after the
+#      S-roku-46 four-key dashboard top-media/top-users mint (v1.25.0) -
+#      this era-pass retires the pre-rotation 387 that
 #      the docblock and the PASS narration recited while the pin enforced 384;
 #      the audit's OBS-1 drift, fixed at its true home), common.live_tv is
 #      present and non-empty in all seven, and no percent-flavored key may
@@ -13812,8 +13819,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 439:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 439 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key) - the keyset moved")
+    if len(leaves) != 443:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 443 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -13825,8 +13832,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.24.0":
-    missing3.append("en_US _metadata.version is not 1.24.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.25.0":
+    missing3.append("en_US _metadata.version is not 1.25.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -13846,7 +13853,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 439-key v1.24.0 absence census, and the docs pair")
+print("  sides, the 443-key v1.25.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -13902,8 +13909,9 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.24.0 since the S-roku-28 one-key media-mismatch notice
-#      mint (the RT-095 thirteen dialog/error-copy mint rode v1.23.0)
+#      ride is v1.25.0 since the S-roku-46 four-key dashboard mint (the
+#      S-roku-28 one-key media-mismatch notice mint rode v1.24.0; the
+#      RT-095 thirteen dialog/error-copy mint rode v1.23.0)
 #      (w15L9 R-C, 2026-11-10, 409 leaves; v1.22.0 rode the RT-094
 #      browse-failure mint, w15L9 R-B; v1.21.0 rode the RT-032 singular mint,
 #      w11L1 2026-11-09); all four current-ride legs - CHECK48
@@ -14132,8 +14140,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.24.0":
-        r4.append(f"{path}: _metadata.version is not 1.24.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rides it")
+    if cat.get("_metadata", {}).get("version") != "1.25.0":
+        r4.append(f"{path}: _metadata.version is not 1.25.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14178,7 +14186,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.24.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.25.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -16146,7 +16154,11 @@ SITES = [
     ("components/SeriesScene.brs", "series", r"^\s*m\.limit = GetPageSize\(\)", 1),
     ("components/FavoritesScene.brs", "favorites", r"^\s*m\.limit = GetPageSize\(\)", 1),
     ("components/AudiobookScene.brs", "audiobook", r"^\s*m\.limit = GetPageSize\(\)", 1),
-    ("components/ApiTask.brs", "task-defaults", r"^\s*limit = GetPageSize\(\)", 3),
+    # S-roku-46: 3→5 — the two admin dashboard ops this step adds
+    # (getAdminTopMedia/getAdminTopUsers) each carry one GetPageSize()-defaulted
+    # limit arm mirroring the getAdminActivity sibling; every counted site
+    # still conforms to the memory-tier wiring this census guards.
+    ("components/ApiTask.brs", "task-defaults", r"^\s*limit = GetPageSize\(\)", 5),
     ("components/SeasonScene.brs", "season-raw", r"^\s*m\.limit = \d+\s*$", 0),
     ("components/SeriesScene.brs", "series-raw", r"^\s*m\.limit = \d+\s*$", 0),
     ("components/FavoritesScene.brs", "favorites-raw", r"^\s*m\.limit = \d+\s*$", 0),
@@ -16181,7 +16193,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK105: GetPageSize is defined once and called by every paged scene and")
-print("  the three ApiTask limit defaults; no literal m.limit survives")
+print("  the five ApiTask limit defaults; no literal m.limit survives")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"

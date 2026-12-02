@@ -308,10 +308,15 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * S280); the deleted sites are the ONLY delta (rotation measured from this
  * gate's own red at the CR-2 tree: got exactly {ApiClient:81, ApiTask:8}),
  * the distinct-tuple set stays 79 and tuple-exact against the manifest.
+ * S-roku-46: 89→91 / ApiClient 81→83 — the two admin dashboard reads this
+ * step adds (getAdminTopMedia/getAdminTopUsers) are the only new request
+ * sites; ApiTask stays 8 (op-dispatch branches are not request sites, per
+ * this gate's own measured red at the fix tree), both tuples are served by
+ * the vendored manifest, and the distinct-tuple set grows exactly by two.
  */
 const CHECK_COUNTS = {
-  totalSites: 89,
-  perFile: { 'source/lib/ApiClient.brs': 81, 'components/ApiTask.brs': 8 },
+  totalSites: 91,
+  perFile: { 'source/lib/ApiClient.brs': 83, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

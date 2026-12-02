@@ -798,6 +798,14 @@ sub ExecRequest()
             limit = GetPageSize() ' ROK-S4
             if req.DoesExist("limit") and req.limit <> invalid then limit = req.limit
             ApplyEnvelope(result, api.getAdminActivity(limit))
+        else if req.op = "getAdminTopMedia" then
+            limit = GetPageSize() ' ROK-S4
+            if req.DoesExist("limit") and req.limit <> invalid then limit = req.limit
+            ApplyEnvelope(result, api.getAdminTopMedia(limit))
+        else if req.op = "getAdminTopUsers" then
+            limit = GetPageSize() ' ROK-S4
+            if req.DoesExist("limit") and req.limit <> invalid then limit = req.limit
+            ApplyEnvelope(result, api.getAdminTopUsers(limit))
         else if req.op = "scanLibrary" then
             ApplyEnvelope(result, api.scanLibrary(req.libraryId))
             ' R5.9: Invalidate cache after scan (library content may change).

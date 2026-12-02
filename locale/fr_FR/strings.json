@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.24.0",
+    "version": "1.25.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -378,7 +378,11 @@
     "header_now_playing": "— Lecture en cours —",
     "header_recent_activity": "— Activité récente —",
     "header_storage": "— Stockage —",
-    "none": "(aucun)"
+    "header_top_media": "— Contenus les plus vus —",
+    "header_top_users": "— Utilisateurs les plus actifs —",
+    "none": "(aucun)",
+    "row_play": "lecture",
+    "row_plays": "lectures"
   },
   "connect": {
     "anyway": "Se connecter quand même",

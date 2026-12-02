@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.24.0",
+    "version": "1.25.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -378,7 +378,11 @@
     "header_now_playing": "— Now Playing —",
     "header_recent_activity": "— Recent Activity —",
     "header_storage": "— Storage —",
-    "none": "(none)"
+    "header_top_media": "— Top Media —",
+    "header_top_users": "— Top Users —",
+    "none": "(none)",
+    "row_play": "play",
+    "row_plays": "plays"
   },
   "connect": {
     "anyway": "Connect anyway",

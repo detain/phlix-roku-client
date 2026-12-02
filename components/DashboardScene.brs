@@ -6,8 +6,9 @@
 '
 
 '
-' Read-only admin dashboard: three serialized admin reads (now-playing -> storage
-' -> activity) through ONE ApiTask, rendered into a single combined LabelList of
+' Read-only admin dashboard: five serialized admin reads (now-playing -> storage
+' -> activity -> top-media -> top-users) through ONE ApiTask, rendered into a
+' single combined LabelList of
 ' section-header rows + data rows. Mirrors CollectionsScene/MusicScene's ApiTask +
 ' OnApiResponse + SetStatus + Teardown idiom. AdminScene self-creates + focuses
 ' this scene (only when the user is_admin), so it has NO <interface>.
@@ -49,7 +50,7 @@ sub Init()
     end if
 
     ' Route all data access through a SINGLE observed ApiTask node (off the render
-    ' thread). The three reads are serialized strictly: each fires the next from
+    ' thread). The five reads are serialized strictly: each fires the next from
     ' OnApiResponse, so two control="run" are never outstanding at once.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
@@ -65,9 +66,13 @@ sub StartLoadChain()
     m.nowPlaying = []
     m.storage = []
     m.activity = []
+    m.topMedia = []
+    m.topUsers = []
     m.nowPlayingFailed = false
     m.storageFailed = false
     m.activityFailed = false
+    m.topMediaFailed = false
+    m.topUsersFailed = false
 
     if m.retryButton <> invalid then m.retryButton.visible = false
     SetStatus(Translate("common_loading"))
@@ -115,6 +120,28 @@ sub OnApiResponse(event as Object)
             m.activity = []
         else
             m.activity = data
+        end if
+        ' serialized chain - one op at a time: never two control="run" outstanding.
+        m.apiTask.request = { op: "getAdminTopMedia", limit: 10 }
+        m.apiTask.control = "run"
+    else if resp.op = "getAdminTopMedia" then
+        data = ExtractData(resp)
+        m.topMediaFailed = (data = invalid)
+        if data = invalid then
+            m.topMedia = []
+        else
+            m.topMedia = data
+        end if
+        ' serialized chain - one op at a time: never two control="run" outstanding.
+        m.apiTask.request = { op: "getAdminTopUsers", limit: 10 }
+        m.apiTask.control = "run"
+    else if resp.op = "getAdminTopUsers" then
+        data = ExtractData(resp)
+        m.topUsersFailed = (data = invalid)
+        if data = invalid then
+            m.topUsers = []
+        else
+            m.topUsers = data
         end if
         RenderDashboard()
     end if
@@ -183,9 +210,37 @@ sub RenderDashboard()
         end for
     end if
 
+    ' --- Top Media ---
+    content.AddChild({ title: Translate("dashboard_header_top_media") })
+    if m.topMediaFailed then
+        content.AddChild({ title: Translate("dashboard_failed_row") })
+    else if m.topMedia.Count() = 0 then
+        content.AddChild({ title: Translate("dashboard_none") })
+    else
+        for each row in m.topMedia
+            if row <> invalid then
+                content.AddChild({ title: TopMediaCaption(row) })
+            end if
+        end for
+    end if
+
+    ' --- Top Users ---
+    content.AddChild({ title: Translate("dashboard_header_top_users") })
+    if m.topUsersFailed then
+        content.AddChild({ title: Translate("dashboard_failed_row") })
+    else if m.topUsers.Count() = 0 then
+        content.AddChild({ title: Translate("dashboard_none") })
+    else
+        for each row in m.topUsers
+            if row <> invalid then
+                content.AddChild({ title: TopUsersCaption(row) })
+            end if
+        end for
+    end if
+
     if m.dashboardList <> invalid then m.dashboardList.content = content
 
-    if m.nowPlayingFailed or m.storageFailed or m.activityFailed then
+    if m.nowPlayingFailed or m.storageFailed or m.activityFailed or m.topMediaFailed or m.topUsersFailed then
         SetStatus(Translate("dashboard_failed_status"))
         if m.retryButton <> invalid then
             m.retryButton.visible = true
@@ -260,6 +315,55 @@ function ActivityCaption(row as Object) as String
     end if
 
     return JoinStrings(parts, "  ")
+end function
+
+' "<count> play" / "<count> plays", localized via the dashboard row keys. The
+' shape mirrors the console client's dashboard tiles (AdminDashboardScreen
+' renders 'label — N plays' for both leaderboards), so the TV row matches the
+' sibling presentation instead of inventing a third.
+function PlaysLabel(count as Integer) as String
+    if count = 1 then
+        return str(count).trim() + " " + Translate("dashboard_row_play")
+    end if
+    return str(count).trim() + " " + Translate("dashboard_row_plays")
+end function
+
+' "<title> — <play_count> plays" (top-media rows: media_item_id, title, type,
+' poster_url, play_count, total_duration; only title + play_count carry here,
+' per the finding's caption shape). play_count is numeric -> str(Int(...));
+' title is a String (guarded). Never raises.
+function TopMediaCaption(row as Object) as String
+    if row = invalid then return ""
+
+    parts = []
+    if row.DoesExist("title") and row.title <> invalid and row.title <> "" then
+        parts.Push(row.title)
+    end if
+    if row.DoesExist("play_count") and row.play_count <> invalid then
+        parts.Push(PlaysLabel(Int(row.play_count)))
+    end if
+
+    return JoinStrings(parts, " — ")
+end function
+
+' "<username> — <play_count> plays" (top-users rows: user_id, username,
+' total_watch_time, play_count, avatar_url; the activity metric shown is
+' play_count, the same field the console leaderboard renders; total_watch_time
+' is raw seconds and is left un-summarized rather than given a fabricated
+' unit format). play_count is numeric -> str(Int(...)); username is a String
+' (guarded). Never raises.
+function TopUsersCaption(row as Object) as String
+    if row = invalid then return ""
+
+    parts = []
+    if row.DoesExist("username") and row.username <> invalid and row.username <> "" then
+        parts.Push(row.username)
+    end if
+    if row.DoesExist("play_count") and row.play_count <> invalid then
+        parts.Push(PlaysLabel(Int(row.play_count)))
+    end if
+
+    return JoinStrings(parts, " — ")
 end function
 
 sub OnRowFocused(event as Object)

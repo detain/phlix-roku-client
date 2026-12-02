@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.24.0",
+    "version": "1.25.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -378,7 +378,11 @@
     "header_now_playing": "— 現在再生中 —",
     "header_recent_activity": "— 最近のアクティビティ —",
     "header_storage": "— ストレージ —",
-    "none": "（なし）"
+    "header_top_media": "— 人気メディア —",
+    "header_top_users": "— 上位ユーザー —",
+    "none": "（なし）",
+    "row_play": "回の再生",
+    "row_plays": "回の再生"
   },
   "connect": {
     "anyway": "とにかく接続",

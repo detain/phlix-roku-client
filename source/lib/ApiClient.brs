@@ -1241,6 +1241,14 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/admin/dashboard/activity?limit=" + str(limit).trim(), invalid)
         end function
 
+        getAdminTopMedia: function(limit as Integer) as Object
+            return m.request("GET", "/admin/dashboard/top-media?limit=" + str(limit).trim(), invalid)
+        end function
+
+        getAdminTopUsers: function(limit as Integer) as Object
+            return m.request("GET", "/admin/dashboard/top-users?limit=" + str(limit).trim(), invalid)
+        end function
+
         ' ---------------------------------------------------------------------
         ' Libraries admin (F11b). Bare /libraries/{id}/* routes, internally
         ' requireAdmin-gated. scan/rescan/match enqueue async jobs (202
