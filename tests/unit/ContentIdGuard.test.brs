@@ -312,10 +312,13 @@ end sub
 ' nothing and the 50-entry cap silently degraded.
 ' The functions under test ride components/ApiTask.brs through the
 ' EXTRA_SOURCES.ContentIdGuard door. The clock leaf CacheNowSeconds()
-' uses roDateTime.AsSeconds() — the same epoch-seconds LongInteger the
-' old SinceEpochTime() lines asked the device for, and the one the brs
-' headless interpreter implements (probe-measured: brs 0.45 throws
-' "'SinceEpochTime' is not a function and cannot be called").
+' uses roDateTime.AsSeconds() — the documented roDateTime epoch-seconds
+' API (Roku docs type it Integer; consumed numerically here, boxed width
+' irrelevant), which the brs headless interpreter implements. The old
+' SinceEpochTime() lines appear in no Roku docs and throw unimplemented
+' in brs (probe-measured: brs 0.45 throws
+' "'SinceEpochTime' is not a function and cannot be called"), so these
+' headless pins exist only because the cure moved to a documented API.
 ' ===========================================
 
 function HdrCacheWellFormed(client as Object) as Boolean

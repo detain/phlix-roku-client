@@ -67,7 +67,7 @@ end function
 
 ' ---------------------------------------------
 ' R5.9: LRU cache helpers (operate on m.api.m_responseCache)
-' Each entry: { data: <response>, expiresAt: <LongInt seconds since epoch> }
+' Each entry: { data: <response>, expiresAt: <epoch seconds> }
 '
 ' S-roku-32 [phlix-roku-034] STRICT-MIRROR LAW: m_responseCacheOrder is a
 ' deduplicated recency list over m_responseCache — a key appears in it at most
@@ -78,13 +78,15 @@ end function
 ' ---------------------------------------------
 
 ' Current Unix epoch seconds — the cache clock leaf.
-' [S-roku-32] AsSeconds() returns the same LongInteger epoch seconds as the
-' former SinceEpochTime() call on-device (per Roku docs) and, unlike
-' SinceEpochTime, is implemented by the headless brs interpreter — so the
-' 60s TTL and LRU laws now carry real headless pins
-' (tests/unit/ContentIdGuard.test.brs). Declared Dynamic: the device hands
-' back a LongInteger while brs reports the same epoch value as an Integer,
-' and every consumer here only compares/adds it as a number.
+' [S-roku-32] AsSeconds() is the documented roDateTime epoch-seconds API
+' (Roku docs type it Integer; consumed numerically here, boxed width
+' irrelevant) and the headless brs interpreter implements it — so the 60s
+' TTL and LRU laws now carry real headless pins
+' (tests/unit/ContentIdGuard.test.brs). The former SinceEpochTime()
+' appears in no Roku docs and throws unimplemented in brs (measured): the
+' old lines could never run headless, and moving to a documented API is
+' exactly what made these pins possible. Declared Dynamic because every
+' consumer only compares/adds the value as a number.
 function CacheNowSeconds() as Dynamic
     dateTime = CreateObject("roDateTime")
     return dateTime.AsSeconds()
