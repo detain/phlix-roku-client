@@ -10,6 +10,13 @@
         <!--
           Deep-link params from cold-launch: { contentId, mediaType, action }
           Set by main.brs when valid deep-link args are present in launch params.
+          COLD ORDER CONTRACT (S-roku-02): main.brs writes this field BEFORE
+          calling screen.Show(). SceneGraph starts the render thread — and
+          runs this component's Init — at Show(), so a pre-Show write is
+          committed by the time Init reads m.top.deepLinkParams. The pre-fix
+          shape wrote it AFTER Show(), racing the boot against unguaranteed
+          main-thread write ordering; that init-at-Show timing folklore is
+          retired in favor of this explicit contract.
         -->
         <field id="deepLinkParams" type="assocarray" />
         <!--
@@ -43,6 +50,31 @@
         <field id="toastMessage" type="string" />
         <field id="toastDuration" type="integer" />
         <field id="toastSeq" type="integer" alwaysNotify="true" />
+        <!--
+          Warm deep-link delivery channel (S-roku-02, review phlix-roku-002
+          CRITICAL): the same observed-field law as the toast trio above. The
+          pre-fix build reached for the render thread with a bare task-thread
+          dot-call - scene.HandleWarmDeepLink(params) in the main.brs message
+          loop - and SceneGraph has no legal contract for calling a scene
+          function from the main thread, so the warm (roInput/ECP) route died
+          on the task thread. Interface function entries (the 17-sibling
+          convention, e.g. DetailScene's LoadItem) cannot cure it: they are
+          callable only from the node's own render thread, never across the
+          main-thread boundary - which is why the sibling convention governs
+          render-side scene loads while THIS direction rides fields, exactly
+          like ServerPickerScene's serverPicked field law. Producers: main.brs
+          writes the validated params to warmDeepLinkParams, then bumps the
+          alwaysNotify warmDeepLinkSeq trigger; PhlixApp Init wires
+          ObserveField("warmDeepLinkSeq", "OnWarmDeepLinkNotice") - the same
+          idiom as OnToastNotice above - and the notice dispatches
+          HandleWarmDeepLink on the render thread. Ordering is pinned by the
+          cold contract at deepLinkParams: Show() returns only after the
+          render-thread boot (Init) has run, and roInput is armed after
+          Show(), so the observer exists before any bump can arrive. Payload
+          fields need no alwaysNotify; only the trigger does.
+        -->
+        <field id="warmDeepLinkParams" type="assocarray" />
+        <field id="warmDeepLinkSeq" type="integer" alwaysNotify="true" />
     </interface>
     <!-- Shared source dependencies (SceneGraph components must explicitly script-include
          the pkg:/source files they use; source is not auto-global to component scopes). -->

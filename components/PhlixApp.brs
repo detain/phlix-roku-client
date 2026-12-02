@@ -113,6 +113,18 @@ sub Init()
     ' documented GetParent chain (see source/lib/ToastManager.brs).
     m.top.ObserveField("toastSeq", "OnToastNotice")
 
+    ' [S-roku-02 phlix-roku-002] Arm the warm deep-link channel on the root's
+    ' declared interface: main.brs's post-Show roInput events write the
+    ' warmDeepLinkParams payload and bump the alwaysNotify warmDeepLinkSeq
+    ' trigger (interface law in components/PhlixApp.xml); the bare
+    ' scene.HandleWarmDeepLink(...) task-thread dot-call this replaces had no
+    ' legal SceneGraph contract — interface <function> entries are same-thread
+    ' only, so cross-thread delivery must ride fields, like this channel and
+    ' the toast trio above. Registration completes during Init, which Show()
+    ' waits for, so no bump can outrun the observer (explicit ordering, not
+    ' init-at-Show timing folklore).
+    m.top.ObserveField("warmDeepLinkSeq", "OnWarmDeepLinkNotice")
+
     ' R6.3: Capture cold-launch deep-link params passed from main.brs.
     ' Stored so they can be processed after the auth flow completes.
     m.deepLinkParams = invalid
@@ -122,19 +134,14 @@ sub Init()
     end if
 
     ' R6.3: Check for a pending deep link from a previous unauthenticated attempt.
-    ' If the user deep-linked while signed out, we stashed the params and resume
-    ' after they log in successfully (see ProcessDeepLinkAfterLogin).
-    pendingDeepLink = GetStorage().get("pending_deep_link")
-    if pendingDeepLink <> invalid and pendingDeepLink <> "" then
-        ' Parse the JSON we stashed; if it fails treat as no pending link.
-        parsed = ParseJson(pendingDeepLink)
-        if type(parsed) = "roAssociativeArray" and parsed.contentId <> invalid then
-            m.deepLinkParams = parsed
-            print "Resuming pending deep link: action=" m.deepLinkParams.action
-        end if
-        ' Clear it whether or not it was valid — we only resume once per app run.
-        GetStorage().set("pending_deep_link", "")
-        GetStorage().flush()
+    ' [S-roku-02] routed through the shared Take helper (single owner of the
+    ' pending_deep_link consume law — parse, validate, and clear whether-or-
+    ' valid, the once-per-run posture this block always had): a cold resume
+    ' only CAPTURES the params here; routing still waits for the auth flow.
+    pendingParsed = TakePendingDeepLink(GetStorage())
+    if pendingParsed <> invalid then
+        m.deepLinkParams = pendingParsed
+        print "Resuming pending deep link: action=" m.deepLinkParams.action
     end if
 
     ' First-run gate: with no server chosen yet, show the Connect screen. Only
@@ -362,14 +369,10 @@ sub OnAuthResponse(event as Object)
     else
         ' Not authenticated or server error
         ' R6.3: Stash deep link so it can be resumed after login
-        if m.deepLinkParams <> invalid then
-            stashJson = FormatJson(m.deepLinkParams)
-            if stashJson <> "" then
-                GetStorage().set("pending_deep_link", stashJson)
-                GetStorage().flush()
-            end if
-            print "Deep link stashed for post-login resume"
-        end if
+        ' [S-roku-02] routed through the shared Stash helper: one owner for
+        ' the pending_deep_link wire (JSON round-trip + flush + the honest
+        ' disclosure print), identical behavior to both inline copies.
+        StashPendingDeepLink(GetStorage(), "post-login resume")
         ' M-ROKU-04: the pre-fix oracle here was `result.data = invalid` —
         ' restoreSession leaves data invalid on EVERY false path (first run,
         ' dead token, dead server), so first-run users were told "Unable to
@@ -416,20 +419,22 @@ sub OnHubAuthResponse(event as Object)
                 ShowHome()
             end if
         else
-            ' Outcome 3: server not yet picked -> server picker
+            ' Outcome 3: server not yet picked -> server picker.
+            ' [S-roku-02 phlix-roku-082/092] Same stash law as the login arm
+            ' below: pre-fix this branch dropped m.deepLinkParams silently —
+            ' a hub user who deep-linked without a picked server lost the
+            ' link. Persist it first: OnServerPicked resumes after the pick,
+            ' and a mid-picker channel exit still replays it through Init.
+            StashPendingDeepLink(GetStorage(), "post-pick resume")
             ShowServerPicker()
         end if
     else
         ' Not authenticated or server error
         ' R6.3: Stash deep link so it can be resumed after login
-        if m.deepLinkParams <> invalid then
-            stashJson = FormatJson(m.deepLinkParams)
-            if stashJson <> "" then
-                GetStorage().set("pending_deep_link", stashJson)
-                GetStorage().flush()
-            end if
-            print "Deep link stashed for post-login resume"
-        end if
+        ' [S-roku-02] routed through the shared Stash helper: one owner for
+        ' the pending_deep_link wire (JSON round-trip + flush + the honest
+        ' disclosure print), identical behavior to both inline copies.
+        StashPendingDeepLink(GetStorage(), "post-login resume")
         ' M-ROKU-04: the pre-fix oracle here was `result.data = invalid` —
         ' restoreSession leaves data invalid on EVERY false path (first run,
         ' dead token, dead server), so first-run users were told "Unable to
@@ -687,6 +692,10 @@ sub OnServerPicked()
     StopHubCommandConsumer()
     StartHubCommandConsumer()
 
+    ' [S-roku-02 phlix-roku-082/092] Resume the deep link Outcome 3 stashed
+    ' for the pick (mirror of OnLoginSuccess's post-login resume). ShowHome
+    ' stays the fallback: no stash, or a garbage row Take clears once-per-run.
+    if ConsumePendingDeepLink(GetStorage()) then return
     ShowHome()
 end sub
 
@@ -829,17 +838,11 @@ sub OnLoginSuccess()
     ' R6.3: If a deep link was stashed (user deep-linked while signed out),
     ' ProcessDeepLinkAfterLogin will be called by the login observer chain.
     ' Check for pending deep link first.
-    pendingDeepLink = GetStorage().get("pending_deep_link")
-    if pendingDeepLink <> invalid and pendingDeepLink <> "" then
-        parsed = ParseJson(pendingDeepLink)
-        if type(parsed) = "roAssociativeArray" and parsed.contentId <> invalid then
-            m.deepLinkParams = parsed
-            GetStorage().set("pending_deep_link", "")
-            GetStorage().flush()
-            ProcessDeepLink()
-            return
-        end if
-    end if
+    ' [S-roku-02] routed through the shared Consume helper. One disclosed
+    ' edge delta: a garbage row is now CLEARED on take (once-per-run law,
+    ' mirroring Init) — the pre-fix inline block left corrupt rows pinned,
+    ' letting them replay in front of every later successful login.
+    if ConsumePendingDeepLink(GetStorage()) then return
     ShowHome()
 end sub
 
@@ -970,6 +973,58 @@ end sub
 ' If the id is malformed, the item is not found (404), or the fetch fails,
 ' shows a content-not-found/error dialog (R3.1) and returns to the home screen.
 '
+' ===========================================
+' [S-roku-02 phlix-roku-082/092] pending_deep_link wire — SSOT helpers.
+' Boot outcomes that park a deep link for a later resume: not-authenticated
+' (both modes stash for post-login) and hub Outcome 3 (stash for post-pick).
+' Before this row the stash copy lived inline twice, the consume copy twice,
+' and the picker path had NO stash — it dropped the link silently (findings
+' 082/092). These helpers take the storage handle as a parameter (brs has no
+' implicit self, so the headless harness can fake the object) while every
+' production call site passes GetStorage() exactly as before.
+' ===========================================
+
+' Persist the live deep link for a later resume. The disclosure print fires
+' even when FormatJson refuses (stashJson = ""), preserving the pre-fix
+' arms' posture byte-for-byte; the label names the resume surface.
+sub StashPendingDeepLink(store as Object, label as String)
+    if m.deepLinkParams = invalid then return
+    stashJson = FormatJson(m.deepLinkParams)
+    if stashJson <> "" then
+        store.set("pending_deep_link", stashJson)
+        store.flush()
+    end if
+    print "Deep link stashed for " label
+end sub
+
+' Read, parse, validate and CONSUME the stashed link: returns the parsed
+' params Array or invalid. The row is cleared whether or not it parsed —
+' the once-per-run law Init's resume block already enforced: a corrupt row
+' must never replay in front of a later successful resume.
+function TakePendingDeepLink(store as Object) as Object
+    pending = store.get("pending_deep_link")
+    if pending = invalid or pending = "" then return invalid
+    parsed = ParseJson(pending)
+    store.set("pending_deep_link", "")
+    store.flush()
+    if type(parsed) = "roAssociativeArray" and parsed.contentId <> invalid then
+        return parsed
+    end if
+    return invalid
+end function
+
+' Take + route: a recovered stashed link becomes the live m.deepLinkParams
+' and ProcessDeepLink owns it — its shape gate and the RT-045 one-in-flight
+' choke guard the routing exactly as every other entry lane. Returns true
+' when a resume was routed (caller skips its ShowHome fallback).
+function ConsumePendingDeepLink(store as Object) as Boolean
+    parsed = TakePendingDeepLink(store)
+    if parsed = invalid then return false
+    m.deepLinkParams = parsed
+    ProcessDeepLink()
+    return true
+end function
+
 ' Uses ApiTask (m.deepLinkFetchTask) to fetch item metadata off the render thread.
 ' Navigation is driven by the response callback OnDeepLinkItemResponse.
 sub ProcessDeepLink()
@@ -1142,6 +1197,26 @@ sub ShowDeepLinkError()
     ShowErrorDialog(m.top, Translate("app_deeplink_error_title"), Translate("app_deeplink_error_message"))
     ShowHome()
 end sub
+
+' [S-roku-02 phlix-roku-002] Render-thread dispatch arm of the warm deep-link
+' channel: main.brs's roInputEvent branch writes m.top.warmDeepLinkParams and
+' bumps the alwaysNotify warmDeepLinkSeq trigger (the observed-field law in
+' components/PhlixApp.xml — same channel shape as the toast trio); this
+' observer, registered by Init before Show() returned, moves the payload into
+' HandleWarmDeepLink ON THE RENDER THREAD. The pre-fix loop dot-called
+' HandleWarmDeepLink from the task thread directly — SceneGraph has no cross-
+' thread function-call contract, so that call died there and warm links never
+' routed. Type-guard included: a non-Array payload is refused, never stomped
+' into m.deepLinkParams. Returns whether the notice routed (harness-visible).
+function OnWarmDeepLinkNotice(event as Object) as Boolean
+    payload = m.top.warmDeepLinkParams
+    if type(payload) <> "roAssociativeArray" then
+        print "OnWarmDeepLinkNotice refused: payload is not an associative array"
+        return false
+    end if
+    HandleWarmDeepLink(payload)
+    return true
+end function
 
 ' R6.4: Handle a warm deep link that arrives via roInput while the channel is
 ' already running. If a player is active (mid-playback), stop it cleanly per

@@ -54,7 +54,7 @@ exclusive behavior; 1.3 is declared for certification, not capability.
 | # | Requirement | Status | Notes |
 |---|-------------|--------|-------|
 | 2.1 | Cold-launch deep linking (contentId + mediaType) | PASS | Implemented R6.3: main.brs reads args, validates, routes |
-| 2.2 | Warm deep linking (roInput) | PASS | Implemented R6.4: roInput in main loop, HandleWarmDeepLink |
+| 2.2 | Warm deep linking (roInput) | PASS | Corrected S-roku-02 (phlix-roku-002): rides the declared observed-field interface — main.brs writes warmDeepLinkParams + bumps alwaysNotify warmDeepLinkSeq; PhlixApp Init observes warmDeepLinkSeq → OnWarmDeepLinkNotice dispatches HandleWarmDeepLink on the render thread. The prior R6.4 claim covered a bare task-thread scene.HandleWarmDeepLink dot-call, which is not a legal SceneGraph cross-thread contract. Device leg unverified this lane (offline gates + headless suite green) |
 | 2.3 | supports_input_launch in manifest | PASS | Added in R6.4 |
 | 2.4 | Deep link works when not authenticated | PASS | Deep link stashed to Storage, resumed after login |
 | 2.5 | Content-not-found handled gracefully | PASS | ShowContentNotFoundDialog (R3.1) |

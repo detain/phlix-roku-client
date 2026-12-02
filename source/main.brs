@@ -110,7 +110,12 @@ sub main(args as Object)
 
     ' Pass validated deep-link params to PhlixApp so it can route the user
     ' to the correct scene instead of the home screen (R6.3 requirement).
-    ' PhlixApp.Init reads m.top.deepLinkParams and processes it after auth.
+    ' [S-roku-02] COLD ORDER CONTRACT: the payload is written to the root
+    ' scene's interface field BEFORE screen.Show() — the render thread where
+    ' PhlixApp.Init reads m.top.deepLinkParams boots at Show(), so this write
+    ' is committed before Init runs (see the COLD ORDER CONTRACT docblock in
+    ' components/PhlixApp.xml). The pre-fix shape wrote it AFTER Show(),
+    ' racing cold-launch routing against unguaranteed main-thread ordering.
     if deepLinkParams <> invalid then
         scene.deepLinkParams = deepLinkParams
     end if
@@ -166,10 +171,21 @@ sub main(args as Object)
                 warmDeepLinkParams = ExtractDeepLinkParams(args)
                 if warmDeepLinkParams <> invalid then
                     print "Warm deep link valid: contentId=" StripWireControlChars(warmDeepLinkParams.contentId.Trim()) " mediaType=" StripWireControlChars(warmDeepLinkParams.mediaType.Trim())
-                    ' Signal PhlixApp to handle the warm deep link.
-                    ' PhlixApp.ProcessWarmDeepLink checks for active playback,
-                    ' stops it cleanly (R4.4 progress + completion), then routes.
-                    scene.HandleWarmDeepLink(warmDeepLinkParams)
+                    ' [S-roku-02 phlix-roku-002] Deliver via the declared
+                    ' observed-field channel, NEVER a scene-function dot-call:
+                    ' SceneGraph has no legal contract for calling a render-
+                    ' thread scene function from this task thread, so the
+                    ' pre-fix bare scene.HandleWarmDeepLink(...) here died on
+                    ' the task thread and warm links never routed. Write the
+                    ' payload, then bump the alwaysNotify trigger — the toast
+                    ' trio producer idiom (components/PhlixApp.xml + the
+                    ' source/lib/ToastManager.brs channel): Init registered
+                    ' the warmDeepLinkSeq observer before Show() returned, so
+                    ' OnWarmDeepLinkNotice dispatches HandleWarmDeepLink on
+                    ' the render thread — it checks for active playback,
+                    ' stops it cleanly (R4.4 progress + completion), routes.
+                    scene.warmDeepLinkParams = warmDeepLinkParams
+                    scene.warmDeepLinkSeq = scene.warmDeepLinkSeq + 1
                 else
                     print "Warm deep link invalid params"
                 end if
