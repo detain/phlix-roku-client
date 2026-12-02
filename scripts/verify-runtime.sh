@@ -16177,6 +16177,17 @@ SITES = [
     ("components/SeriesScene.brs", "series-raw", r"^\s*m\.limit = \d+\s*$", 0),
     ("components/FavoritesScene.brs", "favorites-raw", r"^\s*m\.limit = \d+\s*$", 0),
     ("components/AudiobookScene.brs", "audiobook-raw", r"^\s*m\.limit = \d+\s*$", 0),
+    # S-roku-54 [review roku__perf phlix-roku-081]: the library one-window
+    # ceiling. The append arm grew the grid ContentNode without bound; the
+    # request is now clamped to the room left under a declared cap and the
+    # exact-reach page ends pagination. These five legs are the wiring the
+    # headless node-count pin cannot reach (scene-run device-only), so the
+    # census convicts their presence; arithmetic lives in the suite.
+    ("components/LibraryScene.brs", "library-window-clamp", r"^\s*requestLimit = LibraryWindowRequestLimit\(m\.items\.Count\(\), m\.limit, m\.maxGridItems\)\s*$", 1),
+    ("components/LibraryScene.brs", "library-window-stop-guard", r"^\s*if LibraryWindowRequestLimit\(m\.items\.Count\(\), m\.limit, m\.maxGridItems\) = 0 then return\s*$", 1),
+    ("components/LibraryScene.brs", "library-window-limit-leg", r"^\s*limit: requestLimit\s*$", 1),
+    ("components/LibraryScene.brs", "library-window-exact-reach", r"^\s*if m\.items\.count\(\) >= m\.maxGridItems then m\.hasMore = false\s*$", 1),
+    ("components/LibraryScene.brs", "library-window-ceiling-decl", r"^\s*m\.maxGridItems = 600\s*$", 1),
 ]
 for path, label, rx, want in SITES:
     t = read(path)

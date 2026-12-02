@@ -74,6 +74,15 @@ sub Init()
     m.contentNode = invalid
     m.prefetchThreshold = 15 ' one screen (5 cols x 3 rows = 15 visible)
     m.teardownOnClose = true
+    ' S-roku-54 [review roku__perf phlix-roku-081]: declared ceiling for ONE
+    ' browse window. The append arm below used to grow the grid ContentNode
+    ' without bound - memory-bound on very large libraries. Pages now stop at
+    ' this count and the final request is clamped to the room left, so the
+    ' node total can never pass the cap. The rest of a larger library stays
+    ' reachable through the shipped A-Z jump / sort / genre filter: each one
+    ' starts a fresh window (honest paging - nothing becomes unreachable and
+    ' no copy claims the library ended). 12 pages of 50 on a 5-column grid.
+    m.maxGridItems = 600
 
     ' Sort/filter state
     m.sortField = m.sortName
@@ -385,6 +394,18 @@ end sub
 sub RefreshItems()
     if m.libraryId = "" then return
 
+    ' S-roku-54 [phlix-roku-081]: clamp the request to the room left under the
+    ' declared window ceiling; room 0 terminates the window honestly (never a
+    ' doomed request, never a node total above the cap). The loadingPage reset
+    ' in this arm is the belt for the LoadMoreItems caller, which sets the
+    ' stick before delegating here and would otherwise strand it.
+    requestLimit = LibraryWindowRequestLimit(m.items.Count(), m.limit, m.maxGridItems)
+    if requestLimit = 0 then
+        m.hasMore = false
+        m.loadingPage = false
+        return
+    end if
+
     ' Show loading indicator while data loads off the render thread.
     if m.loadingLabel <> invalid then
         m.loadingLabel.visible = true
@@ -401,7 +422,7 @@ sub RefreshItems()
     options = {
         topLevel: 1
         offset: m.offset
-        limit: m.limit
+        limit: requestLimit
         sort: m.sortField
         order: m.sortOrder
     }
@@ -427,10 +448,28 @@ sub LoadMoreItems()
     ' Guard: do not run two page requests at once
     if m.loadingPage then return
     if not m.hasMore then return
+    ' S-roku-54 [phlix-roku-081]: window full - stop here, before sticking the
+    ' busy flag (the busy-check-precedes-stick order is the RT-049 law).
+    if LibraryWindowRequestLimit(m.items.Count(), m.limit, m.maxGridItems) = 0 then return
 
     m.loadingPage = true
     RefreshItems()
 end sub
+
+' S-roku-54 [review roku__perf phlix-roku-081]: the one-window ceiling law -
+' how much of the next page fits under the cap (0 = window is full). Pure so
+' the headless suite can pin the arithmetic; the node-count pin simulates the
+' shipped page loop and convicts the invariant "grid count never exceeds the
+' cap" for every page of an arbitrarily long window (the device memory
+' ceiling itself needs a huge library on device to observe). Mid-window legs
+' answer the full page size; a final partial page answers the room left;
+' loaded >= cap answers 0 (honest stop, never negative).
+function LibraryWindowRequestLimit(loaded as Integer, pageSize as Integer, cap as Integer) as Integer
+    if loaded >= cap then return 0
+    room = cap - loaded
+    if room < pageSize then return room
+    return pageSize
+end function
 
 sub OnApiResponse(event as Object)
     resp = event.getData()
@@ -519,6 +558,11 @@ sub OnApiResponse(event as Object)
         ' Update paging state
         m.offset = m.offset + itemCount
         m.hasMore = (itemCount = m.limit)
+        ' S-roku-54 [phlix-roku-081]: a page that lands the window at the
+        ' declared ceiling ends pagination even though the server answered a
+        ' full page (exact-reach arm; the clamped-reach arm dies naturally one
+        ' line above because a clamped request can never return a full page).
+        if m.items.count() >= m.maxGridItems then m.hasMore = false
         m.loadingPage = false
 
         ' RT-094: a healthy response stands the failure chrome down and

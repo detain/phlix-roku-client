@@ -186,3 +186,54 @@ sub TestLibraryBrowseOutcomeNeverInventsEmptiness()
     assertEqual(k2, "library_failed")
     print "TestLibraryBrowseOutcomeNeverInventsEmptiness passed"
 end sub
+
+' ===============================================================
+' S-roku-54 [review roku__perf phlix-roku-081] - the one-window
+' ceiling. The append arm grew the grid ContentNode without bound
+' on huge libraries; pages now stop at a declared cap and the
+' final request is clamped to the room left. The device memory
+' ceiling itself needs a huge library on-device to observe; the
+' node-count law is convicted here (the step's prescribed offline
+' leg): arithmetic arms + a walk of the shipped page loop.
+' ===============================================================
+
+sub TestLibraryWindowRequestLimitArms()
+    ' mid-window: the full page fits, untouched
+    assertEqual(LibraryWindowRequestLimit(0, 50, 600), 50)
+    assertEqual(LibraryWindowRequestLimit(549, 50, 600), 50)
+    ' final partial page: only the room left is asked for
+    assertEqual(LibraryWindowRequestLimit(560, 50, 600), 40)
+    assertEqual(LibraryWindowRequestLimit(599, 50, 600), 1)
+    ' cap reached: honest stop - 0, never negative, never oversized
+    assertEqual(LibraryWindowRequestLimit(600, 50, 600), 0)
+    assertEqual(LibraryWindowRequestLimit(700, 50, 600), 0)
+    ' exact-room boundary: room == page size answers the full page
+    assertEqual(LibraryWindowRequestLimit(550, 50, 600), 50)
+    print "TestLibraryWindowRequestLimitArms passed"
+end sub
+
+sub TestLibraryWindowNodeCountNeverExceedsCap()
+    ' Walk the shipped paging math against an unbounded server (a library
+    ' that always answers the requested page in full): ask -> append ->
+    ' ask again. The invariant "count never passes the ceiling" must hold
+    ' at every single step, growth must stop AT the ceiling (not one page
+    ' past it), and the stop must be total (a further press answers 0).
+    pageSize = 50
+    cap = 600
+    loaded = 0
+    iterations = 0
+    while loaded < cap
+        requestLimit = LibraryWindowRequestLimit(loaded, pageSize, cap)
+        if requestLimit = 0 then exit while
+        received = requestLimit
+        if received > pageSize then received = pageSize ' the server caps at the ask
+        loaded = loaded + received
+        iterations = iterations + 1
+        assertTrue(loaded <= cap)
+        if iterations > 100 then exit while ' deadlock guard: a broken clamp must not spin
+    end while
+    assertEqual(loaded, cap)
+    assertEqual(iterations, 12)
+    assertEqual(LibraryWindowRequestLimit(loaded, pageSize, cap), 0)
+    print "TestLibraryWindowNodeCountNeverExceedsCap passed"
+end sub
