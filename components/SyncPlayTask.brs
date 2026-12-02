@@ -482,7 +482,9 @@ function HandleSocketEvent() as Boolean
     res = m.proto.ParseFrames(m.buffer)
     ' [W-min93 M-ROKU-16 (part)] ParseFrames rejects declared lengths it cannot
     ' safely consume (negative-overflow / beyond-sane-max classes, review
-    ' roku__crossfe m8). A rejection means the peer is desynced or hostile:
+    ' roku__crossfe m8) - and since phlix-roku-005 also fragmented-control
+    ' (FIN=0 opcode >= 8) protocol errors, reported under the same key.
+    ' A rejection means the peer is desynced or hostile:
     ' drop the socket; the reconnect ladder (MJ-8 era) re-dials from a fresh
     ' handshake, and the scene's closed-arm chrome fires only at exhaustion.
     if res.rejectedOversize = true then
@@ -744,13 +746,19 @@ end sub
 
  ' Send the periodic time_ping (t1 = NowMonoMs(), MJ-15 - the server echoes
 ' client_time verbatim, so the base only has to be stable CLIENT-side).
-' Skipped while not joined
- ' (m.yourId is set on group_state, confirming join). MJ-8: every SENT ping
- ' counts against the pong watchdog (BuildSceneEvent resets the counter when
- ' a syncplay_time_pong decodes); the return reports the MN-11 send custody
- ' so the main loop can drop a black-holed dial into the ladder.
+' [phlix-roku-005] The ping is sent for the WHOLE life of a handshaked
+' socket, joined or not: the server answers syncplay_time_ping without any
+' group gate (SyncPlayManager::handleTimePing -> a pure TimeSync::processPing
+' echo), so the old "skip while not joined" early-return — which counted NO
+' miss pre-join — left a poisoned parser (or a black-holed route) completely
+' undroppable before the first group_state ever landed: yourId never
+' arrived, missedPings never grew, and the tick loop pinged nothing into
+' the void forever. Counting every SENT ping from the handshake onward
+' makes pre-join silence trip the same MJ-8 ladder as post-join silence,
+' and a healthy pre-join session simply keeps getting pongs reset. The
+' return reports the MN-11 send custody so the main loop can drop a dead
+' dial into the ladder.
  function SendTimePing() as Boolean
-     if m.yourId = "" or m.yourId = invalid then return true
      t1 = m.proto.NowMonoMs()
     m.lastPingT1 = t1
     m.missedPings = m.missedPings + 1

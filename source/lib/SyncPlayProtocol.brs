@@ -221,6 +221,11 @@ function SyncPlayProtocol() as Object
             ' frameEnd run backwards into buffer[-n] — runtime error. Declared
             ' lengths beyond the RFC's 2^31 bound or a sane SyncPlay maximum are
             ' now a REJECTION: no frame is produced and the caller closes.
+            ' [phlix-roku-005] FIN=0 control frames join the rejection class:
+            ' a fragmented control opcode is a connection error per RFC6455
+            ' 5.5, reported under the SAME rejectedOversize key that BOTH
+            ' task consumers (SyncPlayTask, HubCommandTask) already treat as
+            ' "desynced/hostile peer - drop into the ladder".
             rejected = false
             total = 0
             if buffer <> invalid then total = buffer.Count()
@@ -302,14 +307,33 @@ function SyncPlayProtocol() as Object
                                 i = i + 1
                             end while
 
-                            ' MJ-12: RFC6455 FIN custody. A FIN=0 data frame
+                            ' MJ-12: RFC6455 FIN custody. A FIN=0 DATA frame
                             ' OPENS a fragment; opcode 0 frames APPEND; the
                             ' FIN=1 closer emits ONE assembled frame. Orphans
                             ' (continuation with no open fragment, or a fresh
                             ' data frame mid-fragment) are hostile noise -
-                            ' dropped, parsing continues. Control frames (8/
-                            ' 9/10) are never fragmented and pass through.
-                            if opcode = 0 then
+                            ' dropped, parsing continues. [phlix-roku-005]
+                            ' The fragment slot admits DATA opcodes ONLY, and
+                            ' a control frame (opcode >= 8) with FIN=0 is a
+                            ' protocol error per RFC6455 5.5: it REJECTS the
+                            ' connection (same caller contract as the oversize
+                            ' class) instead of parking a control opcode in
+                            ' the slot - the old slot-open for any FIN=0 frame
+                            ' let one crafted frame poison the parser, and
+                            ' every later FIN=1 data frame then died silently
+                            ' in the isFIN arm's empty-slot test: the session
+                            ' went dead-but-open, ingest starved forever. A
+                            ' FIN=1 control frame passes through mid-fragment
+                            ' as well (RFC6455 5.4 interleaves control frames
+                            ' into fragmented messages; the open fragment
+                            ' stays untouched).
+                            if opcode >= 8 and not isFIN then
+                                ' fragmented control frame: connection error,
+                                ' not a frame to drop - reject like the
+                                ' oversize class so the caller re-dials.
+                                rejected = true
+                                keepGoing = false
+                            else if opcode = 0 then
                                 if m.fragOpcode = invalid then
                                     ' orphan continuation: drop it.
                                 else
@@ -331,6 +355,14 @@ function SyncPlayProtocol() as Object
                                         m.fragBytes = invalid
                                     end if
                                 end if
+                            else if opcode >= 8 then
+                                ' FIN=1 control (close/ping/pong, and the
+                                ' reserved 11-15 the consumer ignores): pass
+                                ' through whether or not a fragment is open;
+                                ' control frames never touch fragment state.
+                                frame = { opcode: opcode, payloadBytes: payBA }
+                                frame.payload = ""
+                                frames.Push(frame)
                             else if isFIN then
                                 if m.fragOpcode = invalid then
                                     frame = { opcode: opcode, payloadBytes: payBA }
@@ -344,8 +376,14 @@ function SyncPlayProtocol() as Object
                                 ' (fresh data frame mid-fragment: dropped above)
                             else
                                 if m.fragOpcode = invalid then
-                                    m.fragOpcode = opcode
-                                    m.fragBytes = payBA
+                                    ' the slot opens for DATA opcodes only
+                                    ' (text 1 / binary 2); reserved 3-7 with
+                                    ' FIN=0 cannot park here to poison the
+                                    ' parser - dropped as hostile noise.
+                                    if opcode = m.OP_TEXT or opcode = 2 then
+                                        m.fragOpcode = opcode
+                                        m.fragBytes = payBA
+                                    end if
                                 end if
                             end if
 
