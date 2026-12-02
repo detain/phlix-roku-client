@@ -4,7 +4,7 @@
 # later collides with a root file/dir would be treated as up-to-date and
 # silently skip its recipe, which is the fail-open class this repo legislated
 # against elsewhere. CHECK97 R2 reddens a new target without a .PHONY entry.
-.PHONY: all package package-signed install launch stop clean test test-unit test-integration lint lint-fix bslint validate validate-manifest validate-xml validate-routes check check-strict verify-runtime verify-package docs-api _run_rooibos _run_rooibos_unit _run_rooibos_integration _update-manifest
+.PHONY: all package package-signed install launch stop clean test test-unit test-integration lint lint-fix bslint validate validate-manifest validate-xml validate-routes check check-strict verify-runtime verify-package docs-api device-test-arm _run_rooibos _run_rooibos_unit _run_rooibos_integration _update-manifest
 
 # Roku IP address (set via environment or edit here)
 ROKU_IP ?= 192.168.1.100
@@ -166,8 +166,11 @@ clean:
 test:
 	@echo "Running tests..."
 	@echo ""
-	@# With a device configured (ROKU_HOST/ROKU_TEST_HOST) rooibos drives the
-	@# full suite on hardware. Without one, the headless BrightScript
+	@# With a device configured (ROKU_HOST/ROKU_TEST_HOST) rooibos runs the
+	@# ARMED annotation plan on hardware (make device-test-arm arms it offline;
+	@# the suite ledger is tests/rooibos-NOTES.md — pre-S-roku-03 this leg was
+	@# vacuous: zero annotations, no project config, dead --group flag).
+	@# Without one, the headless BrightScript
 	@# interpreter gate (brs) executes the pure-logic suites — it is a real
 	@# test runner (red exits red), not a lint-substitute; see M-ROKU-18.
 	@if [ -n "$$ROKU_HOST" ] || [ -n "$$ROKU_TEST_HOST" ]; then \
@@ -181,18 +184,27 @@ test:
 		node tests/scripts/run-headless-unit.mjs; \
 	fi
 
-# Internal target to run rooibos with host
-_run_rooibos:
-	@if command -v rooibos >/dev/null 2>&1; then \
-		rooibos; \
+# Internal target to run rooibos with host. The old form was vacuous by
+# construction — no project config (annotation discovery yielded an empty
+# plan) and the `npx --yes rooibos-roku` fallback could never execute (the
+# package's bin is `rooibos`, so npm exec found no such executable).
+# phlix-roku-003.
+_run_rooibos: device-test-arm
+	@if [ -x node_modules/.bin/rooibos ]; then \
+		node_modules/.bin/rooibos --project bsconfig.rooibos.json; \
+	elif command -v rooibos >/dev/null 2>&1; then \
+		rooibos --project bsconfig.rooibos.json; \
 	else \
-		npx --yes rooibos-roku; \
+		npx --yes -p rooibos-roku rooibos --project bsconfig.rooibos.json; \
 	fi
 
 # Run unit tests.
 # BrightScript suites have two execution venues (M-ROKU-15/M-ROKU-18 truth):
 #  - On a real Roku device/emulator (ROKU_HOST/ROKU_TEST_HOST set): rooibos
-#    drives every suite on hardware.
+#    runs the ARMED annotation plan on hardware (make device-test-arm arms
+#    and proves it offline). Pre-S-roku-03 this leg passed vacuously — zero
+#    annotations, no project config, and a dead --group flag meant nothing
+#    actually ran (phlix-roku-003; suite ledger: tests/rooibos-NOTES.md).
 #  - Device-free (CI, workstations): the headless interpreter gate runs the
 #    pure-logic suites in the brs BrightScript interpreter — a REAL gate:
 #    failures exit non-zero. Suites that depend on device-only idioms are
@@ -208,11 +220,54 @@ test-unit:
 		node tests/scripts/run-headless-unit.mjs; \
 	fi
 
-_run_rooibos_unit:
-	@if command -v rooibos >/dev/null 2>&1; then \
-		rooibos --group unit; \
+# Arm and prove the Rooibos device plan — OFFLINE convictions only, no
+# device/emulator is contacted. Three layers, each fail-loud (phlix-roku-003
+# legislated against the old vacuous pass):
+#  1. rooibos-plan-preflight.mjs — static census: the annotation source files
+#     must declare >=1 suite/describe/@it and every @it("Name") must bind to a
+#     real `sub Name` in tests/unit (dangling or empty plan aborts here).
+#  2. bsc build of bsconfig.rooibos.json — the SAME compiler+plugin invocation
+#     the device CLI runs before sideloading; surfaces annotation-parse and
+#     scope errors offline. (scripts/rooibos-needs-transpile.js exists because
+#     brighterscript 0.73.8 emits cached original text for pure .brs files,
+#     which silently dropped the plugin's Rooibos_init launch-hook edit —
+#     without it the sideloaded build boots the app instead of the tests.)
+#  3. staged-output grep — the compiled getTestSuiteClassMap must carry the
+#     Phlix suite keys and staged main.brs must carry the launch hook, so an
+#     empty plan can never re-introduce the vacuous green.
+device-test-arm:
+	@echo "Arming the Rooibos device plan (offline convictions only)..."
+	@node scripts/rooibos-plan-preflight.mjs
+	@rm -rf build/rooibos-staging
+	@npx bsc --project bsconfig.rooibos.json
+	@if ! grep -q '"PhlixRooibos' build/rooibos-staging/source/rooibos/RuntimeConfig.brs; then \
+		echo "FAIL: staged getTestSuiteClassMap is empty of Phlix suites — the device plan would pass vacuously (phlix-roku-003)."; \
+		exit 1; \
+	fi
+	@if ! grep -q 'Rooibos_init("RooibosScene")' build/rooibos-staging/source/main.brs; then \
+		echo "FAIL: staged source/main.brs lacks the Rooibos_init launch hook — the sideloaded build would boot the app, not the tests."; \
+		exit 1; \
+	fi
+	@echo "OK: device plan armed offline (suites mapped, launch hook staged)."
+	@echo "NOTE: the device leg itself (rooibos sideload + telnet verdict) still needs ROKU_HOST/ROKU_PASSWORD and is not executed here."
+
+_run_rooibos_unit: device-test-arm
+	@if [ -z "$$ROKU_HOST" ] && [ -z "$$ROKU_TEST_HOST" ]; then \
+		echo "ERROR: the Rooibos device arm needs ROKU_HOST or ROKU_TEST_HOST (plus ROKU_PASSWORD)."; \
+		echo "Offline proof of the plan: make device-test-arm — device-free unit gate: make test-unit."; \
+		exit 1; \
+	fi
+	@# `--group unit` was a dead argument: rooibos 5.17 has no --group flag
+	@# (yargs silently ignores unknowns), and the on-disk vendored framework
+	@# must stay negated from bsconfig.rooibos.json so the plugin's
+	@# addFrameworkFiles copies do not collide. The annotated plan IS the unit
+	@# group until an integration arm is armed (S-roku-20).
+	@if [ -x node_modules/.bin/rooibos ]; then \
+		node_modules/.bin/rooibos --project bsconfig.rooibos.json; \
+	elif command -v rooibos >/dev/null 2>&1; then \
+		rooibos --project bsconfig.rooibos.json; \
 	else \
-		npx --yes rooibos-roku --group unit; \
+		npx --yes -p rooibos-roku rooibos --project bsconfig.rooibos.json; \
 	fi
 
 # Run integration tests (device-only).
@@ -235,12 +290,14 @@ test-integration:
 		exit 1; \
 	fi
 
+# Honest refusal: the integration device arm is NOT armed. Rooibos 5.17 has
+# no --group flag (the old argument was dead), and no integration suite
+# carries an @suite/@it annotation yet — dispatching it would rebuild the
+# legacy vacuous-pass class this step exists to kill (phlix-roku-003).
 _run_rooibos_integration:
-	@if command -v rooibos >/dev/null 2>&1; then \
-		rooibos --group integration; \
-	else \
-		npx --yes rooibos-roku --group integration; \
-	fi
+	@echo "ERROR: Rooibos integration device arm not yet armed — no integration annotations exist (suite ledger: tests/rooibos-NOTES.md; conversion continues in S-roku-03b..d; integration group: S-roku-20)."
+	@echo "The unit device plan is armed: make device-test-arm / make test-unit."
+	@exit 1
 
 # ===========================================
 # Linting

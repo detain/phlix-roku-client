@@ -115,12 +115,12 @@ const EXCLUDED_TESTS = {
         TestTranslateWithParamsKnownCodeNeverEmpty: "brs gap: same LoadLocaleStrings._loaded function-object state through Translate",
     },
     Utilities: {
-        TestConcurrentStreamLimitTextSelectionLaw: "brs gap: ConcurrentStreamLimitText -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1542) — the same exclusion family as the TranslateWithParams trio above; device runs execute it",
+        TestConcurrentStreamLimitTextSelectionLaw: "brs gap: ConcurrentStreamLimitText -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1542) — the same exclusion family as the TranslateWithParams trio above; device runs execute it — now PINNED: S-roku-03 batch 1 puts the whole Utilities file in the Rooibos device plan (tests/rooibos/unit-batch.spec.bs + bsconfig.rooibos.json remap)",
     },
     WireGuard: {
         // RT-095: the catalog-minted GetErrorMessage returns now traverse
         // Translate(), landing these two legs on the EXCLUDED family below.
-        TestGetErrorMessageTraversesGuardBeforeMap: "brs gap: Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1689) — same family as the Utilities2/TranslateWithParams exclusions; device runs execute it",
+        TestGetErrorMessageTraversesGuardBeforeMap: "brs gap: Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1689) — same family as the Utilities2/TranslateWithParams exclusions; device runs execute it — now PINNED: S-roku-03 batch 1 puts the whole WireGuard file in the Rooibos device plan (tests/rooibos/unit-batch.spec.bs + bsconfig.rooibos.json remap)",
         TestGetErrorMessageSurvivesHostileEnvelopes: "brs gap: same LoadLocaleStrings function-object state through Translate",
     },
     Utilities2: {

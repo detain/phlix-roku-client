@@ -2042,6 +2042,14 @@ EXEMPT = {
         "\u2605": "decorative glyph, not text",
         "0.0/10": "numeric placeholder overwritten by data binding before "
                   "the badge ever renders"},
+    # Vendored Rooibos harness scene (S-roku-03 keystone, phlix-roku-003):
+    # the test-runner's own status label, device-harness chrome that is never
+    # part of the shipped app UI (the production bsconfig negates this path;
+    # the rooibos plugin rewrites the file at every test build). Exemption
+    # rots loud if the literal changes, same as every entry above.
+    "components/rooibos/RooibosScene.xml": {
+        "Rooibos tests are running": "vendored test-harness status label — "
+                  "runner chrome, not app UI (S-roku-03)"},
 }
 
 # en_US value -> set of flattened keys carrying it (entity-decoded compare)

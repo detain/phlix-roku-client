@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name='RooibosScene' extends='Scene'>
+    <interface>
+        <function name='Rooibos_CreateTestNode' />
+    </interface>
+
+    <script type='text/brighterscript' uri='pkg:/source/rooibos/TestRunner.bs' />
+
+
+    <children>
+        <LayoutGroup>
+            <Label text='Rooibos tests are running' />
+        </LayoutGroup>
+    </children>
+</component>

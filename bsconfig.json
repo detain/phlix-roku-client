@@ -7,7 +7,12 @@
         "components/**/*.xml",
         "images/**/*",
         "locale/**/*",
-        "tests/**/*.brs"
+        "tests/**/*.brs",
+        "!source/rooibos/**",
+        "!source/roku_modules/**",
+        "!tests/rooibos/**",
+        "!components/rooibos/**",
+        "!components/roku_modules/**"
     ],
     "createPackage": false,
     "copyToStaging": false,

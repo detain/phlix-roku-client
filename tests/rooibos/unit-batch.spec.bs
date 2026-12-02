@@ -1,0 +1,437 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter — BATCH 1 (S-roku-03 keystone, part 1/4).
+'
+' Each @it method below delegates to the SAME flat sub that the headless
+' harness (tests/scripts/run-headless-unit.mjs) executes, so there is a
+' single source of truth per test while parts 2-4 (S-roku-03b/c/d) migrate
+' the bodies into real Rooibos classes. The delegation contract enforced by
+' scripts/rooibos-plan-preflight.mjs:
+'   - every @it("<Name>") must match `^sub <Name>` in the batch's flat file;
+'   - adapter method names must NEVER equal the flat sub name (class methods
+'     are not bare-callable, so a same-name method cannot recurse — the
+'     t_<FlatName> convention keeps the pairing greppable);
+'   - assert failures are detected through the __brsHdr* protocol in
+'     tests/rooibos/assert-shim.brs (device mirror of the headless PRELUDE,
+'     remapped into source scope at build): beforeEach resets the counter,
+'     afterEach converts a non-zero count into m.fail(...) on m.currentResult
+'     (still the test's own result — stats.appendTestResult runs after
+'     afterEach in TestGroup).
+'
+' Batch 1 covers the four source-scope pure-logic suites whose flat subs have
+' no component-scoped dependencies (Utilities / WireGuard /
+' TranslateWithParams — the three whose headless exclusion notes claimed
+' "device runs execute it" — plus SyncPlayProtocol, whose exclusions are all
+' brs-interpreter defects that a real device does not share). Those claims
+' are made TRUE by this file being in the device plan: 59 subs across 4 files.
+' The remaining 31 files / 358 subs are listed in tests/rooibos-NOTES.md for
+' parts 2-4.
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+' Flat-suite imports: each {src,dest} entry in bsconfig.rooibos.json registers
+' the file in the program under its DEST pkgPath (bsc 0.73.8 honours full-file
+' dest paths), which both (a) puts the flat subs in this file's scope chain for
+' validation and (b) ships them under pkg:/source/... in the device zip so the
+' Roku global function table has them loaded when these @it methods bare-call.
+' The preflight (scripts/rooibos-plan-preflight.mjs) keeps the @it names pinned
+' to the canonical tests/unit/ sources.
+import "pkg:/source/phlix_tests/unit/Utilities.test.brs"
+import "pkg:/source/phlix_tests/unit/WireGuard.test.brs"
+import "pkg:/source/phlix_tests/unit/TranslateWithParams.test.brs"
+import "pkg:/source/phlix_tests/unit/SyncPlayProtocol.test.brs"
+
+@suite
+class PhlixRooibosUtilitiesSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "Utilities"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            ' m (not this) for member calls: matches the framework's own style
+            ' and bsc 0.73 scope resolution on method calls via `this`
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestFormatTime")
+    sub t_TestFormatTime()
+        TestFormatTime()
+    end sub
+
+    @it("TestParseTime")
+    sub t_TestParseTime()
+        TestParseTime()
+    end sub
+
+    @it("TestTruncateString")
+    sub t_TestTruncateString()
+        TestTruncateString()
+    end sub
+
+    @it("TestIsValidUrl")
+    sub t_TestIsValidUrl()
+        TestIsValidUrl()
+    end sub
+
+    @it("TestGetFileExtension")
+    sub t_TestGetFileExtension()
+        TestGetFileExtension()
+    end sub
+
+    @it("TestGetStreamFormat")
+    sub t_TestGetStreamFormat()
+        TestGetStreamFormat()
+    end sub
+
+    @it("TestGetStreamFormatRejectsInvalidFormats")
+    sub t_TestGetStreamFormatRejectsInvalidFormats()
+        TestGetStreamFormatRejectsInvalidFormats()
+    end sub
+
+    @it("TestIsPlayableType")
+    sub t_TestIsPlayableType()
+        TestIsPlayableType()
+    end sub
+
+    @it("TestIsPlayableItem")
+    sub t_TestIsPlayableItem()
+        TestIsPlayableItem()
+    end sub
+
+    @it("TestConcurrentStreamLimitTextSelectionLaw")
+    sub t_TestConcurrentStreamLimitTextSelectionLaw()
+        TestConcurrentStreamLimitTextSelectionLaw()
+    end sub
+
+    @it("TestBuildBareLocaleIndexParity")
+    sub t_TestBuildBareLocaleIndexParity()
+        TestBuildBareLocaleIndexParity()
+    end sub
+end class
+
+@suite
+class PhlixRooibosWireGuardSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "WireGuard"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            ' m (not this) for member calls: matches the framework's own style
+            ' and bsc 0.73 scope resolution on method calls via `this`
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSafeErrorMessagePassesTypedStrings")
+    sub t_TestSafeErrorMessagePassesTypedStrings()
+        TestSafeErrorMessagePassesTypedStrings()
+    end sub
+
+    @it("TestSafeErrorMessageRejectsNonStringWireValues")
+    sub t_TestSafeErrorMessageRejectsNonStringWireValues()
+        TestSafeErrorMessageRejectsNonStringWireValues()
+    end sub
+
+    @it("TestSafeErrorMessageFallsBackOnEmptyAndWhitespace")
+    sub t_TestSafeErrorMessageFallsBackOnEmptyAndWhitespace()
+        TestSafeErrorMessageFallsBackOnEmptyAndWhitespace()
+    end sub
+
+    @it("TestSafeErrorMessageCapsHostileLength")
+    sub t_TestSafeErrorMessageCapsHostileLength()
+        TestSafeErrorMessageCapsHostileLength()
+    end sub
+
+    @it("TestSafeErrorMessageStripsControlChars")
+    sub t_TestSafeErrorMessageStripsControlChars()
+        TestSafeErrorMessageStripsControlChars()
+    end sub
+
+    @it("TestWireErrorMessageMaxIsPinnedLiteral")
+    sub t_TestWireErrorMessageMaxIsPinnedLiteral()
+        TestWireErrorMessageMaxIsPinnedLiteral()
+    end sub
+
+    @it("TestGetErrorMessageSurvivesHostileEnvelopes")
+    sub t_TestGetErrorMessageSurvivesHostileEnvelopes()
+        TestGetErrorMessageSurvivesHostileEnvelopes()
+    end sub
+
+    @it("TestGetErrorMessageTraversesGuardBeforeMap")
+    sub t_TestGetErrorMessageTraversesGuardBeforeMap()
+        TestGetErrorMessageTraversesGuardBeforeMap()
+    end sub
+end class
+
+@suite
+class PhlixRooibosTranslateWithParamsSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "TranslateWithParams"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            ' m (not this) for member calls: matches the framework's own style
+            ' and bsc 0.73 scope resolution on method calls via `this`
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestApplyNamedTokensPositionFree")
+    sub t_TestApplyNamedTokensPositionFree()
+        TestApplyNamedTokensPositionFree()
+    end sub
+
+    @it("TestApplyNamedTokensMultiParam")
+    sub t_TestApplyNamedTokensMultiParam()
+        TestApplyNamedTokensMultiParam()
+    end sub
+
+    @it("TestApplyNamedTokensRepeatedToken")
+    sub t_TestApplyNamedTokensRepeatedToken()
+        TestApplyNamedTokensRepeatedToken()
+    end sub
+
+    @it("TestApplyNamedTokensUnknownTokensLeftAlone")
+    sub t_TestApplyNamedTokensUnknownTokensLeftAlone()
+        TestApplyNamedTokensUnknownTokensLeftAlone()
+    end sub
+
+    @it("TestApplyNamedTokensNonStringCoercion")
+    sub t_TestApplyNamedTokensNonStringCoercion()
+        TestApplyNamedTokensNonStringCoercion()
+    end sub
+
+    @it("TestApplyNamedTokensInvalidParamsDegrade")
+    sub t_TestApplyNamedTokensInvalidParamsDegrade()
+        TestApplyNamedTokensInvalidParamsDegrade()
+    end sub
+
+    @it("TestApplyNamedTokensPurity")
+    sub t_TestApplyNamedTokensPurity()
+        TestApplyNamedTokensPurity()
+    end sub
+
+    @it("TestTokenValueTextRendersAndRejects")
+    sub t_TestTokenValueTextRendersAndRejects()
+        TestTokenValueTextRendersAndRejects()
+    end sub
+
+    @it("TestTranslateWithParamsEqualsTranslateOnDegradedParams")
+    sub t_TestTranslateWithParamsEqualsTranslateOnDegradedParams()
+        TestTranslateWithParamsEqualsTranslateOnDegradedParams()
+    end sub
+
+    @it("TestTranslateWithParamsNeverCrashesOnUnknownKey")
+    sub t_TestTranslateWithParamsNeverCrashesOnUnknownKey()
+        TestTranslateWithParamsNeverCrashesOnUnknownKey()
+    end sub
+
+    @it("TestTranslateWithParamsKnownCodeNeverEmpty")
+    sub t_TestTranslateWithParamsKnownCodeNeverEmpty()
+        TestTranslateWithParamsKnownCodeNeverEmpty()
+    end sub
+end class
+
+@suite
+class PhlixRooibosSyncPlayProtocolSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "SyncPlayProtocol"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            ' m (not this) for member calls: matches the framework's own style
+            ' and bsc 0.73 scope resolution on method calls via `this`
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestSyncPlayProtocolInit")
+    sub t_TestSyncPlayProtocolInit()
+        TestSyncPlayProtocolInit()
+    end sub
+
+    @it("TestSyncPlayProtocolOpcodeConstants")
+    sub t_TestSyncPlayProtocolOpcodeConstants()
+        TestSyncPlayProtocolOpcodeConstants()
+    end sub
+
+    @it("TestSyncPlayProtocolTimeSyncConstants")
+    sub t_TestSyncPlayProtocolTimeSyncConstants()
+        TestSyncPlayProtocolTimeSyncConstants()
+    end sub
+
+    @it("TestSyncPlayProtocolNewWebSocketKey")
+    sub t_TestSyncPlayProtocolNewWebSocketKey()
+        TestSyncPlayProtocolNewWebSocketKey()
+    end sub
+
+    @it("TestSyncPlayProtocolNewWebSocketKeyUniqueness")
+    sub t_TestSyncPlayProtocolNewWebSocketKeyUniqueness()
+        TestSyncPlayProtocolNewWebSocketKeyUniqueness()
+    end sub
+
+    @it("TestSyncPlayProtocolXorByte")
+    sub t_TestSyncPlayProtocolXorByte()
+        TestSyncPlayProtocolXorByte()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildClientFrameEmpty")
+    sub t_TestSyncPlayProtocolBuildClientFrameEmpty()
+        TestSyncPlayProtocolBuildClientFrameEmpty()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildTextFrame")
+    sub t_TestSyncPlayProtocolBuildTextFrame()
+        TestSyncPlayProtocolBuildTextFrame()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildCloseFrame")
+    sub t_TestSyncPlayProtocolBuildCloseFrame()
+        TestSyncPlayProtocolBuildCloseFrame()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildPongFrame")
+    sub t_TestSyncPlayProtocolBuildPongFrame()
+        TestSyncPlayProtocolBuildPongFrame()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildHandshakeRequest")
+    sub t_TestSyncPlayProtocolBuildHandshakeRequest()
+        TestSyncPlayProtocolBuildHandshakeRequest()
+    end sub
+
+    @it("TestSyncPlayProtocolBearerSubprotocolOffer")
+    sub t_TestSyncPlayProtocolBearerSubprotocolOffer()
+        TestSyncPlayProtocolBearerSubprotocolOffer()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer")
+    sub t_TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer()
+        TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer()
+    end sub
+
+    @it("TestSyncPlayProtocolHandshakeAcceptedToleratesBearerEcho")
+    sub t_TestSyncPlayProtocolHandshakeAcceptedToleratesBearerEcho()
+        TestSyncPlayProtocolHandshakeAcceptedToleratesBearerEcho()
+    end sub
+
+    @it("TestSyncPlayProtocolHandshakeAccepted101")
+    sub t_TestSyncPlayProtocolHandshakeAccepted101()
+        TestSyncPlayProtocolHandshakeAccepted101()
+    end sub
+
+    @it("TestSyncPlayProtocolHandshakeAcceptedInvalid")
+    sub t_TestSyncPlayProtocolHandshakeAcceptedInvalid()
+        TestSyncPlayProtocolHandshakeAcceptedInvalid()
+    end sub
+
+    @it("TestSyncPlayProtocolEncodeDecode")
+    sub t_TestSyncPlayProtocolEncodeDecode()
+        TestSyncPlayProtocolEncodeDecode()
+    end sub
+
+    @it("TestSyncPlayProtocolEncodeWithInvalidPayload")
+    sub t_TestSyncPlayProtocolEncodeWithInvalidPayload()
+        TestSyncPlayProtocolEncodeWithInvalidPayload()
+    end sub
+
+    @it("TestSyncPlayProtocolDecodeInvalidInput")
+    sub t_TestSyncPlayProtocolDecodeInvalidInput()
+        TestSyncPlayProtocolDecodeInvalidInput()
+    end sub
+
+    @it("TestSyncPlayProtocolDecodeValidJson")
+    sub t_TestSyncPlayProtocolDecodeValidJson()
+        TestSyncPlayProtocolDecodeValidJson()
+    end sub
+
+    @it("TestSyncPlayProtocolDecodeLegacyEnvelope")
+    sub t_TestSyncPlayProtocolDecodeLegacyEnvelope()
+        TestSyncPlayProtocolDecodeLegacyEnvelope()
+    end sub
+
+    @it("TestSyncPlayProtocolTimeSyncInitialState")
+    sub t_TestSyncPlayProtocolTimeSyncInitialState()
+        TestSyncPlayProtocolTimeSyncInitialState()
+    end sub
+
+    @it("TestSyncPlayProtocolIsStableInitially")
+    sub t_TestSyncPlayProtocolIsStableInitially()
+        TestSyncPlayProtocolIsStableInitially()
+    end sub
+
+    @it("TestSyncPlayProtocolMax1")
+    sub t_TestSyncPlayProtocolMax1()
+        TestSyncPlayProtocolMax1()
+    end sub
+
+    @it("TestSyncPlayProtocolReset")
+    sub t_TestSyncPlayProtocolReset()
+        TestSyncPlayProtocolReset()
+    end sub
+
+    @it("TestSyncPlayProtocolAddPongRejectsNegativeRtt")
+    sub t_TestSyncPlayProtocolAddPongRejectsNegativeRtt()
+        TestSyncPlayProtocolAddPongRejectsNegativeRtt()
+    end sub
+
+    @it("TestSyncPlayProtocolAddPongRejectsExcessiveRtt")
+    sub t_TestSyncPlayProtocolAddPongRejectsExcessiveRtt()
+        TestSyncPlayProtocolAddPongRejectsExcessiveRtt()
+    end sub
+
+    @it("TestSyncPlayProtocolRemainderBuffer")
+    sub t_TestSyncPlayProtocolRemainderBuffer()
+        TestSyncPlayProtocolRemainderBuffer()
+    end sub
+
+    @it("TestSyncPlayProtocolRemainderBufferWithInvalid")
+    sub t_TestSyncPlayProtocolRemainderBufferWithInvalid()
+        TestSyncPlayProtocolRemainderBufferWithInvalid()
+    end sub
+end class

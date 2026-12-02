@@ -781,10 +781,14 @@ phlix-roku/
 │   │   ├── SyncPlayManager.brs   # SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot + WS session-state coordinator for the abandoned standalone room; its ONLY caller is the never-instantiated components/SyncPlayScene.brs; retained for room revival (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())
 │   │   └── Utilities.brs         # Helper functions (locale loader + Translate, SyncPlay error law)
-│   └── player/
-│       ├── PanelStack.brs        # PlayerScene panel-stack unwind law (child-first Back, focus follows the stack)
-│       ├── SkipButton.brs        # Skip intro/outro button (shared logic behind components/SkipButton)
-│       └── SleepTimer.brs        # Sleep timer
+│   ├── player/
+│   │       ├── PanelStack.brs        # PlayerScene panel-stack unwind law (child-first Back, focus follows the stack)
+│   │       ├── SkipButton.brs        # Skip intro/outro button (shared logic behind components/SkipButton)
+│   │       └── SleepTimer.brs        # Sleep timer
+│   ├── rooibos/                    # Vendored Rooibos 5.17 test framework (S-roku-03 keystone; the production bsconfig negates this tree — only the test project compiles it)
+│   ├── roku_modules/               # Rooibos framework runtime modules — negated in production, test builds only
+│   │   ├── bslib.brs               # Brighterscript standard library (framework support)
+│   │   └── promises.brs            # rooibos_promises implementation (framework support)
 ├── components/                   # SceneGraph nodes — each .brs pairs with its .xml (the exception is ToastScene: xml-only, no script)
 │   ├── PhlixApp.brs              # Root app controller (boot loop, scene coordination, toast queue/dismiss)
 │   ├── HomeScene.brs             # Home screen (continue-watching / next-up rails, retry recovery chrome)
@@ -833,14 +837,16 @@ phlix-roku/
 │   ├── ConnectScene.brs          # First-run "Connect to server" screen (normalizes + probes /health, persists server_url, then proceeds to login)
 │   ├── LoginScene.brs            # Login screen (username/password only); after login probes GET /me/servers to detect hub vs direct
 │   ├── ServerPickerScene.brs     # Hub mode: "Choose a server" list (one-shot GET /me/servers); pick persists active_server_id → relay routing
-│   └── RemoteKeys.brs            # Shared legacy transport-key alias map (NormalizeTransportKeyAlias; scenes call it once at OnKeyEvent entry — S-roku-55/phlix-roku-057)
+│   ├── RemoteKeys.brs            # Shared legacy transport-key alias map (NormalizeTransportKeyAlias; scenes call it once at OnKeyEvent entry — S-roku-55/phlix-roku-057)
+│   └── rooibos/                  # Vendored Rooibos runner chrome — negated in production, test builds only (S-roku-03): CodeCoverage.brs collects off-device coverage, RooibosNodeCreator.brs instantiates test nodes
 ├── tests/
 │   ├── audit-gate.test.mjs       # node --test mirror of the npm audit gate decision layer (RT-088)
 │   ├── unit/                     # BrightScript unit tests (Storage/ApiClient/AuthManager/SyncPlay/WireGuard/…)
+│   ├── rooibos/                  # Rooibos adapter harness — unit-batch.spec.bs device-plan adapters + the assert shim (ledger: rooibos-NOTES.md; S-roku-03)
 │   ├── integration/              # BrightScript integration tests (ApiIntegration)
 │   ├── fixtures/                 # Vendored server-route-manifest.json (route gate) + error-codes.json (Check 99 contracts-registry pin)
 │   └── scripts/                  # run-headless-unit.mjs (the device-free CI unit gate), verify-route-manifest.mjs, verify-runtime-portable.sh
-├── scripts/                      # verify-runtime.sh (static-check legs), validate-xml.sh, verify-package.sh, package-signed.sh, derive-version.sh, add-headers.py, audit-gate.mjs (documented-allow-list npm audit gate, RT-088)
+├── scripts/                      # verify-runtime.sh (static-check legs), validate-xml.sh, verify-package.sh, package-signed.sh, derive-version.sh, add-headers.py, audit-gate.mjs (documented-allow-list npm audit gate, RT-088), rooibos-plan-preflight.mjs + rooibos-needs-transpile.js (device-plan arm gate, S-roku-03)
 ├── locale/                       # Seven catalogs, same flattened key set (Check 21 parity; see docs/i18n.md)
 │   ├── de_DE/strings.json
 │   ├── en_US/strings.json        # Base locale — the fallback + comparison source
