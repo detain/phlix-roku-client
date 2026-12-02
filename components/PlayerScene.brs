@@ -579,6 +579,16 @@ sub OnPlayerStateChange(event as Object)
         if m.resumeSeconds > 0 and not m.resumeApplied then
             m.videoPlayer.seek = m.resumeSeconds
             m.resumeApplied = true
+            ' S-roku-27 [phlix-roku-027]: the quality switch rides this same
+            ' resume application (OnQualitySelected seeds resumeSeconds and
+            ' PlayHls swaps the source). Stamp the report-the-next-tick
+            ' sentinel at the post-swap seek, not at swap start, so a
+            ' transient near-zero tick during the reload can never stamp a
+            ' stale low position over the preserved resume data - the first
+            ' genuine post-swap tick re-reports the true playhead. Cold-
+            ' resume behaviour is unchanged: with the old zero baseline the
+            ' first post-resume tick reported anyway.
+            m.lastReportedPosition = invalid
             ' ROK-23: tell the viewer playback is resuming, not restarting.
             toast = GetToastManager()
             toast.setScene(m.top)
@@ -812,7 +822,17 @@ sub OnPositionUpdate(event as Object)
 
         ' Report progress to server (throttled to once every 10 seconds).
         ' Throttle is tracked in SECONDS to avoid the 32-bit tick overflow.
-        if position - m.lastReportedPosition > 10 then
+        ' S-roku-27 [phlix-roku-027]: an invalid baseline is the "report the
+        ' next tick" sentinel stamped by SeekRelative and by the resume seek a
+        ' quality switch rides. A rewind used to leave the playhead BEHIND the
+        ' stale baseline - no resume progress reached the server until the old
+        ' position plus ten seconds was passed again. BrightScript `or` is NOT
+        ' short-circuit, so the sentinel test branches: the second arm would
+        ' evaluate position minus invalid and Type Mismatch on device.
+        if m.lastReportedPosition = invalid then
+            ReportProgress(position)
+            m.lastReportedPosition = position
+        else if position - m.lastReportedPosition > 10 then
             ReportProgress(position)
             m.lastReportedPosition = position
         end if
@@ -1763,6 +1783,15 @@ sub SeekRelative(seconds as Float)
     if newPosition > duration then newPosition = duration
 
     m.videoPlayer.seek = newPosition
+
+    ' S-roku-27 [phlix-roku-027]: a seek invalidates the throttled-report
+    ' baseline. A rewind used to leave m.lastReportedPosition AHEAD of the
+    ' playhead - no progress reached the server until position passed the
+    ' old baseline plus ten seconds, so the stored resume point stayed where
+    ' the viewer had been, not where they sought to. The sentinel makes the
+    ' first tick after the seek re-report at the seeked position; forward
+    ' jumps ride the same stamp and stay honest under the ten-second law.
+    m.lastReportedPosition = invalid
 
     ' MJ-10: stamp the press. A follower mid-burst defers incoming remote
     ' seeks (ApplyRemotePlayback) instead of fighting the thumb frame-for-frame.
@@ -2953,6 +2982,13 @@ sub OnQualitySelected(event as Object)
         if currentPos > 0 then
             m.resumeSeconds = currentPos
             m.resumeApplied = false
+            ' S-roku-27 [phlix-roku-027]: re-base the progress-report throttle
+            ' onto the position carried across the swap, so pre-swap reporting
+            ' is not stranded behind a stale baseline. The "report the next
+            ' tick" sentinel is deliberately NOT stamped here - content-swap
+            ' transients tick near zero; it lands where the swap's seek is
+            ' applied, in OnPlayerStateChange's resume block.
+            m.lastReportedPosition = currentPos
         end if
     end if
 

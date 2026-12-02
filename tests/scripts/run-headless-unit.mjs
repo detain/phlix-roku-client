@@ -69,6 +69,9 @@ const ALLOWED = [
     // duplicate declarations in one program.
     "AdminScanRoutines", "LibrarySceneRoutines", "SearchSceneRoutines", "HomeSceneRoutines",
     "FavoritesSceneRoutines", "CollectionSceneRoutines",
+    // S-roku-27: the progress-report baseline reset law lives in component
+    // scope (SeekRelative/OnPositionUpdate); same one-component-per-suite door.
+    "PlayerSceneProgressBaseline",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -192,6 +195,9 @@ const EXTRA_SOURCES = {
     // W16L5 RT-093: the transport choke lives in components/ApiTask.brs —
     // OpCarriesContentId/ContentIdRequestRefused are pure, same door law.
     ContentIdGuard: ["components/ApiTask.brs"],
+    // S-roku-27: the progress-report baseline + throttle gate are component-
+    // scope (SeekRelative invalidates, OnPositionUpdate reports on next tick).
+    PlayerSceneProgressBaseline: ["components/PlayerScene.brs"],
 };
 
 // --- symbol index -----------------------------------------------------------
