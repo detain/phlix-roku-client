@@ -73,36 +73,49 @@
                            wrap="true" />
                 </Rectangle>
 
+                <!-- S-roku-01 [phlix-roku-001]: focusable stated explicitly —
+                     every button here is a stop on the OnActionDown/Up ladder
+                     and the OK gate defers to its buttonSelected. -->
                 <Button height="60" width="200" translation="[10,330]"
                         text="Play"
+                        focusable="true"
                         id="playButton" />
 
                 <Button height="60" width="300" translation="[230,330]"
                         text="Add to Favorites"
                         visible="false"
+                        focusable="true"
                         id="favoriteButton" />
 
                 <Button height="60" width="300" translation="[540,330]"
                         text="Rating: not set"
                         visible="false"
+                        focusable="true"
                         id="ratingButton" />
 
-                <!-- R7.11: Add to Collection button -->
-                <Button height="60" width="200" translation="[260,400]"
+                <!-- R7.11: Add to Collection button. [S-roku-01] moved from
+                     [260,400] to [440,400]: its old box overlapped the Like
+                     button (220-420), so a focused collection stop drew its
+                     selection ring under Like. New row spans 10-640 inside
+                     the 860-wide panel. -->
+                <Button height="60" width="200" translation="[440,400]"
                         text="Add to Collection"
                         visible="false"
+                        focusable="true"
                         id="collectionButton" />
 
                 <!-- R7.5: Mark Watched/Unwatched button -->
                 <Button height="60" width="200" translation="[10,400]"
                         text="Mark as Watched"
                         visible="false"
+                        focusable="true"
                         id="watchedButton" />
 
                 <!-- R7.5: Like button -->
                 <Button height="60" width="200" translation="[220,400]"
                         text="Like"
                         visible="false"
+                        focusable="true"
                         id="likeButton" />
             </Rectangle>
 

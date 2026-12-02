@@ -79,8 +79,10 @@ sub Init()
     m.autoPlayOnLoad = false
 
     ' Actions-strip focus state machine. "none" = scene holds focus (play-on-OK
-    ' works); "favorite"/"rating" = a strip button is focused; "similar" = the
-    ' "More Like This" overlay grid holds focus [CR-1].
+    ' works); "play"/"favorite"/"rating"/"watched"/"like"/"collection" = that
+    ' strip button holds focus; "similar" = the "More Like This" overlay grid
+    ' holds focus [CR-1; S-roku-01 widened the stop set to every visible
+    ' button of both in-canvas rows].
     m.actionFocus = "none"
     m.pendingRating = 0
     m.userData = invalid
@@ -877,6 +879,12 @@ sub OnChildRequestClose(event as Object)
     ' instead of the bare scene (the overlay's only stop is the grid).
     if m.actionFocus = "similar" and m.similarGrid <> invalid then
         m.similarGrid.SetFocus(true)
+    else
+        ' [S-roku-01] Any other child (e.g. the player) closes onto the bare
+        ' scene: the scene now holds focus, so the state machine must say so.
+        ' Leaving a stale stop name here would arm the play-on-OK gate below
+        ' against a button that no longer has focus and swallow OK.
+        m.actionFocus = "none"
     end if
 end sub
 
@@ -905,7 +913,13 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' Dedicated Play remote button always plays.
             OnPlayPressed()
             handled = true
-        else if key = "select" then
+        else if key = "OK" then
+            ' [S-roku-01 phlix-roku-001] This arm used to match "select", a key
+            ' onKeyEvent never delivers (the RSG set is back/up/down/left/
+            ' right/OK/replay/play/rewind/fastforward/options) — dead code, and
+            ' with it the only play-on-OK path for current voice remotes, which
+            ' have no Play key. "OK" is the real key (PlayerScene and
+            ' PhotoViewerScene ship the same arm).
             ' Preserve play-on-OK ONLY when the scene holds focus. When a strip
             ' button is focused the framework fires its buttonSelected for OK, so
             ' do not also play (let the button consume it).
@@ -919,80 +933,165 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             handled = OnActionDown()
         else if key = "up" then
             handled = OnActionUp()
-        else if key = "left" then
-            ' While the strip is entered it fully owns horizontal input so the
-            ' default arrow navigation can't drift focus among the sibling
-            ' Buttons and desync m.actionFocus.
-            if m.actionFocus = "rating" then
-                if m.pendingRating > 0 then m.pendingRating = m.pendingRating - 1
-                RenderRating()
-                handled = true
-            else if m.actionFocus = "favorite" then
-                handled = true
-            end if
-        else if key = "right" then
-            if m.actionFocus = "rating" then
-                if m.pendingRating < 10 then m.pendingRating = m.pendingRating + 1
-                RenderRating()
-                handled = true
-            else if m.actionFocus = "favorite" then
-                handled = true
-            end if
+        else if key = "left" or key = "right" then
+            ' [S-roku-01] While the strip is entered it fully owns horizontal
+            ' input so the default arrow navigation can't drift focus among the
+            ' sibling Buttons and desync m.actionFocus. Rating keeps its value
+            ' control; every other stop walks its own row, and the row edges are
+            ' walls (the ladder claims the key rather than letting the framework
+            ' move focus to a node the state machine does not track).
+            handled = OnActionHorizontal(m.actionFocus, key = "left")
         end if
     end if
 
     return handled
 end function
 
-' Move focus DOWN through the actions strip: scene -> favorite -> rating ->
-' "More Like This" grid (only once it has content — empty = no stop exists).
-' [review roku__gameux CR-1] The terminal stop is the enrichment overlay; the
-' old rows sat below this ladder's reach AND below the canvas - both gone.
+' The two in-canvas actions rows (both render inside the info panel, at
+' y=330 and y=400 — the old doc here claimed the rows sat below the canvas
+' and were "both gone"; false, they are the whole point of the strip).
+' [S-roku-01 phlix-roku-001] The ladder now walks EVERY visible stop instead
+' of the old scene -> favorite -> rating -> grid cycle that skipped play,
+' watched, like and collection even though the renderer makes them visible.
+' Row contents are filtered to the visible buttons, so unauthenticated users
+' (favorite/rating/watched/like/collection hidden) and non-playable items
+' (Play hidden) never aim the ladder at an invisible target.
+function StripRowTop() as Object
+    row = []
+    if m.playButton <> invalid and m.playButton.visible then row.Push("play")
+    if m.favoriteButton <> invalid and m.favoriteButton.visible then row.Push("favorite")
+    if m.ratingButton <> invalid and m.ratingButton.visible then row.Push("rating")
+    return row
+end function
+
+function StripRowBottom() as Object
+    row = []
+    if m.watchedButton <> invalid and m.watchedButton.visible then row.Push("watched")
+    if m.likeButton <> invalid and m.likeButton.visible then row.Push("like")
+    if m.collectionButton <> invalid and m.collectionButton.visible then row.Push("collection")
+    return row
+end function
+
+function StripButton(name as String) as Object
+    if name = "play" then return m.playButton
+    if name = "favorite" then return m.favoriteButton
+    if name = "rating" then return m.ratingButton
+    if name = "watched" then return m.watchedButton
+    if name = "like" then return m.likeButton
+    if name = "collection" then return m.collectionButton
+    return invalid
+end function
+
+function StripRowIndex(row as Object, name as String) as Integer
+    for i = 0 to row.Count() - 1
+        if row[i] = name then return i
+    end for
+    return -1
+end function
+
+' Move focus onto a strip stop, tracking it in the state machine. Honest
+' Boolean: a missing or invisible button is not a stop and refuses.
+function FocusStrip(name as String) as Boolean
+    button = StripButton(name)
+    if button = invalid or not button.visible then return false
+    button.SetFocus(true)
+    m.actionFocus = name
+    return true
+end function
+
+' Hand focus back to the bare scene (play-on-OK becomes live again).
+sub ReleaseStripFocus()
+    m.actionFocus = "none"
+    m.top.SetFocus(true)
+end sub
+
+' Move focus DOWN through the actions strip: scene -> play -> favorite ->
+' rating (top row), then watched -> like -> collection (bottom row), then
+' the "More Like This" grid (only once it has content — empty = no stop
+' exists). When the focused stop vanished underneath a re-render, re-enter
+' the ladder from its head rather than dead-ending.
 function OnActionDown() as Boolean
+    if m.actionFocus = "similar" then return false
+
+    topRow = StripRowTop()
+    bottomRow = StripRowBottom()
+
     if m.actionFocus = "none" then
-        if m.favoriteButton <> invalid and m.favoriteButton.visible then
-            m.favoriteButton.SetFocus(true)
-            m.actionFocus = "favorite"
-            return true
-        end if
-        ' No favorite stop (unauthenticated / store unwired): fall through to
-        ' rating, then the grid, so Down is never a dead end when targets exist.
-        if m.ratingButton <> invalid and m.ratingButton.visible then
-            m.ratingButton.SetFocus(true)
-            m.actionFocus = "rating"
-            return true
-        end if
-        return OpenSimilarPanel()
-    else if m.actionFocus = "favorite" then
-        if m.ratingButton <> invalid and m.ratingButton.visible then
-            m.ratingButton.SetFocus(true)
-            m.actionFocus = "rating"
-            return true
-        end if
-        return OpenSimilarPanel()
-    else if m.actionFocus = "rating" then
+        if topRow.Count() > 0 then return FocusStrip(topRow[0])
+        if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
         return OpenSimilarPanel()
     end if
+
+    if StripRowIndex(topRow, m.actionFocus) >= 0 then
+        if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+        return OpenSimilarPanel()
+    end if
+
+    if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
+        return OpenSimilarPanel()
+    end if
+
+    if topRow.Count() > 0 then return FocusStrip(topRow[0])
+    if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
     return false
 end function
 
-' Move focus UP through the actions strip: grid -> rating -> favorite -> scene.
+' Move focus UP through the actions strip: grid -> bottom row -> top row ->
+' scene. Inside a row Up leaves the row (Down walks rows, Up returns; the
+' rating/favorite column behavior of the old ladder, one level up).
 function OnActionUp() as Boolean
     if m.actionFocus = "similar" then
         CloseSimilarPanel()
         return true
-    else if m.actionFocus = "rating" then
-        if m.favoriteButton <> invalid and m.favoriteButton.visible then
-            m.favoriteButton.SetFocus(true)
-            m.actionFocus = "favorite"
-            return true
-        end if
-    else if m.actionFocus = "favorite" then
-        m.top.SetFocus(true)
-        m.actionFocus = "none"
+    end if
+
+    topRow = StripRowTop()
+    bottomRow = StripRowBottom()
+
+    if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
+        if topRow.Count() > 0 then return FocusStrip(topRow[topRow.Count() - 1])
+        ReleaseStripFocus()
         return true
     end if
+
+    if StripRowIndex(topRow, m.actionFocus) >= 0 then
+        ReleaseStripFocus()
+        return true
+    end if
+
     return false
+end function
+
+' Left/right while a strip stop holds focus: rating keeps its value-control
+' law (decrement/increment, clamped 0..10) and every other stop walks the
+' visible buttons of its own row. A row edge is a wall: the ladder claims the
+' key so default navigation cannot move focus to a node m.actionFocus does
+' not track. Scene and grid hold focus outside the strip: false lets the
+' framework handle the key as before.
+function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
+    if current = "rating" then
+        if goLeft then
+            if m.pendingRating > 0 then m.pendingRating = m.pendingRating - 1
+        else
+            if m.pendingRating < 10 then m.pendingRating = m.pendingRating + 1
+        end if
+        RenderRating()
+        return true
+    end if
+
+    row = StripRowTop()
+    if StripRowIndex(row, current) < 0 then row = StripRowBottom()
+    idx = StripRowIndex(row, current)
+    if idx < 0 then return false
+
+    target = idx
+    if goLeft then
+        target = idx - 1
+    else
+        target = idx + 1
+    end if
+    if target < 0 or target >= row.Count() then return true
+    return FocusStrip(row[target])
 end function
 
 ' Enter the "More Like This" overlay. Honest Boolean: the stop exists only
