@@ -509,6 +509,7 @@ tests/
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
 │   ├── PlayerSceneProgressBaseline.test.brs
+│   ├── PlayerSceneSessionClassification.test.brs  # createSession failure buckets: answered 401/403 vs transport/5xx (S-roku-56)
 │   ├── RedirectCustody.test.brs
 │   ├── RemoteKeys.test.brs
 │   ├── SearchSceneRoutines.test.brs
