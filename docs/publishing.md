@@ -25,6 +25,11 @@ The version triple a build ships is **derived, never hand-edited**:
 package.json "version" = MAJOR.MINOR.PATCH
    └─ scripts/derive-version.sh  (--major / --minor / --build)
         └─ build/manifest: major_version=MAJOR  minor_version=MINOR  build_version=PATCH
+
+scripts/last-submitted.json (the accepted-submission ledger: triple + asset)
+   └─ scripts/derive-version.sh --last-submitted  (single parse point, fail-loud)
+        └─ scripts/verify-package.sh leg 8: shipped triple must be STRICTLY
+           GREATER than the recorded one — every `make package` ends here
 ```
 
 - `make package` rewrites the version fields in the **build** copy of the
@@ -40,6 +45,23 @@ package.json "version" = MAJOR.MINOR.PATCH
   the field), then `make package-signed`. The `1.0.1` triple has never been
   bumped in this repo's history; a second store submission without a bump
   cannot succeed.
+- **The bump law is executable (S-roku-50; finding phlix-roku-046).**
+  `scripts/verify-package.sh` leg 8 compares the `(major, minor, build)` triple
+  carried by every packaged artifact's shipped manifest against the
+  last-submitted triple recorded in `scripts/last-submitted.json` — a
+  same-version (or older) re-submit goes RED at build time here, not at the
+  portal after a review cycle. The ledger rotates the moment the Roku portal
+  **accepts** a submission: update `scripts/last-submitted.json` (state
+  `accepted`, the accepted `major`/`minor`/`build`, the exact `asset` name such
+  as `phlix-1.0.1.pkg`) in the single bookkeeping commit that also bumps
+  `package.json` "version" to the next candidate — the tree (CI's
+  `make package` / `make verify-package` legs included) stays green because the
+  version under development always sits strictly above the accepted one. The
+  sentinel `0.0.0` (`state: never-submitted`) records that no store submission
+  has ever been accepted from this repo, so every positive build is a legal
+  first candidate. A missing or malformed ledger fails loud
+  (`scripts/derive-version.sh --last-submitted` is its only sanctioned parse) —
+  the tripwire never shrugs at its own record.
 - The CI-build-number machinery the version script once carried
   (`CI_BUILD_NUMBER`/`GITHUB_RUN_NUMBER`-derived builds) was dead code and was
   **deleted under M-ROKU-09**. No shipped path derives `build_version` from
@@ -196,6 +218,13 @@ The script:
 5. Submit for review
 
 Review times are typically 3–5 business days.
+
+**After the portal ACCEPTS this version**, land the bookkeeping commit
+described under "Version discipline": rotate `scripts/last-submitted.json` to
+the accepted triple + asset name AND bump `package.json` "version" to the next
+candidate in the same commit. Forgetting the rotation is loud, never silent —
+`scripts/verify-package.sh` leg 8 reddens every subsequent build until the
+ledger matches reality.
 
 ---
 

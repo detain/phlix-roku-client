@@ -1,0 +1,8 @@
+{
+  "state": "never-submitted",
+  "major": 0,
+  "minor": 0,
+  "build": 0,
+  "asset": null,
+  "note": "The last version triple ACCEPTED by the Roku Channel Store for this channel, plus the exact .pkg asset it was accepted as. This repo has never completed an accepted store submission (docs/publishing.md, 'Version discipline'), so the sentinel 0.0.0 records 'nothing accepted yet' and every positive build is a legal first candidate. On acceptance, rotate this file in the single bookkeeping commit that also bumps package.json to the next candidate: state 'accepted', the accepted major/minor/build, and the submitted asset name. scripts/verify-package.sh leg 8 reddens any artifact whose shipped triple is not strictly greater than the triple recorded here; scripts/derive-version.sh --last-submitted is the only sanctioned parse of this file."
+}

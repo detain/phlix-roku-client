@@ -34,11 +34,24 @@
 #      the three R8.8 version keys major_version= minor_version= build_version=
 #      carry NUMERIC stamps (RT-007: guards both a stray empty/garbage file
 #      at root and an empty $(shell) derivation that left the keys bare).
+#   7. the shipped manifest carries the rsg_version pin and every images/
+#      path it references exists as an archive member (M-ROKU-14).
+#   8. the shipped (major, minor, build) triple is STRICTLY GREATER than the
+#      last-submitted triple recorded in scripts/last-submitted.json — the
+#      store-bump law made executable (S-roku-50; review phlix-roku-046).
+#      A same-version re-submit goes red HERE, not at the portal.
 #
 # Usage: bash scripts/verify-package.sh [PKG_ZIP]
 #   PKG_ZIP defaults to <repo>/phlix.zip resolved from this script's own
 #   location — layout-independent, the same idiom as validate-xml.sh.
 # Exit: 0 green; 1 red with every failed leg named.
+#
+# LEG 8 RECORD: the last-submitted triple lives in-repo at
+# scripts/last-submitted.json (state/major/minor/build/asset); the sentinel
+# 0.0.0 means "no store submission accepted yet", so early builds compare
+# green. scripts/derive-version.sh --last-submitted is the single sanctioned
+# parse. Record an acceptance by rotating the file in the bookkeeping commit
+# that also bumps package.json (docs/publishing.md, 'Version discipline').
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -121,6 +134,34 @@ if [ "$root_manifest" -eq 1 ]; then
 				note "shipped manifest references '$ref' but the archive carries no such member."
 			fi
 		done < <(grep -oE 'images/[A-Za-z0-9._/-]+' "$tmp" | sort -u)
+
+		# (8) [S-roku-50; review phlix-roku-046] store-bump tripwire — the
+		# docs/publishing.md law "every submission must carry a strictly
+		# greater (major, minor, build) triple than the last accepted one"
+		# was prose-only; this leg compares the SHIPPED manifest bytes against
+		# scripts/last-submitted.json via its single parse point
+		# (scripts/derive-version.sh --last-submitted; sentinel 0.0.0 =
+		# nothing accepted yet). A same-version re-submit — the exact class
+		# Roku rejects at the portal — convicts HERE. When leg 6 already
+		# convicted a non-numeric stamp the comparison is skipped: garbage
+		# cannot be ranked and the run is already red (leg 6 owns that
+		# failure; no double-note, no silent-green path). A missing or
+		# malformed record fails loud — a tripwire that shrugs at its own
+		# ledger verifies nothing.
+		art_major="$(awk -F= '$1=="major_version" && $2 ~ /^[0-9]+$/ && !seen++ {print $2}' "$tmp")"
+		art_minor="$(awk -F= '$1=="minor_version" && $2 ~ /^[0-9]+$/ && !seen++ {print $2}' "$tmp")"
+		art_build="$(awk -F= '$1=="build_version" && $2 ~ /^[0-9]+$/ && !seen++ {print $2}' "$tmp")"
+		if [ -n "$art_major" ] && [ -n "$art_minor" ] && [ -n "$art_build" ]; then
+			if ! record="$(bash "$SCRIPT_DIR/derive-version.sh" --last-submitted 2>&1)"; then
+				fail "cannot read the last-submitted record — the store-bump law is unverifiable: $record"
+			fi
+			IFS=. read -r rec_major rec_minor rec_build <<<"$record"
+			if [ "$art_major" -lt "$rec_major" ] ||
+				{ [ "$art_major" -eq "$rec_major" ] && [ "$art_minor" -lt "$rec_minor" ]; } ||
+				{ [ "$art_major" -eq "$rec_major" ] && [ "$art_minor" -eq "$rec_minor" ] && [ "$art_build" -le "$rec_build" ]; }; then
+				note "shipped manifest carries ${art_major}.${art_minor}.${art_build}, which is NOT strictly greater than the last-submitted ${record} — Roku rejects a re-submit of an unchanged (or older) build_number: bump package.json \"version\" in its own commit and rebuild (docs/publishing.md, 'Version discipline')."
+			fi
+		fi
 	fi
 fi
 
@@ -130,3 +171,6 @@ if [ "$problems" -ne 0 ]; then
 fi
 
 echo "verify-package: $PKG layout OK — root manifest present (title/version keys intact), zero build/ entries, source/components/images/locale all ship files ($total_entries members)."
+if [ -n "${record:-}" ]; then
+	echo "verify-package: store-bump law green — shipped ${art_major}.${art_minor}.${art_build} is strictly greater than the last-submitted ${record} (scripts/last-submitted.json)."
+fi
