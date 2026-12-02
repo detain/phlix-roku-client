@@ -14,9 +14,19 @@
 '
 ' The map is deliberately ONE-WAY (alias -> current arm name) and PASS-THROUGH
 ' (every unlisted key is returned untouched): normalization must never invent a
-' key the OS did not send. BrightScript `=` string comparison is
-' case-insensitive, so each lowercase arm covers every casing a firmware or
-' sender can emit.
+' key the OS did not send. BrightScript `=` string comparison is CASE-SENSITIVE
+' (the case-insensitive operator is `like`; the repo folds deliberately with
+' LCase wherever case-insensitivity is wanted - e.g.
+' components/LibraryScene.brs' `LCase(order + "") = "desc"`). The map is
+' therefore intentionally lowercase-keyed: the documented firmware/ECP key
+' families dispatch these transport aliases in fixed lowercase
+' (docs/certification.md row 3.1 arm set; docs/debugging.md `/keypress/play`),
+' and a mixed-case spelling is NOT an alias any documented path emits - it
+' passes through untouched, exactly like any other unlisted key.
+' (r1 cure: the docblock formerly claimed `=` was case-insensitive; that was
+' false on this repo's own headless oracle - NormalizeTransportKeyAlias("REV")
+' answers "REV" - and the pinned case-sensitivity law in
+' tests/unit/RemoteKeys.test.brs now convicts any re-drift of this prose.)
 '
 ' "stop" / "advance" / "repeat" are intentionally NOT mapped: no scene arms
 ' them, and mapping them onto seek/play behavior would invent semantics the

@@ -76,6 +76,9 @@ const ALLOWED = [
     // component scope (OnProgressResponse/IsAuthStatusVerdict); second
     // PlayerScene door entry, separate per-test interpreter runs.
     "PlayerSceneSessionClassification",
+    // S-roku-55 r1: the legacy transport-key alias map is component-scope
+    // (components/RemoteKeys.brs); the pure function rides the same door.
+    "RemoteKeys",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -205,6 +208,9 @@ const EXTRA_SOURCES = {
     // S-roku-56: createSession transport/5xx/auth classification, component
     // scope (OnProgressResponse retry-exhausted arm).
     PlayerSceneSessionClassification: ["components/PlayerScene.brs"],
+    // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
+    // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
+    RemoteKeys: ["components/RemoteKeys.brs"],
 };
 
 // --- symbol index -----------------------------------------------------------

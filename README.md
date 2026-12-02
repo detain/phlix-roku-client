@@ -434,7 +434,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **33 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **35 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -491,7 +491,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 33 rooibos suites, one *.test.brs per module
+├── unit/                                  # 35 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -510,6 +510,7 @@ tests/
 │   ├── PhlixApp.test.brs
 │   ├── PlayerSceneProgressBaseline.test.brs
 │   ├── RedirectCustody.test.brs
+│   ├── RemoteKeys.test.brs
 │   ├── SearchSceneRoutines.test.brs
 │   ├── SkipButton.test.brs
 │   ├── SleepTimer.test.brs
@@ -830,7 +831,8 @@ phlix-roku/
 │   ├── ToastScene.xml            # Toast overlay — Dialog-derived node shown via the current surface's dialog field (M-ROKU-17; queue/dismiss owned by the PhlixApp root coordinator, no script)
 │   ├── ConnectScene.brs          # First-run "Connect to server" screen (normalizes + probes /health, persists server_url, then proceeds to login)
 │   ├── LoginScene.brs            # Login screen (username/password only); after login probes GET /me/servers to detect hub vs direct
-│   └── ServerPickerScene.brs     # Hub mode: "Choose a server" list (one-shot GET /me/servers); pick persists active_server_id → relay routing
+│   ├── ServerPickerScene.brs     # Hub mode: "Choose a server" list (one-shot GET /me/servers); pick persists active_server_id → relay routing
+│   └── RemoteKeys.brs            # Shared legacy transport-key alias map (NormalizeTransportKeyAlias; scenes call it once at OnKeyEvent entry — S-roku-55/phlix-roku-057)
 ├── tests/
 │   ├── audit-gate.test.mjs       # node --test mirror of the npm audit gate decision layer (RT-088)
 │   ├── unit/                     # BrightScript unit tests (Storage/ApiClient/AuthManager/SyncPlay/WireGuard/…)
