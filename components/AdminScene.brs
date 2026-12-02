@@ -41,14 +41,16 @@ sub Init()
 
     ' R7.9: Admin menu (all rows are admin-only; the Live TV family kept its
     ' own guard historically - now the whole scene shares the one gate above).
+    ' S-roku-13 (R7.12): labels ride the catalog (keys live in all 7 locales;
+    ' en_US values are byte-identical to the former raw strings).
     m.menuItems = [
-        { label: "Dashboard", scene: "DashboardScene" }
-        { label: "Libraries", scene: "LibraryAdminScene" }
-        { label: "Users", scene: "UserAdminScene" }
-        { label: "Live TV", scene: "LiveTvScene" }
-        { label: "TV Guide", scene: "GuideScene" }
-        { label: "Recordings", scene: "RecordingsScene" }
-        { label: "Series Rules", scene: "SeriesRulesScene" }
+        { label: Translate("common_dashboard"), scene: "DashboardScene" }
+        { label: Translate("common_libraries"), scene: "LibraryAdminScene" }
+        { label: Translate("common_users"), scene: "UserAdminScene" }
+        { label: Translate("common_live_tv"), scene: "LiveTvScene" }
+        { label: Translate("common_tv_guide"), scene: "GuideScene" }
+        { label: Translate("common_recordings"), scene: "RecordingsScene" }
+        { label: Translate("seriesrules_title"), scene: "SeriesRulesScene" }
     ]
 
     ' Text list (admin sections have no artwork).
