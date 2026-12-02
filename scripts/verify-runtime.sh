@@ -984,6 +984,16 @@ for tpath in TARGETS:
         # statusLabel/detailLabel/loadingLabel assignments
         if re.search(r'm\.\w+(Status|Detail|Loading|Title|Info)\w*\.text\s*=', line):
             is_ui_context = True
+        # Assoc-array menu-entry / LabelList shapes (S-roku-13 vacuity cure,
+        # r1 verdict M1): { label: "...", scene: ... } entries feed the menu
+        # rows directly — they ARE user-facing labels, the roku-015 defect
+        # shape the AdminScene join was meant to guard. Without this arm the
+        # scan convicts zero raw menu labels (probe: parent-file restore
+        # passed the battery silently), so the localization had no regression
+        # guard. The Translate( statement amnesty above and the short
+        # all-caps button carve-out below apply exactly as before.
+        if re.search(r'\b(?:label|title)\s*:\s*[\'"]', line):
+            is_ui_context = True
         # Specific hardcoded strings in conditionals or assignments in Show*Dialog subs
         if re.search(r'(ShowAccount|ShowServer|ShowPlayback|ShowCaptions|ShowWatchHistory|ShowAbout|TogglePip)\(', line):
             is_ui_context = True
