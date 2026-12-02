@@ -2469,6 +2469,12 @@ sub OnSyncSeekRetryFired(event as Object)
     if target# <> m.lastRemoteSeekSec and Abs(target# - m.videoPlayer.position) >= 0.75 then
         m.applyingRemote = true
         m.videoPlayer.seek = target#
+        ' S-roku-27 r1: applied follower seeks (this retry, the MJ-9 group
+        ' anchor, the ApplyRemotePlayback arms) are direct seeks like the
+        ' chapter picker was - a host rewind used to leave the report
+        ' baseline ahead of the playhead, so resume progress starved until
+        ' the stale position plus ten seconds was passed again.
+        m.lastReportedPosition = invalid
         m.lastRemoteSeekSec = target#
         m.applyingRemote = false
         NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)
@@ -2589,6 +2595,9 @@ sub HandleSyncEvent(ev as Object)
                     end if
                     m.applyingRemote = true
                     m.videoPlayer.seek = anchorMs# / 1000.0
+                    ' S-roku-27 r1: anchor adoption is a direct seek - stamp
+                    ' the sentinel so a rewind-onto-lower-anchor still reports.
+                    m.lastReportedPosition = invalid
                     if st = "playing" then
                         m.videoPlayer.control = "play"
                         m.isPlaying = true
@@ -2684,6 +2693,9 @@ sub ApplyRemotePlayback(ev as Object)
         ' the target already applied) would only re-buffer what is right there.
         if seconds# <> m.lastRemoteSeekSec and Abs(seconds# - pos#) >= 0.75 then
             m.videoPlayer.seek = seconds#
+            ' S-roku-27 r1: applied remote seeks stamp the baseline sentinel
+            ' (see OnSyncSeekRetryFired for the law; this arm and pause/seek).
+            m.lastReportedPosition = invalid
             m.lastRemoteSeekSec = seconds#
         end if
         m.videoPlayer.control = "play"
@@ -2694,6 +2706,8 @@ sub ApplyRemotePlayback(ev as Object)
     else if t = "syncplay_playback_pause" then
         if seconds# <> m.lastRemoteSeekSec and Abs(seconds# - pos#) >= 0.75 then
             m.videoPlayer.seek = seconds#
+            ' S-roku-27 r1: same sentinel stamp as the play arm above.
+            m.lastReportedPosition = invalid
             m.lastRemoteSeekSec = seconds#
         end if
         m.videoPlayer.control = "pause"
@@ -2708,8 +2722,23 @@ sub ApplyRemotePlayback(ev as Object)
                 ArmSyncSeekRetry()
             else
                 m.videoPlayer.seek = seconds#
+                ' S-roku-27 r1: same sentinel stamp as the play/pause arms.
+                m.lastReportedPosition = invalid
                 m.lastRemoteSeekSec = seconds#
-                NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)
+                ' The notice sinks (partyNotice, syncStatusLabel) are both
+                ' Init FindNode fields the shipped PlayerScene.xml declares,
+                ' so on device this guard is true and the notice lands
+                ' unchanged. Off-device it is the honest skip: brs cannot
+                ' carry Translate()'s LoadLocaleStrings function-object
+                ' state (the measured EXCLUDED_TESTS family in
+                ' tests/scripts/run-headless-unit.mjs), and the copy
+                ' argument evaluates unconditionally before any sink can
+                ' refuse - this arm's baseline law was otherwise
+                ' headless-unconvictable. A notice with no listener has
+                ' never been part of the contract.
+                if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                    NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)
+                end if
             end if
         end if
     end if
@@ -3313,6 +3342,12 @@ sub OnChapterSelected(index as Integer)
 
     if m.videoPlayer <> invalid then
         m.videoPlayer.seek = startSec
+        ' S-roku-27 r1: the chapter picker seeks DIRECTLY, bypassing
+        ' SeekRelative, so without this stamp a backward pick left the
+        ' throttled-report baseline ahead of the playhead - the same
+        ' rewind starvation the SeekRelative cure closed, one call
+        ' site over. The sentinel makes the first tick re-report.
+        m.lastReportedPosition = invalid
     end if
 
     CloseTrackListPanel()

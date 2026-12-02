@@ -16,6 +16,15 @@
 ' gate grows a sentinel branch. BrightScript `or` is not short-
 ' circuit, so a combined condition would evaluate position minus
 ' invalid and Type Mismatch on device - hence the branch form.
+' r1 follow-up: the same law had to reach the direct-seek sites that
+' bypass SeekRelative - the chapter picker (OnChapterSelected) and the
+' SyncPlay follower arms (ApplyRemotePlayback play/pause/seek, the MJ-10
+' retry, the MJ-9 group anchor). The two legs below convict both families
+' red at the parent; the remote-seek leg rides the notice-sink guard at
+' the ApplyRemotePlayback seek arm (Translate()'s locale cache is
+' function-object state - the EXCLUDED_TESTS family the harness carries -
+' so its copy argument must not be evaluated when neither notice sink
+' exists; on the shipped scene both do and the notice lands unchanged).
 ' Observation seam: ReportProgress with no API session buffers
 ' the position verbatim in m.bufferedPosition before any task
 ' handoff - driving the full handoff would reach
@@ -151,4 +160,84 @@ sub TestPlayerSeekForwardClampsAndStamps()
     ' from this file's references only.
     assertTrue(NowMs() <> invalid, "NowMs stays reachable for the component stamp")
     print "TestPlayerSeekForwardClampsAndStamps passed"
+end sub
+
+sub TestPlayerChapterPickRewindInvalidatesReportBaseline()
+    ' S-roku-27 r1 issue 1: the chapter picker seeks DIRECTLY (it bypasses
+    ' SeekRelative), so a backward pick from 300! to chapter start 60 left
+    ' the 295! baseline ahead of the playhead - rewind starvation, same bug
+    ' class. Pre-fix this leg is red on the stamp and on the acceptance tick.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    g.chapterIds = [60, 300]
+    g.trackListPanelOpen = true
+    g.trackListPanel = invalid
+    g.settingsPanelOpen = false
+    g.top = {
+        SetFocus: function(on as Boolean) as Integer
+            return 0
+        end function
+    }
+    ' PlayerScene.brs rides the EXTRA_SOURCES door and is NOT walked by the
+    ' symbol index; CloseTrackListPanel calls PlayerPanelCloseFocus from
+    ' source/player/PanelStack.brs, so the direct reference below seeds it
+    ' into the load set (same law as the NowMs() pin above) AND pins the
+    ' focus answer this leg takes - settings closed means sceneRoot.
+    assertEqual(PlayerPanelCloseFocus("trackList", false), "sceneRoot")
+    OnChapterSelected(0)
+    assertEqual(g.videoPlayer.seek, 60)
+    assertTrue(g.lastReportedPosition = invalid, "a chapter rewind must invalidate the progress-report baseline")
+    ' Acceptance seam: the FIRST tick after the rewind re-reports at the
+    ' chapter start instead of starving behind the stale baseline.
+    ev = {
+        getData: function() as Float
+            return 60!
+        end function
+    }
+    OnPositionUpdate(ev)
+    assertEqual(g.bufferedPosition, 60, "the post-chapter tick must reach ReportProgress")
+    assertEqual(g.lastReportedPosition, 60)
+    print "TestPlayerChapterPickRewindInvalidatesReportBaseline passed"
+end sub
+
+sub TestPlayerRemoteSeekRewindInvalidatesReportBaseline()
+    ' S-roku-27 r1 issue 2: a host-driven rewind lands through
+    ' ApplyRemotePlayback's applied-seek arm - a direct m.videoPlayer.seek
+    ' that bypasses SeekRelative like the chapter picker. 300! playhead,
+    ' host declares 20000 ms. Pre-fix the arm evaluates its notice copy
+    ' unconditionally and Translate()'s function-object state is the
+    ' measured brs gap (harness EXCLUDED_TESTS family) - the leg is red
+    ' at the parent as a crash; at the cure the sink guard skips copy no
+    ' listener would ever see and the stamp conviction runs.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    g.syncFollowing = true
+    g.yourId = "member-self"
+    g.lastRemoteSeekSec = invalid
+    g.userSeekInteractMs = 0&
+    g.applyingRemote = false
+    g.pendingRemoteSeekSec = invalid
+    ' Neither notice sink exists in this leg (device always has both).
+    g.partyNotice = invalid
+    g.partyNoticeLabel = invalid
+    g.syncStatusLabel = invalid
+    ev = {
+        type: "syncplay_playback_seek",
+        member_id: "member-host",
+        adjusted_ms: 20000
+    }
+    ApplyRemotePlayback(ev)
+    assertEqual(g.videoPlayer.seek, 20)
+    assertTrue(g.lastReportedPosition = invalid, "an applied remote seek must invalidate the progress-report baseline")
+    assertEqual(g.lastRemoteSeekSec, 20)
+    assertEqual(g.applyingRemote, false, "the re-broadcast suppression window must close")
+    ' Acceptance seam: the first tick after the remote rewind re-reports.
+    tick = {
+        getData: function() as Float
+            return 20!
+        end function
+    }
+    OnPositionUpdate(tick)
+    assertEqual(g.bufferedPosition, 20, "the post-remote-seek tick must reach ReportProgress")
+    print "TestPlayerRemoteSeekRewindInvalidatesReportBaseline passed"
 end sub
