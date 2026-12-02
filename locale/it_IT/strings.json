@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -322,6 +322,7 @@
     "party_host_paused": "L'host ha messo in pausa",
     "party_host_position": "L'host ha cambiato posizione",
     "party_host_resumed": "L'host ha ripreso",
+    "party_media_mismatch": "Il gruppo sta riproducendo altri contenuti. In attesa della sincronizzazione.",
     "party_member_joined": "{member} si è unito",
     "party_you_are_host": "Ora sei l'host",
     "playback_error": "Errore di riproduzione",

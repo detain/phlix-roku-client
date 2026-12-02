@@ -6402,8 +6402,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.23.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.23.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.24.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.24.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -8074,7 +8074,7 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 #       create_group/leave): no value carries a convicted name;
 #   R2  the create command defaults deviceName + "'s Group" and the old "'s
 #       Room" spelling is extinct across components/ + source/;
-#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 13
+#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 14
 #       identifier mirrors — silent growth or rename reddens;
 #   R4  README + docs/i18n.md never spell "watch party", and the Create Group
 #       step says you start a new group.
@@ -8107,7 +8107,7 @@ IDENTIFIER_KEYS = {
     "player.party_connected", "player.party_disconnected",
     "player.party_error_fallback", "player.party_host_changed",
     "player.party_host_paused", "player.party_host_position",
-    "player.party_host_resumed", "player.party_member_joined",
+    "player.party_host_resumed", "player.party_media_mismatch", "player.party_member_joined",
     "player.party_you_are_host",
 }
 CONVICTED = re.compile(r"(?i)\broom\b|\bpart(y|ies)\b|\bsession\b|sync server|\bSyncPlay\b")
@@ -8207,7 +8207,7 @@ if problems:
 print("  CHECK57: the co-watch feature speaks with one name — no convicted room/party/")
 print("           session/'sync server'/SyncPlay spelling survives in the scoped en_US")
 print("           values, the created group defaults to \"<device>'s Group\", the")
-print("           room/party key census is frozen at the 6 dead-scene carve-outs + 13")
+print("           room/party key census is frozen at the 6 dead-scene carve-outs + 14")
 print("           Check-23 identifier mirrors, and README + docs/i18n.md name the")
 print("           feature Watch Together only")
 PYEOF
@@ -11931,8 +11931,8 @@ echo "=== Check 80: the joiner adopts the group anchor exactly once - the at-zer
 # syncAnchorApplied register (init + open-arm reset), follower-only (host self-
 # application is the rubber-band class), type-gated reads on both spellings,
 # negatives dropped, the cached duration as clamp (positionOrDrop law), a
-# definite different-title match suppressing adoption in silence (notice copy is
-# owner-gated), and the m.applyingRemote wrap so the local seek never
+# definite different-title match suppressing the frame without consuming the register (notice minted by
+# S-roku-28 [phlix-roku-030]), and the m.applyingRemote wrap so the local seek never
 # re-broadcasts. The anchor is adopted UNSTAMPED on purpose: SPEC §10.2 leaves
 # the as-of reference an OPEN decision and the reference law forbids inventing
 # a drift adjustment.
@@ -11968,12 +11968,16 @@ if sc is not None:
     missing = []
     if sc.count('m.syncAnchorApplied = false') != 2:
         missing.append('register reset sites (init + open arm) - expected 2')
-    if sc.count('m.syncAnchorApplied') != 5:
-        missing.append('register census - expected 5 sites')
+    if sc.count('m.syncAnchorApplied') != 4:
+        missing.append('register census - expected 4 sites')
     if 'if group <> invalid and not m.syncIsHost and not m.syncAnchorApplied then' not in region:
         missing.append('the follower one-shot adoption guard')
-    if region.count('m.syncAnchorApplied = true') != 2:
-        missing.append('register set sites (mismatch suppress + apply) - expected 2')
+    if region.count('m.syncAnchorApplied = true') != 1:
+        missing.append('register set site (apply only - the re-arm law) - expected 1')
+    if sc.count('m.syncAnchorMismatchNotified = false') != 2:
+        missing.append('mismatch-notice reset sites (init + open arm) - expected 2')
+    if region.count('m.syncAnchorMismatchNotified = true') != 1:
+        missing.append('mismatch-notice set site (one notice per (re)join) - expected 1')
     if region.count('m.applyingRemote') != 2:
         missing.append('the echo-suppression wrap (applyingRemote true+false around the adoption seek)')
     if missing:
@@ -11991,7 +11995,9 @@ if sc is not None:
                    'if gmedia <> "" and lmedia <> "" and gmedia <> lmedia then',
                    'if dur# > 0 and anchorMs# > dur# then anchorMs# = dur#',
                    'm.videoPlayer.seek = anchorMs# / 1000.0',
-                   'NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)'):
+                   'NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)',
+                   'if not m.syncAnchorMismatchNotified then',
+                   'NotifyPartyEvent(Translate("player_party_media_mismatch"), 4.0!)'):
         if needle not in region:
             missing2.append(needle)
     if missing2:
@@ -12023,7 +12029,8 @@ if problems:
 
 print("  CHECK80: the joiner adopts SPEC §4's group anchor once per (re)join - follower-")
 print("           only, type-gated, negatives dropped, duration-clamped, definite")
-print("           mismatches suppressed in silence, echoes wrapped; the rubber-")
+print("           mismatches suppressed without burning the register behind a")
+print("           one-per-join notice, echoes wrapped; the rubber-")
 print("           banding host and the at-zero joiner are both shape-impossible now")
 PYEOF
 ) || PYRET=$?
@@ -12849,7 +12856,8 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       RT-032 concurrent-stream singular mint (w11L1, 2026-11-09), then
 #       v1.22.0 with the RT-094 four browse-failure mint (w15L9 R-B,
 #       2026-11-10), then v1.23.0 with the RT-095 thirteen-key mint (w15L9
-#       R-C, 2026-11-10); R1's
+#       R-C, 2026-11-10), then v1.24.0 with the S-roku-28 media-mismatch
+#       notice mint (2026-12-02); R1's
 #       own version literal below is the CURRENT ride, not a historical
 #       claim.
 #   R2  the manifest ships only documented, hd-relevant keys: splash_width,
@@ -12884,7 +12892,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.23.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.24.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -12902,8 +12910,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.23.0":
-        r1.append(f"{path} _metadata.version is not 1.23.0")
+    if cat.get("_metadata", {}).get("version") != "1.24.0":
+        r1.append(f"{path} _metadata.version is not 1.24.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -12964,10 +12972,10 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.23.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.24.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
-print("           RT-095 thirteen dialog/error-copy mint;")
+print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint;")
 print("           see R1's provenance note).")
 PYEOF
 ) || PYRET=$?
@@ -13626,7 +13634,7 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.23.0 and all seven ships hold exactly 409 leaf keys
+#      en_US rides v1.24.0 and all seven ships hold exactly 439 leaf keys
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -13790,8 +13798,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 438:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 438 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key) - the keyset moved")
+    if len(leaves) != 439:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 439 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -13803,8 +13811,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.23.0":
-    missing3.append("en_US _metadata.version is not 1.23.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.24.0":
+    missing3.append("en_US _metadata.version is not 1.24.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -13824,7 +13832,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 409-key v1.23.0 absence census, and the docs pair")
+print("  sides, the 439-key v1.24.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -13880,7 +13888,8 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.23.0 since the RT-095 thirteen dialog/error-copy mint
+#      ride is v1.24.0 since the S-roku-28 one-key media-mismatch notice
+#      mint (the RT-095 thirteen dialog/error-copy mint rode v1.23.0)
 #      (w15L9 R-C, 2026-11-10, 409 leaves; v1.22.0 rode the RT-094
 #      browse-failure mint, w15L9 R-B; v1.21.0 rode the RT-032 singular mint,
 #      w11L1 2026-11-09); all four current-ride legs - CHECK48
@@ -14109,8 +14118,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.23.0":
-        r4.append(f"{path}: _metadata.version is not 1.23.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rides it")
+    if cat.get("_metadata", {}).get("version") != "1.24.0":
+        r4.append(f"{path}: _metadata.version is not 1.24.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14155,7 +14164,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.23.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.24.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?

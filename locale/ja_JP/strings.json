@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -322,6 +322,7 @@
     "party_host_paused": "ホストが一時停止しました",
     "party_host_position": "ホストが再生位置を変更しました",
     "party_host_resumed": "ホストが再生を再開しました",
+    "party_media_mismatch": "グループが別のコンテンツを再生しています。同期を待っています",
     "party_member_joined": "{member} が参加しました",
     "party_you_are_host": "あなたがホストになりました",
     "playback_error": "再生エラー",

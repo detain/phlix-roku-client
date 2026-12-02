@@ -191,6 +191,7 @@ sub Init()
     m.yourId = ""                   ' our member id (from group_state.your_id)
     m.applyingRemote = false        ' guard: a remote-driven change must NOT rebroadcast
     m.syncAnchorApplied = false     ' MJ-9: the group anchor is adopted once per (re)join (Check 80)
+    m.syncAnchorMismatchNotified = false   ' S-roku-28: one media-mismatch notice per (re)join (Check 80)
     m.syncSeekTimer = invalid         ' MJ-10: 250 ms trailing coalescer for host seek bursts
     m.syncSeekPendingFromMs = invalid ' leading edge of the burst not yet broadcast
     m.syncSeekRetryTimer = invalid    ' MJ-10: one-shot retry for a deferred remote seek
@@ -2520,6 +2521,7 @@ sub HandleSyncEvent(ev as Object)
         ' MJ-9: a fresh connection is a fresh join - the anchor becomes
         ' adoptable again once the task re-reads group_state on it.
         m.syncAnchorApplied = false
+        m.syncAnchorMismatchNotified = false
 
     else if kind = "group_state" then
         group = invalid
@@ -2556,9 +2558,10 @@ sub HandleSyncEvent(ev as Object)
         ' self-application is the rubber-band class), only from a definite
         ' playing/paused frame, clamped to the cached duration (the
         ' positionOrDrop law) with negatives dropped. A definite
-        ' different-title match suppresses adoption outright: seeking the wrong
-        ' film is worse than waiting, and a mismatch notice is owner-gated copy
-        ' - so suppression stays silent and the host's playback frames drive.
+        ' different-title match suppresses adoption for THIS frame without
+        ' consuming the register (S-roku-28 [phlix-roku-030]): a later
+        ' group_state carrying the matching mediaId may still adopt the anchor,
+        ' and the member sees a one-per-join notice instead of silence.
         if group <> invalid and not m.syncIsHost and not m.syncAnchorApplied then
             if m.videoPlayer <> invalid then
                 havePos = false
@@ -2589,7 +2592,14 @@ sub HandleSyncEvent(ev as Object)
                 end if
 
                 if gmedia <> "" and lmedia <> "" and gmedia <> lmedia then
-                    m.syncAnchorApplied = true
+                    ' S-roku-28 [phlix-roku-030]: suppress this frame but do
+                    ' NOT consume the register - a later group_state carrying
+                    ' the matching mediaId may still adopt the anchor. Make the
+                    ' wait visible once per (re)join instead of silent.
+                    if not m.syncAnchorMismatchNotified then
+                        NotifyPartyEvent(Translate("player_party_media_mismatch"), 4.0!)
+                        m.syncAnchorMismatchNotified = true
+                    end if
                 else if havePos and (st = "playing" or st = "paused") then
                     if group.DoesExist("current_media_duration") then
                         td = type(group.current_media_duration)

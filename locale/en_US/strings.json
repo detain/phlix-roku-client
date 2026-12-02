@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -322,6 +322,7 @@
     "party_host_paused": "Host paused",
     "party_host_position": "Host changed position",
     "party_host_resumed": "Host resumed",
+    "party_media_mismatch": "The group is playing different content. Waiting to sync.",
     "party_member_joined": "{member} joined",
     "party_you_are_host": "You are now host",
     "playback_error": "Playback Error",
