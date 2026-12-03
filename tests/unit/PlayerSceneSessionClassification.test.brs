@@ -66,6 +66,11 @@ sub seedPlayerSession(g, retryUsed as Boolean)
     g.syncStatusLabel = { text: "", visible: true }
     g.progressConsecutiveFailures = 0
     g.progressFailuresBeforeWarning = 3
+    ' S-roku-57: headless seam - PlayerCopyText answers these two keys from
+    ' the harness map without touching the LoadLocaleStrings function-object
+    ' read Translate performs first (brs crash family; the device path stays
+    ' the real catalog and Check 20 existence-pins every literal call).
+    g.playerWarningCopy = { player_save_failed: "Progress not being saved — check connection", player_mark_watched_failed: "Could not mark as watched — item may remain in Continue Watching" }
 end sub
 
 function playerProgressEvent(resp as Object) as Object
@@ -182,4 +187,48 @@ sub TestPlayerAuthStatusVerdictHelper()
     assertTrue(IsAuthStatusVerdict(invalid) = false)
     assertTrue(IsAuthStatusVerdict({}) = false)
     print "TestPlayerAuthStatusVerdictHelper passed"
+end sub
+
+sub TestProgressWarningClearIsLocalizedCopy()
+    ' S-roku-57 [phlix-roku-084/060]: the advisory copy rides the catalog and
+    ' the label clear is EQUALITY against what SetProgressWarning rendered.
+    ' The retired Left-7 "Progress" matcher knew only English — it stranded
+    ' every localized advisory (and never matched the mark-watched line at
+    ' all) on the label after a later success. German copy first: the clear
+    ' must find what it wrote by identity, not by an English prefix.
+    g = GetGlobalAA()
+    g.syncPanel = { visible: false }
+    g.syncStatusLabel = { text: "", visible: true }
+    ' The toast door on brs has no attachable scene: show() queues
+    ' pre-attach, and a LATER setScene drains that queue into deliver(),
+    ' which walks GetParent() off the invalid scene and crashes the harness
+    ' (the device drain path is pinned by PlayerSceneProgressBaseline). One
+    ' SetProgressWarning per prior leg never drains; this leg renders several
+    ' advisories in one process, so the pre-attach queue is cleared at each
+    ' seam — the label custody under test lives entirely in the label.
+    GetToastManager()._pending = []
+    g.playerWarningCopy = { player_save_failed: "Fortschritt wird nicht gespeichert — Verbindung prüfen" }
+    SetProgressWarning(PlayerCopyText("player_save_failed"))
+    assertEqual(g.syncStatusLabel.text, "Fortschritt wird nicht gespeichert — Verbindung prüfen", "the German advisory renders verbatim")
+    ClearProgressWarning()
+    assertEqual(g.syncStatusLabel.text, "", "a localized advisory clears by equality")
+
+    ' Arm 2: the English advisory still clears on success — the retired
+    ' matcher's promise is preserved by identity, not regressed.
+    GetToastManager()._pending = []
+    g.playerWarningCopy = { player_save_failed: "Progress not being saved — check connection" }
+    SetProgressWarning(PlayerCopyText("player_save_failed"))
+    assertEqual(g.syncStatusLabel.text, "Progress not being saved — check connection")
+    ClearProgressWarning()
+    assertEqual(g.syncStatusLabel.text, "")
+
+    ' Arm 3: a label owned by something else (SyncPlay status or any other
+    ' writer) is never wiped by this clear.
+    GetToastManager()._pending = []
+    g.playerWarningCopy = { player_save_failed: "O progresso não está sendo salvo — verifique sua conexão" }
+    SetProgressWarning(PlayerCopyText("player_save_failed"))
+    g.syncStatusLabel.text = "Sincronizzato"
+    ClearProgressWarning()
+    assertEqual(g.syncStatusLabel.text, "Sincronizzato", "the clear never touches a label it did not write")
+    print "TestProgressWarningClearIsLocalizedCopy passed"
 end sub

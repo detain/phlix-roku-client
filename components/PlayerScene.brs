@@ -776,8 +776,9 @@ sub OnApiResponse(event as Object)
     else if resp.op = "completeSession" then
         ' A failed completion means the item stays in Continue Watching.
         ' Show a non-blocking warning so the user knows.
+        ' S-roku-57 [phlix-roku-060]: the advisory rides the catalog.
         if not resp.ok or resp.data = invalid then
-            SetProgressWarning("Could not mark as watched — item may remain in Continue Watching")
+            SetProgressWarning(PlayerCopyText("player_mark_watched_failed"))
         end if
     else if resp.op = "getNextUp" then
         OnUpNextResponse(event)
@@ -1239,7 +1240,7 @@ sub OnProgressResponse(event as Object)
                 if IsAuthStatusVerdict(resp) then
                     ShowProgressAuthError()
                 else
-                    SetProgressWarning("Progress not being saved — check connection")
+                    SetProgressWarning(PlayerCopyText("player_save_failed"))
                 end if
             end if
         end if
@@ -1254,7 +1255,7 @@ sub OnProgressResponse(event as Object)
     if resp = invalid then
         m.progressConsecutiveFailures = m.progressConsecutiveFailures + 1
         if m.progressConsecutiveFailures >= m.progressFailuresBeforeWarning then
-            SetProgressWarning("Progress not being saved — check connection")
+            SetProgressWarning(PlayerCopyText("player_save_failed"))
         end if
         return
     end if
@@ -1283,15 +1284,40 @@ sub OnProgressResponse(event as Object)
     print "OnProgressResponse: progress report failed, consecutive=" m.progressConsecutiveFailures
     m.progressConsecutiveFailures = m.progressConsecutiveFailures + 1
     if m.progressConsecutiveFailures >= m.progressFailuresBeforeWarning then
-        SetProgressWarning("Progress not being saved — check connection")
+        SetProgressWarning(PlayerCopyText("player_save_failed"))
     end if
 end sub
+
+' S-roku-57 [phlix-roku-084/060]: resolve player advisory copy through the
+' locale catalog. The device path is Translate(key), like every other copy
+' consumer in this component; the GetGlobalAA().playerWarningCopy override is
+' a harness seam — brs crashes on the LoadLocaleStrings function-object
+' property read that Translate performs first (the measured crash family
+' documented around source/lib/Utilities.brs:2031), so a test-seeded map
+' answers the key without loading the real catalog. Missing-key reads are
+' Invalid on both platforms; production callers never observe one because the
+' two minted keys ship in all seven catalogs and Check 20 existence-pins
+' every literal PlayerCopyText("key") call.
+function PlayerCopyText(key as String) as String
+    overrides = GetGlobalAA().playerWarningCopy
+    if overrides <> invalid then
+        if overrides.doesExist(key) then
+            return overrides[key]
+        end if
+    end if
+    return Translate(key)
+end function
 
 ' Set a non-blocking progress warning using the SyncPlay status label
 ' (safe — SyncPlay status is inert during normal playback).
 sub SetProgressWarning(msg as String)
     ' Don't overwrite live SyncPlay status while the panel is open.
     if m.syncPanel <> invalid and m.syncPanel.visible then return
+
+    ' S-roku-57: remember exactly what we rendered so the clear below can
+    ' find it by identity in any language — the retired Left-7 "Progress"
+    ' matcher only ever knew English.
+    m.progressWarningText = msg
 
     ' R3.4: Use generalized toast system. M-ROKU-17 (review roku__gameux
     ' M2): BrightScript m is per component-script-scope, so this scope's
@@ -1311,10 +1337,22 @@ end sub
 
 ' Clear any progress warning; called on success.
 sub ClearProgressWarning()
-    ' Only clear if the warning was set by us (matches our pattern).
-    ' Leave any SyncPlay-derived status intact.
-    if m.syncStatusLabel <> invalid and Left(m.syncStatusLabel.text, 7) = "Progress" then
-        m.syncStatusLabel.text = ""
+    ' S-roku-57: clear by equality against what SetProgressWarning rendered.
+    ' The retired Left-7 "Progress" matcher stranded every localized advisory
+    ' on screen after success (and never matched the mark-watched line at
+    ' all — that one now clears too, a disclosed improvement). A label owned
+    ' by SyncPlay status never equals our stored advisory, so it stays
+    ' untouched. Nested guards: BrightScript `and` is not short-circuit.
+    written = m.progressWarningText
+    if written <> invalid then
+        m.progressWarningText = ""
+        if written <> "" then
+            if m.syncStatusLabel <> invalid then
+                if m.syncStatusLabel.text = written then
+                    m.syncStatusLabel.text = ""
+                end if
+            end if
+        end if
     end if
 end sub
 

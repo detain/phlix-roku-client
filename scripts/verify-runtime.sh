@@ -1164,8 +1164,8 @@ echo ""
 echo "=== Check 20: Translate() keys resolve against the locale catalog ==="
 # The loader (source/lib/Utilities.brs LoadLocaleStrings) flattens every catalog
 # section into "<section>_<bareKey>", and Translate() probes that table first.
-# Every literal Translate("key") call in source/ + components/ must therefore
-# have a matching flattened entry in locale/en_US/strings.json, or the UI
+# Every literal Translate("key")/PlayerCopyText("key") call in source/ and
+# components/ must therefore have a matching flattened entry in locale/en_US/strings.json, or the UI
 # silently renders the raw key. This check closes that gap for CI.
 PYRET=0
 PYOUT=$(
@@ -1204,7 +1204,7 @@ for section, data in catalog.items():
             continue
         flat.add(section + '_' + bare_key)
 
-# Every literal Translate("...") call across the client. The \s* after the
+# Every literal Translate("...")/PlayerCopyText("...") call across the client. The \s* after the
 # paren keeps this safe when the call opens on one line and the string literal
 # sits on the next; matches are located in the comment-masked full text so
 # line numbers stay exact. BrightScript strings are double-quoted only, so a
@@ -1214,7 +1214,7 @@ for section, data in catalog.items():
 # can never resolve against the flat underscore table, so it must be VISIBLE
 # here and reported red — the historical blind spot was the dotless class
 # letting dotted literals slip through unchecked and render raw keys.
-TRANSLATE_RE = re.compile(r'Translate\(\s*"([A-Za-z0-9_.]+)"')
+TRANSLATE_RE = re.compile(r'(?:Translate|PlayerCopyText)\(\s*"([A-Za-z0-9_.]+)"')
 
 
 def mask_brs_comments(text):
@@ -1302,7 +1302,7 @@ if misses or bad_leaves:
     if misses:
         print(f"  CHECK20: {len(set(report))} unresolved key(s) of {len(checked_keys)} checked")
     sys.exit(1)
-print(f"  CHECK20: all {len(checked_keys)} Translate keys resolve under the flattened convention")
+print(f"  CHECK20: all {len(checked_keys)} Translate/PlayerCopyText keys resolve under the flattened convention")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -6567,8 +6567,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.29.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.29.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.30.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.30.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -7074,12 +7074,12 @@ echo "=== Check 51: live playback & party copy rides the locale catalog (M-ROKU-
 #   R2  zero-literals: each swept English sentence, quote-anchored, is a
 #       violation in the comment-masked code view of every *.brs under
 #       components/ and source/ — plus the call-shape law: SetSyncStatus(" /
-#       ShowPartyNotice(" / NotifyPartyEvent(" may never open a raw string
+#       ShowPartyNotice(" / NotifyPartyEvent(" / SetProgressWarning(" may never open a raw string
 #       literal (a Translate()/TranslateWithParams() call or a variable is the
 #       legal shape; the pre-existing syncplay_status_tls_refused arm already
 #       rides Translate() and passes by shape).
-#   R3  SPEAKABLE: the 29 new player_* keys are non-empty strings in ALL SEVEN
-#       shipped catalogs (Check 21 owns full parity; this leg names the family).
+#   R3  SPEAKABLE: the 31 player_* keys (S-roku-57 minted the two progress-
+#       advisory keys) are non-empty strings in ALL SEVEN shipped catalogs
 #   R0  unreadable inputs fail loud — the pin cannot run vacuously.
 # CHECK50's R3/R4 needles rotated with this sweep (they anchor the banner call
 # at its localized call shape; the M19 attribution semantics are unchanged).
@@ -7143,9 +7143,16 @@ SENTENCES = [
     '"In sync"',
     '"Connected"',
     '"Disconnected"',
+    # S-roku-57 [phlix-roku-060]: the two progress-report advisories moved
+    # from four raw call sites into player.mark_watched_failed +
+    # player.save_failed (the flat name dodges Check 93 R3's progress_ ban
+    # without weakening it); reintroducing either English rendering in code
+    # is convicted — the en catalog values ride the ban like the em-dash pair above.
+    '"Progress not being saved — check connection"',
+    '"Could not mark as watched — item may remain in Continue Watching"',
 ]
 
-CALL_SHAPE = re.compile(r'(SetSyncStatus|ShowPartyNotice|NotifyPartyEvent)\(\s*"')
+CALL_SHAPE = re.compile(r'(SetSyncStatus|ShowPartyNotice|NotifyPartyEvent|SetProgressWarning)\(\s*"')
 
 PLAYER_KEYS = [
     "err_access_schedule", "err_playback_failed", "err_session_expired",
@@ -7158,6 +7165,8 @@ PLAYER_KEYS = [
     "sync_status_group", "sync_status_in_sync", "sync_status_joining",
     "sync_status_left", "sync_status_loading", "sync_status_no_groups",
     "sync_status_select_group", "sync_status_unavailable",
+    # S-roku-57 mint: the two progress-report advisory keys.
+    "mark_watched_failed", "save_failed",
 ]
 
 problems = []
@@ -7223,7 +7232,7 @@ for scan_dir in ("components", "source"):
                 if mo:
                     problems.append(f'  {p}:{lineno} - CHECK51 R2: {mo.group(1)}( opens a raw string literal — status/banner copy must flow through Translate()/TranslateWithParams() (M-ROKU-20)')
 
-# ---- R3 the 29-key family is SPEAKABLE in every shipped catalog ----------
+# ---- R3 the 31-key family is SPEAKABLE in every shipped catalog ----------
 locale_files = sorted(glob.glob("locale/*/strings.json"))
 if len(locale_files) < 7:
     problems.append(f"  locale/*/strings.json - CHECK51 R3: found {len(locale_files)} catalogs, expected 7 — the pin cannot run vacuously")
@@ -7253,7 +7262,7 @@ if problems:
 
 print("  CHECK51: the error-overlay trio, every sync panel status, the party")
 print("           banner family (both choke points + the task-side fallback) and")
-print("           the playback dialogs are catalog copy — 29 player_* keys ride")
+print("           the playback dialogs are catalog copy — 31 player_* keys ride")
 print("           all seven locales, reintroduced English is convicted file:line")
 print("           and raw-literal calls into the status/banner choke points are rejected")
 PYEOF
@@ -13052,7 +13061,8 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       available mint (2026-12-03), then v1.28.0 with the
 #       S-roku-14b twenty-nine-key scene status-label mint
 #       (2026-12-03), then v1.29.0 with the S-roku-14c four-key
-#       singular-family mint (2026-12-03); R1's
+#       singular-family mint (2026-12-03), then v1.30.0 with the S-roku-57
+#       two-key progress-advisory mint (2026-12-04); R1's
 #       own version literal below is the CURRENT ride, not a historical
 #       claim.
 #   R2  the manifest ships only documented, hd-relevant keys: splash_width,
@@ -13087,7 +13097,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.29.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.30.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13105,8 +13115,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.29.0":
-        r1.append(f"{path} _metadata.version is not 1.29.0")
+    if cat.get("_metadata", {}).get("version") != "1.30.0":
+        r1.append(f"{path} _metadata.version is not 1.30.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13167,10 +13177,10 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.29.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.30.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
-print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint and the S-roku-14c four-key singular-family mint;")
+print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint and the S-roku-57 two-key progress-advisory mint;")
 print("           see R1's provenance note).")
 PYEOF
 ) || PYRET=$?
@@ -13829,7 +13839,7 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.29.0 and all seven ships hold exactly 488 leaf keys
+#      en_US rides v1.30.0 and all seven ships hold exactly 490 leaf keys
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -13841,7 +13851,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      455 after the S-roku-14 two-key sleep-countdown/not-available
 #      mint (v1.27.0), 484 after the S-roku-14b twenty-nine-key scene
 #      status-label mint (v1.28.0), 488 after the S-roku-14c four-key
-#      singular-family mint (v1.29.0) -
+#      singular-family mint (v1.29.0), 490 after the S-roku-57 two-key
+#      progress-advisory mint (v1.30.0) -
 #      this era-pass retires the pre-rotation 387 that
 #      the docblock and the PASS narration recited while the pin enforced 384;
 #      the audit's OBS-1 drift, fixed at its true home), common.live_tv is
@@ -14001,8 +14012,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 488:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 488 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys) - the keyset moved")
+    if len(leaves) != 490:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 490 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14014,8 +14025,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.29.0":
-    missing3.append("en_US _metadata.version is not 1.29.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.30.0":
+    missing3.append("en_US _metadata.version is not 1.30.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14035,7 +14046,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 488-key v1.29.0 absence census, and the docs pair")
+print("  sides, the 490-key v1.30.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14091,8 +14102,9 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.29.0 since the S-roku-14c four-key singular-family
-#      mint (the S-roku-14b twenty-nine-key scene status-label sweep mint
+#      ride is v1.30.0 since the S-roku-57 two-key progress-advisory
+#      mint (the S-roku-14c four-key singular-family mint rode v1.29.0; the
+#      S-roku-14b twenty-nine-key scene status-label sweep mint
 #      rode v1.28.0; the S-roku-14 two-key sleep-countdown/not-available
 #      mint rode v1.27.0; the S-roku-09 ten-key quickconnect pairing mint
 #      rode v1.26.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the
@@ -14326,8 +14338,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.29.0":
-        r4.append(f"{path}: _metadata.version is not 1.29.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rides it")
+    if cat.get("_metadata", {}).get("version") != "1.30.0":
+        r4.append(f"{path}: _metadata.version is not 1.30.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14372,7 +14384,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.29.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.30.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?

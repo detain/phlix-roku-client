@@ -272,6 +272,10 @@ const TRAILER_REQUIRED_SUITES = {
     // header claims trailer conviction for all eleven legs (the eleventh
     // joined with S-roku-09b's boxed-String leaf pin) - armed, not reworded.
     QuickConnectPairing: true,
+    // S-roku-57: the advisory-copy legs convict through catalog equality;
+    // all eight legs print trailers (the eighth joined with the mint), so a
+    // silently truncated leg must redden the battery, not vacuously pass.
+    PlayerSceneSessionClassification: true,
 };
 
 // --- symbol index -----------------------------------------------------------
