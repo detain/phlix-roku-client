@@ -199,3 +199,65 @@ sub TestCollectionMutationMapVerdict()
     assertEqual(CollectionMutationMapVerdict(invalid), "", "absent op has no collection verdict")
     print "TestCollectionMutationMapVerdict passed"
 end sub
+
+' ===============================================================
+' [S-roku-37 r2 fix2] Item-identity law for the membership cache.
+' The map answers "does THIS item live in THAT collection", but a
+' deep-linked DetailScene node is REUSED across items (PhlixApp
+' PushScreen + LoadItem never re-runs Init), so the map must carry
+' the id of the item it was built for — otherwise item B silently
+' inherits item A's truth and a REMOVE can fire on a collection B
+' was never in. Pins both limbs: the reuse-switch reload law and
+' the drifted-mutation write refusal.
+' ===============================================================
+
+sub TestCollectionCacheOwnedByItem()
+    assertEqual(CollectionCacheOwnedByItem("x", "x"), true, "own item owns the map")
+    assertEqual(CollectionCacheOwnedByItem("x", "y"), false, "a switched item is not the owner")
+    assertEqual(CollectionCacheOwnedByItem("", "x"), false, "never stamped = never owned")
+    assertEqual(CollectionCacheOwnedByItem("x", ""), false, "no item on screen = no owner to match")
+    print "TestCollectionCacheOwnedByItem passed"
+end sub
+
+sub TestCollectionMembershipFresh()
+    assertEqual(CollectionMembershipFresh(true, "x", "x"), true, "loaded AND owned = fresh")
+    assertEqual(CollectionMembershipFresh(true, "x", "y"), false, "reuse-switch: loaded for A cannot serve B")
+    assertEqual(CollectionMembershipFresh(false, "x", "x"), false, "chain not finished = not fresh")
+    assertEqual(CollectionMembershipFresh(true, "", "x"), false, "unstamped map is never fresh")
+    print "TestCollectionMembershipFresh passed"
+end sub
+
+sub TestCollectionMembershipMapForItemReuseSwitch()
+    ' THE scenario pin: map A (item 'a' held c1) must read EMPTY for item
+    ' 'b' — every row degrades to honest unknown (add candidate) and the
+    ' previous item's truth can never flip B's mode to remove.
+    mapA = { c1: true }
+    rowA = PickerWireRow("c1", "Mine")
+    rows = [rowA]
+
+    staleMap = CollectionMembershipMapForItem(true, "a", "b", mapA)
+    assertEqual(CollectionKnownMembership(rowA, staleMap), false, "stale map speaks nothing to the new item")
+    assertEqual(CollectionPickerModeFor(rows, staleMap), "add", "previous item's hold cannot force remove mode")
+
+    ownMap = CollectionMembershipMapForItem(true, "a", "a", mapA)
+    assertEqual(CollectionKnownMembership(rowA, ownMap), true, "owner reads the real map")
+    assertEqual(CollectionPickerModeFor(rows, ownMap), "remove", "same item still gets its true remove mode")
+
+    ' Drifted load flag and absent stamp both degrade the same way.
+    assertEqual(CollectionPickerModeFor(rows, CollectionMembershipMapForItem(false, "a", "a", mapA)), "add", "unfinished chain reads empty")
+    print "TestCollectionMembershipMapForItemReuseSwitch passed"
+end sub
+
+sub TestCollectionMutationWriteVerdict()
+    mutAdd = { op: "addToCollection", collectionId: "c1", itemId: "a" }
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a"), "true", "owner's add lands")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "b"), "", "drifted item: the answer is not this item's")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, false, "a"), "", "failure never writes")
+    assertEqual(CollectionMutationWriteVerdict(invalid, true, "a"), "", "absent stamp never writes")
+    mutNoId = { op: "addToCollection", collectionId: "c1" }
+    assertEqual(CollectionMutationWriteVerdict(mutNoId, true, "a"), "", "unstamped stamp never writes")
+    mutFav = { op: "favorite", collectionId: "c1", itemId: "a" }
+    assertEqual(CollectionMutationWriteVerdict(mutFav, true, "a"), "", "foreign op has no collection verdict")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, invalid), "", "no item on screen = no write")
+    print "TestCollectionMutationWriteVerdict passed"
+end sub

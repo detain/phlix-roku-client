@@ -113,8 +113,16 @@ sub Init()
     ' m.lastMutation remembers which collection the in-flight add/remove
     ' named so the success arm can update the map (no response echo exists:
     ' ApiTask.ApplyEnvelope carries only op/ok/data/error).
+    ' [S-roku-37 r2 fix2] The map is PER-ITEM derived truth, and the scene
+    ' node is REUSED across deep-link re-pushes (PhlixApp.PushScreen runs
+    ' LoadItem on the existing node; Init never re-runs), so the map carries
+    ' the identity of the item it was built for: m.membershipItemId. A map
+    ' whose owner is not the item on screen is never fresh — it can never
+    ' speak for the current item (r3 MAJOR: previous item's truth flipping
+    ' this item's picker mode).
     m.collections = []
     m.membership = {}
+    m.membershipItemId = ""
     m.membershipLoaded = false
     m.probeQueue = []
     m.probeCurrent = ""
@@ -406,6 +414,14 @@ sub OnApiResponse(event as Object)
         EndMutation()
         probedId = m.probeCurrent
         m.probeCurrent = ""
+        if not CollectionCacheOwnedByItem(m.membershipItemId, m.itemId) then
+            ' [S-roku-37 r2 fix2] The item switched mid-chain (deep-link
+            ' re-push): this answer belongs to the PREVIOUS item. Drop the
+            ' record and ABORT the chain — A's probes must never continue
+            ' under B's name; the next press re-runs it under the new stamp.
+            m.probeQueue = []
+            return
+        end if
         if probedId <> "" and m.membership <> invalid then
             if resp.ok and resp.data <> invalid and type(resp.data) = "roAssociativeArray" then
                 if resp.data.DoesExist("items") then
@@ -669,10 +685,48 @@ function CollectionKnownMembership(col as Object, membership as Object) as Boole
     return membership[key] = true
 end function
 
+' [S-roku-37 r2 fix2] Item identity for the membership cache. The map answers
+' "does THIS item live in that collection", so it may only be read while it
+' still belongs to the item on screen (the reused-node law the r3 MAJOR
+' named). An unowned map (empty owner) is never fresh by construction.
+function CollectionCacheOwnedByItem(ownerId as String, itemId as String) as Boolean
+    if TextOrEmpty(ownerId) = "" then return false
+    if TextOrEmpty(itemId) = "" then return false
+    return ownerId = itemId
+end function
+
+function CollectionMembershipFresh(loaded as Boolean, ownerId as String, itemId as String) as Boolean
+    if not loaded then return false
+    return CollectionCacheOwnedByItem(ownerId, itemId)
+end function
+
+' The map a consumer may read for the item on screen: the owned map while
+' fresh, an EMPTY map otherwise — every row then degrades to the honest
+' unknown (add candidate), never the previous item's truth.
+function CollectionMembershipMapForItem(loaded as Boolean, ownerId as Object, itemId as Object, membership as Object) as Object
+    if not CollectionMembershipFresh(loaded, TextOrEmpty(ownerId), TextOrEmpty(itemId)) then return {}
+    if membership = invalid then return {}
+    return membership
+end function
+
+' A mutation answer may only write the map when it was dispatched FOR the
+' item on screen: failure, an absent stamp, a drifted item, or a junk op all
+' answer "" (no write). One pinned law for the MINOR-3 cure plus identity.
+function CollectionMutationWriteVerdict(mut as Object, ok as Boolean, itemId as Object) as String
+    if not ok then return ""
+    if type(mut) <> "roAssociativeArray" then return ""
+    if not mut.DoesExist("itemId") then return ""
+    if TextOrEmpty(itemId) = "" then return ""
+    if TextOrEmpty(mut.itemId) <> TextOrEmpty(itemId) then return ""
+    return CollectionMutationMapVerdict(mut.op)
+end function
+
 ' Scene-side single source consulted by RenderCollection and the picker
-' filter: does the probe map KNOW this collection holds the item?
+' filter: does the probe map KNOW this collection holds the item? The map is
+' read through the item-identity accessor [S-roku-37 r2 fix2], so a stale
+' (other item's) map reads as empty here too — the label stays honest add.
 function CollectionHoldsItem(col as Object) as Boolean
-    return CollectionKnownMembership(col, m.membership)
+    return CollectionKnownMembership(col, CollectionMembershipMapForItem(m.membershipLoaded, m.membershipItemId, m.itemId, m.membership))
 end function
 
 ' Picker mode from the map over the usable rows: "remove" iff at least one
@@ -775,7 +829,7 @@ sub OnCollectionPressed()
         SendMutation({ op: "getCollections" })
         return
     end if
-    if not m.membershipLoaded then
+    if not CollectionMembershipFresh(m.membershipLoaded, m.membershipItemId, m.itemId) then
         StartCollectionMembershipChain()
         return
     end if
@@ -795,6 +849,16 @@ end sub
 sub StartCollectionMembershipChain()
     m.membership = {}
     m.membershipLoaded = false
+    ' [S-roku-37 r2 fix2] Stamp the map's owner BEFORE any row can derive
+    ' from it: every reader pairs this stamp with the live m.itemId, so a
+    ' later item switch demotes the map to empty-truth instead of serving
+    ' the previous item's membership as fact. Recorded cost of this option
+    ' (a) law (r3 INFO-2): one serialized GET /collections/{id} round-trip
+    ' per collection; other detail mutations park behind mutationPending
+    ' for the chain's duration. A batch membership endpoint or lazy first-
+    ' ambiguity probing would retire the cost — future-wave note, deliberate
+    ' today.
+    m.membershipItemId = m.itemId
     queue = []
     if m.collections <> invalid then
         for each col in m.collections
@@ -820,6 +884,9 @@ sub NextMembershipProbe()
         ' Unreachable in the serialized flow (every entry point has just
         ' released the guard), but a dropped probe must degrade, never hang
         ' the chain: forget this probe's unknown and open with what is known.
+        ' [S-roku-37 r2 fix2 r3 INFO-1] Drain the queue too — never strand
+        ' un-drained probe ids behind a loaded=true flag.
+        m.probeQueue = []
         m.probeCurrent = ""
         m.membershipLoaded = true
         RenderCollection()
@@ -858,8 +925,13 @@ sub ShowCollectionPicker()
     for each col in m.collections
         if CollectionRowUsable(col) then rows.Push(col)
     end for
-    mode = CollectionPickerModeFor(rows, m.membership)
-    rows = CollectionPickerRowsFor(rows, m.membership, mode)
+    ' [S-roku-37 r2 fix2] Belt to the OnCollectionPressed gate: read the map
+    ' through the item-identity accessor, so a stale (other item's) map
+    ' degrades to empty-honest here rather than flipping mode from a truth
+    ' that was never about this item.
+    map = CollectionMembershipMapForItem(m.membershipLoaded, m.membershipItemId, m.itemId, m.membership)
+    mode = CollectionPickerModeFor(rows, map)
+    rows = CollectionPickerRowsFor(rows, map, mode)
 
     if rows.count() = 0 then
         ' Two honest empties: nothing to choose from, vs. collections on
@@ -940,12 +1012,14 @@ end sub
 ' (map entry + label re-render: no stale "Add" button, no silently
 ' re-addable row, reopen reads fresh membership). Failure touches nothing —
 ' the map never carried an optimistic flip, so there is nothing to revert.
+' [S-roku-37 r2 fix2] the item-identity limb now lives INSIDE the pure
+' CollectionMutationWriteVerdict law: a drifted, duplicate, or foreign
+' answer returns "" and can never write the map (the old separate ok /
+' mut=invalid screens are absorbed by it; the stamp carries itemId).
 sub ApplyCollectionMutationOutcome(ok as Boolean)
     mut = m.lastMutation
     m.lastMutation = invalid
-    if not ok then return
-    if mut = invalid then return
-    verdict = CollectionMutationMapVerdict(mut.op)
+    verdict = CollectionMutationWriteVerdict(mut, ok, m.itemId)
     if verdict = "" then return
     key = TextOrEmpty(mut.collectionId)
     if key = "" then return
@@ -972,7 +1046,7 @@ sub AddItemToCollection(collectionId as String)
     ' response echo carries no request fields, so the success arm reads this
     ' to know which map key the verdict belongs to.
     if SendMutation({ op: "addToCollection", collectionId: collectionId, itemId: m.itemId }) then
-        m.lastMutation = { op: "addToCollection", collectionId: collectionId }
+        m.lastMutation = { op: "addToCollection", collectionId: collectionId, itemId: m.itemId }
     end if
 end sub
 
@@ -986,7 +1060,7 @@ sub RemoveItemFromCollection(collectionId as String)
 
     ' [S-roku-37 r1] Same dispatch-remembered law as the add arm.
     if SendMutation({ op: "removeFromCollection", collectionId: collectionId, itemId: m.itemId }) then
-        m.lastMutation = { op: "removeFromCollection", collectionId: collectionId }
+        m.lastMutation = { op: "removeFromCollection", collectionId: collectionId, itemId: m.itemId }
     end if
 end sub
 
