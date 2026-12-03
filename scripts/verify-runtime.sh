@@ -7124,7 +7124,12 @@ SENTENCES = [
     '"Host changed"',
     '"Host resumed"',
     '"Host paused"',
+    # S-roku-58 punctuation cure: the catalog value moved to the em-dash form.
+    # Both the former hyphen literal and the current em-dash catalog value ride
+    # the ban (the "Host changed position"/"Host changed" variant-pair precedent
+    # above) — reintroducing either English rendering in code is convicted.
     '"No groups - create one to start"',
+    '"No groups — create one to start"',
     '"Select a group to join, or Create"',
     '"SyncPlay unavailable"',
     '"SyncPlay error"',
