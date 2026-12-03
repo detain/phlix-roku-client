@@ -15804,6 +15804,49 @@ ARMS = [
      r'"/collections/" \+ UrlEncode\(', 3),
     ("source/lib/ApiClient.brs", "transcode-status-encoded",
      r'"/transcode/" \+ UrlEncode\(', 1),
+    # [S-roku-09 r1 M1] The Quick Connect parallel family, same doctrine:
+    # the pairing's stale-frame belt and pre-network shape guard are pure
+    # laws (tests/unit/QuickConnectPairing.test.brs drives them through the
+    # symbol index), while the WIRING - the echo arm in ExecRequest, the
+    # guard arm beside the content-id choke, the never-cache trio, the
+    # transport call sites, the scene's requestId-discard arms - is exactly
+    # what a merge can lose silently, so it is pinned here by count.
+    ("components/ApiTask.brs", "task-requestid-echo-arm",
+     r'if QuickConnectEchoCarries\(req\) then', 1),
+    ("components/ApiTask.brs", "task-requestid-echo-write",
+     r'result\.requestId = req\.requestId', 1),
+    ("components/ApiTask.brs", "qc-guard-dispatch-arm",
+     r'else if QuickConnectRequestRefused\(req\) then', 1),
+    ("components/ApiTask.brs", "qc-reason-write",
+     r'result\.error = QuickConnectInvalidReason\(\)', 1),
+    ("components/ApiTask.brs", "qc-never-cache-trio",
+     r'if op = "quickConnect(?:Initiate|Status|Token)" return true', 3),
+    ("components/ApiTask.brs", "qc-transport-calls",
+     r'ApplyEnvelope\(result, hubApi\.quickConnect(?:Initiate|Status|Token)\(', 3),
+    ("source/lib/QuickConnectLaws.brs", "qc-echo-predicate-def",
+     r'(?m)^function QuickConnectEchoCarries\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-guard-def",
+     r'(?m)^function QuickConnectRequestRefused\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-reason-def",
+     r'(?m)^function QuickConnectInvalidReason\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-decision-def",
+     r'(?m)^function QuickConnectPollDecision\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-delay-def",
+     r'(?m)^function QuickConnectNextDelayMs\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-giveup-def",
+     r'(?m)^function QuickConnectShouldGiveUp\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-initgate-def",
+     r'(?m)^function QuickConnectInitiatePayloadValid\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-tokengate-def",
+     r'(?m)^function QuickConnectTokenPayloadValid\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-code-law-def",
+     r'(?m)^function IsValidQuickConnectCode\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-secret-law-def",
+     r'(?m)^function IsValidQuickConnectSecret\(', 1),
+    ("source/lib/QuickConnectLaws.brs", "qc-alphabet-return",
+     r'return "ACDEFGHJKMNPQRTVWXY"', 1),
+    ("components/LoginScene.brs", "qc-stale-belt-arms",
+     r'if result\.requestId <> m\.qcSeq then return', 3),
 ]
 
 problems = []
@@ -15856,6 +15899,17 @@ if CHLOG is not None:
 # enter the baseline only with a provenance note (id source + why lawful raw);
 # a NEW raw site convicts by family and file:line, and silently encoding a
 # baseline site convicts too - rotate the census in the same commit.
+# R-EXT ERA NOTE (S-roku-09 r1): the ARMS set grew with the Quick Connect
+#       sibling family (frame-id echo arm + write, the guard arm and its
+#       named-reason write beside the content-id choke, the never-cache trio,
+#       the transport calls, the law defs + alphabet return in
+#       source/lib/QuickConnectLaws.brs, and LoginScene's three
+#       requestId-discard arms - counts measured from disk at the r1 tree).
+#       Same instrument, same doctrine: the r1 review convicted the pairing
+#       belt as WIRING-unpinned (its only leg asserted on an inline copy, and
+#       deleting the echo arm left every gate green), so the wiring is now
+#       statically pinned while the predicate itself lives in the law module
+#       and is driven by the headless suite.
 BASELINE = {}
 # (path, path-literal, id-expr) -> (allowed count, provenance note)
 

@@ -195,18 +195,23 @@ sub TestQuickConnectRequestRefusedGuard()
     print "TestQuickConnectRequestRefusedGuard passed"
 end sub
 
-sub TestQuickConnectFramesRoundTripTheRequestId()
-    ' The scene's stale-frame belt lives in the task echo: a request that
-    ' carries requestId answers with it, and an absent one stays absent
-    ' (the password path never gained an id - its arms never read one).
-    ' Pinned here as the CONTRACT the handlers branch on; the echo code is
-    ' in components/ApiTask.brs (ExecRequest), covered by the Check 107
-    ' era law that the single response sink always lands.
-    result = { op: "", ok: false, data: invalid, error: "" }
-    req = { op: "quickConnectStatus", code: "ACDEFG", requestId: 9 }
-    if req.DoesExist("requestId") and req.requestId <> invalid then result.requestId = req.requestId
-    assertEqual(result.requestId, 9, "the id round-trips")
-    bare = { op: "login", username: "u", password: "p" }
-    if bare.DoesExist("requestId") then assertTrue(false, "password frames carry no id")
-    print "TestQuickConnectFramesRoundTripTheRequestId passed"
+sub TestQuickConnectFrameIdEchoPredicate()
+    ' [S-roku-09 r1 M1] The stale-frame belt's predicate, pinned against
+    ' PRODUCTION: ApiTask's requestId echo arm now calls exactly this
+    ' function, so a leg that reddens here convicts the same condition the
+    ' task evaluates (the r0 leg asserted on an inline copy and could never
+    ' see the arm deleted - the reviewer's vacuity probe). The CALL SITE
+    ' side of the belt is Check 102's task-requestid-echo arms (arm + write
+    ' + never-cache trio + guard family) in scripts/verify-runtime.sh: strip
+    ' the arm from ApiTask.brs and the static census reddens even though the
+    ' battery stays green, which is the honest split of labor this repo
+    ' already uses for the RT-093 content-id family.
+    assertTrue(QuickConnectEchoCarries({ requestId: 9 }), "a set id carries")
+    assertTrue(QuickConnectEchoCarries({ op: "quickConnectStatus", code: "ACDEFG", requestId: 1 }), "pairing frames carry their id")
+    assertFalse(QuickConnectEchoCarries({ op: "login", username: "u", password: "p" }), "the password era's frame has no id")
+    assertFalse(QuickConnectEchoCarries({ requestId: invalid }), "an explicit invalid never echoes")
+    assertFalse(QuickConnectEchoCarries({}), "an empty request carries nothing")
+    assertFalse(QuickConnectEchoCarries(invalid), "no request, no echo")
+    assertFalse(QuickConnectEchoCarries("requestId"), "a string is not a request")
+    print "TestQuickConnectFrameIdEchoPredicate passed"
 end sub

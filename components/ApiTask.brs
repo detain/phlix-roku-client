@@ -468,7 +468,11 @@ sub ExecRequest()
         ' one-shot task nodes in parallel (HomeScene/LibraryScene pattern) can
         ' discard stale responses that finish after a newer request replaced
         ' them. Pure data pass-through - no behavior change when absent.
-        if req.DoesExist("requestId") and req.requestId <> invalid then
+        ' [S-roku-09 r1 M1] The predicate is shared law in
+        ' source/lib/QuickConnectLaws.brs so the unit suite pins exactly what
+        ' this arm evaluates (the pairing belt's stale-frame discard depends
+        ' on this echo; Check 102 pins the arm and the write).
+        if QuickConnectEchoCarries(req) then
             result.requestId = req.requestId
         end if
 

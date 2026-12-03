@@ -41,8 +41,14 @@ sub Init()
     ' by design - CreateChild self-attaches). ONE-SHOT: repeat stays false
     ' and every live verdict re-arms the next tick explicitly, which is how
     ' the retry backoff changes cadence without a stop/start race in one
-    ' handler. The observer is Init-paired with StopQuickConnect's teardown
-    ' (Check 94 R3's observer-pairing law).
+    ' handler. NO observer teardown happens anywhere here BY DESIGN [r1 m3]:
+    ' the 'fire' observer is Init-paired for the SCENE's lifetime - the node
+    ' is a scene child (CreateChild), every terminal route drives
+    ' control="stop", and OnQuickConnectTimer is gated on qcActive/qcPending,
+    ' so a late or duplicate tick is inert. Truth for whoever moves this: if
+    ' the timer ever becomes a pooled or recreated node, THIS is where an
+    ' UnObserveField("fire")+RemoveChild pair must be added (the
+    ' LibraryAdminActionsScene RT-047 teardown is that pattern).
     m.qcTimer = m.top.CreateChild("Timer")
     if m.qcTimer <> invalid then
         m.qcTimer.duration = 2
@@ -149,6 +155,16 @@ sub OnLoginResponse(event as Object)
     result = event.GetData()
     ' Fail fast on a malformed task frame before any member access.
     if result = invalid then
+        ' [S-roku-09 r1 m1] Mid-pairing, a malformed frame IS the pairing's
+        ' terminal status failure: FailQuickConnect stops the tick, wipes the
+        ' code and the secret, clears qcActive/qcPending/qcAwaiting and
+        ' restores BOTH buttons - the era's bare ReEnableButton would leave
+        ' the pairing flags set and both entries inert forever. The password
+        ' path keeps its verbatim behavior below.
+        if m.qcActive then
+            FailQuickConnect(Translate("quickconnect_err_status"))
+            return
+        end if
         ReEnableButton()
         HideStatus()
         ShowError(Translate("login_err_failed"))

@@ -1,4 +1,4 @@
-' @copyright 2026 Joe Huss <detain@genesistelecom.net>
+' @copyright 2026 Joe Huss <detain@interserver.net>
 ' @license   MIT
 
 ' source/lib/QuickConnectLaws.brs
@@ -25,7 +25,8 @@
 ' ---------------------------------------------------------------------
 ' Code shape law - mirror of the server mint. QuickConnectStateStore.php:76
 ' issues 6 codes drawn from ALPHABET = 'ACDEFGHJKMNPQRTVWXY' (19 visually
-' unambiguous letters - no I/O/L/S/Z/U) and normalizeCode accepts a code
+' unambiguous letters - the seven absent are B I L O S U Z) and
+' normalizeCode accepts a code
 ' only when it is exactly 6 of those letters after strtoupper(trim()).
 ' A code the server could never mint MUST NOT reach the wire: the shape
 ' law refuses it locally (no concat, no network).
@@ -47,9 +48,22 @@ function IsQuickConnectString(value as Object) as Boolean
 end function
 
 ' Server secret mint: rtrim(base64url(random_bytes(32)), '=') - exactly 43
-' characters from [A-Za-z0-9-]. Shape law only; the VALUE stays opaque.
+' characters from [A-Za-z0-9-_]. Shape law only; the VALUE stays opaque.
 function QuickConnectSecretAlphabet() as String
     return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+end function
+
+' [S-roku-09 r1 M1] The frame-id echo predicate. The pairing stale-frame
+' belt (LoginScene discards any status/token frame whose requestId is not
+' the newest) only holds while ApiTask keeps echoing the caller's id; the
+' echo's condition lives HERE so the unit suite pins the same function the
+' production arm calls (Check 102's task-requestid arms pin the call site
+' and the write). Semantics are exactly the inline shape this replaced:
+' carry iff the request AA has a requestId member that is not invalid.
+function QuickConnectEchoCarries(req as Object) as Boolean
+    if type(req) <> "roAssociativeArray" then return false
+    if not req.DoesExist("requestId") then return false
+    return req.requestId <> invalid
 end function
 
 ' Case-insensitive membership check like the server's strspn gate.
