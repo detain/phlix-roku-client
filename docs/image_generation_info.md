@@ -2,23 +2,26 @@
 
 **For**: Art Team / Brand Team  
 **Purpose**: Provide correct specifications for all Roku channel art assets  
-**Last updated**: 2026-08-07
+**Last updated**: 2026-12-03
 
 ---
 
 ## ⚠️ R6.2 — Required for Roku Store Certification
 
-The manifest-declared images in this guide (`icon-focus-hd`, `icon-side-hd`, `splash-sd/hd/fhd`) are **required for Roku Store certification**; `icon-focus-sd.png` is retired and `placeholder.png` is a runtime fallback, not a store requirement. Incorrect dimensions are a **submission blocker** — the Roku Developer Relations team will reject the channel package if any art asset is off by even 1 pixel.
+The manifest-declared images in this guide (`icon-focus-hd`, `icon-focus-fhd`, `icon-side-hd`, `splash-sd/hd/fhd`) are **required for Roku Store certification**; `icon-focus-sd.png` is retired and `placeholder.png` is a runtime fallback, not a store requirement. Incorrect dimensions are a **submission blocker** — the Roku Developer Relations team will reject the channel package if any art asset is off by even 1 pixel.
 
 > **MN-21 correction (per the shipped `manifest` note):** the `*_sd` icon family is **retired** — the
 > manifest declares only `mm_icon_focus_hd` and `mm_icon_side_hd` (focus_sd was retired rather than
 > side_sd minted, so the declared family stays symmetric under the hd-only design plane).
 > `icon-focus-sd.png` therefore appears below as a **legacy** asset, not a certification requirement
-> (the file still ships inside `images/` as dead weight until pruned). The live remaining
-> required-key gap is **`mm_icon_focus_fhd`** (540×405) — tracked in `docs/certification.md` §1.5.
+> (the file still ships inside `images/` as dead weight until pruned). The remaining
+> required-key gap was **`mm_icon_focus_fhd`** (540×405); it was **CLOSED 2026-12-03 by
+> S-roku-11** — the key is declared in the manifest and the generated asset ships
+> (`docs/certification.md` rows 1.5/3.6).
 
-Current status — **all assets regenerated 2026-08-07, every dimension now matches spec**:
+Current status — **all assets regenerated 2026-08-07, every dimension now matches spec; `mm_icon_focus_fhd` gap closed 2026-12-03 (S-roku-11)**:
 - ✅ `icon-focus-hd.png` — 290×218 px — **CORRECT** (was 540×405)
+- ✅ `icon-focus-fhd.png` — 540×405 px — **SHIPPED** (S-roku-11): the required `mm_icon_focus_fhd` asset, same lockup as the HD icon
 - ⚪ `icon-focus-sd.png` — 246×140 px — **RETIRED** (MN-21): dimensions were corrected (was 214×144), but the manifest no longer declares any `*_sd` icon — legacy asset only
 - ✅ `icon-side-hd.png` — 176×110 px — **CORRECT** (was 175×29)
 - ✅ `splash-sd.png` — 720×480 px — **CORRECT** (was 960×540)
@@ -26,14 +29,18 @@ Current status — **all assets regenerated 2026-08-07, every dimension now matc
 - ✅ `splash-fhd.png` — 1920×1080 px — **CORRECT** (added to manifest 2026-08-07)
 - ✅ `placeholder.png` — 280×380 px — **CORRECT**
 
-No *dimension* blockers remain for Roku Store submission; the open cert item is the missing
-`mm_icon_focus_fhd` key (`docs/certification.md` §1.5), not any shipped asset's size.
+No *dimension* blockers remain for Roku Store submission, and the one structural cert item that
+survived the regeneration — the missing `mm_icon_focus_fhd` key — closed with S-roku-11
+(`docs/certification.md` §1.5 is now PASS). The residual cert risk is designer-commissioned
+art quality, not manifest structure.
 
 > ⚠️ **Worth a second look before submitting:** the *previous* `icon-focus-hd.png` was
 > 540×405, which is exactly Roku's **Channel Poster (HD)** size. If 540×405 was in fact the
 > intended asset and this guide's 290×218 is the legacy `mm_icon_focus_hd` figure, confirm
 > against current Roku Developer docs before submission — this repo now follows the numbers
-> written in this guide.
+> written in this guide. **Resolved (S-roku-11, 2026-12-03):** the live channel-manifest docs
+> confirm 540×405 as `mm_icon_focus_fhd` — a separate required asset, not a correction to the
+> HD one — so 290×218 stands for `mm_icon_focus_hd` and the FHD focus icon now ships beside it.
 
 ---
 
@@ -53,6 +60,7 @@ These icons appear when the user navigates to the channel on the Roku home scree
 | File                  | Required Dimensions | Notes                                |
 | --------------------- | ------------------- | ------------------------------------ |
 | `icon-focus-hd.png`  | **290 × 218 px**    | HDTV (1280×720) home screen icon     |
+| `icon-focus-fhd.png` | **540 × 405 px**    | Required FHD (1920×1080) home screen icon (`mm_icon_focus_fhd`) — shipped by S-roku-11 |
 | `icon-focus-sd.png`  | 246 × 140 px        | **RETIRED** (MN-21) — not declared in the manifest; legacy SDTV icon, kept for reference only |
 | `icon-side-hd.png`   | **176 × 110 px**    | Side panel / Leanback player icon    |
 
@@ -97,7 +105,7 @@ Used when real artwork hasn't loaded or isn't available.
 
 ---
 
-## Current State (as of 2026-08-07, post-regeneration)
+## Current State (as of 2026-12-03: 2026-08-07 regeneration + S-roku-11 `mm_icon_focus_fhd` closure)
 
 Every asset was regenerated on 2026-08-07 from a single design system, so the icon set and
 the splash set now share one lockup:
@@ -105,6 +113,7 @@ the splash set now share one lockup:
 | File                  | Size           | Status |
 | --------------------- | -------------- | ------ |
 | `icon-focus-hd.png`   | 290 × 218 px   | ✅ OK  |
+| `icon-focus-fhd.png`  | 540 × 405 px   | ✅ OK — added 2026-12-03 (S-roku-11), required by `mm_icon_focus_fhd` |
 | `icon-focus-sd.png`   | 246 × 140 px   | ⚪ Retired (MN-21) — not declared |
 | `icon-side-hd.png`    | 176 × 110 px   | ✅ OK  |
 | `splash-sd.png`       | 720 × 480 px   | ✅ OK  |
@@ -126,7 +135,7 @@ There was no logo asset in the repo, so the mark is derived from the colors alre
 - **Mark** — a disc with a `#ff6b35 → #ffd700` diagonal gradient and a white rounded-corner
   play triangle, optically centered (nudged right of true center).
 - **Wordmark** — "PHLIX" in Lato Black, white, ~9% letterspacing.
-- **Lockup** — mark above wordmark, centered. The same lockup scales across all six assets.
+- **Lockup** — mark above wordmark, centered. The same lockup scales across all seven assets.
 - **Ground** — `#1a1a2e → #0d0d1a`, with a warm radial glow behind the mark and a light grain
   pass that prevents gradient banding on 8-bit TV panels.
 
@@ -143,7 +152,7 @@ light and dark Roku themes" without a second art pass. Rounded corners and drop 
 
 ## Regeneration
 
-All seven assets are produced by one script, checked in at `tools/gen_channel_art.py`:
+All eight assets are produced by one script, checked in at `tools/gen_channel_art.py`:
 
 ```sh
 python3 tools/gen_channel_art.py     # requires Pillow + numpy; writes to images/

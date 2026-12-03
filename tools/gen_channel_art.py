@@ -212,6 +212,11 @@ if __name__ == "__main__":
 
     # --- icons (spec: docs/image_generation_info.md) ---
     made.append(make_icon(290, 218, 0.46, 0.20, 0.085, f"{OUT}/icon-focus-hd.png"))
+    # S-roku-11 (phlix-roku-012/-014): mm_icon_focus_fhd (540x405) is a REQUIRED
+    # channel manifest attribute per the live Roku docs; same lockup factors as the
+    # HD focus icon. The *_sd icon family stays retired (MN-21) — this is not a
+    # revival of it, it's the FHD member of the live focus pair.
+    made.append(make_icon(540, 405, 0.46, 0.20, 0.085, f"{OUT}/icon-focus-fhd.png"))
     made.append(make_icon(246, 140, 0.44, 0.20, 0.080, f"{OUT}/icon-focus-sd.png"))
     made.append(make_icon(176, 110, 0.42, 0.20, 0.080, f"{OUT}/icon-side-hd.png"))
 

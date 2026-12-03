@@ -184,25 +184,32 @@ writes and explicit flush calls at sync points. Auth tokens (`auth_token`,
 | Asset | Manifest Key | Required Dimensions | Notes |
 |-------|-------------|-------------------|-------|
 | HD Channel Icon (focus) | `mm_icon_focus_hd` | **290 × 218 px** | Primary store listing icon |
-| SD Channel Icon (focus) | `mm_icon_focus_sd` | **246 × 140 px** | SD store listing icon |
+| FHD Channel Icon (focus) | `mm_icon_focus_fhd` | **540 × 405 px** | Required — per the live channel-manifest docs "the app will not appear on devices … without this attribute" |
 | Side Icon | `mm_icon_side_hd` | **176 × 110 px** | Channel guide sidebar |
 | Splash Screen HD | `splash_screen_hd` | **1,280 × 720 px** | 720p TVs |
 | Splash Screen FHD | `splash_screen_fhd` | **1,920 × 1,080 px** | 1080p TVs |
 | Splash Screen SD | `splash_screen_sd` | **720 × 480 px** | Legacy SD TVs |
 
-Source: Roku Channel Store channel art requirements (290×218 HD icon, 246×140 SD icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD).
+Source: Roku Channel Store channel art requirements (290×218 HD focus icon, 540×405 FHD focus icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD). The 246×140 SD focus icon is **retired** (MN-21: the manifest declares no `*_sd` icon, and `mm_icon_focus_sd` is a CHECK87-banned legacy key) — it was counted as a required slot in the audit-era list below, which wrongly displaced the genuinely required `mm_icon_focus_fhd`.
 
 ### Asset State (measured at this commit — the original R6.2 audit table is superseded)
 
 The audit-era placeholders (166–6,917 bytes, mostly 1-bit) were replaced by generated
 channel art (`tools/gen_channel_art.py`, commits `47cfdb6` → `b625d15` → `326eb0d`;
-see `docs/image_generation_info.md`). Every manifest-referenced asset now exists at the
-exact Roku-spec dimensions as 8-bit RGB PNGs:
+see `docs/image_generation_info.md`). An earlier version of this section asserted that
+"every manifest-referenced asset now exists" while counting six required slots — that
+count carried the retired 246×140 SD focus icon as required and omitted
+`mm_icon_focus_fhd` (540×405), a REQUIRED manifest attribute per the live Roku
+channel-manifest docs; the claim was false for exactly that omission. S-roku-11 closed
+the gap (key declared + asset generated), and with that correction the claim is true —
+re-measured 2026-12-03, every manifest-declared asset now exists at the exact Roku-spec
+dimensions as 8-bit RGB PNGs:
 
 | File | Size | Dimensions | Manifest key | Status |
 |------|------|------------|--------------|--------|
 | `images/icon-focus-hd.png` | 51,879 B | 290×218 | `mm_icon_focus_hd` | Correct spec |
-| `images/icon-focus-sd.png` | 32,586 B | 246×140 | — (retired legacy key `mm_icon_focus_sd`; the manifest no longer declares it, see certification.md 1.5) | Correct dimensions, retired asset — kept for reference only, not cert-relevant (earlier audits called it Missing — it exists) |
+| `images/icon-focus-fhd.png` | 148,730 B | 540×405 | `mm_icon_focus_fhd` | Correct spec — shipped by S-roku-11 (2026-12-03) |
+| `images/icon-focus-sd.png` | 32,586 B | 246×140 | — (retired legacy key `mm_icon_focus_sd`; the manifest no longer declares it, see certification.md 1.5) | Correct dimensions, retired asset — kept for reference only, not cert-relevant (earlier audits called it Missing — it exists; the audits' real miss was the FHD focus icon, not this one) |
 | `images/icon-side-hd.png` | 20,433 B | 176×110 | `mm_icon_side_hd` | Correct spec |
 | `images/splash-hd.png` | 682,827 B | 1,280×720 | `splash_screen_hd` | Correct spec |
 | `images/splash-fhd.png` | 1,441,342 B | 1,920×1,080 | `splash_screen_fhd` (manifest:14) | Correct spec |
@@ -220,14 +227,14 @@ certification risk until a device pass and the store submission say otherwise.
 
 `make verify-runtime` Check 16 validates that every PNG in `images/` is large enough to plausibly contain real art at its pixel dimensions (bytes ≥ width × height × 0.5). This is what caught the original placeholders; the landed generated art satisfies it.
 
-### Remaining Art Work (the six required assets now exist — see measured table above)
+### Remaining Art Work (the six required assets now exist — see measured table above; the count itself was corrected by S-roku-11)
 
 The structural checklist below is satisfied by `tools/gen_channel_art.py` output; what
 remains is the part no script can do: replace or bless the generated designs with
 Phlix brand art and have it survive Roku store review. The six spec slots:
 
 1. **HD Channel Icon (290×218)** — the primary store listing image; must contain the Phlix wordmark or symbol on a solid or gradient background
-2. **SD Channel Icon (246×140)** — scaled variant of the HD icon
+2. **FHD Channel Icon (540×405)** — required focus icon for 1080p surfaces (`mm_icon_focus_fhd`); same lockup as the HD icon. The audit-era list held the retired 246×140 SD icon in this slot and omitted the required FHD one — that miscount is what made the "six required assets now exist" claim false at the time
 3. **Side Icon (176×110)** — smaller variant for channel guide sidebar
 4. **Splash Screen HD (1,280×720)** — branded splash with Phlix logo; background color `#1a1a2e` is already declared in the manifest
 5. **Splash Screen FHD (1,920×1,080)** — same design at 1080p
