@@ -134,6 +134,12 @@ sub Init()
     m.progressTask.ObserveField("response", "OnProgressResponse")
     m.transcodePollTask = CreateObject("roSGNode", "ApiTask")
     m.transcodePollTask.ObserveField("response", "OnTranscodePollResponse")
+    ' [S-roku-12, phlix-roku-013] Dedicated one-shot node for the trickplay
+    ' (BIF scrub-thumbnail) read — separate node per the conjoining law the
+    ' transcodePollTask comment above records: a fire-and-forget scrub fetch
+    ' must never share a task with session/transcode ops.
+    m.trickplayTask = CreateObject("roSGNode", "ApiTask")
+    m.trickplayTask.ObserveField("response", "OnTrickplayResponse")
 
     m.itemId = ""
     m.item = invalid
@@ -501,11 +507,19 @@ sub Show(itemId as String, args as Object)
         m.videoPlayer.globalCaptionMode = "Off"
     end if
 
-    ' R6.10: Trickplay BIF thumbnails — set bifDisplay when server provides the URL
-    ' (per docs/bif_thumbs.md — bifDisplay is a real Video node field per Roku SDK)
-    if m.playbackInfo <> invalid and m.playbackInfo.trickplay_bif_url <> invalid and m.playbackInfo.trickplay_bif_url <> "" then
-        m.videoPlayer.bifDisplay = m.playbackInfo.trickplay_bif_url
-    end if
+    ' [S-roku-12, phlix-roku-013] Trickplay BIF scrub thumbnails — REAL fetch.
+    ' The old block read m.playbackInfo.trickplay_bif_url, a key NO server
+    ' playback-info response ever carries (the era's "server provides the URL"
+    ' prose was false-to-contract: getPlaybackInfo never emitted it), so the
+    ' wiring was theater. The server answer lives on its own route, GET
+    ' /media/{id}/trickplay, which hands back SIGNED URLs and includes
+    ' trickplay_bif_url only when the .bif exists. Fire the read here (before
+    ' control="play" so the URL is usually in place by first scrub; the
+    ' response lands asynchronously and OnTrickplayResponse applies it), and
+    ' clear the field first so a scene instance showing a second item never
+    ' scrubs against the previous item's strip.
+    if m.videoPlayer <> invalid then m.videoPlayer.bifDisplay = ""
+    RequestTrickplay()
 
     m.videoPlayer.control = "play"
     m.isPlaying = true
@@ -664,6 +678,41 @@ sub OnBufferingChange(event as Object)
     buffering = event.getData()
     if m.bufferingSpinner <> invalid
         m.bufferingSpinner.visible = buffering
+    end if
+end sub
+
+' [S-roku-12, phlix-roku-013] Dispatch the trickplay/BIF read for the current
+' item through the task thread (scene never calls the ApiClient transport —
+' the task-threading law M-ROKU-55). Skip-if-busy per the CHECK 11 doctrine:
+' a scrub fetch arriving while one is in flight is for the same-or-newer
+' item, and a second run would conjoin responses on one node; dropping it
+' loses nothing because the in-flight response carries the freshest answer.
+sub RequestTrickplay()
+    if m.trickplayTask = invalid then return
+    if m.itemId = invalid or m.itemId = "" then return
+    if m.trickplayTask.state = "run" then return
+    m.trickplayTask.request = { op: "getTrickplay", itemId: m.itemId }
+    m.trickplayTask.control = "run"
+end sub
+
+' [S-roku-12, phlix-roku-013] Apply the trickplay answer to the Video node.
+' Failure-tolerant by law: 404 (unknown item), 400 and a payload WITHOUT the
+' trickplay_bif_url key (no .bif on disk — the server omits, never nulls) are
+' all honest no-ops; scrubbing simply runs without thumbnails, exactly as the
+' pre-fix device already behaved for every item. The op-gate is belt for the
+' dedicated-node law. trickplay_bif_url crosses a JSON parse, so it boxes as
+' "roString" — TextOrEmpty type-gates both spellings and hands back a plain
+' String at the field boundary (the boxed-roString silent-abort class).
+sub OnTrickplayResponse(event as Object)
+    resp = event.getData()
+    if resp = invalid or type(resp) <> "roAssociativeArray" then return
+    if resp.op <> "getTrickplay" then return
+    if not resp.ok or resp.data = invalid or type(resp.data) <> "roAssociativeArray" then return
+    if not resp.data.DoesExist("trickplay_bif_url") then return
+    url = TextOrEmpty(resp.data.trickplay_bif_url)
+    if url = "" then return
+    if m.videoPlayer <> invalid then
+        m.videoPlayer.bifDisplay = url
     end if
 end sub
 
@@ -1448,6 +1497,13 @@ sub ClosePlayer()
     if m.transcodePollTask <> invalid then
         m.transcodePollTask.UnObserveField("response")
         m.transcodePollTask = invalid
+    end if
+
+    ' [S-roku-12] Pair the trickplay task's Init observer (same doctrine as
+    ' the poll task above: an asymmetric ritual hides the next real leak).
+    if m.trickplayTask <> invalid then
+        m.trickplayTask.UnObserveField("response")
+        m.trickplayTask = invalid
     end if
 
     ' Clean up skip button - unobserve skipRequested field

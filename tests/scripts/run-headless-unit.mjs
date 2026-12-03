@@ -90,6 +90,10 @@ const ALLOWED = [
     // pure functions in components/DetailScene.brs; second DetailScene door
     // entry, per-test interpreter runs (the PlayerScene pair precedent).
     "DetailSceneCollectionPicker",
+    // S-roku-12: the trickplay/BIF scrub read's dispatch shape and response
+    // application are component scope (RequestTrickplay/OnTrickplayResponse
+    // in PlayerScene.brs); fourth PlayerScene door entry, per-test runs.
+    "PlayerSceneTrickplay",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -222,6 +226,9 @@ const EXTRA_SOURCES = {
     // S-roku-07: finalize ordering (StopPlayback/ReportProgress gate) +
     // error-dialog survival (OnPlayerStateChange stopped arm / OnBackPressed).
     PlayerSceneFinalizeOrder: ["components/PlayerScene.brs"],
+    // S-roku-12: trickplay/BIF scrub dispatch shape + response application
+    // (RequestTrickplay/OnTrickplayResponse), component scope.
+    PlayerSceneTrickplay: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

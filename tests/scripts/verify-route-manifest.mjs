@@ -313,10 +313,16 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * sites; ApiTask stays 8 (op-dispatch branches are not request sites, per
  * this gate's own measured red at the fix tree), both tuples are served by
  * the vendored manifest, and the distinct-tuple set grows exactly by two.
+ * S-roku-12: 91→92 / ApiClient 83→84 — the typed getTrickplay read this
+ * step adds ("/media/" + UrlEncode(itemId) + "/trickplay") is the only new
+ * request site; ApiTask stays 8 (its getTrickplay op-branch calls the typed
+ * method, same non-site law as S-roku-46), and the tuple is served EXACTLY
+ * by the vendored 418-route manifest (the gate's own red measured 82
+ * distinct tuples, all tuple-exact).
  */
 const CHECK_COUNTS = {
-  totalSites: 91,
-  perFile: { 'source/lib/ApiClient.brs': 83, 'components/ApiTask.brs': 8 },
+  totalSites: 92,
+  perFile: { 'source/lib/ApiClient.brs': 84, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

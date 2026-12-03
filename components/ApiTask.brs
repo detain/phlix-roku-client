@@ -400,7 +400,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -582,6 +582,14 @@ sub ExecRequest()
             end if
         else if req.op = "getItemPlaybackInfo" then
             ApplyEnvelope(result, api.getItemPlaybackInfo(req.itemId))
+        else if req.op = "getTrickplay" then
+            ' [S-roku-12, phlix-roku-013] Trickplay scrub metadata. Deliberately
+            ' UNCACHED unlike the item reads: the server signs these URLs per
+            ' request and the .bif presence can flip between plays (a job
+            ' completing), so a task-lifetime cache would strand a stale
+            ' signed URL or a stale absence. The shape law above already
+            ' refused any hostile itemId before this concat.
+            ApplyEnvelope(result, api.getTrickplay(req.itemId))
         else if req.op = "getItemSimilar" then
             ApplyEnvelope(result, api.getItemSimilar(req.itemId))
         else if req.op = "startTranscode" then

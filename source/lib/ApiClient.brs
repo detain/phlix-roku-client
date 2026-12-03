@@ -858,6 +858,17 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/media/" + UrlEncode(itemId) + "/playback-info", invalid)
         end function
 
+        ' GET /media/{id}/trickplay -> {sprite_url, timeline_url, trickplay_bif_url?}
+        ' [S-roku-12, phlix-roku-013] The scrub-thumbnail read path. Server
+        ' (MediaItemController::getTrickplay) signs every URL it hands back and
+        ' includes trickplay_bif_url ONLY when the binary .bif exists on disk —
+        ' the key is absent, never null, when there is no BIF. Callers must read
+        ' the SPECIFIC expected key (envelope .ok can be true without it) and
+        ' treat absence as a tolerated no-op, not an error.
+        getTrickplay: function(itemId as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(itemId) + "/trickplay", invalid)
+        end function
+
         ' GET /media/facets?libraryId=<id> -> {genres: string[]} of distinct
         ' genres for the given library (or all libraries if no libraryId).
         getMediaFacets: function(libraryId = "" as String) as Object

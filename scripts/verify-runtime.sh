@@ -15794,7 +15794,7 @@ ARMS = [
     ("components/ApiTask.brs", "task-cache-inval-keys",
      r'"GET:/media/" \+ UrlEncode\(itemId\)', 2),
     ("source/lib/ApiClient.brs", "media-paths-encoded",
-     r'"/media/" \+ UrlEncode\(', 10),
+     r'"/media/" \+ UrlEncode\(', 11),
     ("source/lib/ApiClient.brs", "history-path-encoded",
      r'"/users/me/history/" \+ UrlEncode\(', 1),
     ("source/lib/ApiClient.brs", "collection-paths-encoded",
