@@ -196,13 +196,22 @@ end sub
 ' Get the target seek position without triggering seek
 ' Useful for external callers to get the position first
 ' @return Float - Target position in seconds
+' [S-roku-14] the stored marker seconds are returned through CSng and the
+' neutral arm is the 0! single-precision literal: the declared Float contract
+' above is now EXECUTED, not just declared. The values arrive from the wire
+' as Integers (PlayerScene parses roInteger markers) and the old shape handed
+' those Integers straight back - firmware widens silently, but the headless
+' brs harness enforces the declared return type with no widening, and the
+' battery driving this function live (tests/unit/SkipButton.test.brs, re-
+' aimed by the same step) convicted the mismatch. CSng is stock BrightScript;
+' every value is unchanged.
 function getTargetPosition() as Float
     if m.activeMarkerType = "intro" then
-        return m.markers.skip_intro_end
+        return CSng(m.markers.skip_intro_end)
     else if m.activeMarkerType = "outro" then
-        return m.markers.skip_outro_end
+        return CSng(m.markers.skip_outro_end)
     end if
-    return 0#
+    return 0!
 end function
 
 ' Check if intro markers are available

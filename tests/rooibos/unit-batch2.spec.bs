@@ -14,17 +14,23 @@
 ' only source-scope globals (source/**/*.brs ships in the same zip); no
 ' component-scoped dependencies, no scene state, and the batch-name scan
 ' proved no top-level name collides with any other remapped file, the
-' source tree, or the component tree (all global on device).
+' source tree, or the component tree (all global on device). [S-roku-14]
+' SkipButton LEFT this plan the moment its suite was re-aimed at the live
+' component: the subject became a component-scope door file, and a
+' spec-scope import of a component-owned .brs double-declares against its
+' XML attachment (tests/rooibos-NOTES.md door law) - its class, imports,
+' and bsconfig.rooibos.json remap pair were removed in the same commit,
+' and the headless battery is the sole executor (TRAILER_REQUIRED_SUITES
+' in tests/scripts/run-headless-unit.mjs).
 ' SyncPlayErrors reads pkg:/tests/fixtures/error-codes.json, which ships
 ' via a matching full-file remap so the cross-registry pin is real bytes
 ' on device, not a fixture-absent vacuous pass.
-' Files: Utilities2 / SkipButton / SleepTimer / SyncPlayErrors / Discovery
+' Files: Utilities2 / SleepTimer / SyncPlayErrors / Discovery
 ' ===========================================================================
 
 import "pkg:/source/rooibos/BaseTestSuite.bs"
 import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
 import "pkg:/source/phlix_tests/unit/Utilities2.test.brs"
-import "pkg:/source/phlix_tests/unit/SkipButton.test.brs"
 import "pkg:/source/phlix_tests/unit/SleepTimer.test.brs"
 import "pkg:/source/phlix_tests/unit/SyncPlayErrors.test.brs"
 import "pkg:/source/phlix_tests/unit/Discovery.test.brs"
@@ -434,139 +440,6 @@ class PhlixRooibosUtilities2Suite extends rooibos.BaseTestSuite
     @it("TestSettingsRowActionMapping")
     sub t_TestSettingsRowActionMapping()
         TestSettingsRowActionMapping()
-    end sub
-end class
-
-@suite
-class PhlixRooibosSkipButtonSuite extends rooibos.BaseTestSuite
-    sub new()
-        super()
-        this.name = "SkipButton"
-    end sub
-
-    protected override function beforeEach()
-        __brsHdrReset()
-    end function
-
-    protected override function afterEach()
-        fails = __brsHdrCount()
-        if fails > 0
-            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
-        end if
-    end function
-
-    @describe("flat unit")
-    sub flatUnit()
-    end sub
-
-    @it("TestSkipButtonInit")
-    sub t_TestSkipButtonInit()
-        TestSkipButtonInit()
-    end sub
-
-    @it("TestSetMarkersWithIntro")
-    sub t_TestSetMarkersWithIntro()
-        TestSetMarkersWithIntro()
-    end sub
-
-    @it("TestSetMarkersWithOutro")
-    sub t_TestSetMarkersWithOutro()
-        TestSetMarkersWithOutro()
-    end sub
-
-    @it("TestSetMarkersWithBoth")
-    sub t_TestSetMarkersWithBoth()
-        TestSetMarkersWithBoth()
-    end sub
-
-    @it("TestSetMarkersNullClears")
-    sub t_TestSetMarkersNullClears()
-        TestSetMarkersNullClears()
-    end sub
-
-    @it("TestIsPositionInIntroRangeTrue")
-    sub t_TestIsPositionInIntroRangeTrue()
-        TestIsPositionInIntroRangeTrue()
-    end sub
-
-    @it("TestIsPositionInIntroRangeFalse")
-    sub t_TestIsPositionInIntroRangeFalse()
-        TestIsPositionInIntroRangeFalse()
-    end sub
-
-    @it("TestIsPositionInIntroRangeNoMarkers")
-    sub t_TestIsPositionInIntroRangeNoMarkers()
-        TestIsPositionInIntroRangeNoMarkers()
-    end sub
-
-    @it("TestIsPositionInOutroRangeTrue")
-    sub t_TestIsPositionInOutroRangeTrue()
-        TestIsPositionInOutroRangeTrue()
-    end sub
-
-    @it("TestIsPositionInOutroRangeFalse")
-    sub t_TestIsPositionInOutroRangeFalse()
-        TestIsPositionInOutroRangeFalse()
-    end sub
-
-    @it("TestUpdatePositionShowsIntroButton")
-    sub t_TestUpdatePositionShowsIntroButton()
-        TestUpdatePositionShowsIntroButton()
-    end sub
-
-    @it("TestUpdatePositionShowsOutroButton")
-    sub t_TestUpdatePositionShowsOutroButton()
-        TestUpdatePositionShowsOutroButton()
-    end sub
-
-    @it("TestUpdatePositionReturnsFalseWhenNotInRange")
-    sub t_TestUpdatePositionReturnsFalseWhenNotInRange()
-        TestUpdatePositionReturnsFalseWhenNotInRange()
-    end sub
-
-    @it("TestGetTargetPositionIntro")
-    sub t_TestGetTargetPositionIntro()
-        TestGetTargetPositionIntro()
-    end sub
-
-    @it("TestGetTargetPositionOutro")
-    sub t_TestGetTargetPositionOutro()
-        TestGetTargetPositionOutro()
-    end sub
-
-    @it("TestGetTargetPositionNoActiveMarker")
-    sub t_TestGetTargetPositionNoActiveMarker()
-        TestGetTargetPositionNoActiveMarker()
-    end sub
-
-    @it("TestIntroDoesNotTriggerOutro")
-    sub t_TestIntroDoesNotTriggerOutro()
-        TestIntroDoesNotTriggerOutro()
-    end sub
-
-    @it("TestOutroDoesNotTriggerIntro")
-    sub t_TestOutroDoesNotTriggerIntro()
-        TestOutroDoesNotTriggerIntro()
-    end sub
-
-    @it("TestSetMarkersStringValuesBecomeInvalid")
-    sub t_TestSetMarkersStringValuesBecomeInvalid()
-        TestSetMarkersStringValuesBecomeInvalid()
-    end sub
-
-    @it("TestSetMarkersNonAssocArrayClears")
-    sub t_TestSetMarkersNonAssocArrayClears()
-        TestSetMarkersNonAssocArrayClears()
-    end sub
-
-    @it("TestSetMarkersFloatSecondsKept")
-    sub t_TestSetMarkersFloatSecondsKept()
-        TestSetMarkersFloatSecondsKept()
-    end sub
-
-    @it("TestSetMarkersHalfPairIsNotAPair")
-    sub t_TestSetMarkersHalfPairIsNotAPair()
-        TestSetMarkersHalfPairIsNotAPair()
     end sub
 end class
 

@@ -238,6 +238,11 @@ const EXTRA_SOURCES = {
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
+    // [S-roku-14] the headless SkipButton factory is retired - this suite now
+    // drives the ONE live implementation. The legacy intro/outro logic is
+    // component-scope (components/SkipButton.brs); the whole file rides the
+    // same door, one component per suite (duplicate plain-text names).
+    SkipButton: ["components/SkipButton.brs"],
     // S-roku-37 r3 fix: the component door for DetailSceneCollectionPicker is
     // GONE — the 14 pure picker laws now live in source/lib/CollectionPickerLaws.brs,
     // which the symbol index resolves normally (device program + headless suite
@@ -255,6 +260,10 @@ const EXTRA_SOURCES = {
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
     PlayerSceneTrickplay: true,
+    // [S-roku-14] re-aimed onto the live component through the door: this
+    // suite convicts the RT-003 parse boundary, so a silently truncated
+    // leg must redden the battery instead of vacuously passing.
+    SkipButton: true,
     // S-roku-09: every pairing leg convicts through typed gates; the suite
     // header claims trailer conviction for all eleven legs (the eleventh
     // joined with S-roku-09b's boxed-String leaf pin) - armed, not reworded.

@@ -34,10 +34,6 @@
             "dest": "source/phlix_tests/unit/Utilities2.test.brs"
         },
         {
-            "src": "tests/unit/SkipButton.test.brs",
-            "dest": "source/phlix_tests/unit/SkipButton.test.brs"
-        },
-        {
             "src": "tests/unit/SleepTimer.test.brs",
             "dest": "source/phlix_tests/unit/SleepTimer.test.brs"
         },

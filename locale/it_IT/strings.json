@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.26.0",
+    "version": "1.27.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -230,6 +230,7 @@
     "next": "Avanti",
     "no_photo_info": "Nessuna informazione sulla foto",
     "no_photos": "Nessuna foto",
+    "not_available": "N/D",
     "notice": "Avviso",
     "ok": "OK",
     "parental_controls": "Controllo genitori",
@@ -338,6 +339,7 @@
     "skip_intro": "Salta intro",
     "skip_outro": "Salta finale",
     "sleep": "Sonno",
+    "sleep_countdown": "Sonno: {time}",
     "sleep_timer": "Timer sonno",
     "status_audio_track": "Traccia audio: {track}",
     "status_subtitle_track": "Traccia sottotitoli: {track}",

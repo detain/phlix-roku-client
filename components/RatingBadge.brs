@@ -26,10 +26,13 @@ end sub
 sub OnScoreChange()
     score = m.top.score
 
-    ' Guard: invalid or out-of-range scores show as "N/A"
+    ' Guard: invalid or out-of-range scores show the catalog's
+    ' not-available copy [S-roku-14] (common.not_available - the raw
+    ' "N/A" literal is retired; Translate ships via the Utilities.brs
+    ' include this component's XML now carries).
     if score = invalid or score < 0 or score > 10 then
         if m.scoreLabel <> invalid then
-            m.scoreLabel.text = "N/A"
+            m.scoreLabel.text = Translate("common_not_available")
         end if
         return
     end if

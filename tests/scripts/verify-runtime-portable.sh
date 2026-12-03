@@ -216,7 +216,9 @@ cp "$REAL_REPO/source/lib/AppContext.brs" "$FAKE_REPO/source/lib/AppContext.brs"
 # bidirectional law sees the complete tree in the CI layout too.
 cp "$REAL_REPO/source/lib/AuthManager.brs" "$FAKE_REPO/source/lib/AuthManager.brs"
 mkdir -p "$FAKE_REPO/source/player"
-cp "$REAL_REPO/source/player/SkipButton.brs" "$FAKE_REPO/source/player/SkipButton.brs"
+# [S-roku-14] the orphan headless SkipButton factory is retired from this
+# stage list with the file itself (components ride the whole-components
+# cp -a above, so the live implementation still ships in the CI layout).
 cp "$REAL_REPO/source/player/SleepTimer.brs" "$FAKE_REPO/source/player/SleepTimer.brs"
 # MJ-12 era: the panel-stack decision module rides too — PlayerScene.xml lists
 # it as a scoped script and Check 60 convicts it as a phantom landmark without

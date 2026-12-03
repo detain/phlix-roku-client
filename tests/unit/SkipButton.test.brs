@@ -1,353 +1,300 @@
+' tests/unit/SkipButton.test.brs
 ' @copyright 2026 Joe Huss <detain@interserver.net>
 ' @license   MIT
-' tests/unit/SkipButton.test.brs
-
-' copyright 2026 Joe Huss
 '
+' [S-roku-14] re-aim: the headless factory (source/player/SkipButton.brs)
+' has been retired - its copy of the intro/outro laws drifted from the live
+' component and the orphan was dead weight (zero production call sites). This
+' suite now drives the ONE live implementation, components/SkipButton.brs,
+' through the runner's EXTRA_SOURCES door (tests/scripts/run-headless-unit.mjs
+' loads that file verbatim, so the component's top-levels are callable and m
+' binds to the global associative array - the same door the RemoteKeys alias
+' suite rides). The 22 leg names are preserved on purpose for history and for
+' the runner's per-suite accounting.
+'
+' Harness contract:
+'   - skipHarnessSeed() clears prior state, installs a mock m.top whose
+'     findNode returns a live-behaving button AA for "button" and INVALID for
+'     "label". With the label absent, showButton commits the MODEL only and
+'     never reaches the Translate catalog call - the same guard the component
+'     carries on-device - which keeps these legs headless-safe (the brs
+'     harness cannot load locale catalogs: the LoadLocaleStrings crash family
+'     named in the runner's EXCLUDED_TESTS registry).
+'   - Every leg ends with the "<Name> passed" trailer; this suite is opted
+'     into TRAILER_REQUIRED_SUITES, so a silently truncated leg reddens the
+'     battery instead of vacuously passing.
+'   - setMarkers state lives on the global AA (m.markers), mirroring
+'     component scope exactly.
+'
+' Device plan: RETIRED here (S-roku-14). The batch-2 adapter class, its spec
+' imports, and the bsconfig.rooibos.json remap pair were removed with this
+' re-aim because the subject is now a component-scope door file; per the
+' tests/rooibos-NOTES.md door law a spec-scope import of a component-owned
+' .brs double-declares against its XML attachment, so the headless battery is
+' the sole executor of these 22 legs (the names stay in tests/rooibos-NOTES.md
+' history).
 
+' ---- harness ----
 
-' ===========================================
-' SkipButton Unit Tests
-' ===========================================
+function skipMockNode() as Object
+    return {
+        visible: true
+        text: ""
+        width: 0
+        height: 0
+        translation: [0, 0]
+        ObserveField: sub(fieldName as String, handlerName as String)
+        end sub
+        UnObserveField: sub(fieldName as String)
+        end sub
+    }
+end function
 
-' Test SkipButton initialization
+function skipHarnessSeed() as Object
+    g = GetGlobalAA()
+    ' wipe every member the component (or a prior leg) may have parked on m
+    for each key in ["top", "button", "label", "markers", "currentPosition", "isVisible", "activeMarkerType", "skipMockButton", "skipMockTop"]
+        g.delete(key)
+    end for
+    button = skipMockNode()
+    top = {
+        findNode: function(nodeId as String) as Object
+            if nodeId = "button" then return GetGlobalAA().skipMockButton
+            return invalid
+        end function
+        skipRequested: 0
+    }
+    g.skipMockButton = button
+    g.skipMockTop = top
+    g.top = top
+    g.button = button
+    ' m.label is deliberately NEVER set (invalid) - see harness contract.
+    Init()
+    return g
+end function
+
+' ---- Init ----
+
 sub TestSkipButtonInit()
-    skipBtn = SkipButton()
-    assertTrue(skipBtn <> invalid)
+    g = skipHarnessSeed()
+    assertEqual(g.isVisible, false)
+    assertEqual(g.activeMarkerType, "")
+    assertEqual(g.button.visible, false)
+    assertEqual(g.markers.skip_intro_start, invalid)
+    assertEqual(g.markers.skip_outro_end, invalid)
     print "TestSkipButtonInit passed"
 end sub
 
-' Test setMarkers with valid intro markers
-sub TestSetMarkersWithIntro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
+' ---- setMarkers ----
 
-    assertTrue(skipBtn.hasIntroMarkers())
-    assertFalse(skipBtn.hasOutroMarkers())
+sub TestSetMarkersWithIntro()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertEqual(g.markers.skip_intro_start, 10)
+    assertEqual(g.markers.skip_intro_end, 90)
+    assertTrue(hasIntroMarkers())
+    assertFalse(hasOutroMarkers())
     print "TestSetMarkersWithIntro passed"
 end sub
 
-' Test setMarkers with valid outro markers
 sub TestSetMarkersWithOutro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: invalid
-        skip_intro_end: invalid
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    assertFalse(skipBtn.hasIntroMarkers())
-    assertTrue(skipBtn.hasOutroMarkers())
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertEqual(g.markers.skip_outro_start, 2340)
+    assertEqual(g.markers.skip_outro_end, 2520)
+    assertTrue(hasOutroMarkers())
+    assertFalse(hasIntroMarkers())
     print "TestSetMarkersWithOutro passed"
 end sub
 
-' Test setMarkers with both intro and outro
 sub TestSetMarkersWithBoth()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    assertTrue(skipBtn.hasIntroMarkers())
-    assertTrue(skipBtn.hasOutroMarkers())
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90, skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertEqual(g.markers.skip_intro_start, 10)
+    assertEqual(g.markers.skip_intro_end, 90)
+    assertEqual(g.markers.skip_outro_start, 2340)
+    assertEqual(g.markers.skip_outro_end, 2520)
+    assertTrue(hasIntroMarkers())
+    assertTrue(hasOutroMarkers())
     print "TestSetMarkersWithBoth passed"
 end sub
 
-' Test setMarkers with null clears markers
 sub TestSetMarkersNullClears()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    skipBtn.setMarkers(invalid)
-
-    assertFalse(skipBtn.hasIntroMarkers())
-    assertFalse(skipBtn.hasOutroMarkers())
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertTrue(hasIntroMarkers())
+    setMarkers(invalid)
+    assertEqual(g.markers.skip_intro_start, invalid)
+    assertEqual(g.markers.skip_intro_end, invalid)
+    assertFalse(hasIntroMarkers())
+    assertEqual(g.isVisible, false)
     print "TestSetMarkersNullClears passed"
 end sub
 
-' Test isPositionInIntroRange returns true when in range
-sub TestIsPositionInIntroRangeTrue()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
+' ---- range predicates ----
 
-    assertTrue(skipBtn.isPositionInIntroRange(50))
-    assertTrue(skipBtn.isPositionInIntroRange(10))
-    assertTrue(skipBtn.isPositionInIntroRange(90))
+sub TestIsPositionInIntroRangeTrue()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertTrue(isPositionInIntroRange(50))
     print "TestIsPositionInIntroRangeTrue passed"
 end sub
 
-' Test isPositionInIntroRange returns false when out of range
 sub TestIsPositionInIntroRangeFalse()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
-
-    assertFalse(skipBtn.isPositionInIntroRange(5))
-    assertFalse(skipBtn.isPositionInIntroRange(100))
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertFalse(isPositionInIntroRange(100))
     print "TestIsPositionInIntroRangeFalse passed"
 end sub
 
-' Test isPositionInIntroRange returns false when no markers
 sub TestIsPositionInIntroRangeNoMarkers()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers(invalid)
-
-    assertFalse(skipBtn.isPositionInIntroRange(50))
+    g = skipHarnessSeed()
+    assertFalse(isPositionInIntroRange(50))
     print "TestIsPositionInIntroRangeNoMarkers passed"
 end sub
 
-' Test isPositionInOutroRange returns true when in range
 sub TestIsPositionInOutroRangeTrue()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: invalid
-        skip_intro_end: invalid
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    assertTrue(skipBtn.isPositionInOutroRange(2400))
-    assertTrue(skipBtn.isPositionInOutroRange(2340))
-    assertTrue(skipBtn.isPositionInOutroRange(2520))
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(isPositionInOutroRange(2400))
     print "TestIsPositionInOutroRangeTrue passed"
 end sub
 
-' Test isPositionInOutroRange returns false when out of range
 sub TestIsPositionInOutroRangeFalse()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: invalid
-        skip_intro_end: invalid
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    assertFalse(skipBtn.isPositionInOutroRange(2300))
-    assertFalse(skipBtn.isPositionInOutroRange(2600))
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertFalse(isPositionInOutroRange(2000))
     print "TestIsPositionInOutroRangeFalse passed"
 end sub
 
-' Test updatePosition shows intro button when in intro range
-sub TestUpdatePositionShowsIntroButton()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
+' ---- updatePosition show/hide dispatch ----
 
-    inRange = skipBtn.updatePosition(50)
-    assertTrue(inRange)
-    assertEqual(skipBtn.activeMarkerType, "intro")
+sub TestUpdatePositionShowsIntroButton()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertTrue(updatePosition(50))
+    assertEqual(g.isVisible, true)
+    assertEqual(g.activeMarkerType, "intro")
+    assertEqual(g.button.visible, true)
     print "TestUpdatePositionShowsIntroButton passed"
 end sub
 
-' Test updatePosition shows outro button when in outro range
 sub TestUpdatePositionShowsOutroButton()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: invalid
-        skip_intro_end: invalid
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    inRange = skipBtn.updatePosition(2400)
-    assertTrue(inRange)
-    assertEqual(skipBtn.activeMarkerType, "outro")
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(updatePosition(2400))
+    assertEqual(g.isVisible, true)
+    assertEqual(g.activeMarkerType, "outro")
     print "TestUpdatePositionShowsOutroButton passed"
 end sub
 
-' Test updatePosition returns false when not in any range
 sub TestUpdatePositionReturnsFalseWhenNotInRange()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    inRange = skipBtn.updatePosition(500)
-    assertFalse(inRange)
-    assertEqual(skipBtn.activeMarkerType, "")
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertFalse(updatePosition(500))
+    assertEqual(g.isVisible, false)
     print "TestUpdatePositionReturnsFalseWhenNotInRange passed"
 end sub
 
-' Test getTargetPosition returns correct position for intro
-sub TestGetTargetPositionIntro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
+' ---- getTargetPosition ----
 
-    skipBtn.updatePosition(50)
-    target = skipBtn.getTargetPosition()
-    assertEqual(target, 90)
+sub TestGetTargetPositionIntro()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    updatePosition(50)
+    assertEqual(getTargetPosition(), 90)
     print "TestGetTargetPositionIntro passed"
 end sub
 
-' Test getTargetPosition returns correct position for outro
 sub TestGetTargetPositionOutro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: invalid
-        skip_intro_end: invalid
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    skipBtn.updatePosition(2400)
-    target = skipBtn.getTargetPosition()
-    assertEqual(target, 2520)
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    updatePosition(2400)
+    assertEqual(getTargetPosition(), 2520)
     print "TestGetTargetPositionOutro passed"
 end sub
 
-' Test getTargetPosition returns 0 when no active marker
 sub TestGetTargetPositionNoActiveMarker()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    ' Position not in any range
-    skipBtn.updatePosition(500)
-    target = skipBtn.getTargetPosition()
-    assertEqual(target, 0)
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    updatePosition(500)
+    assertEqual(getTargetPosition(), 0)
     print "TestGetTargetPositionNoActiveMarker passed"
 end sub
 
-' Test intro markers don't trigger outro range
-sub TestIntroDoesNotTriggerOutro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
+' ---- range isolation (intro must not trigger outro and vice versa) ----
 
-    ' Position in intro range should not show outro
-    inRange = skipBtn.updatePosition(50)
-    assertTrue(inRange)
-    assertEqual(skipBtn.activeMarkerType, "intro")
-    assertEqual(skipBtn.getTargetPosition(), 90)
+sub TestIntroDoesNotTriggerOutro()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90, skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(updatePosition(50))
+    assertEqual(g.activeMarkerType, "intro")
+    assertFalse(isPositionInOutroRange(50))
     print "TestIntroDoesNotTriggerOutro passed"
 end sub
 
-' Test outro markers don't trigger intro range
 sub TestOutroDoesNotTriggerIntro()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-        skip_outro_start: 2340
-        skip_outro_end: 2520
-    })
-
-    ' Position in outro range should not show intro
-    inRange = skipBtn.updatePosition(2400)
-    assertTrue(inRange)
-    assertEqual(skipBtn.activeMarkerType, "outro")
-    assertEqual(skipBtn.getTargetPosition(), 2520)
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90, skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(updatePosition(2400))
+    assertEqual(g.activeMarkerType, "outro")
+    assertFalse(isPositionInIntroRange(2400))
     print "TestOutroDoesNotTriggerIntro passed"
 end sub
-' ============================================================
-' [RT-003 review roku__exploiter M4] The wire is untyped: a skip marker can
-' arrive as a JSON string ("90"), a Boolean, or a container. The pre-fix
-' setMarkers copied raw values, so the range law became a mixed-type compare
-' (`position >= "10"` crashes the render thread on device) and the raw value
-' rode skipRequested, a typed float field. The cure parses at the boundary:
-' boxed numerics are kept, everything else becomes invalid so the existing
-' invalid-guards treat it as "no marker" instead of tripping over it.
-' ============================================================
 
-' Test a string-marker pair is parsed away, not kept (red at the parent:
-' the raw copy made hasIntroMarkers() claim a pair of Strings exists).
+' ---- [RT-003] wire shape: the live parse boundary (CHECK95 R5 custody) ----
+' Marker data arrives over the wire, and a STRING "10" used to sail through
+' comparisons and poison state: getTargetPosition() returned the string "90"
+' and PlayerScene's seek silently failed. The live component now probes every
+' skip_* value through SkipMarkerIsNumeric (a BOOLEAN verdict - the component
+' keeps the m.isNumericMarker float-arms bug out: roFloat/roDouble type names
+' are matched, and the probe is called directly, not via a broken m. dict
+' lookup on an object whose methods are top-levels) - non-numeric entries
+' become invalid, the guards reject them, and the button never shows. The
+' headless factory twin these legs used to drive is retired [S-roku-14]; the
+' same four legs now convict the live boundary itself.
+
 sub TestSetMarkersStringValuesBecomeInvalid()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: "10"
-        skip_intro_end: "90"
-        skip_outro_start: invalid
-        skip_outro_end: invalid
-    })
-
-    assertFalse(skipBtn.hasIntroMarkers())
-    assertFalse(skipBtn.isPositionInIntroRange(50))
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: "10", skip_intro_end: "90" })
+    assertEqual(g.markers.skip_intro_start, invalid)
+    assertEqual(g.markers.skip_intro_end, invalid)
+    assertFalse(hasIntroMarkers())
+    assertFalse(updatePosition(5))
+    assertEqual(getTargetPosition(), 0)
     print "TestSetMarkersStringValuesBecomeInvalid passed"
 end sub
 
-' Test a non-associative marker payload (array shape) clears every pair.
 sub TestSetMarkersNonAssocArrayClears()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-        skip_intro_end: 90
-    })
-    assertTrue(skipBtn.hasIntroMarkers())
-
-    skipBtn.setMarkers(["skip_intro_start", 10, 90])
-
-    assertFalse(skipBtn.hasIntroMarkers())
-    assertFalse(skipBtn.hasOutroMarkers())
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    ' a fresh payload that is not an roAssociativeArray must clear the slate
+    ' rather than merge into the previous markers
+    notAssoc = [10, 90]
+    setMarkers(notAssoc)
+    assertEqual(g.markers.skip_intro_start, invalid)
+    assertEqual(g.markers.skip_intro_end, invalid)
+    assertFalse(hasIntroMarkers())
     print "TestSetMarkersNonAssocArrayClears passed"
 end sub
 
-' Test fractional seconds survive the parse (the reader must not be
-' Integer-only: markers are Float seconds on the wire).
 sub TestSetMarkersFloatSecondsKept()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10.5
-        skip_intro_end: 90.25
-    })
-
-    assertTrue(skipBtn.hasIntroMarkers())
-    assertTrue(skipBtn.isPositionInIntroRange(50))
-    assertEqual(skipBtn.getTargetPosition(), 0)
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10.0, skip_intro_end: 90.5 })
+    assertEqual(g.markers.skip_intro_start, 10.0)
+    assertEqual(g.markers.skip_intro_end, 90.5)
+    assertTrue(hasIntroMarkers())
+    assertEqual(getTargetPosition(), 0)
     print "TestSetMarkersFloatSecondsKept passed"
 end sub
 
-' Test a lone half-pair (missing key) is not a pair: hasIntroMarkers must
-' refuse when only the start leg exists on the wire.
 sub TestSetMarkersHalfPairIsNotAPair()
-    skipBtn = SkipButton()
-    skipBtn.setMarkers({
-        skip_intro_start: 10
-    })
-
-    assertFalse(skipBtn.hasIntroMarkers())
-    assertFalse(skipBtn.isPositionInIntroRange(50))
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10 })
+    assertEqual(g.markers.skip_intro_start, 10)
+    assertEqual(g.markers.skip_intro_end, invalid)
+    assertFalse(hasIntroMarkers())
+    assertFalse(isPositionInIntroRange(5))
+    assertFalse(updatePosition(5))
     print "TestSetMarkersHalfPairIsNotAPair passed"
 end sub

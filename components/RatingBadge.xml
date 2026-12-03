@@ -8,6 +8,10 @@
     <interface>
         <field id="score" type="float" onChange="OnScoreChange" />
     </interface>
+    <!-- [S-roku-14]: the not-available badge speaks catalog copy;
+         Translate lives in Utilities.brs (same import the sibling
+         components carry, e.g. SkipButton.xml's RT-095 line). -->
+    <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/components/RatingBadge.brs" />
     <children>
         <!-- Star icon using text character -->

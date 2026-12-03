@@ -795,7 +795,6 @@ phlix-roku/
 │   │   └── Utilities.brs         # Helper functions (locale loader + Translate, SyncPlay error law)
 │   ├── player/
 │   │       ├── PanelStack.brs        # PlayerScene panel-stack unwind law (child-first Back, focus follows the stack)
-│   │       ├── SkipButton.brs        # Skip intro/outro button (shared logic behind components/SkipButton)
 │   │       └── SleepTimer.brs        # Sleep timer
 │   ├── rooibos/                    # Vendored Rooibos 5.17 test framework (S-roku-03 keystone; the production bsconfig negates this tree — only the test project compiles it)
 │   ├── roku_modules/               # Rooibos framework runtime modules — negated in production, test builds only

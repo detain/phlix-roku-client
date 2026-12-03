@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.26.0",
+    "version": "1.27.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -230,6 +230,7 @@
     "next": "次へ",
     "no_photo_info": "写真情報なし",
     "no_photos": "写真がありません",
+    "not_available": "該当なし",
     "notice": "お知らせ",
     "ok": "OK",
     "parental_controls": "ペアレンタルコントロール",
@@ -338,6 +339,7 @@
     "skip_intro": "イントロをスキップ",
     "skip_outro": "エンドロールをスキップ",
     "sleep": "スリープ",
+    "sleep_countdown": "スリープ: {time}",
     "sleep_timer": "スリープタイマー",
     "status_audio_track": "音声トラック: {track}",
     "status_subtitle_track": "字幕トラック: {track}",

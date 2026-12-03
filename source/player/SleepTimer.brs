@@ -287,11 +287,16 @@ function SleepTimer() as Object
             minutes = (totalSeconds mod 3600) \ 60
             seconds = totalSeconds mod 60
 
+            ' [S-roku-14] the countdown speaks catalog copy: the raw English
+            ' prefix is retired into player.sleep_countdown ("Sleep:" +
+            ' {time}) and flows through TranslateWithParams so every locale
+            ' gets its own word AND its own colon idiom.
             if hours > 0 then
-                m.timerLabel.text = "Sleep: " + str(hours).trim() + ":" + Right("0" + str(minutes).trim(), 2) + ":" + Right("0" + str(seconds).trim(), 2)
+                timeText = str(hours).trim() + ":" + Right("0" + str(minutes).trim(), 2) + ":" + Right("0" + str(seconds).trim(), 2)
             else
-                m.timerLabel.text = "Sleep: " + str(minutes).trim() + ":" + Right("0" + str(seconds).trim(), 2)
+                timeText = str(minutes).trim() + ":" + Right("0" + str(seconds).trim(), 2)
             end if
+            m.timerLabel.text = TranslateWithParams("player_sleep_countdown", { time: timeText })
         end sub
 
         ' Get remaining time as formatted string

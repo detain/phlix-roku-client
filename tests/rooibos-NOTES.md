@@ -35,7 +35,7 @@ exclusions are the same brs-gap family and the file is device-safe (only
 | Suite (adapter class) | Flat file | Cases | Spec file |
 |---|---|---|---|
 | PhlixRooibosUtilities2Suite | tests/unit/Utilities2.test.brs | 77 | unit-batch2.spec.bs |
-| PhlixRooibosSkipButtonSuite | tests/unit/SkipButton.test.brs | 22 | unit-batch2.spec.bs |
+| PhlixRooibosSkipButtonSuite | tests/unit/SkipButton.test.brs | 22 | unit-batch2.spec.bs (left the plan 2026-12-03 [S-roku-14] — re-aimed onto the component door, see deferred ledger) |
 | PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 21 | unit-batch2.spec.bs |
 | PhlixRooibosSyncPlayErrorsSuite | tests/unit/SyncPlayErrors.test.brs | 19 | unit-batch2.spec.bs |
 | PhlixRooibosDiscoverySuite | tests/unit/Discovery.test.brs | 18 | unit-batch2.spec.bs |
@@ -154,9 +154,10 @@ Landed total after this commit: 22 files / 306 @it cases (59 + 247). Deferred,
 with the blocking reason — each line is the precheck that fails, not an
 omission:
 
-Component-scope door files (12 suites, 104 subs) — their subject lives in a
-component script (`components/*.brs`), loaded by the headless harness through
-the EXTRA_SOURCES door only. A blind remap cannot work on device: the
+Component-scope door files (13 suites, 126 subs since [S-roku-14] re-aimed
+SkipButton onto the door; 12 suites, 104 subs at landing) — their subject lives
+in a component script (`components/*.brs`), loaded by the headless harness
+through the EXTRA_SOURCES door only. A blind remap cannot work on device: the
 RooibosScene runner never instantiates those components, so the suites' bare
 calls resolve only if the component scripts are also globalized — and
 importing a component-owned .brs from spec scope double-declares it against
@@ -170,7 +171,14 @@ AdminScanRoutines 8 (LibraryAdminActionsScene), LibrarySceneRoutines 12
 (HomeScene), FavoritesSceneRoutines 3 (FavoritesScene),
 CollectionSceneRoutines 3 (CollectionScene), ContentIdGuard 22 (ApiTask),
 PlayerSceneProgressBaseline 7 (PlayerScene), PlayerSceneSessionClassification
-7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs).
+7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs), SkipButton 22 (SkipButton.brs,
+joined 2026-12-03 by RE-AIM, not by initial deferral: the orphan headless
+factory `source/player/SkipButton.brs` was retired and the suite's 22 legs now
+drive the live component, which makes it door-bound — its batch-2 adapter
+class, spec imports, and `bsconfig.rooibos.json` remap pair were removed in
+the same commit, because importing a component-owned .brs from spec scope is
+exactly the double-declaration this paragraph forbids; the headless battery is
+the sole executor and the suite is opted into TRAILER_REQUIRED_SUITES).
 
 Theme 7 (13th file) — grep-verified rooibos-era fiction: the suite drives
 `Theme()`/theme constants that exist nowhere in source/ or components/; the

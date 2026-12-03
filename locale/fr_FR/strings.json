@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.26.0",
+    "version": "1.27.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -230,6 +230,7 @@
     "next": "Suivant",
     "no_photo_info": "Aucune information sur la photo",
     "no_photos": "Aucune photo",
+    "not_available": "N/A",
     "notice": "Avis",
     "ok": "OK",
     "parental_controls": "Contrôle parental",
@@ -338,6 +339,7 @@
     "skip_intro": "Sauter l'intro",
     "skip_outro": "Sauter la fin",
     "sleep": "Sommeil",
+    "sleep_countdown": "Sommeil : {time}",
     "sleep_timer": "Minuteur de veille",
     "status_audio_track": "Piste audio : {track}",
     "status_subtitle_track": "Piste de sous-titres : {track}",
