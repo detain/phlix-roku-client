@@ -242,7 +242,14 @@ const EXTRA_SOURCES = {
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed' trailer,
 // so HDR-OK alone can mask a vacuous PASS. Suites listed here must reach trailers.
 // Scoped opt-in per r5 INFO-1: the estate-wide vacuity sweep is closeout's.
-const TRAILER_REQUIRED_SUITES = { DetailSceneCollectionPicker: true };
+// S-roku-12 r1: PlayerSceneTrickplay opts in — its suite header claims trailer
+// conviction for every leg (and the hostile-value leg is themed on exactly that
+// silent-abort class); reviewer mutation M5 proved all 8 legs reach their trailers
+// today, so the claim is armed, not reworded.
+const TRAILER_REQUIRED_SUITES = {
+    DetailSceneCollectionPicker: true,
+    PlayerSceneTrickplay: true,
+};
 
 // --- symbol index -----------------------------------------------------------
 function declNames(src) {
