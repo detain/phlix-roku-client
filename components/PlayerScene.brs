@@ -90,7 +90,7 @@ sub Init()
     m.sleepTimerCancelButton = m.top.FindNode("sleepTimerCancelButton")
     m.sleepTimerStatusLabel = m.top.FindNode("sleepTimerStatusLabel")
     m.sleepTimer = SleepTimer()
-    m.sleepTimer.init(m.sleepTimerLabel, m.sleepTimerPanel, m.sleepTimerPresetList, m.sleepTimerStatusLabel)
+    m.sleepTimer.init(m.sleepTimerLabel, m.sleepTimerPanel, m.sleepTimerPresetList, m.sleepTimerStatusLabel, m.top)
     m.sleepTimer.setVideoPlayer(m.videoPlayer)
     m.sleepTimer.onTimerFire = SleepTimerFire
 
@@ -130,16 +130,20 @@ sub Init()
     ' to avoid conjoining poll and start ops on the same task).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
     m.progressTask = CreateObject("roSGNode", "ApiTask")
     m.progressTask.ObserveField("response", "OnProgressResponse")
+    m.top.Append(m.progressTask)
     m.transcodePollTask = CreateObject("roSGNode", "ApiTask")
     m.transcodePollTask.ObserveField("response", "OnTranscodePollResponse")
+    m.top.Append(m.transcodePollTask)
     ' [S-roku-12, phlix-roku-013] Dedicated one-shot node for the trickplay
     ' (BIF scrub-thumbnail) read — separate node per the conjoining law the
     ' transcodePollTask comment above records: a fire-and-forget scrub fetch
     ' must never share a task with session/transcode ops.
     m.trickplayTask = CreateObject("roSGNode", "ApiTask")
     m.trickplayTask.ObserveField("response", "OnTrickplayResponse")
+    m.top.Append(m.trickplayTask)
 
     m.itemId = ""
     m.item = invalid
@@ -154,6 +158,10 @@ sub Init()
     ' Int overflows past ~214s).
     m.lastReportedPosition = 0
     m.transcodeAttempted = false
+    ' S-roku-26: deferred startTranscode hook handle + contested-arm counter
+    ' (declared here so the fields are never invalid on first read).
+    m.transcodeStartTimer = invalid
+    m.transcodeStartArms = 0
     m.transcodeJobId = ""
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0
@@ -326,6 +334,9 @@ sub Show(itemId as String, args as Object)
     m.endOfPlaybackFallbackFired = false
     m.lastReportedPosition = 0
     m.transcodeAttempted = false
+    ' S-roku-26: a new item cancels any hook deferred from the previous one.
+    stopTranscodeStartRetryTimer()
+    m.transcodeStartArms = 0
     m.transcodeJobId = ""
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0
@@ -422,10 +433,15 @@ sub Show(itemId as String, args as Object)
         print "[MJ-19] refusing cleartext or malformed stream URL across the TLS origin boundary"
         streamUrl = invalid
     end if
-    ' MN-24 (review roku__qa): a root-relative survivor of the MJ-19 gate
-    ' (relative paths are origin-safe by doctrine) still cannot be fetched
-    ' by the Video node - refuse it through the same no-stream dialog and
-    ' never strand the party behind it (MJ-7 stop custody).
+    ' S-roku-26 [phlix-roku-025]: the signer mints media stream URLs ROOT-
+    ' RELATIVE ("/media/{uuid}/stream?exp=..&sig=.."); the Video node needs an
+    ' absolute URL, so join them to the connected origin BEFORE the scheme
+    ' check. Absolute inputs (Live TV / hub synthesized URLs) pass through.
+    streamUrl = AbsolutizeStreamUrl(GetServerUrl(), streamUrl)
+    ' MN-24 (review roku__qa): after the S-roku-26 join, a still-scheme-less
+    ' value (foreign shape, missing origin) cannot be fetched by the Video
+    ' node - refuse it through the same no-stream dialog and never strand the
+    ' party behind it (MJ-7 stop custody).
     if streamUrl <> "" and Left(LCase(streamUrl), 6) <> "https:" and Left(LCase(streamUrl), 5) <> "http:" then
         print "[MN-24] refusing scheme-less stream URL at the Video boundary"
         streamUrl = ""
@@ -438,16 +454,21 @@ sub Show(itemId as String, args as Object)
     end if
 
     ' R6.8 / RT-105 [review roku__crossfe M2]: derive the platform-valid
-    ' StreamFormat token from the URL extension via GetFileExtension +
-    ' GetStreamFormat. GetStreamFormat answers "" for an unknown or absent
-    ' container - the honest result for the signer-minted
-    ' /media/{uuid}/stream?exp=..&sig=.. URLs the server hands this client,
-    ' which carry no dot. The old `containerExt = "" -> "mp4"` default was an
-    ' UNOBSERVABLE claim: it made every direct play probe a fabricated mp4, so
-    ' the capability gate could never refuse a container the device cannot
-    ' decode. An empty token now routes straight to the transcode lane.
-    containerExt = GetFileExtension(streamUrl)
-    streamFormat = GetStreamFormat(containerExt)
+    ' StreamFormat token via ResolveStreamFormat (S-roku-26 [phlix-roku-025]
+    ' reconciliation). The signer-minted /media/{uuid}/stream?exp=..&sig=..
+    ' URLs the server hands this client carry no dot; the old GetFileExtension-
+    ' only derivation answered "" for every one of them, so a well-behaved
+    ' direct play was never even attempted - a permanent transcode lane. Now
+    ' the dotless server stream shape resolves through the server-DECLARED
+    ' container (the item's "path" member - MediaItemShaper keeps the source
+    ' basename for every consumer), while a genuinely unknown container still
+    ' answers the honest "" and takes the transcode lane. The old
+    ' `containerExt = "" -> "mp4"` default remains forbidden: an UNOBSERVABLE
+    ' claim made every direct play probe a fabricated mp4, so the capability
+    ' gate could never refuse a container the device cannot decode.
+    declaredPath = ""
+    if m.item <> invalid then declaredPath = TextOrEmpty(m.item.path)
+    streamFormat = ResolveStreamFormat(streamUrl, declaredPath)
 
     ' R6.8: Gate direct play on device capability check.
     ' DeviceCanDecodeVideo: https://developer.roku.com/dev/docs/ifdeviceinfo
@@ -468,6 +489,11 @@ sub Show(itemId as String, args as Object)
         else
             print "Device cannot decode " DirectPlayProbeCodec() " in " streamFormat ", starting transcode immediately"
         end if
+        ' S-roku-26 [phlix-roku-026]: take dispatch custody FIRST. If the shared
+        ' apiTask is mid-flight, RequestStartTranscode arms the deferred hook,
+        ' so burning the one-shot flag below can never strand "Preparing"
+        ' without an outstanding or scheduled startTranscode behind it.
+        RequestStartTranscode()
         m.transcodeAttempted = true
         if m.titleLabel <> invalid and m.item <> invalid then
             m.titleLabel.text = TextOrEmpty(m.item.name) + " (" + Translate("player_transcode_preparing") + ")"
@@ -475,12 +501,6 @@ sub Show(itemId as String, args as Object)
         ' C20 [review roku__gameux C1]: the hint lives in the overlay's
         ' titleLabel - surface the chrome (passively) so the wait is visible.
         ShowControls(true, true)
-        ' Start transcode via apiTask (same pattern as OnPlayerStateChange error handler).
-        if m.itemId <> "" and m.itemId <> invalid then
-            if m.apiTask.state = "run" then return
-            m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
-            m.apiTask.control = "run"
-        end if
         return
     end if
 
@@ -558,17 +578,16 @@ sub OnPlayerStateChange(event as Object)
         print "Video playback error: "; m.videoPlayer.errorCode
         ' Transcode fallback (attempt once).
         if not m.transcodeAttempted then
+            ' S-roku-26 [phlix-roku-026]: dispatch custody via the centralized
+            ' guarded path (deferred hook when the task is busy) before
+            ' burning the one-shot flag - same ordering as the Show() twin.
+            RequestStartTranscode()
             m.transcodeAttempted = true
             if m.titleLabel <> invalid and m.item <> invalid then
                 m.titleLabel.text = TextOrEmpty(m.item.name) + " (" + Translate("player_transcode_preparing") + ")"
             end if
             ' C20: surface the (Preparing...) hint live (see the Show() twin).
             ShowControls(true, true)
-            ' un guarded: m.transcodeAttempted is set above; this block runs once.
-            if m.itemId <> "" and m.itemId <> invalid then
-                m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
-                m.apiTask.control = "run"
-            end if
         else
             ShowErrorDialog(m.top, Translate("common_error"), Translate("player_err_playback_failed"), [Translate("common_retry"), Translate("common_cancel")], OnPlaybackRetry)
         end if
@@ -1492,6 +1511,8 @@ end sub
 sub ClosePlayer()
     ' Clean up timers
     stopTranscodePollTimer()
+    ' S-roku-26: the deferred startTranscode hook leaves the same way it came.
+    stopTranscodeStartRetryTimer()
 
     ' Unobserve and clear the dedicated transcode poll task.
     if m.transcodePollTask <> invalid then
@@ -1680,6 +1701,89 @@ sub stopTranscodePollTimer()
         m.transcodePollTimer = invalid
     end if
 end sub
+
+' =============================================================================
+' S-roku-26 [phlix-roku-026, phlix-roku-058]: startTranscode dispatch custody.
+' The former five raw dispatch sites shared two defects: burn-before-guard
+' callers set m.transcodeAttempted = true and then silently RETURNED while the
+' apiTask was busy (no hook, flag burned, "Preparing" forever), and
+' OnStartTranscodeRetry dispatched UNGUARDED, overwriting an in-flight request
+' with a second startTranscode. RequestStartTranscode is now the single
+' custody point: the busy test doubles as the double-flight guard (CHECK 11's
+' law satisfied at the one remaining control="run" site this flow owns), a busy
+' return arms a deferred one-shot hook instead of dropping the caller's intent,
+' and the hook self-cancels once the dispatch goes out.
+' =============================================================================
+
+' Dispatch now when the apiTask is idle; when it is mid-flight arm the deferred
+' hook and report false so callers keep their ordering law (hook before any
+' flag burn). Returns true only when this call dispatched.
+function RequestStartTranscode() as Boolean
+    if m.itemId = "" or m.itemId = invalid then return false
+    if m.apiTask.state = "run" then
+        ArmTranscodeStartRetry()
+        return false
+    end if
+    stopTranscodeStartRetryTimer()
+    m.transcodeStartArms = 0
+    m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
+    m.apiTask.control = "run"
+    return true
+end function
+
+' One-shot deferred dispatch hook, single-flight by handle: an already-armed
+' hook is never stacked. After TranscodeStartRetryBudget() arms the task still
+' never idled, so surface the no-stream dialog (its Retry routes back through
+' OnStartTranscodeRetry with a fresh budget) rather than strand silently.
+sub ArmTranscodeStartRetry()
+    if m.transcodeStartTimer <> invalid then return
+    if m.transcodeStartArms >= TranscodeStartRetryBudget() then
+        m.transcodeStartArms = 0
+        ShowErrorDialog(m.top, Translate("common_error"), Translate("player_err_no_stream"), [Translate("common_retry"), Translate("common_cancel")], OnStartTranscodeRetry)
+        return
+    end if
+    m.transcodeStartArms = m.transcodeStartArms + 1
+    m.transcodeStartTimer = m.top.CreateChild("Timer")
+    m.transcodeStartTimer.duration = TranscodeStartRetryDelay()
+    m.transcodeStartTimer.repeat    = false
+    m.transcodeStartTimer.ObserveField("fire", "OnTranscodeStartRetryFire")
+    m.transcodeStartTimer.control   = "start"
+end sub
+
+' Clear the handle first so a re-busy dispatch can re-arm, then re-enter the
+' single custody point (never dispatches over a busy task).
+sub OnTranscodeStartRetryFire()
+    timer = m.transcodeStartTimer
+    m.transcodeStartTimer = invalid
+    if timer <> invalid then
+        timer.control = "stop"
+        timer.UnObserveField("fire")
+        m.top.RemoveChild(timer)
+    end if
+    RequestStartTranscode()
+end sub
+
+' Stop-and-drop custody mirroring stopTranscodePollTimer (paired ObserveField/
+' UnObserveField law; ClosePlayer and every successful dispatch call this).
+sub stopTranscodeStartRetryTimer()
+    if m.transcodeStartTimer <> invalid then
+        m.transcodeStartTimer.control = "stop"
+        m.transcodeStartTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.transcodeStartTimer)
+        m.transcodeStartTimer = invalid
+    end if
+end sub
+
+' Named-constant idiom (RedirectHopLimit/ResponseBodyByteCap precedent): poll
+' lane a still-busy apiTask every 2 seconds...
+function TranscodeStartRetryDelay() as Float
+    return 2.0#
+end function
+
+' ...for at most 5 arms (~10s of contested task) before the dialog takes over.
+function TranscodeStartRetryBudget() as Integer
+    return 5
+end function
 
 ' Returns elapsed seconds since the poll cycle started.
 function GetTranscodePollElapsed() as Float
@@ -2208,6 +2312,7 @@ sub ToggleSyncPanel()
     if m.syncListTask = invalid then
         m.syncListTask = CreateObject("roSGNode", "ApiTask")
         m.syncListTask.ObserveField("response", "OnSyncListResponse")
+        m.top.Append(m.syncListTask)
     end if
 
     ' Refresh the room list snapshot.
@@ -3964,21 +4069,27 @@ end sub
 sub OnPlaybackRetry(index as Integer)
     if index <> 0 then return
     if m.item = invalid or m.itemId = invalid or m.itemId = "" then return
+    ' S-roku-26 [phlix-roku-026]: a manual tap gets a fresh deferred-arm budget,
+    ' dispatches through the guarded custody point (hook instead of silent busy-
+    ' return), and only burns the one-shot flag once a hook or a dispatch exists.
+    m.transcodeStartArms = 0
+    RequestStartTranscode()
     m.transcodeAttempted = true
     if m.titleLabel <> invalid then
         m.titleLabel.text = TextOrEmpty(m.item.name) + " (" + Translate("player_transcode_preparing") + ")"
     end if
-    if m.apiTask.state = "run" then return
-    m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
-    m.apiTask.control = "run"
 end sub
 
 ' Retry callback: re-fire the startTranscode request after it failed.
 sub OnStartTranscodeRetry(index as Integer)
     if index <> 0 then return
     if m.itemId = invalid or m.itemId = "" then return
-    m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
-    m.apiTask.control = "run"
+    ' S-roku-26 [phlix-roku-058]: fresh budget for the human tap, then the
+    ' guarded custody point - an in-flight startTranscode is NEVER overwritten;
+    ' while the task is busy the intent rides the deferred hook instead of
+    ' double-flying the request.
+    m.transcodeStartArms = 0
+    RequestStartTranscode()
 end sub
 
 ' Retry callback: restart transcode job after it reported failed.

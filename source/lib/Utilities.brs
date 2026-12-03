@@ -636,6 +636,11 @@ end function
 ' empty input answer "" - the honest "no observable container" sentinel.
 ' Callers MUST treat "" as "claim nothing": PlayerScene routes it straight to
 ' the transcode lane rather than probing a fabricated mp4.
+' RT-105 S-roku-26 reconciliation: dotless server stream URLs no longer arrive
+' here as "". ResolveStreamFormat (below) classifies them from the server-
+' declared container, so this function's "" now means "the declared container
+' is genuinely unknown" (webm/ts/...), which is exactly the claim-nothing
+' case the transcode lane still owns.
 function GetStreamFormat(container as String) as String
     ext = LCase(container)
     if ext = "mp4" or ext = "m4v" or ext = "mov" then
@@ -650,6 +655,94 @@ function GetStreamFormat(container as String) as String
         return "wma"
     end if
     return ""
+end function
+
+' S-roku-26 [phlix-roku-025]: join a server-supplied stream URL to the API
+' origin. The server's URL signer mints media stream URLs ROOT-RELATIVE
+' ("/media/{uuid}/stream?exp=..&sig=.." - see phlix-server SignedUrl::mint),
+' while the Video node can only consume an absolute http(s) URL. Root-relative
+' is already origin-safe by the MJ-19 doctrine; this supplies the missing join.
+' An absolute http(s) URL passes through unchanged (Live TV / hub synthesized
+' URLs take this arm), a root-relative one is prefixed with the origin, and
+' anything else - including the join failing without an origin - returns "" so
+' the caller's MN-24 refusal arm still sees a scheme-less shape it cannot serve.
+' Pure; accepts any wire shape.
+function AbsolutizeStreamUrl(originUrl as Dynamic, streamUrl as Dynamic) as String
+    if streamUrl = invalid then return ""
+    if type(streamUrl) <> "String" and type(streamUrl) <> "roString" then return ""
+    s = streamUrl.Trim()
+    if s = "" then return ""
+    lower = LCase(s)
+    if Left(lower, 6) = "https:" or Left(lower, 5) = "http:" then return s
+    if Left(s, 1) = "/" then
+        if originUrl = invalid then return ""
+        if type(originUrl) <> "String" and type(originUrl) <> "roString" then return ""
+        origin = originUrl.Trim()
+        if origin = "" then return ""
+        ' Only an http(s) origin is joinable - a scheme-less or foreign-shape
+        ' origin cannot serve the stream either.
+        if Left(LCase(origin), 6) <> "https:" and Left(LCase(origin), 5) <> "http:" then return ""
+        ' The stored origin never carries a trailing slash, but tolerate a
+        ' caller that spells one.
+        if Right(origin, 1) = "/" then origin = Left(origin, Len(origin) - 1)
+        return origin + s
+    end if
+    return ""
+end function
+
+' The path half of a URL: the "?query" and "#fragment" tails are stripped.
+' "" for invalid, non-String and blank input. Pure.
+function UrlPathOnly(url as Dynamic) as String
+    if url = invalid then return ""
+    if type(url) <> "String" and type(url) <> "roString" then return ""
+    s = url.Trim()
+    q = s.Instr("?")
+    if q >= 0 then s = Left(s, q)
+    f = s.Instr("#")
+    if f >= 0 then s = Left(s, f)
+    return s
+end function
+
+' The dot extension of the LAST path segment of a URL or file path, lowercased,
+' with the signed query/fragment stripped first. GetFileExtension deliberately
+' keeps its legacy semantics for its existing callers - it does NOT strip the
+' query, so a signed dotted URL mis-extracts "m3u8?exp=.."; this is the
+' query-safe sibling. "" when the final segment carries no dot. Pure.
+function UrlPathExtension(url as Dynamic) as String
+    s = UrlPathOnly(url)
+    if s = "" then return ""
+    parts = s.Split("/")
+    seg = parts[parts.Count() - 1]
+    extParts = seg.Split(".")
+    if extParts.Count() > 1 then return LCase(extParts[extParts.Count() - 1])
+    return ""
+end function
+
+' S-roku-26 [phlix-roku-025]: the PlayerScene direct-play decision table in one
+' pure function. The signer-minted original-stream URL is dotless, so the old
+' GetFileExtension-only derivation answered "" for EVERY well-behaved server
+' stream and native playback could never be attempted - a permanent transcode
+' lane. Decision order:
+'   1. the URL's own dot extension (query-stripped) answers a known container:
+'      that token wins (dotted URLs keep their RT-105 behaviour, now signed-
+'      query-safe);
+'   2. else, if the path has the server stream shape ("/media/" with a final
+'      segment "stream"), honour the SERVER-DECLARED container: the item
+'      payload's "path" member (MediaItemShaper keeps the source file basename
+'      - a full path for admin callers - for every consumer), mapped through
+'      GetStreamFormat; an unknown declared container still answers the honest
+'      "";
+'   3. else claim nothing ("").
+' GetFileExtension/GetStreamFormat semantics are untouched; this only composes
+' them. Pure; accepts any wire shape.
+function ResolveStreamFormat(streamUrl as Dynamic, declaredPath as Dynamic) as String
+    token = GetStreamFormat(UrlPathExtension(streamUrl))
+    if token <> "" then return token
+    pathHalf = UrlPathOnly(streamUrl)
+    if pathHalf = "" then return ""
+    if Right(pathHalf, 7) <> "/stream" then return ""
+    if pathHalf.Instr("/media/") < 0 then return ""
+    return GetStreamFormat(UrlPathExtension(declaredPath))
 end function
 
 ' Escape string for display

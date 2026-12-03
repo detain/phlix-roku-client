@@ -800,3 +800,83 @@ sub TestSettingsRowActionMapping()
     assertEqual(SettingsRowAction(-1), "")
     print "TestSettingsRowActionMapping passed"
 end sub
+
+' ---- S-roku-26 [phlix-roku-025]: direct-play gate decision table ----
+' The signer-minted /media/{uuid}/stream?exp=..&sig=.. URLs are root-relative
+' and dotless; the gate must join them to the origin and resolve the format
+' through the server-declared container. The subs below are the decision table
+' the plan's acceptance demands; PlayerScene wires exactly these two calls.
+
+sub TestAbsolutizeStreamUrlPassesAbsoluteThrough()
+    ' Live TV / hub synthesized absolute URLs ride unchanged.
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "https://other/media/x/stream?sig=1"), "https://other/media/x/stream?sig=1")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "http://ph.example:8096/stream.m3u8"), "http://ph.example:8096/stream.m3u8")
+    print "TestAbsolutizeStreamUrlPassesAbsoluteThrough passed"
+end sub
+
+sub TestAbsolutizeStreamUrlJoinsRootRelative()
+    ' The server's actual mint shape: root-relative + signed query.
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "/media/011ac181/stream?exp=17&sig=abc"), "https://ph.example/media/011ac181/stream?exp=17&sig=abc")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example/", "/media/x/stream"), "https://ph.example/media/x/stream")
+    assertEqual(AbsolutizeStreamUrl("http://lan.local:7900", "/media/x/stream?sig=2"), "http://lan.local:7900/media/x/stream?sig=2")
+    print "TestAbsolutizeStreamUrlJoinsRootRelative passed"
+end sub
+
+sub TestAbsolutizeStreamUrlRefusesUnjoinableShapes()
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", invalid), "")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", ""), "")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "   "), "")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "media/x/stream"), "")
+    assertEqual(AbsolutizeStreamUrl("https://ph.example", "nope:"), "")
+    ' A root-relative URL has nothing to join to without a usable origin.
+    assertEqual(AbsolutizeStreamUrl(invalid, "/media/x/stream"), "")
+    assertEqual(AbsolutizeStreamUrl("", "/media/x/stream"), "")
+    assertEqual(AbsolutizeStreamUrl("ftp://host", "/media/x/stream"), "")
+    print "TestAbsolutizeStreamUrlRefusesUnjoinableShapes passed"
+end sub
+
+sub TestResolveStreamFormatDottedUrlOwnsTheAnswer()
+    ' Known dot extensions resolve from the URL itself - query-stripped, so a
+    ' SIGNED dotted URL classifies now (the legacy GetFileExtension path saw
+    ' "mp4?exp=.." and answered "", silently condemning healthy URLs).
+    assertEqual(ResolveStreamFormat("https://h/x/movie.mp4?exp=1&sig=a", ""), "mp4")
+    assertEqual(ResolveStreamFormat("https://h/x/playlist.m3u8?sig=b", ""), "hls")
+    assertEqual(ResolveStreamFormat("https://h/x/clip.MOV", ""), "mp4")
+    assertEqual(ResolveStreamFormat("https://h/x/show.mkv", ""), "mkv")
+    print "TestResolveStreamFormatDottedUrlOwnsTheAnswer passed"
+end sub
+
+sub TestResolveStreamFormatDotlessServerStreamUsesDeclaredContainer()
+    ' THE decision the finding starved: dotless server stream URL + the item's
+    ' declared path (MediaItemShaper basename for members, full path for
+    ' admins) resolves through GetStreamFormat's platform-valid table.
+    assertEqual(ResolveStreamFormat("https://h/media/011ac181/stream?exp=17&sig=abc", "movie.mkv"), "mkv")
+    assertEqual(ResolveStreamFormat("https://h/media/011ac181/stream?exp=17&sig=abc", "movie.mp4"), "mp4")
+    assertEqual(ResolveStreamFormat("https://h/media/011ac181/stream", "Movie.M4V"), "mp4")
+    assertEqual(ResolveStreamFormat("https://h/media/011ac181/stream?sig=x", "/data/library/Movie.mov"), "mp4")
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream", "song.mp3"), "mp3")
+    print "TestResolveStreamFormatDotlessServerStreamUsesDeclaredContainer passed"
+end sub
+
+sub TestResolveStreamFormatUnknownDeclaredContainerClaimsNothing()
+    ' RT-105's claim-nothing contract survives the widening: an honestly
+    ' unknown declared container still answers "" and takes the transcode lane.
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream?exp=1&sig=a", "show.webm"), "")
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream?exp=1&sig=a", "clip.avi"), "")
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream", "no_extension"), "")
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream", invalid), "")
+    assertEqual(ResolveStreamFormat("https://h/media/9/stream", ""), "")
+    print "TestResolveStreamFormatUnknownDeclaredContainerClaimsNothing passed"
+end sub
+
+sub TestResolveStreamFormatForeignShapesClaimNothing()
+    ' Dotless URLs that are NOT the server stream shape never borrow the
+    ' declared container, and junk/empty input answers "".
+    assertEqual(ResolveStreamFormat("https://other.example/stream", "movie.mkv"), "")
+    assertEqual(ResolveStreamFormat("https://h/media/9/segment?sig=1", "movie.mkv"), "")
+    assertEqual(ResolveStreamFormat("https://h/x/whatever", "movie.mkv"), "")
+    assertEqual(ResolveStreamFormat(invalid, "movie.mkv"), "")
+    assertEqual(ResolveStreamFormat("", ""), "")
+    assertEqual(ResolveStreamFormat("https://h/x/unknown.bin", ""), "")
+    print "TestResolveStreamFormatForeignShapesClaimNothing passed"
+end sub
