@@ -212,7 +212,7 @@ dimensions as 8-bit RGB PNGs:
 | `images/icon-focus-sd.png` | 32,586 B | 246×140 | — (retired legacy key `mm_icon_focus_sd`; the manifest no longer declares it, see certification.md 1.5) | Correct dimensions, retired asset — kept for reference only, not cert-relevant (earlier audits called it Missing — it exists; the audits' real miss was the FHD focus icon, not this one) |
 | `images/icon-side-hd.png` | 20,433 B | 176×110 | `mm_icon_side_hd` | Correct spec |
 | `images/splash-hd.png` | 682,827 B | 1,280×720 | `splash_screen_hd` | Correct spec |
-| `images/splash-fhd.png` | 1,441,342 B | 1,920×1,080 | `splash_screen_fhd` (manifest:14) | Correct spec |
+| `images/splash-fhd.png` | 1,441,342 B | 1,920×1,080 | `splash_screen_fhd` | Correct spec |
 | `images/splash-sd.png` | 276,935 B | 720×480 | `splash_screen_sd` | Correct spec |
 | `images/placeholder.png` | 65,185 B | 280×380 | — (not a manifest key) | Live runtime poster fallback (`pkg:/images/placeholder.png` — CollectionScene/DetailScene `HDPosterUrl`); keep |
 
