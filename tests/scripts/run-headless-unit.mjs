@@ -76,6 +76,12 @@ const ALLOWED = [
     // component scope (OnProgressResponse/IsAuthStatusVerdict); second
     // PlayerScene door entry, separate per-test interpreter runs.
     "PlayerSceneSessionClassification",
+    // S-roku-07: the finalize-ordering law (report before complete + the
+    // post-completion progress gate) and the error-dialog survival law
+    // (stopped arm / BACK defer ClosePlayer while the modal is up) live in
+    // component scope (StopPlayback/ReportProgress/OnPlayerStateChange/
+    // OnBackPressed); third PlayerScene door entry, per-test runs.
+    "PlayerSceneFinalizeOrder",
     // S-roku-55 r1: the legacy transport-key alias map is component-scope
     // (components/RemoteKeys.brs); the pure function rides the same door.
     "RemoteKeys",
@@ -213,6 +219,9 @@ const EXTRA_SOURCES = {
     // S-roku-56: createSession transport/5xx/auth classification, component
     // scope (OnProgressResponse retry-exhausted arm).
     PlayerSceneSessionClassification: ["components/PlayerScene.brs"],
+    // S-roku-07: finalize ordering (StopPlayback/ReportProgress gate) +
+    // error-dialog survival (OnPlayerStateChange stopped arm / OnBackPressed).
+    PlayerSceneFinalizeOrder: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

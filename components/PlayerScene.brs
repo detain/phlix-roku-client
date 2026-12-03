@@ -636,6 +636,16 @@ sub OnPlayerStateChange(event as Object)
         if m.switchingQuality then return
         m.isPlaying = false
         StopPlayback()
+        ' [S-roku-07, phlix-roku-009] The firmware "stopped" event arrives
+        ' asynchronously - for the error paths it lands AFTER the dialog has
+        ' been posted (ShowProgressAuthError/ShowAccessError/ShowStreamLimit
+        ' Error run StopPlayback, then the node stop fires this arm). Closing
+        ' here destroyed the dialog unread. The stop is already finalized
+        ' above (report-then-complete is idempotent); the egress waits for
+        ' the user: OnErrorOkPressed (OK/BACK via OnBackPressed) routes the
+        ' dismissal - plain errors close normally, the session-expired one
+        ' runs the sign-in ceremony. Both become an explained stop.
+        if IsErrorDialogVisible() then return
         ClosePlayer()
     else if state = "finished" then
         ' Playback reached the end naturally — send completion before tearing down.
@@ -871,6 +881,17 @@ sub OnPositionUpdate(event as Object)
 end sub
 
 sub OnBackPressed()
+    ' [S-roku-07, phlix-roku-009] BACK dismisses the FRONTMOST surface (the
+    ' C03 panel-unwind law, already honored for the sub-panels via
+    ' AnyPlayerPanelOpen upstream): when the modal error dialog owns the
+    ' screen, BACK runs the same dismissal routing as its OK button instead
+    ' of tearing the scene down past it — the user reads WHY playback
+    ' stopped, and the auth variant lands on the sign-in ceremony rather
+    ' than an unexplained ejection.
+    if IsErrorDialogVisible() then
+        OnErrorOkPressed()
+        return
+    end if
     StopPlayback()
     ClosePlayer()
 end sub
@@ -939,6 +960,19 @@ function AnyPlayerPanelOpen() as Boolean
     return false
 end function
 
+' [S-roku-07, phlix-roku-009] Is the modal error dialog (session-expired /
+' access-schedule / stream-limit) currently on screen? The stop paths read
+' this to defer ClosePlayer until the user has dismissed it: an unexplained
+' ejection to Home that destroys the dialog unread is what made a mid-play
+' token expiry look like a crash. Guarded member-read form (no raw conjunction
+' on a possibly-invalid node), per the house `<> invalid` doctrine.
+function IsErrorDialogVisible() as Boolean
+    if m.errorOverlay <> invalid then
+        if m.errorOverlay.visible then return true
+    end if
+    return false
+end function
+
 ' R2.1: Start or reset the controls auto-hide timer
 sub startControlsHideTimer()
     ' Stop any existing timer first
@@ -974,32 +1008,59 @@ sub OnControlsHideTimerFire()
     HideControls()
 end sub
 
+' [S-roku-07, phlix-roku-008] FINALIZE ORDERING LAW: the final progress
+' report must be ISSUED BEFORE session completion. The two writes ride
+' independent connections (report -> m.progressTask, complete -> m.apiTask),
+' so the old complete-first order let the progress UPSERT land AFTER /complete
+' had zeroed the row and re-materialise a 'playing' Continue-Watching entry -
+' the ghost row after every finish/exit. Ordering alone was not enough: the
+' Video state="stopped" observer runs StopPlayback a SECOND time after the
+' firmware stops the node, so ReportProgress carries the suppression gate
+' (see its header) that makes "complete is the last finalize write issued"
+' hold for every trailing progress path (second call, residual ticks, late
+' buffered flushes). Server-side ordering twin is routed to phlix-server.
 sub StopPlayback()
-    ' Send session completion before final progress and before tearing down.
-    ' Guard against double-sends using the per-item flag (reset when new item plays).
-    if not m.sessionCompleteReported then
-        CompleteSession()
-    end if
-
     if m.videoPlayer <> invalid then
-        m.videoPlayer.control = "stop"
-
         ' RT-035: the final-position read lives INSIDE the guard. The stop
-        ' control above is guarded because the node can already be gone
+        ' control write is guarded because the node can already be gone
         ' mid-teardown; the old unguarded m.videoPlayer.position line two
         ' below contradicted that premise — on a nil player it faults the
         ' sub right after the stop write (or, where the firmware tolerates
         ' the member miss, reports a bogus position to ReportProgress).
         position = m.videoPlayer.position
         if position > 0 then
+            ' Finalize write #1: the trailing report (buffered when the API
+            ' session is not ready - OnProgressResponse flushes it on the
+            ' same connection, still ahead of any completion on the other).
             ReportProgress(position)
         end if
+        m.videoPlayer.control = "stop"
+    end if
+
+    ' Finalize write #2 - LAST one issued, per the ordering law above.
+    ' Guard against double-sends using the per-item flag (reset when new
+    ' item plays); CompleteSession is itself skip-if-busy, and a skipped
+    ' call leaves the flag unset so a later exit path re-issues it.
+    if not m.sessionCompleteReported then
+        CompleteSession()
     end if
 end sub
 
 ' positionSeconds is in SECONDS. Ticks are 100ns; SecondsToTicks uses Double math
 ' returning LongInteger so values past ~214s do not overflow a 32-bit Integer.
 sub ReportProgress(positionSeconds as Float)
+    ' [S-roku-07, phlix-roku-008] Suppression gate: once session completion
+    ' has been reported, ANY progress write landing behind the /complete call
+    ' re-creates the Continue-Watching row the completion just cleared (the
+    ' server-side UPSERT re-materialises 'playing'). StopPlayback issues the
+    ' final report before completion, so this flag is still false at that
+    ' write; everything that can fire afterwards — the state="stopped"
+    ' observer's second StopPlayback, residual position ticks during the
+    ' stop, late buffered flushes from OnProgressResponse — is refused here.
+    ' Comparison form (not `if m.sessionCompleteReported`) so an un-initialised
+    ' flag reads Invalid and falls through safely, mirroring CompleteSession.
+    if m.sessionCompleteReported = true then return
+
     ' R4.11: Buffer early progress reports until API session exists.
     ' If session creation is still in flight or failed, store the position and
     ' defer sending until the session is ready. OnProgressResponse will flush
