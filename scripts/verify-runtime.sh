@@ -16378,4 +16378,150 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
+echo "=== Check 107: every created ApiTask/Timer keeps its owning append, and the SleepTimer ticker keeps its full stop/start custody (ROK-S21) ==="
+# NUMBERING: next-free after 106. The S-roku-21 era attached every scene
+# ApiTask/Timer node (an unattached node is the estate's most-recurring
+# device fiction) but no law owned the attach census or the SleepTimer
+# stop()/startTicker limbs - review mutation probes (dropping both cancel
+# arms, dropping one append line) left every gate green. R1 owns the
+# census with exact per-file per-variable create/append equality plus a
+# total pin; R2 statically pins the limbs (the CHECK99 R3/R4 precedent:
+# headless cannot execute these arms, so pin them statically). The carrier
+# deliberately ships NO CHANGELOG self-pin leg: AGENT-RULES section 4
+# routes step CHANGELOG entries through
+# reviews/exec/changelog-bank/phlix-roku-client/ (folded by F-roku), and a
+# "Check 107" pin on the not-yet-folded in-tree CHANGELOG would fabricate
+# reds on every lane running this script until the fold lands.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+from collections import Counter
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def mask(text):
+    return "\n".join(l.split("'")[0] for l in text.splitlines())
+
+
+CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode"\s*,\s*"(?:ApiTask|Timer)"')
+EXPECTED_CREATE_SITES = 57
+
+brs_files = []
+for root in ("components", "source"):
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        for fn in sorted(filenames):
+            if fn.endswith(".brs"):
+                brs_files.append(os.path.join(dirpath, fn))
+
+creates_total = 0
+for path in brs_files:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK107 R1: unreadable" % path)
+        continue
+    text = mask(src)
+    counts = Counter(m.group(1) for m in CREATE.finditer(text))
+    creates_total += sum(counts.values())
+    for var, created in sorted(counts.items()):
+        appended = len(re.findall(r'\.Append(?:Child)?\(\s*' + re.escape(var) + r'\s*\)', text))
+        if appended != created:
+            problems.append(
+                '  %s - CHECK107 R1: ApiTask/Timer node "%s" has %d create site(s) but %d '
+                "owning Append/AppendChild call(s) - every created node must be appended to a "
+                "live parent or it never runs on device" % (path, var, created, appended)
+            )
+if creates_total != EXPECTED_CREATE_SITES:
+    problems.append(
+        "  CHECK107 R1: %d ApiTask/Timer create site(s) across components/+source/, expected %d - "
+        "re-derive the census and the attach custody together" % (creates_total, EXPECTED_CREATE_SITES)
+    )
+
+st_src = read(os.path.join("source", "player", "SleepTimer.brs"))
+if st_src is None:
+    problems.append("  source/player/SleepTimer.brs - CHECK107 R2: unreadable")
+else:
+    st = mask(st_src)
+
+    def member(name):
+        m = re.search(r"(?ms)^\s*%s\s*:\s*function\s*\(.*?^\s*end function\b" % name, st)
+        return m.group(0) if m else None
+
+    stop_body = member("stop")
+    if stop_body is None:
+        problems.append("  SleepTimer.brs - CHECK107 R2: stop() member not found")
+    else:
+        limbs = [
+            ('m.intervalId.control = "stop"', "the control-stop limb"),
+            ('m.intervalId.UnObserveField("fire")', 'the UnObserveField("fire") limb'),
+            ("m.hostNode.RemoveChild(m.intervalId)", "the hostNode.RemoveChild limb"),
+            ("m.intervalId = invalid", "the invalidation limb"),
+        ]
+        idx = []
+        for needle, label in limbs:
+            if needle not in stop_body:
+                problems.append("  SleepTimer.brs - CHECK107 R2: stop() lost %s (%s)" % (label, needle))
+                idx.append(-1)
+            else:
+                idx.append(stop_body.index(needle))
+        if all(i >= 0 for i in idx) and idx != sorted(idx):
+            problems.append('  SleepTimer.brs - CHECK107 R2: stop() limbs must run control-stop -> UnObserveField("fire") -> RemoveChild -> invalid')
+
+    tick_body = member("startTicker")
+    if tick_body is None:
+        problems.append("  SleepTimer.brs - CHECK107 R2: startTicker() member not found")
+    else:
+        order = [
+            ('m.intervalId = CreateObject("roSGNode", "Timer")', "the Timer create"),
+            ("m.hostNode.AppendChild(m.intervalId)", "the AppendChild attach"),
+            ('m.intervalId.ObserveField("fire", "OnSleepTimerTick")', 'the ObserveField("fire") arm'),
+        ]
+        oidx = []
+        for needle, label in order:
+            if needle not in tick_body:
+                problems.append("  SleepTimer.brs - CHECK107 R2: startTicker() lost %s (%s)" % (label, needle))
+                oidx.append(-1)
+            else:
+                oidx.append(tick_body.index(needle))
+        if all(i >= 0 for i in oidx) and oidx != sorted(oidx):
+            problems.append("  SleepTimer.brs - CHECK107 R2: the Timer must be APPENDED before its fire observer is armed (an unattached node never fires)")
+        if tick_body.count('m.intervalId.control = "stop"') != 1 or tick_body.count('m.intervalId.control = "start"') != 1:
+            problems.append('  SleepTimer.brs - CHECK107 R2: startTicker() must keep exactly one control="stop" / control="start" re-arm pair')
+        elif tick_body.index('m.intervalId.control = "stop"') > tick_body.index('m.intervalId.control = "start"'):
+            problems.append('  SleepTimer.brs - CHECK107 R2: the re-arm must run control="stop" before control="start"')
+
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*107\s*\|.*$", DOCS)
+    if not row:
+        problems.append("  docs/static-checks.md - CHECK107 R3: no row 107 in the checks table")
+    elif "ROK-S21" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK107 R3: row 107 does not name ROK-S21")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK107: %d attach-census / ticker-custody pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK107: every ApiTask/Timer create site keeps its owning Append/AppendChild")
+print('  (exact per-file per-variable equality, %d/%d sites - drift in either direction' % (EXPECTED_CREATE_SITES, EXPECTED_CREATE_SITES))
+print("  reddens), and the SleepTimer ticker keeps its create/append/observe order,")
+print("  its one stop/start re-arm pair and the full stop() release ritual")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
