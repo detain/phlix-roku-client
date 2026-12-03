@@ -481,13 +481,20 @@ end function
 ' The redirect hop law. SAFE (true) only when:
 '   - the origins are IDENTICAL (same scheme, host and effective port) - the
 '     trailing-slash / path-rewrite class the server itself may emit; or
-'   - it is the same HOST moving from cleartext http to https on the STANDARD
-'     TLS port (http://h -> https://h, both default ports after folding): the
-'     commonest legit redirect on the web (an nginx 80->443 301), identical
-'     machine, credentials MOVE TO ENCRYPTION - custody strictly improves.
-' Everything else REFUSES: cross-host, any port change, https->http
-' DOWNGRADE, non-http schemes, malformed targets. A refused hop means the
-' Bearer token / login password stops HERE - it is never re-sent.
+'   - it is the same HOST on the same EFFECTIVE PORT (OriginOfUrl text after
+'     default-port folding) moving from cleartext http to https: this covers
+'     both the common http://h -> https://h upgrade (an nginx 80->443 301,
+'     both sides folding to no explicit port) and the explicit same-port
+'     form http://h:8443 -> https://h:8443. Identical machine, identical
+'     landing port, credentials MOVE TO ENCRYPTION - custody strictly
+'     improves. [phlix-roku-069: prose aligned to the code's actual posture -
+'     the comparison is same-host AND same-port-text, NOT standard-ports
+'     only; a scheme upgrade that also moves ports stays refused below.]
+' Everything else REFUSES: cross-host, ANY port change (including
+' http://h -> https://h:8443 - same host but the port text differs after
+' folding), https->http DOWNGRADE, non-http schemes, malformed targets. A
+' refused hop means the Bearer token / login password stops HERE - it is
+' never re-sent.
 function IsCredentialSafeRedirectHop(fromUrl as String, toUrl as String) as Boolean
     fromOrigin = OriginOfUrl(fromUrl)
     destOrigin = OriginOfUrl(toUrl)
@@ -556,13 +563,36 @@ end function
 ' datagrams we must not parse as answers - the server's own client applies
 ' the same discriminator), naming us as Phlix, whose LOCATION reduces to a
 ' usable origin via ExtractServerOrigin.
+' The 200 discriminator is a FIRST-LINE status parse [phlix-roku-068]: the
+' reason phrase, a header value or sender padding that merely CONTAINS " 200"
+' (or " 2000") must never qualify a 4xx/5xx answer, so only the bytes on the
+' status line are read, and the code must be exactly "200" bounded by
+' end-of-line or a space before the reason phrase.
 ' @param raw String - one received datagram's ASCII text
 ' @return String - the origin, or "" when this datagram is not a keeper.
 function ParseSsdpResponse(raw as String) as String
     if raw = invalid then return ""
     if raw = "" then return ""
-    if Left(raw, 4) <> "HTTP" then return ""
-    if Instr(1, raw, " 200") = 0 then return ""
+
+    ' ---- first-line status parse [phlix-roku-068] ----
+    ' Shape law: "HTTP/1." + one digit + " 200" + (end-of-line | " " reason).
+    nl = Instr(1, raw, Chr(10))
+    if nl > 0 then
+        statusLine = Left(raw, nl - 1)
+    else
+        statusLine = raw
+    end if
+    ' A CRLF datagram leaves the CR on the status line; strip it before the
+    ' bounded code check (the header loop below applies the same law).
+    if Len(statusLine) > 0 and Mid(statusLine, Len(statusLine), 1) = Chr(13) then
+        statusLine = Left(statusLine, Len(statusLine) - 1)
+    end if
+    if Left(statusLine, 7) <> "HTTP/1." then return ""
+    minor = Mid(statusLine, 8, 1)
+    if minor < "0" or minor > "9" then return ""
+    if Mid(statusLine, 9, 1) <> " " then return ""
+    if Mid(statusLine, 10, 3) <> "200" then return ""
+    if Len(statusLine) > 12 and Mid(statusLine, 13, 1) <> " " then return ""
 
     location = ""
     isPhlix = false
@@ -962,9 +992,14 @@ end function
 ' @param str String - the raw value
 ' @return String - the encoded value
 function UrlEncode(str as String) as String
-    result = ""
-    if str = invalid then return result
+    if str = invalid then return ""
 
+    ' [phlix-roku-080] Builder-based single pass: each piece is APPENDED to a
+    ' mutable roString accumulator instead of re-building an immutable
+    ' result string per character (the old `result = result + piece` loop
+    ' copies the whole growing value on every iteration - O(n^2)). The
+    ' per-character encoding law is byte-identical to the previous loop.
+    builder = CreateObject("roString")
     for i = 1 to Len(str)
         c = Mid(str, i, 1)
         code = Asc(c)
@@ -972,26 +1007,28 @@ function UrlEncode(str as String) as String
         ' RFC 3986 unreserved characters pass through unchanged:
         ' A-Z (65-90), a-z (97-122), 0-9 (48-57), - (45), . (46), _ (95), ~ (126)
         if (code >= 65 and code <= 90) or (code >= 97 and code <= 122) or (code >= 48 and code <= 57) or code = 45 or code = 46 or code = 95 or code = 126 then
-            result = result + c
+            builder.AppendString(c, 1)
         else
             ' Encode % first to prevent double-encoding of other percent-encoded values
             if code = 37 then
                 ' Percent sign - encode first
-                result = result + "%25"
+                builder.AppendString("%25", 3)
             else if code >= 128 then
                 ' Non-ASCII: encode as UTF-8 bytes, then percent-encode each
                 ' byte. The byte math is the shared Utf8BytesForCodePoint law
                 ' [W13L3 RT-041] — one expression of UTF-8 for the whole repo.
                 for each b in Utf8BytesForCodePoint(code)
-                    result = result + "%" + ByteToHex(b)
+                    escape = "%" + ByteToHex(b)
+                    builder.AppendString(escape, 3)
                 end for
             else
                 ' All other characters (including space, &, =, ?, /, :, #, [, ], etc.)
-                result = result + "%" + ByteToHex(code)
+                escape = "%" + ByteToHex(code)
+                builder.AppendString(escape, 3)
             end if
         end if
     end for
-    return result
+    return builder.GetString()
 end function
 
 ' Convert seconds (Float) to 100ns ticks (LongInteger). Double math (52-bit mantissa) keeps

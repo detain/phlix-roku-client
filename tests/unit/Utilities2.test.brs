@@ -880,3 +880,45 @@ sub TestResolveStreamFormatForeignShapesClaimNothing()
     assertEqual(ResolveStreamFormat("https://h/x/unknown.bin", ""), "")
     print "TestResolveStreamFormatForeignShapesClaimNothing passed"
 end sub
+
+' ---- UrlEncode builder-based single pass [phlix-roku-080] ----
+' The encoder moved from per-character immutable-string appends to a mutable
+' roString accumulator. These pins hold the byte-identical output law: the
+' full unreserved/reserved matrix, control bytes, and a long-input exact
+' comparison that the old loop and the builder must both satisfy.
+
+sub TestUrlEncodeBuilderFullMatrix()
+    ' One pass over the whole behavior table: unreserved pass-through
+    ' (letters, digits, - . _ ~) interleaved with every escape class,
+    ' including the %25-first law.
+    assertEqual(UrlEncode("a b&c=d?e/f:g#h[i]j%k~l_m.n-oP0zZ"), "a%20b%26c%3Dd%3Fe%2Ff%3Ag%23h%5Bi%5Dj%25k~l_m.n-oP0zZ")
+    print "TestUrlEncodeBuilderFullMatrix passed"
+end sub
+
+sub TestUrlEncodeBuilderControlBytes()
+    ' Control characters are reserved: 3-char escapes, uppercase hex.
+    ' (Chr(0) is NOT pinned headless - brs collapses it to the empty string,
+    ' the measured gap already logged for ContentIdGuard's NUL test; the
+    ' device encodes NUL via the same "%" + ByteToHex arm as every other
+    ' reserved byte.)
+    assertEqual(UrlEncode(Chr(9)), "%09")
+    assertEqual(UrlEncode(Chr(13) + Chr(10)), "%0D%0A")
+    assertEqual(UrlEncode(Chr(1)), "%01")
+    print "TestUrlEncodeBuilderControlBytes passed"
+end sub
+
+sub TestUrlEncodeBuilderLongExact()
+    ' 200 repetitions of a mixed token - the exact whole-string comparison
+    ' the builder must produce in one pass (the old O(n^2) loop shape is
+    ' what this change retired; the OUTPUT law is pinned unchanged).
+    input = ""
+    expected = ""
+    for i = 1 to 200
+        input = input + "ab c"
+        expected = expected + "ab%20c"
+    end for
+    result = UrlEncode(input)
+    assertEqual(result, expected)
+    assertEqual(Len(result), 1200)
+    print "TestUrlEncodeBuilderLongExact passed"
+end sub

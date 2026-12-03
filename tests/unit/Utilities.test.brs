@@ -220,3 +220,131 @@ sub TestBuildBareLocaleIndexParity()
     assertEqual(BuildBareLocaleIndex(invalid).Count(), 0)
     print "TestBuildBareLocaleIndexParity passed"
 end sub
+
+' ---- ParseSsdpResponse first-line status parse [phlix-roku-068] ----
+' The keeper discriminator reads ONLY the status line. These datagrams are
+' built with the same CRLF law as Discovery.test.brs (unique helper names:
+' each suite runs as its own interpreter program, but distinct names keep
+' the family obvious and collision-proof).
+
+function Roku53SsdpCrlf() as String
+    return Chr(13) + Chr(10)
+end function
+
+function Roku53SsdpDatagram(lines as Object) as String
+    out = ""
+    for each line in lines
+        out = out + line + Roku53SsdpCrlf()
+    end for
+    return out + Roku53SsdpCrlf()
+end function
+
+sub TestParseSsdpResponseAcceptsWellFormed200Shapes()
+    ' Canonical "HTTP/1.1 200 OK" still qualifies (regression floor).
+    lines = [
+        "HTTP/1.1 200 OK",
+        "CACHE-CONTROL: max-age=1800",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "http://192.168.1.5:8096")
+
+    ' Bare status line with NO reason phrase is a valid 200 answer.
+    lines2 = [
+        "HTTP/1.1 200",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://10.1.2.3:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines2)), "http://10.1.2.3:8096")
+
+    ' HTTP/1.0 minor rides the same "HTTP/1.x" law.
+    lines3 = [
+        "HTTP/1.0 200 OK",
+        "SERVER: Ubuntu/24.04 UPnP/1.0 Phlix/1.0.0",
+        "LOCATION: http://192.168.9.9:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines3)), "http://192.168.9.9:8096")
+    print "TestParseSsdpResponseAcceptsWellFormed200Shapes passed"
+end sub
+
+sub TestParseSsdpResponseRejectsTwenty00OutsideFirstLine()
+    ' [phlix-roku-068] conviction set: every one of these contains " 200"
+    ' SOMEWHERE in the blob, so the old Instr-over-the-whole-response check
+    ' accepted them; the first-line parse must refuse all of them.
+
+    ' Non-200 code with " 200" living in the reason phrase.
+    lines = [
+        "HTTP/1.1 500 Service Unavailable 200",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' 404 whose SERVER header carries " 200" padding text.
+    lines = [
+        "HTTP/1.1 404 Not Found",
+        "SERVER: Phlix/1.0 200",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' 404 whose LOCATION value embeds " 200" - old code answered an origin
+    ' for a NOT-FOUND answer here.
+    lines = [
+        "HTTP/1.1 404 Not Found",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/ 200 .xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+    print "TestParseSsdpResponseRejectsTwenty00OutsideFirstLine passed"
+end sub
+
+sub TestParseSsdpResponseRejectsLooseCodeText()
+    ' A code wider than 3 digits ("2000" contains the " 200" prefix) is not
+    ' a 200 answer.
+    lines = [
+        "HTTP/1.1 2000 Fake Overflow",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' "200x" - same bounded-code law.
+    lines[0] = "HTTP/1.1 200x Fake"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' Truncated code.
+    lines[0] = "HTTP/1.1 20"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' Double space between version and code is a malformed status line.
+    lines[0] = "HTTP/1.1  200 OK"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+    print "TestParseSsdpResponseRejectsLooseCodeText passed"
+end sub
+
+sub TestParseSsdpResponseRejectsForeignStatusLines()
+    ' NOTIFY frames and M-SEARCH echoes never become answers (pre-existing
+    ' law, re-pinned against the new parser).
+    lines = [
+        "NOTIFY * HTTP/1.1",
+        "HOST: 239.255.255.250:1900",
+        "USN: uuid:PHLIXSERVER::urn:schemas-upnp-org:device:MediaServer:1",
+        "LOCATION: http://192.168.1.5:8096/dlna/description.xml"
+    ]
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' HTTP/2.x is not the SSDP HTTP/1.x line family.
+    lines[0] = "HTTP/2.0 200 OK"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' Non-digit minor version.
+    lines[0] = "HTTP/1.x 200 OK"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+
+    ' Garbage prefix.
+    lines[0] = "HTPX/1.1 200 OK"
+    assertEqual(ParseSsdpResponse(Roku53SsdpDatagram(lines)), "")
+    print "TestParseSsdpResponseRejectsForeignStatusLines passed"
+end sub
