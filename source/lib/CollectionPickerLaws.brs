@@ -95,8 +95,23 @@ end function
 ' The map a consumer may read for the item on screen: the owned map while
 ' fresh, an EMPTY map otherwise — every row then degrades to the honest
 ' unknown (add candidate), never the previous item's truth.
+' [S-roku-37 r4 fix, r5 MAJOR-1] Fresh-native String lift. TextOrEmpty passes its
+' argument straight through its own `as String` return boundary; when the value arrived
+' boxed (an Object/Dynamic hop, e.g. a literal-AA member read), brs ABORTS that return
+' and the silent void carries up through the caller's typed boundary — the headless
+' dispatcher only counts assert failures, so a vacuous sub once printed HDR-OK with zero
+' assertions executed. CollectionLawText concatenates into a FRESH native String (the
+' repo's proven `x + ""` lift) so every typed edge downstream sees a plain String.
+function CollectionLawText(value as Object) as String
+    if value = invalid then return ""
+    t = type(value)
+    if t = "roString" then return value.getString()
+    if t = "String" then return value
+    return ""
+end function
+
 function CollectionMembershipMapForItem(loaded as Boolean, ownerId as Object, itemId as Object, membership as Object) as Object
-    if not CollectionMembershipFresh(loaded, TextOrEmpty(ownerId), TextOrEmpty(itemId)) then return {}
+    if not CollectionMembershipFresh(loaded, CollectionLawText(ownerId), CollectionLawText(itemId)) then return {}
     if membership = invalid then return {}
     return membership
 end function
@@ -108,13 +123,13 @@ function CollectionMutationWriteVerdict(mut as Object, ok as Boolean, itemId as 
     if not ok then return ""
     if type(mut) <> "roAssociativeArray" then return ""
     if not mut.DoesExist("itemId") then return ""
-    if TextOrEmpty(itemId) = "" then return ""
+    if CollectionLawText(itemId) = "" then return ""
     ' [S-roku-37 r3 fix] Ownership limb (r4 MAJOR step 3): the map is the
     ' property of ONE item; an answer landing while the cache belongs to a
     ' different item (deep-link switch under an open picker) must never write
     ' through it, even though the screen-item checks below pass.
-    if not CollectionCacheOwnedByItem(TextOrEmpty(ownerId), TextOrEmpty(itemId)) then return ""
-    if TextOrEmpty(mut.itemId) <> TextOrEmpty(itemId) then return ""
+    if not CollectionCacheOwnedByItem(CollectionLawText(ownerId), CollectionLawText(itemId)) then return ""
+    if CollectionLawText(mut.itemId) <> CollectionLawText(itemId) then return ""
     return CollectionMutationMapVerdict(mut.op)
 end function
 
@@ -154,7 +169,7 @@ end function
 ' same three-state law identically on both runtimes. TextOrEmpty judges the
 ' op so a non-String never rides an invalid-compare.
 function CollectionMutationMapVerdict(op as Object) as String
-    key = TextOrEmpty(op)
+    key = CollectionLawText(op)
     if key = "addToCollection" then return "true"
     if key = "removeFromCollection" then return "false"
     return ""

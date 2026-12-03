@@ -222,6 +222,11 @@ const EXTRA_SOURCES = {
     // alike). The r4 review proved tail subs calling through the extras path bound
     // silently without executing their convictions; the indexed module is the cure.
 };
+// [S-roku-37 r4 fix] Opt-in completion sentinel: a sub that aborts mid-body (brs
+// silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed' trailer,
+// so HDR-OK alone can mask a vacuous PASS. Suites listed here must reach trailers.
+// Scoped opt-in per r5 INFO-1: the estate-wide vacuity sweep is closeout's.
+const TRAILER_REQUIRED_SUITES = { DetailSceneCollectionPicker: true };
 
 // --- symbol index -----------------------------------------------------------
 function declNames(src) {
@@ -485,7 +490,11 @@ async function main() {
                 const msgs = e && e.messages ? e.messages.join("\n") : String((e && e.message) || e);
                 out += msgs;
             }
-            const crashed = /HDR-BAD/.test(out) || !/HDR-OK /.test(out);
+            let crashed = /HDR-BAD/.test(out) || !/HDR-OK /.test(out);
+            if (!crashed && TRAILER_REQUIRED_SUITES[s] === true && !out.includes(t + " passed")) {
+                console.log("NO-TRAILER " + s + "::" + t);
+                crashed = true;
+            }
             if (crashed) {
                 failed += 1; suiteFails += 1;
                 console.log("FAIL " + s + "::" + t);
