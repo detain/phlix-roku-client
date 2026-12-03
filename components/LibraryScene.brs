@@ -171,13 +171,17 @@ sub SaveSortPreference(libraryId as String)
 end sub
 
 ' Fire one API operation on a dedicated task node (never blocks the render
-' thread; response lands in OnApiResponse). Follows HomeScene LoadLibrariesAsync:
-' fresh node per call, `state = "run"` busy marker set before control="run".
+' thread; response lands in OnApiResponse). Fresh node per call so the
+' several ops this scene stacks can overlap. The node is APPENDED to m.top
+' [S-roku-21] — an unattached task node never runs on device. The old copy
+' cited HomeScene LoadLibrariesAsync's "busy marker" shape, but a
+' just-created node cannot be busy: the `state = "run"` check here read
+' fresh-node state and always passed, so it is dropped as vacuous.
 sub FireApiRequest(request as Object)
     task = CreateObject("roSGNode", "ApiTask")
     task.ObserveField("response", "OnApiResponse")
+    m.top.Append(task)
     task.request = request
-    if task.state = "run" then return
     task.control = "run"
 end sub
 

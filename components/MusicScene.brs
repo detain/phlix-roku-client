@@ -53,6 +53,7 @@ sub Init()
     ' render thread). Every op is serialized through this one task.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' State. Caches start invalid so each mode loads lazily on first view.
     m.mode = "albums"

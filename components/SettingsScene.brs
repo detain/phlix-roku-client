@@ -53,6 +53,7 @@ sub Init()
     ' `request` then control="run" behind a busy guard.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' M-ROKU-11 (review roku__crossfe): the account line used to read
     ' GetApiClient().user.email - the ApiClient is rebuilt bare on every boot

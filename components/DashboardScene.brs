@@ -54,6 +54,7 @@ sub Init()
     ' OnApiResponse, so two control="run" are never outstanding at once.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     StartLoadChain()
 end sub

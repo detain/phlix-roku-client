@@ -90,6 +90,7 @@ sub Init()
     ' Route the probe through the ApiTask node (off the render thread).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' Only one probe in flight at a time.
     m.pendingOp = ""

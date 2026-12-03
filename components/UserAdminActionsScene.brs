@@ -63,6 +63,7 @@ sub Init()
     ' render thread). Every op is serialized through this one task.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' State. m.pendingOp tracks the one outstanding op (invalid = idle) so a
     ' button press while a request is in flight is ignored. m.currentIsAdmin

@@ -102,6 +102,7 @@ sub Init()
     ' control="run" are never outstanding at once.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     m.libraries = []
     m.continueItems = []
@@ -152,37 +153,49 @@ sub LoadContinueWatching()
 end sub
 
 ' ===========================================
-' Async row loaders — each creates its own dedicated Task node so the two
-' HTTP calls run in parallel (GET /libraries and GET /history/continue).
-' Both are launched from OnMeResponse after the getMe op completes.
-' m.apiTask stays reserved for serialized resume ops (getItem + playbackInfo).
+' Async row loaders — three parallel rails (GET /libraries,
+' GET /history/continue, GET /next-up), all launched from OnMeResponse once
+' getMe completes. Each rail is a HELD, ATTACHED node [S-roku-21]: the era
+' created a fresh node per call that was never appended to m.top (an
+' unattached node never runs on device), so its `state = "run"` check only
+' ever read a brand-new node — always false — and a retry landing mid-flight
+' stacked a second parallel run. Held + attached keeps the rails parallel
+' (separate nodes = separate task threads) while the skip-if-busy guard
+' becomes real. m.apiTask stays reserved for serialized resume ops
+' (getItem + playbackInfo).
 ' ===========================================
 sub LoadLibrariesAsync()
-    ' Each call creates a fresh task node → runs on its own task thread.
-    ' No result tracking needed — the observer (OnLibrariesResponse) handles
-    ' the content assignment directly.
-    task = CreateObject("roSGNode", "ApiTask")
-    task.ObserveField("response", "OnLibrariesResponse")
-    task.request = { op: "getLibraries" }
-    if task.state = "run" then return
-    task.control = "run"
+    if m.librariesTask = invalid then
+        m.librariesTask = CreateObject("roSGNode", "ApiTask")
+        m.librariesTask.ObserveField("response", "OnLibrariesResponse")
+        m.top.Append(m.librariesTask)
+    end if
+    if m.librariesTask.state = "run" then return
+    m.librariesTask.request = { op: "getLibraries" }
+    m.librariesTask.control = "run"
 end sub
 
 sub LoadContinueWatchingAsync()
-    task = CreateObject("roSGNode", "ApiTask")
-    task.ObserveField("response", "OnContinueWatchingResponse")
-    task.request = { op: "getContinueWatching" }
-    if task.state = "run" then return
-    task.control = "run"
+    if m.continueTask = invalid then
+        m.continueTask = CreateObject("roSGNode", "ApiTask")
+        m.continueTask.ObserveField("response", "OnContinueWatchingResponse")
+        m.top.Append(m.continueTask)
+    end if
+    if m.continueTask.state = "run" then return
+    m.continueTask.request = { op: "getContinueWatching" }
+    m.continueTask.control = "run"
 end sub
 
 ' R7.2: Load Up Next item (single row, hidden until populated).
 sub LoadUpNextAsync()
-    task = CreateObject("roSGNode", "ApiTask")
-    task.ObserveField("response", "OnUpNextResponse")
-    task.request = { op: "getNextUp" }
-    if task.state = "run" then return
-    task.control = "run"
+    if m.upNextTask = invalid then
+        m.upNextTask = CreateObject("roSGNode", "ApiTask")
+        m.upNextTask.ObserveField("response", "OnUpNextResponse")
+        m.top.Append(m.upNextTask)
+    end if
+    if m.upNextTask.state = "run" then return
+    m.upNextTask.request = { op: "getNextUp" }
+    m.upNextTask.control = "run"
 end sub
 
 sub OnApiResponse(event as Object)
@@ -252,6 +265,9 @@ sub OnMeResponse(resp as Object)
 end sub
 
 sub OnLibrariesResponse(resp as Object)
+    ' [S-roku-21] Dual path: the attached node's observer delivers the raw
+    ' roSGNodeEvent; the OnApiResponse dispatcher passes the unwrapped frame.
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
     if resp.ok and resp.data <> invalid then
         m.librariesFailed = false
         m.libraries = resp.data
@@ -347,6 +363,9 @@ function ContinueRailVisible() as Boolean
 end function
 
 sub OnContinueWatchingResponse(resp as Object)
+    ' [S-roku-21] Dual path: the attached node's observer delivers the raw
+    ' roSGNodeEvent; the OnApiResponse dispatcher passes the unwrapped frame.
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
     if not resp.ok or resp.data = invalid then
         ' M-ROKU-21 [review roku__gameux M6]: the era silently returned here -
         ' a failed read and a healthy app looked identical. Failure now owns a
@@ -428,6 +447,9 @@ end sub
 ' the envelope, a phantom chrome-less tile rendered, and selecting it was a
 ' dead key (no id/media_item_id exists on the wrapper).
 sub OnUpNextResponse(resp as Object)
+    ' [S-roku-21] Dual path: the attached node's observer delivers the raw
+    ' roSGNodeEvent; the OnApiResponse dispatcher passes the unwrapped frame.
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
     if not resp.ok or resp.data = invalid then return
 
     if type(resp.data) <> "roAssociativeArray" then return

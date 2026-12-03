@@ -19,7 +19,7 @@ sub TestSleepTimerInitWithNodes()
     ' Test init with UI nodes
     timer = SleepTimer()
     ' Create mock nodes (in real BrightScript these would be actual nodes)
-    timer.init(invalid, invalid, invalid, invalid)
+    timer.init(invalid, invalid, invalid, invalid, invalid)
     assertTrue(timer <> invalid)
     print "TestSleepTimerInitWithNodes passed"
 end sub

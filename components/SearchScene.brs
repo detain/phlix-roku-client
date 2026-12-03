@@ -52,6 +52,7 @@ sub Init()
     ' Route all data access through the ApiTask node (off the render thread).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' Debounce timer (render thread). Non-repeating; restarted on each keystroke.
     m.searchTimer = m.top.CreateChild("Timer")

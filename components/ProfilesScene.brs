@@ -46,6 +46,7 @@ sub Init()
     ' render thread).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     m.profiles = []
     m.userId = ""

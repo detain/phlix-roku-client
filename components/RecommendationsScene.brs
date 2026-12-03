@@ -21,6 +21,7 @@ sub Init()
     ' Route through ApiTask like other scenes
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     LoadRecommendations()
 end sub

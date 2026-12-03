@@ -87,6 +87,7 @@ sub Init()
     ' Route all data access through the ApiTask node (off the render thread).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     m.itemId = ""
     m.item = invalid
@@ -226,6 +227,7 @@ end sub
 sub LoadResumePosition()
     task = CreateObject("roSGNode", "ApiTask")
     task.ObserveField("response", "OnApiResponse")
+    m.top.Append(task) ' [S-roku-21] unattached task nodes never run on device
     task.request = { op: "getContinueWatching" }
     task.control = "run"
 end sub

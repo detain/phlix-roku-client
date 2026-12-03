@@ -51,6 +51,7 @@ sub Init()
     ' is in flight is ignored.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' State. m.pendingOp tracks the one outstanding op (invalid = idle) so a row
     ' select while a request is in flight is ignored. m.pendingTitle carries the

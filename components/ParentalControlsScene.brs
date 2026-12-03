@@ -94,6 +94,7 @@ sub Init()
     ' Single ApiTask for all operations
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' State
     m.profileId = ""

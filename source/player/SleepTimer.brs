@@ -38,6 +38,9 @@ function SleepTimer() as Object
         ' Callback when timer fires (set by PlayerScene)
         onTimerFire: invalid     ' function reference
 
+        ' Scene node the ticker Timer attaches to (supplied by init) [S-roku-21]
+        hostNode: invalid
+
         ' Volume control (reference to video player)
         videoPlayer: invalid
 
@@ -46,11 +49,13 @@ function SleepTimer() as Object
         ' @param panelNode Object - Sleep timer panel Rectangle
         ' @param presetListNode Object - LabelList of preset durations
         ' @param statusLabelNode Object - Status/instruction label
-        init: function(timerLabelNode as Object, panelNode as Object, presetListNode as Object, statusLabelNode as Object)
+        ' @param sceneNode Object - scene top node the ticker Timer attaches to
+        init: function(timerLabelNode as Object, panelNode as Object, presetListNode as Object, statusLabelNode as Object, sceneNode as Object)
             m.timerLabel = timerLabelNode
             m.panel = panelNode
             m.presetList = presetListNode
             m.statusLabel = statusLabelNode
+            m.hostNode = sceneNode
 
             if m.timerLabel <> invalid then
                 m.timerLabel.visible = false
@@ -185,16 +190,29 @@ function SleepTimer() as Object
         stop: function()
             if m.intervalId <> invalid then
                 m.intervalId.control = "stop"
+                m.intervalId.UnObserveField("fire")
+                if m.hostNode <> invalid then m.hostNode.RemoveChild(m.intervalId)
                 m.intervalId = invalid
             end if
         end function
 
         ' Start the internal ticker (1 second interval)
+        ' [S-roku-21] A Timer node only runs while ATTACHED to the scene graph
+        ' (the repo's own toastTimer law): the era created it and never
+        ' appended it, so the countdown was device-fiction; and with `repeat`
+        ' unset, a one-shot 1s timer could not drive per-second ticks even if
+        ' it had run. Held child now, re-armed via stop/start per the scene
+        ' idiom.
         startTicker: function()
-            m.intervalId = CreateObject("roSGNode", "Timer")
+            if m.intervalId = invalid then
+                m.intervalId = CreateObject("roSGNode", "Timer")
+                if m.hostNode <> invalid then m.hostNode.AppendChild(m.intervalId)
+                m.intervalId.ObserveField("fire", "OnSleepTimerTick")
+            end if
+            m.intervalId.control = "stop"
             m.intervalId.duration = 1.0
+            m.intervalId.repeat = true
             m.intervalId.control = "start"
-            m.intervalId.ObserveField("fire", "OnSleepTimerTick")
         end function
 
         ' Called every second by the ticker

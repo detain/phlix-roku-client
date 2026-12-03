@@ -55,6 +55,7 @@ sub Init()
     ' render thread). Every op is serialized through this one task.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' RT-047: repeating status-poll timer (SearchScene's searchTimer owns the
     ' same CreateChild idiom). It is only STARTED while a scan job reports an

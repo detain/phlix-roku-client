@@ -48,6 +48,7 @@ sub Init()
     ' Create progress task for saving progress
     m.progressTask = CreateObject("roSGNode", "ApiTask")
     m.progressTask.ObserveField("response", "OnProgressResponse")
+    m.top.Append(m.progressTask)
 
     ' Initialize state variables
     m.itemId = ""
@@ -105,6 +106,7 @@ sub LoadAudiobook(audiobook as Object)
     ' Fire API tasks to get chapters and progress
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
 
     ' Get audiobook chapters
     m.apiTask.request = { op: "getAudiobookChapters", audiobookId: m.itemId }
