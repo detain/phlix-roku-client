@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Quitar admin",
     "reset_password": "Restablecer contraseña",
     "set_admin": "Establecer como admin"
+  },
+  "quickconnect": {
+    "button": "Conexión rápida",
+    "code": "En tu teléfono, abre la app de Phlix e introduce: {code}",
+    "err_denied": "El inicio de sesión fue rechazado en el teléfono.",
+    "err_exchange": "No se pudo completar el inicio de sesión. Inténtalo de nuevo.",
+    "err_expired": "El código de emparejamiento caducó. Empieza de nuevo.",
+    "err_start": "No se pudo iniciar la conexión rápida. Inténtalo de nuevo.",
+    "err_status": "Se perdió el contacto con el servicio de emparejamiento.",
+    "err_unavailable": "El servicio de emparejamiento está ocupado. Inténtalo más tarde.",
+    "status_starting": "Creando un código de emparejamiento…",
+    "status_waiting": "Esperando aprobación en tu teléfono…"
   }
 }

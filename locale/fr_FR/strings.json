@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Retirer admin",
     "reset_password": "Réinitialiser le mot de passe",
     "set_admin": "Définir comme admin"
+  },
+  "quickconnect": {
+    "button": "Connexion rapide",
+    "code": "Sur votre téléphone, ouvrez l'app Phlix et saisissez : {code}",
+    "err_denied": "La connexion a été refusée sur le téléphone.",
+    "err_exchange": "Connexion impossible. Réessayez.",
+    "err_expired": "Le code d'appairage a expiré. Recommencez.",
+    "err_start": "Impossible de démarrer la connexion rapide. Réessayez.",
+    "err_status": "Contact perdu avec le service d'appairage.",
+    "err_unavailable": "Le service d'appairage est occupé. Réessayez plus tard.",
+    "status_starting": "Création du code d'appairage…",
+    "status_waiting": "En attente de l'approbation sur votre téléphone…"
   }
 }

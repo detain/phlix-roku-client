@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Remover admin",
     "reset_password": "Redefinir senha",
     "set_admin": "Definir como admin"
+  },
+  "quickconnect": {
+    "button": "Conexão rápida",
+    "code": "No celular, abra o app Phlix e digite: {code}",
+    "err_denied": "O login foi recusado no celular.",
+    "err_exchange": "Não foi possível concluir o login. Tente novamente.",
+    "err_expired": "O código de pareamento expirou. Comece de novo.",
+    "err_start": "Não foi possível iniciar a conexão rápida. Tente novamente.",
+    "err_status": "Contato perdido com o serviço de pareamento.",
+    "err_unavailable": "O serviço de pareamento está ocupado. Tente mais tarde.",
+    "status_starting": "Criando um código de pareamento…",
+    "status_waiting": "Aguardando aprovação no seu celular…"
   }
 }

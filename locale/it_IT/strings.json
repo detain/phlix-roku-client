@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Rimuovi admin",
     "reset_password": "Reimposta password",
     "set_admin": "Imposta come admin"
+  },
+  "quickconnect": {
+    "button": "Connessione rapida",
+    "code": "Sul telefono, apri l'app Phlix e inserisci: {code}",
+    "err_denied": "Accesso rifiutato dal telefono.",
+    "err_exchange": "Accesso non completato. Riprova.",
+    "err_expired": "Il codice di abbinamento è scaduto. Riprova.",
+    "err_start": "Impossibile avviare la connessione rapida. Riprova.",
+    "err_status": "Contatto perso con il servizio di abbinamento.",
+    "err_unavailable": "Il servizio di abbinamento è occupato. Riprova più tardi.",
+    "status_starting": "Creazione del codice di abbinamento…",
+    "status_waiting": "In attesa di approvazione sul telefono…"
   }
 }

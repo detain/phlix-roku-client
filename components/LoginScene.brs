@@ -27,16 +27,53 @@ sub Init()
     m.loginButton = m.top.FindNode("loginButton")
     m.statusLabel = m.top.FindNode("statusLabel")
     m.errorLabel = m.top.FindNode("errorLabel")
+    ' [S-roku-09 phlix-roku-011] Quick Connect pair-by-code nodes.
+    m.quickCodeLabel = m.top.FindNode("quickCodeLabel")
+    m.quickConnectButton = m.top.FindNode("quickConnectButton")
 
     ' ApiTask for async login + getMyServers (prevents render-thread freeze)
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnLoginResponse")
     m.top.Append(m.apiTask)
 
+    ' [S-roku-09] The pairing poll timer rides the LibraryAdminActionsScene
+    ' RT-047 CreateChild idiom (invisible to Check 107's CreateObject census
+    ' by design - CreateChild self-attaches). ONE-SHOT: repeat stays false
+    ' and every live verdict re-arms the next tick explicitly, which is how
+    ' the retry backoff changes cadence without a stop/start race in one
+    ' handler. The observer is Init-paired with StopQuickConnect's teardown
+    ' (Check 94 R3's observer-pairing law).
+    m.qcTimer = m.top.CreateChild("Timer")
+    if m.qcTimer <> invalid then
+        m.qcTimer.duration = 2
+        m.qcTimer.repeat = false
+        m.qcTimer.ObserveField("fire", "OnQuickConnectTimer")
+    end if
+
+    ' [S-roku-09] Pairing state. m.qcPending names the ONE outstanding
+    ' quick-connect frame ("" idle); m.qcSeq numbers them so a response
+    ' that lands after a restart is discarded; the secret lives only as
+    ' long as an open pairing (cleared on every terminal route).
+    m.qcActive = false
+    m.qcPending = ""
+    m.qcAwaiting = false
+    m.qcSeq = 0
+    m.qcCode = ""
+    m.qcSecret = ""
+    m.qcFailures = 0
+    m.qcDelayMs = 0
+
     ' Set up button handlers
     if m.loginButton <> invalid then
         m.loginButton.ObserveField("buttonSelected", "OnLoginPressed")
     end if
+    if m.quickConnectButton <> invalid then
+        m.quickConnectButton.ObserveField("buttonSelected", "OnQuickConnectPressed")
+    end if
+    ' [S-roku-09] Belt: a scene close while a pairing poll is armed must
+    ' stop the tick and drop the credential the TV holds (PhlixApp owns the
+    ' field; this only unwinds OUR state).
+    m.top.ObserveField("requestClose", "OnRequestClose")
 
     ' Load saved credentials
     savedUsername = GetStorage().get("username")
@@ -62,6 +99,12 @@ sub OnLoginPressed()
         password = m.passwordInput.text
     end if
 
+    ' [S-roku-09] Refuse a password login while a pairing owns the task
+    ' node - one outstanding op on the shared ApiTask at a time.
+    if m.qcActive then
+        return
+    end if
+
     ' Validate inputs (fail fast before any async work)
     if username = "" or password = "" then
         ShowError(Translate("login_err_no_inputs"))
@@ -74,6 +117,11 @@ sub OnLoginPressed()
     ' Immediate UI feedback: disable button + show status
     if m.loginButton <> invalid then
         m.loginButton.disabled = true
+    end if
+    ' [S-roku-09] The pairing entry goes dark for the duration of the
+    ' login too - both buttons re-appear together on every failure path.
+    if m.quickConnectButton <> invalid then
+        m.quickConnectButton.disabled = true
     end if
     ShowStatus(Translate("login_status_signing_in"))
 
@@ -168,6 +216,12 @@ sub OnLoginResponse(event as Object)
         m.apiTask.request = { op: "getMyServers" }
         m.apiTask.control = "run"
 
+    else if result.op = "quickConnectInitiate" then
+        HandleQuickConnectInitiate(result)
+    else if result.op = "quickConnectStatus" then
+        HandleQuickConnectStatus(result)
+    else if result.op = "quickConnectToken" then
+        HandleQuickConnectToken(result)
     else if result.op = "getMyServers" then
         ' ---- GETMYSEVERS RESPONSE ----
         HideStatus()
@@ -199,10 +253,220 @@ sub OnLoginResponse(event as Object)
     end if
 end sub
 
+' =====================================================================
+' [S-roku-09 phlix-roku-011] Quick Connect (pair-by-code) — TV half.
+' The scene opens a pairing, displays the short code, polls status on a
+' one-shot re-armed timer, and on "approved" performs the ONE-SHOT token
+' exchange whose persisted session is identical to a password login's
+' (the ApiClient.quickConnectToken custody). Every judgement is a pinned
+' pure function in source/lib/QuickConnectLaws.brs; these handlers only
+' sequence frames, paint copy, and never touch the password form on a
+' pairing failure (the typed input belongs to the user, not the flow).
+' =====================================================================
+
+sub OnQuickConnectPressed()
+    ' One pairing at a time; a login owns the task node while in flight
+    ' (its buttons are disabled, the check below is the belt).
+    if m.qcActive then
+        return
+    end if
+    if m.loginButton <> invalid and m.loginButton.disabled then
+        return
+    end if
+
+    HideError()
+    if m.loginButton <> invalid then
+        m.loginButton.disabled = true
+    end if
+    if m.quickConnectButton <> invalid then
+        m.quickConnectButton.disabled = true
+    end if
+    ShowStatus(Translate("quickconnect_status_starting"))
+
+    m.qcActive = true
+    m.qcAwaiting = false
+    m.qcFailures = 0
+    m.qcDelayMs = QuickConnectNextDelayMs(0, "wait")
+    m.qcSeq = m.qcSeq + 1
+    m.qcPending = "initiate"
+    m.apiTask.request = { op: "quickConnectInitiate", requestId: m.qcSeq }
+    m.apiTask.control = "run"
+end sub
+
+' The code/secret are minted server-side; only a payload that COULD be a
+' real pairing (shape law) proceeds. A malformed-but-2xx answer is a
+' start failure, never a half-trusted pairing.
+sub HandleQuickConnectInitiate(result as Object)
+    if m.qcPending <> "initiate" then return
+    if result.requestId <> m.qcSeq then return
+    m.qcPending = ""
+
+    if result.ok <> true or not QuickConnectInitiatePayloadValid(result.data) then
+        FailQuickConnect(Translate("quickconnect_err_start"))
+        return
+    end if
+
+    m.qcCode = result.data.code
+    m.qcSecret = result.data.secret
+    if m.quickCodeLabel <> invalid then
+        m.quickCodeLabel.text = TranslateWithParams("quickconnect_code", { code: m.qcCode })
+        m.quickCodeLabel.visible = true
+    end if
+    ShowStatus(Translate("quickconnect_status_waiting"))
+
+    ' Arm the first poll tick.
+    m.qcPending = "status"
+    m.qcAwaiting = false
+    StartQuickConnectPoll(m.qcDelayMs)
+end sub
+
+' One status verdict drives the whole machine (see QuickConnectPollDecision
+' for the table). "wait" and "retry" re-arm the one-shot timer; every
+' terminal verdict stops pairing state and speaks through the catalog.
+sub HandleQuickConnectStatus(result as Object)
+    if not m.qcActive or m.qcPending <> "status" then return
+    if result.requestId <> m.qcSeq then return
+    m.qcAwaiting = false
+
+    envelopeError = SafeErrorMessage(result.error, "")
+    decision = QuickConnectPollDecision(result.ok = true, result.data, envelopeError, IsTransportReason(envelopeError))
+
+    if decision = "exchange" then
+        m.qcPending = "token"
+        m.qcSeq = m.qcSeq + 1
+        m.apiTask.request = { op: "quickConnectToken", code: m.qcCode, secret: m.qcSecret, requestId: m.qcSeq }
+        m.apiTask.control = "run"
+    else if decision = "wait" or decision = "retry" then
+        if decision = "retry" then
+            m.qcFailures = m.qcFailures + 1
+            if QuickConnectShouldGiveUp(m.qcFailures) then
+                FailQuickConnect(Translate("quickconnect_err_unavailable"))
+                return
+            end if
+            m.qcDelayMs = QuickConnectNextDelayMs(m.qcDelayMs, "retry")
+        else
+            m.qcFailures = 0
+        end if
+        StartQuickConnectPoll(m.qcDelayMs)
+    else if decision = "deny" then
+        FailQuickConnect(Translate("quickconnect_err_denied"))
+    else if decision = "expire" then
+        FailQuickConnect(Translate("quickconnect_err_expired"))
+    else
+        FailQuickConnect(Translate("quickconnect_err_status"))
+    end if
+end sub
+
+' The exchange is the money frame: on success the session is ALREADY
+' persisted inside ApiClient.quickConnectToken (login() law), so the tail
+' is the login-success tail verbatim. Every failure route drops the
+' secret first - it is either spent, wrong, or never working again.
+sub HandleQuickConnectToken(result as Object)
+    if m.qcPending <> "token" then return
+    if result.requestId <> m.qcSeq then return
+    m.qcPending = ""
+    m.qcSecret = ""
+
+    if result.ok <> true or not QuickConnectTokenPayloadValid(result.data) then
+        ' The token endpoint collapses unknown/spent/wrong-secret/expired
+        ' to ONE 404 pairing_not_found; transport buckets keep their own
+        ' honest sentence; anything else is a plain exchange failure.
+        code = ""
+        if result.data <> invalid and type(result.data) = "roAssociativeArray" then
+            if result.data.DoesExist("code") and type(result.data.code) = "roString" then
+                code = result.data.code
+            end if
+        end if
+        envelopeError = SafeErrorMessage(result.error, "")
+        if code = "pairing_not_found" or envelopeError = "pairing_not_found" then
+            FailQuickConnect(Translate("quickconnect_err_expired"))
+        else if IsTransportReason(envelopeError) then
+            FailQuickConnect(TranslateTransportReason(envelopeError))
+        else
+            FailQuickConnect(Translate("quickconnect_err_exchange"))
+        end if
+        return
+    end if
+
+    ' Signed in. The code on screen has been consumed - pull it down, then
+    ' ride the exact password-login tail (serialized getMyServers probe).
+    m.qcActive = false
+    if m.quickCodeLabel <> invalid then
+        m.quickCodeLabel.text = ""
+        m.quickCodeLabel.visible = false
+    end if
+    HideError()
+    ShowStatus(Translate("login_status_loading"))
+
+    m.apiTask.request = { op: "getMyServers" }
+    m.apiTask.control = "run"
+end sub
+
+' One-shot re-arm: the tick just fired (timer is stopped), so a plain
+' start with the wanted cadence arms the next poll. No state probing -
+' the intent flags own truth, per the RT-047 idiom's law.
+sub StartQuickConnectPoll(delayMs as Integer)
+    if m.qcTimer = invalid then return
+    seconds = Int(delayMs / 1000)
+    if seconds < 1 then seconds = 1
+    m.qcTimer.duration = seconds
+    m.qcTimer.control = "start"
+end sub
+
+sub StopQuickConnectPoll()
+    if m.qcTimer <> invalid then
+        m.qcTimer.control = "stop"
+    end if
+end sub
+
+' Terminal pairing route: stop the tick, wipe the secret from memory and
+' the code from screen, restore BOTH entries, speak the failure. The
+' username/password fields are deliberately untouched.
+sub FailQuickConnect(message as String)
+    StopQuickConnectPoll()
+    m.qcActive = false
+    m.qcPending = ""
+    m.qcAwaiting = false
+    m.qcSecret = ""
+    if m.quickCodeLabel <> invalid then
+        m.quickCodeLabel.text = ""
+        m.quickCodeLabel.visible = false
+    end if
+    HideStatus()
+    ShowError(message)
+    ReEnableButton()
+end sub
+
+' Timer tick: fire ONE status frame per pairing step; an unanswered frame
+' in flight swallows the tick (the response re-arms the next one).
+sub OnQuickConnectTimer(event as Object)
+    if not m.qcActive or m.qcPending <> "status" then return
+    if m.qcAwaiting then return
+    m.qcAwaiting = true
+    m.qcSeq = m.qcSeq + 1
+    m.apiTask.request = { op: "quickConnectStatus", code: m.qcCode, requestId: m.qcSeq }
+    m.apiTask.control = "run"
+end sub
+
+sub OnRequestClose(event as Object)
+    ' Scene close mid-pairing: stop the tick, drop the secret.
+    StopQuickConnectPoll()
+    m.qcActive = false
+    m.qcPending = ""
+    m.qcAwaiting = false
+    m.qcSecret = ""
+end sub
+
 ' ReEnableButton - re-enables the login button on every failure path.
+' [S-roku-09] It now speaks for BOTH entries: the password path disabled
+' the quick-connect button too while a login was in flight, so every
+' failure route must restore both - one choke, no half-dark form.
 sub ReEnableButton()
     if m.loginButton <> invalid then
         m.loginButton.disabled = false
+    end if
+    if m.quickConnectButton <> invalid then
+        m.quickConnectButton.disabled = false
     end if
 end sub
 
@@ -265,4 +529,7 @@ sub ApplyXmlChrome()
     if n <> invalid then n.hintText = Translate("login_password")
     n = m.top.findNode("loginButton")
     if n <> invalid then n.text = Translate("login_button")
+    ' [S-roku-09] The pairing entry's chrome (CHECK25 override path).
+    n = m.top.findNode("quickConnectButton")
+    if n <> invalid then n.text = Translate("quickconnect_button")
 end sub

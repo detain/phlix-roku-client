@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Admin entfernen",
     "reset_password": "Passwort zurücksetzen",
     "set_admin": "Als Admin festlegen"
+  },
+  "quickconnect": {
+    "button": "Schnellverbindung",
+    "code": "Öffne auf deinem Telefon die Phlix-App und gib ein: {code}",
+    "err_denied": "Die Anmeldung wurde auf dem Telefon abgelehnt.",
+    "err_exchange": "Anmeldung konnte nicht abgeschlossen werden. Erneut versuchen.",
+    "err_expired": "Der Pairing-Code ist abgelaufen. Neu starten.",
+    "err_start": "Schnellverbindung konnte nicht gestartet werden. Erneut versuchen.",
+    "err_status": "Kontakt zum Pairing-Dienst verloren.",
+    "err_unavailable": "Der Pairing-Dienst ist beschäftigt. Später erneut versuchen.",
+    "status_starting": "Pairing-Code wird erstellt…",
+    "status_waiting": "Warten auf Bestätigung auf dem Telefon…"
   }
 }

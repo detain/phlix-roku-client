@@ -319,10 +319,18 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * method, same non-site law as S-roku-46), and the tuple is served EXACTLY
  * by the vendored 418-route manifest (the gate's own red measured 82
  * distinct tuples, all tuple-exact).
+ * S-roku-09: 92→95 / ApiClient 84→87 — the three typed Quick Connect reads
+ * this step adds (POST /auth/quick-connect/initiate, GET
+ * /auth/quick-connect/{code}/status, POST /auth/quick-connect/{code}/token)
+ * are the only new request sites; ApiTask stays 8 (op-dispatch branches are
+ * not sites, same law), and the gate's own green measured the 85-distinct
+ * set ALL tuple-exact against the vendored 418-route manifest (the three
+ * pairing tuples ship in it — status was already a manifest member at the
+ * prereq read).
  */
 const CHECK_COUNTS = {
-  totalSites: 92,
-  perFile: { 'source/lib/ApiClient.brs': 84, 'components/ApiTask.brs': 8 },
+  totalSites: 95,
+  perFile: { 'source/lib/ApiClient.brs': 87, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

@@ -567,6 +567,60 @@ function ApiClient(baseUrl as String) as Object
             return { status: status, ok: ok, data: payload, error: error }
         end function
 
+        ' -----------------------------------------------------------------
+        ' [S-roku-09 phlix-roku-011] Quick Connect (pair-by-code) transport.
+        ' Three public endpoints (QuickConnectController.php); all ride the
+        ' plain request() envelope {status,ok,data,error} — no X-Device-Id
+        ' custody is needed (the token exchange binds the session, not the
+        ' pairing). Shape judgement (code/secret/accessToken) lives in
+        ' source/lib/QuickConnectLaws.brs and is exercised by the caller;
+        ' these methods stay honest transport.
+        ' -----------------------------------------------------------------
+
+        ' POST /auth/quick-connect/initiate — bodyless. 200 payload is the
+        ' camelCase {code, secret, expiresIn}; the secret is returned ONCE
+        ' to this device and never rides the status poll.
+        quickConnectInitiate: function() as Object
+            return m.request("POST", "/auth/quick-connect/initiate", invalid)
+        end function
+
+        ' GET /auth/quick-connect/{code}/status — 200 {state:
+        ' pending|approved|denied|expired}; unknown/expired/spent collapses
+        ' to 404 pairing_not_found; the limiter answers 429. The code is
+        ' path-segment UrlEncode'd (RT-093 law — the caller's shape guard
+        ' already refuses non-mintable codes before the request is built).
+        quickConnectStatus: function(code as String) as Object
+            return m.request("GET", "/auth/quick-connect/" + UrlEncode(code) + "/status", invalid)
+        end function
+
+        ' POST /auth/quick-connect/{code}/token — body {secret}. ONE-SHOT:
+        ' the server deletes the pairing row on success; a replay, a wrong
+        ' secret or a lapsed window all collapse to 404 pairing_not_found.
+        ' 200 is the camelCase contract {accessToken, refreshToken,
+        ' tokenType, expiresIn, profileId, user, serverUrl} and — like
+        ' login() — the tokens and user are persisted HERE on success, so
+        ' no caller can half-store a session. serverUrl '' means "keep the
+        ' address already in use"; the TV never re-bases on it.
+        quickConnectToken: function(code as String, secret as String) as Object
+            env = m.request("POST", "/auth/quick-connect/" + UrlEncode(code) + "/token", { secret: secret })
+            if env.ok and type(env.data) = "roAssociativeArray" then
+                ' Same MJ-5b type-gate law as login(): only roString values
+                ' ride the `as String` custody setters; m.user stays an
+                ' AA-or-invalid for its consumers.
+                if type(env.data.accessToken) = "roString" then
+                    m.setToken(env.data.accessToken)
+                end if
+                if type(env.data.refreshToken) = "roString" then
+                    m.setRefreshToken(env.data.refreshToken)
+                end if
+                m.user = invalid
+                if type(env.data.user) = "roAssociativeArray" then
+                    m.user = env.data.user
+                end if
+            end if
+            return env
+        end function
+
         ' Variant of sendRaw that also sends X-Device-Id (used on login so the
         ' server can bind the issued token to this device).
         sendRawWithDeviceId: function(method as String, path as String, body as Object) as Object

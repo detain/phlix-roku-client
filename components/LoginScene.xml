@@ -17,6 +17,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AuthManager.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/QuickConnectLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/LoginScene.brs" />
     <children>
         <!-- Background -->
@@ -74,6 +75,21 @@
                    color="#FF4444"
                    visible="false"
                    id="errorLabel" />
+
+            <!-- [S-roku-09 phlix-roku-011] Quick Connect pair-by-code.
+                 Runtime-composed code text (TranslateWithParams on the
+                 shipped quickconnect_code key) rides the empty-literal
+                 statusLabel/errorLabel precedent: no XML chrome literal,
+                 so nothing to localize under CHECK25. -->
+            <Label height="30" width="460" translation="[20,412]"
+                   text=""
+                   font="font:MediumBoldSystemFont"
+                   color="#0095d5"
+                   visible="false"
+                   id="quickCodeLabel" />
+            <Button height="40" width="460" translation="[20,450]"
+                    text="Quick Connect"
+                    id="quickConnectButton" />
         </Rectangle>
     </children>
 </component>

@@ -56,6 +56,13 @@ function CacheShouldSkip(op as String) as Boolean
     if op = "checkAuthHub" return true
     if op = "login" return true
     if op = "logout" return true
+    ' [S-roku-09] Quick Connect pairing state is one-shot and server-side:
+    ' an initiate mint, every status tick, and the token exchange must all
+    ' hit the network fresh — a cached "pending" would freeze a pairing, and
+    ' a cached exchange response would replay a spent secret.
+    if op = "quickConnectInitiate" return true
+    if op = "quickConnectStatus" return true
+    if op = "quickConnectToken" return true
     if op = "saveAudiobookProgress" return true
     ' Settings mutations must never be cached: the preferences read must reflect
     ' the freshest server state after a PUT, and clearWatchHistory is a mutation
@@ -474,6 +481,15 @@ sub ExecRequest()
             ' runs its existing honest failure path.
             result.error = InvalidContentIdReason()
             print "ApiTask: content-id shape law refused this request"
+        else if QuickConnectRequestRefused(req) then
+            ' [S-roku-09 phlix-roku-011] Quick Connect shape law: a status or
+            ' token request whose code (or token secret) cannot be a pairing
+            ' the server ever minted is refused here — no concat, no cache
+            ' custody, no network. Same single-sink landing as the content-id
+            ' arm above; result.ok stays false and the scene's failure arm
+            ' speaks.
+            result.error = QuickConnectInvalidReason()
+            print "ApiTask: quick-connect shape law refused this request"
         else if req.op = "getLibraries" then
             ' R5.9: Cache at request level (full envelope, unwrap on both hit
             ' and miss). ENVELOPE LAW + scene contract: HomeScene/LibraryAdmin
@@ -783,6 +799,29 @@ sub ExecRequest()
             ' to result.error) on failure.
             hubApi = GetHubApiClient()
             ApplyEnvelope(result, hubApi.login(req.username, req.password))
+        else if req.op = "quickConnectInitiate" then
+            ' [S-roku-09 phlix-roku-011] Pair-by-code sign-in, TV half.
+            ' Rides the bare hub url exactly like login above (a direct
+            ' server answers the same routes; the pairing is public either
+            ' way). result.data on success carries {code, secret,
+            ' expiresIn} - QuickConnectInitiatePayloadValid judges it in
+            ' the scene; nothing is cached, nothing is persisted here.
+            hubApi = GetHubApiClient()
+            ApplyEnvelope(result, hubApi.quickConnectInitiate())
+        else if req.op = "quickConnectStatus" then
+            ' Poll one tick. 404 pairing_not_found / 429 arrive as !ok
+            ' envelopes; the scene's QuickConnectPollDecision reads the
+            ' structural data.code FIRST (the envelope .error on 429 is
+            ' human prose, never a token to branch on).
+            hubApi = GetHubApiClient()
+            ApplyEnvelope(result, hubApi.quickConnectStatus(req.code))
+        else if req.op = "quickConnectToken" then
+            ' One-shot exchange. Persistence (token/refresh/user) happens
+            ' INSIDE quickConnectToken() on a shaped-success payload, the
+            ' login() law verbatim - the scene only judges result.ok +
+            ' result.data's accessToken.
+            hubApi = GetHubApiClient()
+            ApplyEnvelope(result, hubApi.quickConnectToken(req.code, req.secret))
         else if req.op = "getMyServers" then
             ' Hub detection / server list. At pick-time active_server_id is empty,
             ' so GetApiClient binds to the bare hub url -> this hits the hub.

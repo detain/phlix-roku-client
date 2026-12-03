@@ -94,6 +94,12 @@ const ALLOWED = [
     // application are component scope (RequestTrickplay/OnTrickplayResponse
     // in PlayerScene.brs); fourth PlayerScene door entry, per-test runs.
     "PlayerSceneTrickplay",
+    // S-roku-09: the Quick Connect pairing laws (server-mint code/secret
+    // shape mirror, status-decision table, one-shot payload gates, backoff
+    // cadence, give-up ceiling, task shape guard) are pure functions in
+    // source/lib/QuickConnectLaws.brs - an indexed module, no component
+    // door (the CollectionPickerLaws r3/r4 precedent).
+    "QuickConnectPairing",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -249,6 +255,9 @@ const EXTRA_SOURCES = {
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
     PlayerSceneTrickplay: true,
+    // S-roku-09: every pairing leg convicts through typed gates; the suite
+    // header claims trailer conviction for all ten legs - armed, not reworded.
+    QuickConnectPairing: true,
 };
 
 // --- symbol index -----------------------------------------------------------

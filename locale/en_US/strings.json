@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -547,5 +547,17 @@
     "remove_admin": "Remove Admin",
     "reset_password": "Reset Password",
     "set_admin": "Set Admin"
+  },
+  "quickconnect": {
+    "button": "Quick Connect",
+    "code": "On your phone, open the Phlix app and enter: {code}",
+    "err_denied": "Sign-in was declined on the phone.",
+    "err_exchange": "Could not complete sign-in. Try again.",
+    "err_expired": "The pairing code expired. Start again.",
+    "err_start": "Could not start quick connect. Try again.",
+    "err_status": "Lost contact with the pairing service.",
+    "err_unavailable": "The pairing service is busy. Try again later.",
+    "status_starting": "Creating a pairing code…",
+    "status_waiting": "Waiting for approval on your phone…"
   }
 }
