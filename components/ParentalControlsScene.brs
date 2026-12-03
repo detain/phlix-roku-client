@@ -132,7 +132,7 @@ sub RefreshAll()
     if m.pendingOp <> invalid then return
     if m.profileId = "" then return
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' Start with schedules - they load first to determine next pending op
     m.pendingOp = "getProfileSchedules"
@@ -210,7 +210,7 @@ sub OnAddSchedule()
         name = m.scheduleNameInput.text.trim()
     end if
     if name = "" then
-        SetStatus("Please enter a schedule name")
+        SetStatus(Translate("parentalcontrols_err_schedule_name"))
         return
     end if
 
@@ -219,7 +219,7 @@ sub OnAddSchedule()
         startTime = ValidateTimeString(m.startTimeInput.text.trim())
     end if
     if startTime = "" then
-        SetStatus("Please enter a valid start time (HH:MM)")
+        SetStatus(Translate("parentalcontrols_err_start_time"))
         return
     end if
 
@@ -228,7 +228,7 @@ sub OnAddSchedule()
         endTime = ValidateTimeString(m.endTimeInput.text.trim())
     end if
     if endTime = "" then
-        SetStatus("Please enter a valid end time (HH:MM)")
+        SetStatus(Translate("parentalcontrols_err_end_time"))
         return
     end if
 
@@ -243,12 +243,12 @@ sub OnAddSchedule()
     if m.selectedDays.sun then days.Push("sun")
 
     if days.Count() = 0 then
-        SetStatus("Please select at least one day")
+        SetStatus(Translate("parentalcontrols_err_no_days"))
         return
     end if
 
     m.pendingOp = "createProfileSchedule"
-    SetStatus("Adding schedule…")
+    SetStatus(Translate("parentalcontrols_status_adding_schedule"))
     m.apiTask.request = {
         op: "createProfileSchedule",
         profileId: m.profileId,
@@ -267,7 +267,7 @@ end sub
 sub OnDeleteSchedule()
     if not CanStartOp() then return
     if m.selectedScheduleIndex < 0 or m.selectedScheduleIndex >= m.schedules.Count() then
-        SetStatus("Please select a schedule to delete")
+        SetStatus(Translate("parentalcontrols_err_no_schedule_selected"))
         return
     end if
 
@@ -276,12 +276,12 @@ sub OnDeleteSchedule()
 
     scheduleId = StringifyId(schedule.id)
     if scheduleId = "" then
-        SetStatus("Cannot delete: schedule has no id")
+        SetStatus(Translate("parentalcontrols_err_schedule_no_id"))
         return
     end if
 
     m.pendingOp = "deleteProfileSchedule"
-    SetStatus("Deleting schedule…")
+    SetStatus(Translate("parentalcontrols_status_deleting_schedule"))
     m.apiTask.request = { op: "deleteProfileSchedule", profileId: m.profileId, scheduleId: scheduleId }
     m.apiTask.control = "run"
 end sub
@@ -349,12 +349,12 @@ sub OnAddTag()
         tagName = m.tagNameInput.text.trim()
     end if
     if tagName = "" then
-        SetStatus("Please enter a tag name")
+        SetStatus(Translate("parentalcontrols_err_tag_name"))
         return
     end if
 
     m.pendingOp = "createProfileTag"
-    SetStatus("Adding tag…")
+    SetStatus(Translate("parentalcontrols_status_adding_tag"))
     m.apiTask.request = {
         op: "createProfileTag",
         profileId: m.profileId,
@@ -367,7 +367,7 @@ end sub
 sub OnRemoveTag()
     if not CanStartOp() then return
     if m.selectedTagIndex < 0 or m.selectedTagIndex >= m.tags.Count() then
-        SetStatus("Please select a tag to remove")
+        SetStatus(Translate("parentalcontrols_err_no_tag_selected"))
         return
     end if
 
@@ -376,12 +376,12 @@ sub OnRemoveTag()
 
     tagId = StringifyId(tag.id)
     if tagId = "" then
-        SetStatus("Cannot delete: tag has no id")
+        SetStatus(Translate("parentalcontrols_err_tag_no_id"))
         return
     end if
 
     m.pendingOp = "deleteProfileTag"
-    SetStatus("Removing tag…")
+    SetStatus(Translate("parentalcontrols_status_removing_tag"))
     m.apiTask.request = { op: "deleteProfileTag", profileId: m.profileId, tagId: tagId }
     m.apiTask.control = "run"
 end sub
@@ -396,12 +396,12 @@ sub OnUpdateStreamLimit()
     end if
 
     if maxStreams < 1 or maxStreams > 10 then
-        SetStatus("Please enter a value between 1 and 10")
+        SetStatus(Translate("parentalcontrols_err_limit_range"))
         return
     end if
 
     m.pendingOp = "updateProfileStreamLimits"
-    SetStatus("Updating stream limit…")
+    SetStatus(Translate("parentalcontrols_status_updating_limit"))
     m.apiTask.request = {
         op: "updateProfileStreamLimits",
         profileId: m.profileId,

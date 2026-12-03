@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.27.0",
+    "version": "1.28.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -256,7 +256,8 @@
     "up_next": "Als Nächstes",
     "user": "Benutzer",
     "users": "Benutzer",
-    "watched": "Gesehen"
+    "watched": "Gesehen",
+    "working": "Verarbeitung…"
   },
   "errors": {
     "not_authenticated": "Melde dich an, bevor du Watch-Parties nutzt.",
@@ -384,7 +385,8 @@
     "header_top_users": "— Top-Nutzer —",
     "none": "(keine)",
     "row_play": "Wiedergabe",
-    "row_plays": "Wiedergaben"
+    "row_plays": "Wiedergaben",
+    "admin_data": "Admin-Daten"
   },
   "connect": {
     "anyway": "Trotzdem verbinden",
@@ -480,7 +482,8 @@
     "skip_forward": "+30s"
   },
   "seriesrules": {
-    "title": "Serienregeln"
+    "title": "Serienregeln",
+    "no_rules": "Keine Serienregeln"
   },
   "library": {
     "failed": "Bibliothek konnte nicht geladen werden — OK zum Wiederholen drücken",
@@ -501,7 +504,8 @@
     "rating_prefix": "Bewertung: {rating}"
   },
   "profiles": {
-    "title_with_name": "Profile — {profile}"
+    "title_with_name": "Profile — {profile}",
+    "empty": "Keine Profile"
   },
   "parentalcontrols": {
     "access_schedules": "Zugriffszeitpläne",
@@ -527,7 +531,22 @@
     "tab_stream_limits": "Stream-Limits",
     "tab_tags": "Tags",
     "title_with_profile": "Kindersicherung — {name}",
-    "update_limit": "Limit aktualisieren"
+    "update_limit": "Limit aktualisieren",
+    "err_schedule_name": "Bitte einen Zeitplannamen eingeben",
+    "err_start_time": "Bitte eine gültige Startzeit eingeben (HH:MM)",
+    "err_end_time": "Bitte eine gültige Endzeit eingeben (HH:MM)",
+    "err_no_days": "Bitte mindestens einen Tag auswählen",
+    "status_adding_schedule": "Zeitplan wird hinzugefügt…",
+    "err_no_schedule_selected": "Bitte einen zu löschenden Zeitplan auswählen",
+    "err_schedule_no_id": "Löschen nicht möglich: Zeitplan hat keine ID",
+    "status_deleting_schedule": "Zeitplan wird gelöscht…",
+    "err_tag_name": "Bitte einen Tagnamen eingeben",
+    "status_adding_tag": "Tag wird hinzugefügt…",
+    "err_no_tag_selected": "Bitte einen zu entfernenden Tag auswählen",
+    "err_tag_no_id": "Löschen nicht möglich: Tag hat keine ID",
+    "status_removing_tag": "Tag wird entfernt…",
+    "err_limit_range": "Bitte einen Wert zwischen 1 und 10 eingeben",
+    "status_updating_limit": "Stream-Limit wird aktualisiert…"
   },
   "libraryadminactions": {
     "loading_status": "Status wird geladen…",
@@ -535,7 +554,8 @@
     "refresh_status": "Status aktualisieren",
     "rescan": "Neu scannen (vollständig)",
     "scan": "Scannen (inkrementell)",
-    "never_scanned": "Nie gescannt"
+    "never_scanned": "Nie gescannt",
+    "status_queuing": "Wird eingereiht…"
   },
   "useradminactions": {
     "approve": "Freigeben",
@@ -561,5 +581,24 @@
     "err_unavailable": "Der Pairing-Dienst ist beschäftigt. Später erneut versuchen.",
     "status_starting": "Pairing-Code wird erstellt…",
     "status_waiting": "Warten auf Bestätigung auf dem Telefon…"
+  },
+  "livetv": {
+    "unavailable": "Live-TV nicht verfügbar",
+    "no_channels": "Keine Kanäle",
+    "start_failed": "Kanal konnte nicht gestartet werden",
+    "tuning": "Sendersuche…"
+  },
+  "guide": {
+    "no_programs": "Keine Sendungen"
+  },
+  "recordings": {
+    "no_recordings": "Keine Aufnahmen"
+  },
+  "useradmin": {
+    "empty": "Keine Benutzer",
+    "not_found": "Benutzer nicht gefunden"
+  },
+  "libraryadmin": {
+    "empty": "Keine Bibliotheken"
   }
 }

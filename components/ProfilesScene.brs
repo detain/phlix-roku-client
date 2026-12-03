@@ -69,7 +69,7 @@ sub LoadProfiles(userId as String, userName as String)
 
     if m.userId = "" then return
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
     m.apiTask.request = { op: "getUserProfiles", userId: m.userId }
     m.apiTask.control = "run"
 end sub
@@ -95,7 +95,7 @@ sub OnApiResponse(event as Object)
         if m.profileList <> invalid then m.profileList.content = content
 
         if m.profiles.Count() = 0 then
-            SetStatus("No profiles")
+            SetStatus(Translate("profiles_empty"))
         else
             SetStatus("")
         end if

@@ -42,7 +42,7 @@ sub Init()
 
     m.recordings = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init (no status filter = all recordings).
     m.recordingsTask.op = "getRecordings"
@@ -69,13 +69,13 @@ sub OnRecordingsDataChanged(event as Object)
     ' Check ok to determine final status (ok is set last by the Task).
     if m.recordingsTask.ok = true then
         if m.recordings.Count() = 0 then
-            SetStatus("No recordings")
+            SetStatus(Translate("recordings_no_recordings"))
         else
             SetStatus("")
         end if
     else if m.recordingsTask.ok = false then
         ' Task completed but ok=false means Live TV unavailable / not configured.
-        SetStatus("Live TV unavailable")
+        SetStatus(Translate("livetv_unavailable"))
     end if
 end sub
 

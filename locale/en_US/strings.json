@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.27.0",
+    "version": "1.28.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -256,7 +256,8 @@
     "up_next": "Up Next",
     "user": "User",
     "users": "Users",
-    "watched": "Watched"
+    "watched": "Watched",
+    "working": "Working…"
   },
   "errors": {
     "not_authenticated": "Log in before using Watch Together.",
@@ -384,7 +385,8 @@
     "header_top_users": "— Top Users —",
     "none": "(none)",
     "row_play": "play",
-    "row_plays": "plays"
+    "row_plays": "plays",
+    "admin_data": "Admin data"
   },
   "connect": {
     "anyway": "Connect anyway",
@@ -480,7 +482,8 @@
     "skip_forward": "+30s"
   },
   "seriesrules": {
-    "title": "Series Rules"
+    "title": "Series Rules",
+    "no_rules": "No series rules"
   },
   "library": {
     "failed": "Couldn't load the library — press OK to retry",
@@ -501,7 +504,8 @@
     "rating_prefix": "Rating: {rating}"
   },
   "profiles": {
-    "title_with_name": "Profiles — {profile}"
+    "title_with_name": "Profiles — {profile}",
+    "empty": "No profiles"
   },
   "parentalcontrols": {
     "access_schedules": "Access Schedules",
@@ -527,7 +531,22 @@
     "tab_stream_limits": "Stream Limits",
     "tab_tags": "Tags",
     "title_with_profile": "Parental Controls — {name}",
-    "update_limit": "Update Limit"
+    "update_limit": "Update Limit",
+    "err_schedule_name": "Please enter a schedule name",
+    "err_start_time": "Please enter a valid start time (HH:MM)",
+    "err_end_time": "Please enter a valid end time (HH:MM)",
+    "err_no_days": "Please select at least one day",
+    "status_adding_schedule": "Adding schedule…",
+    "err_no_schedule_selected": "Please select a schedule to delete",
+    "err_schedule_no_id": "Cannot delete: schedule has no id",
+    "status_deleting_schedule": "Deleting schedule…",
+    "err_tag_name": "Please enter a tag name",
+    "status_adding_tag": "Adding tag…",
+    "err_no_tag_selected": "Please select a tag to remove",
+    "err_tag_no_id": "Cannot delete: tag has no id",
+    "status_removing_tag": "Removing tag…",
+    "err_limit_range": "Please enter a value between 1 and 10",
+    "status_updating_limit": "Updating stream limit…"
   },
   "libraryadminactions": {
     "loading_status": "Loading status…",
@@ -535,7 +554,8 @@
     "refresh_status": "Refresh Status",
     "rescan": "Rescan (full)",
     "scan": "Scan (incremental)",
-    "never_scanned": "Never scanned"
+    "never_scanned": "Never scanned",
+    "status_queuing": "Queuing…"
   },
   "useradminactions": {
     "approve": "Approve",
@@ -561,5 +581,24 @@
     "err_unavailable": "The pairing service is busy. Try again later.",
     "status_starting": "Creating a pairing code…",
     "status_waiting": "Waiting for approval on your phone…"
+  },
+  "livetv": {
+    "unavailable": "Live TV unavailable",
+    "no_channels": "No channels",
+    "start_failed": "Couldn't start channel",
+    "tuning": "Tuning…"
+  },
+  "guide": {
+    "no_programs": "No programs"
+  },
+  "recordings": {
+    "no_recordings": "No recordings"
+  },
+  "useradmin": {
+    "empty": "No users",
+    "not_found": "User not found"
+  },
+  "libraryadmin": {
+    "empty": "No libraries"
   }
 }

@@ -118,7 +118,7 @@ sub RefreshUser()
     if m.userId = "" then return
 
     m.pendingOp = "getAdminUser"
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
     m.apiTask.request = { op: "getAdminUser", userId: m.userId }
     m.apiTask.control = "run"
 end sub
@@ -170,7 +170,7 @@ sub OnSetAdminChoice(index as Integer)
     if m.userId = "" then return
 
     m.pendingOp = "setUserAdmin"
-    SetStatus("Working…")
+    SetStatus(Translate("common_working"))
     m.apiTask.request = { op: "setUserAdmin", userId: m.userId, isAdmin: granting }
     m.apiTask.control = "run"
 end sub
@@ -202,7 +202,7 @@ sub QueueAction(op as String)
     if m.userId = "" then return
 
     m.pendingOp = op
-    SetStatus("Working…")
+    SetStatus(Translate("common_working"))
     m.apiTask.request = { op: op, userId: m.userId }
     m.apiTask.control = "run"
 end sub
@@ -234,7 +234,7 @@ sub OnApiResponse(event as Object)
 
         if m.detailLabel <> invalid then
             if user = invalid then
-                m.detailLabel.text = "User not found"
+                m.detailLabel.text = Translate("useradmin_not_found")
             else
                 m.detailLabel.text = UserDetailSummary(user)
             end if

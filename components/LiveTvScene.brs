@@ -60,7 +60,7 @@ sub Init()
     m.pendingOp = invalid
     m.pendingTitle = ""
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot channel list load on Init.
     m.channelListTask.op = "getChannels"
@@ -88,7 +88,7 @@ sub OnApiResponse(event as Object)
             ShowPlayer(streamUrl, m.pendingTitle)
             SetStatus("")
         else
-            SetStatus("Couldn't start channel")
+            SetStatus(Translate("livetv_start_failed"))
         end if
     end if
 end sub
@@ -105,7 +105,7 @@ sub OnChannelListContent(event as Object)
 
     if m.channelListTask.ok = true then
         if m.channels.Count() = 0 then
-            SetStatus("No channels")
+            SetStatus(Translate("livetv_no_channels"))
         else
             SetStatus("")
         end if
@@ -117,7 +117,7 @@ sub OnChannelListOk(event as Object)
     if ok = false then
         ' ok=false -> Live TV not configured or unavailable
         ' (routes 404, or a non-admin 403/JSON {error} body).
-        SetStatus("Live TV unavailable")
+        SetStatus(Translate("livetv_unavailable"))
     end if
 end sub
 
@@ -188,7 +188,7 @@ sub PlayChannel(channelId as String, title as String)
 
     m.pendingOp = "getChannelStreamUrl"
     m.pendingTitle = title
-    SetStatus("Tuning…")
+    SetStatus(Translate("livetv_tuning"))
     m.apiTask.request = { op: "getChannelStreamUrl", channelId: channelId }
     m.apiTask.control = "run"
 end sub

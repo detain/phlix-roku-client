@@ -47,7 +47,7 @@
 
     m.items = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init (no query params = upcoming across all channels).
     m.guideTask.op = "getGuide"
@@ -72,14 +72,14 @@ sub OnGuideOk(event as Object)
     ok = event.getData()
     if ok then
         if m.items.Count() = 0 then
-            SetStatus("No programs")
+            SetStatus(Translate("guide_no_programs"))
         else
             SetStatus("")
         end if
     else
         ' Guide load failed -> Live TV not configured or unavailable
         ' (routes 404, or a non-admin 403/JSON {error} body).
-        SetStatus("Live TV unavailable")
+        SetStatus(Translate("livetv_unavailable"))
     end if
 end sub
 

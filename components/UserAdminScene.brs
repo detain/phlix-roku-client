@@ -42,7 +42,7 @@ sub Init()
     ' Observe our own requestClose so a child can ask us to close.
     m.top.ObserveField("requestClose", "OnChildRequestClose")
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init (no status = all users).
     m.apiTask.request = { op: "getAdminUsers" }
@@ -70,7 +70,7 @@ sub OnApiResponse(event as Object)
         if m.userList <> invalid then m.userList.content = content
 
         if m.users.Count() = 0 then
-            SetStatus("No users")
+            SetStatus(Translate("useradmin_empty"))
         else
             SetStatus("")
         end if

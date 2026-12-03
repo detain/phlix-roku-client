@@ -40,7 +40,7 @@ sub Init()
 
     m.libraries = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init.
     m.apiTask.request = { op: "getLibraries" }
@@ -68,7 +68,7 @@ sub OnApiResponse(event as Object)
         if m.libraryList <> invalid then m.libraryList.content = content
 
         if m.libraries.Count() = 0 then
-            SetStatus("No libraries")
+            SetStatus(Translate("libraryadmin_empty"))
         else
             SetStatus("")
         end if

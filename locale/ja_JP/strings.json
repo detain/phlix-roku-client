@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.27.0",
+    "version": "1.28.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -256,7 +256,8 @@
     "up_next": "次に再生",
     "user": "ユーザー",
     "users": "ユーザー",
-    "watched": "視聴済み"
+    "watched": "視聴済み",
+    "working": "処理中…"
   },
   "errors": {
     "not_authenticated": "ウォッチパーティを使う前にログインしてください。",
@@ -384,7 +385,8 @@
     "header_top_users": "— 上位ユーザー —",
     "none": "（なし）",
     "row_play": "回の再生",
-    "row_plays": "回の再生"
+    "row_plays": "回の再生",
+    "admin_data": "管理データ"
   },
   "connect": {
     "anyway": "とにかく接続",
@@ -480,7 +482,8 @@
     "skip_forward": "+30秒"
   },
   "seriesrules": {
-    "title": "シールール"
+    "title": "シールール",
+    "no_rules": "シリーズルールがありません"
   },
   "library": {
     "failed": "ライブラリを表示できません — OKを押して再試行",
@@ -501,7 +504,8 @@
     "rating_prefix": "評価: {rating}"
   },
   "profiles": {
-    "title_with_name": "プロフィール — {profile}"
+    "title_with_name": "プロフィール — {profile}",
+    "empty": "プロフィールがありません"
   },
   "parentalcontrols": {
     "access_schedules": "アクセス可能スケジュール",
@@ -527,7 +531,22 @@
     "tab_stream_limits": "ストリーム制限",
     "tab_tags": "タグ",
     "title_with_profile": "ペアレンタルコントロール — {name}",
-    "update_limit": "制限を更新"
+    "update_limit": "制限を更新",
+    "err_schedule_name": "スケジュール名を入力してください",
+    "err_start_time": "有効な開始時刻を入力してください（HH:MM）",
+    "err_end_time": "有効な終了時刻を入力してください（HH:MM）",
+    "err_no_days": "少なくとも1日を選択してください",
+    "status_adding_schedule": "スケジュールを追加しています…",
+    "err_no_schedule_selected": "削除するスケジュールを選択してください",
+    "err_schedule_no_id": "削除できません: スケジュールにIDがありません",
+    "status_deleting_schedule": "スケジュールを削除しています…",
+    "err_tag_name": "タグ名を入力してください",
+    "status_adding_tag": "タグを追加しています…",
+    "err_no_tag_selected": "削除するタグを選択してください",
+    "err_tag_no_id": "削除できません: タグにIDがありません",
+    "status_removing_tag": "タグを削除しています…",
+    "err_limit_range": "1から10までの値を入力してください",
+    "status_updating_limit": "ストリーム制限を更新しています…"
   },
   "libraryadminactions": {
     "loading_status": "ステータス読み込み中…",
@@ -535,7 +554,8 @@
     "refresh_status": "ステータスを更新",
     "rescan": "再スキャン（フル）",
     "scan": "スキャン（増分）",
-    "never_scanned": "未スキャン"
+    "never_scanned": "未スキャン",
+    "status_queuing": "待機列に追加中…"
   },
   "useradminactions": {
     "approve": "承認",
@@ -561,5 +581,24 @@
     "err_unavailable": "ペアリングサービスが混み合っています。後でもう一度お試しください。",
     "status_starting": "ペアリングコードを作成中…",
     "status_waiting": "スマホでの承認を待っています…"
+  },
+  "livetv": {
+    "unavailable": "ライブTVは利用できません",
+    "no_channels": "チャンネルがありません",
+    "start_failed": "チャンネルを開始できません",
+    "tuning": "受信しています…"
+  },
+  "guide": {
+    "no_programs": "番組がありません"
+  },
+  "recordings": {
+    "no_recordings": "録画がありません"
+  },
+  "useradmin": {
+    "empty": "ユーザーがいません",
+    "not_found": "ユーザーが見つかりません"
+  },
+  "libraryadmin": {
+    "empty": "ライブラリがありません"
   }
 }

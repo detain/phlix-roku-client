@@ -84,7 +84,7 @@ sub LoadMode(mode as String)
 
     if mode = "artists" then
         if m.artists = invalid then
-            SetStatus("Loading…")
+            SetStatus(Translate("common_loading"))
             m.apiTask.request = { op: "getArtists" }
             m.apiTask.control = "run"
         else
@@ -92,7 +92,7 @@ sub LoadMode(mode as String)
         end if
     else if mode = "tracks" then
         if m.tracks = invalid then
-            SetStatus("Loading…")
+            SetStatus(Translate("common_loading"))
             m.apiTask.request = { op: "getTracks", options: { limit: 100 } }
             m.apiTask.control = "run"
         else
@@ -101,7 +101,7 @@ sub LoadMode(mode as String)
     else
         ' albums
         if m.albums = invalid then
-            SetStatus("Loading…")
+            SetStatus(Translate("common_loading"))
             m.apiTask.request = { op: "getAlbums" }
             m.apiTask.control = "run"
         else

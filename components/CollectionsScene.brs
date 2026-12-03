@@ -35,7 +35,7 @@ sub Init()
 
     m.collections = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init.
     m.apiTask.request = { op: "getCollections" }

@@ -248,7 +248,7 @@ sub RenderDashboard()
             m.retryButton.SetFocus(true)
         end if
     else
-        SetStatus("Admin data")
+        SetStatus(Translate("dashboard_admin_data"))
     end if
 end sub
 

@@ -43,7 +43,7 @@ sub Init()
 
     m.rules = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init (active series rules).
     m.apiTask.request = { op: "getSeriesRules" }
@@ -70,14 +70,14 @@ sub OnApiResponse(event as Object)
             if m.ruleList <> invalid then m.ruleList.content = content
 
             if m.rules.Count() = 0 then
-                SetStatus("No series rules")
+                SetStatus(Translate("seriesrules_no_rules"))
             else
                 SetStatus("")
             end if
         else
             ' resp.data invalid / no rules key -> Live TV not configured or
             ' unavailable (routes 404, or a non-admin 403/JSON {error} body).
-            SetStatus("Live TV unavailable")
+            SetStatus(Translate("livetv_unavailable"))
         end if
     end if
 end sub

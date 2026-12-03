@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.27.0",
+    "version": "1.28.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -256,7 +256,8 @@
     "up_next": "À suivre",
     "user": "Utilisateur",
     "users": "Utilisateurs",
-    "watched": "Vu"
+    "watched": "Vu",
+    "working": "Traitement…"
   },
   "errors": {
     "not_authenticated": "Connectez-vous avant d’utiliser les soirées synchronisées.",
@@ -384,7 +385,8 @@
     "header_top_users": "— Utilisateurs les plus actifs —",
     "none": "(aucun)",
     "row_play": "lecture",
-    "row_plays": "lectures"
+    "row_plays": "lectures",
+    "admin_data": "Données d’administration"
   },
   "connect": {
     "anyway": "Se connecter quand même",
@@ -480,7 +482,8 @@
     "skip_forward": "+30 s"
   },
   "seriesrules": {
-    "title": "Règles de série"
+    "title": "Règles de série",
+    "no_rules": "Aucune règle de série"
   },
   "library": {
     "failed": "Impossible de charger la bibliothèque — appuyez sur OK pour réessayer",
@@ -501,7 +504,8 @@
     "rating_prefix": "Classification : {rating}"
   },
   "profiles": {
-    "title_with_name": "Profils — {profile}"
+    "title_with_name": "Profils — {profile}",
+    "empty": "Aucun profil"
   },
   "parentalcontrols": {
     "access_schedules": "Planifications d'accès",
@@ -527,7 +531,22 @@
     "tab_stream_limits": "Limites de flux",
     "tab_tags": "Étiquettes",
     "title_with_profile": "Contrôle parental — {name}",
-    "update_limit": "Mettre à jour la limite"
+    "update_limit": "Mettre à jour la limite",
+    "err_schedule_name": "Veuillez saisir un nom de planification",
+    "err_start_time": "Veuillez saisir une heure de début valide (HH:MM)",
+    "err_end_time": "Veuillez saisir une heure de fin valide (HH:MM)",
+    "err_no_days": "Veuillez sélectionner au moins un jour",
+    "status_adding_schedule": "Ajout de la planification…",
+    "err_no_schedule_selected": "Veuillez sélectionner une planification à supprimer",
+    "err_schedule_no_id": "Suppression impossible : la planification n’a pas d’identifiant",
+    "status_deleting_schedule": "Suppression de la planification…",
+    "err_tag_name": "Veuillez saisir un nom d’étiquette",
+    "status_adding_tag": "Ajout de l’étiquette…",
+    "err_no_tag_selected": "Veuillez sélectionner une étiquette à retirer",
+    "err_tag_no_id": "Suppression impossible : l’étiquette n’a pas d’identifiant",
+    "status_removing_tag": "Retrait de l’étiquette…",
+    "err_limit_range": "Veuillez saisir une valeur comprise entre 1 et 10",
+    "status_updating_limit": "Mise à jour de la limite de flux…"
   },
   "libraryadminactions": {
     "loading_status": "Chargement du statut…",
@@ -535,7 +554,8 @@
     "refresh_status": "Rafraîchir le statut",
     "rescan": "Rescanner (complet)",
     "scan": "Analyser (incrémental)",
-    "never_scanned": "Jamais analysé"
+    "never_scanned": "Jamais analysé",
+    "status_queuing": "Mise en file d’attente…"
   },
   "useradminactions": {
     "approve": "Approuver",
@@ -561,5 +581,24 @@
     "err_unavailable": "Le service d'appairage est occupé. Réessayez plus tard.",
     "status_starting": "Création du code d'appairage…",
     "status_waiting": "En attente de l'approbation sur votre téléphone…"
+  },
+  "livetv": {
+    "unavailable": "Télé en direct indisponible",
+    "no_channels": "Aucune chaîne",
+    "start_failed": "Impossible de démarrer la chaîne",
+    "tuning": "Réglage…"
+  },
+  "guide": {
+    "no_programs": "Aucun programme"
+  },
+  "recordings": {
+    "no_recordings": "Aucun enregistrement"
+  },
+  "useradmin": {
+    "empty": "Aucun utilisateur",
+    "not_found": "Utilisateur introuvable"
+  },
+  "libraryadmin": {
+    "empty": "Aucune bibliothèque"
   }
 }

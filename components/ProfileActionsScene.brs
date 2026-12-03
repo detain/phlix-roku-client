@@ -103,7 +103,7 @@ sub RefreshProfile()
     if m.profileId = "" then return
 
     m.pendingOp = "getProfile"
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
     m.apiTask.request = { op: "getProfile", profileId: m.profileId }
     m.apiTask.control = "run"
 end sub
@@ -144,7 +144,7 @@ sub QueueRating(rating as Integer)
     if m.profileId = "" then return
 
     m.pendingOp = "setProfileRating"
-    SetStatus("Working…")
+    SetStatus(Translate("common_working"))
     m.apiTask.request = { op: "setProfileRating", profileId: m.profileId, rating: rating }
     m.apiTask.control = "run"
 end sub
@@ -176,7 +176,7 @@ sub OnClearPinChoice(index as Integer)
     if m.profileId = "" then return
 
     m.pendingOp = "clearProfilePin"
-    SetStatus("Working…")
+    SetStatus(Translate("common_working"))
     m.apiTask.request = { op: "clearProfilePin", profileId: m.profileId }
     m.apiTask.control = "run"
 end sub

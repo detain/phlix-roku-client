@@ -103,7 +103,7 @@ sub RefreshStatus(silent = false as Boolean)
     ' RT-047: timer ticks pass silent=true - a status read every five seconds
     ' must not re-flash "Loading status…" over the operator's "Job queued"
     ' message; only manual/initial reads announce the load.
-    if not silent then SetStatus("Loading status…")
+    if not silent then SetStatus(Translate("libraryadminactions_loading_status"))
     m.apiTask.request = { op: "getLibraryScanStatus", libraryId: m.libraryId }
     m.apiTask.control = "run"
 end sub
@@ -155,7 +155,7 @@ sub QueueJob(op as String)
     if m.libraryId = "" then return
 
     m.pendingOp = op
-    SetStatus("Queuing…")
+    SetStatus(Translate("libraryadminactions_status_queuing"))
     m.apiTask.request = { op: op, libraryId: m.libraryId }
     m.apiTask.control = "run"
 end sub

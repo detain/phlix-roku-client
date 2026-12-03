@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.27.0",
+    "version": "1.28.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -256,7 +256,8 @@
     "up_next": "A seguir",
     "user": "Usuário",
     "users": "Usuários",
-    "watched": "Assistido"
+    "watched": "Assistido",
+    "working": "Processando…"
   },
   "errors": {
     "not_authenticated": "Entre na sua conta antes de usar as sessões sincronizadas.",
@@ -384,7 +385,8 @@
     "header_top_users": "— Usuários mais ativos —",
     "none": "(nenhum)",
     "row_play": "reprodução",
-    "row_plays": "reproduções"
+    "row_plays": "reproduções",
+    "admin_data": "Dados administrativos"
   },
   "connect": {
     "anyway": "Conectar mesmo assim",
@@ -480,7 +482,8 @@
     "skip_forward": "+30s"
   },
   "seriesrules": {
-    "title": "Regras da série"
+    "title": "Regras da série",
+    "no_rules": "Nenhuma regra de série"
   },
   "library": {
     "failed": "Não foi possível carregar a biblioteca — pressione OK para tentar novamente",
@@ -501,7 +504,8 @@
     "rating_prefix": "Classificação: {rating}"
   },
   "profiles": {
-    "title_with_name": "Perfis — {profile}"
+    "title_with_name": "Perfis — {profile}",
+    "empty": "Nenhum perfil"
   },
   "parentalcontrols": {
     "access_schedules": "Programações de acesso",
@@ -527,7 +531,22 @@
     "tab_stream_limits": "Limites de stream",
     "tab_tags": "Tags",
     "title_with_profile": "Control parental — {name}",
-    "update_limit": "Atualizar limite"
+    "update_limit": "Atualizar limite",
+    "err_schedule_name": "Insira um nome de programação",
+    "err_start_time": "Insira um horário de início válido (HH:MM)",
+    "err_end_time": "Insira um horário de término válido (HH:MM)",
+    "err_no_days": "Selecione pelo menos um dia",
+    "status_adding_schedule": "Adicionando programação…",
+    "err_no_schedule_selected": "Selecione uma programação para excluir",
+    "err_schedule_no_id": "Não é possível excluir: a programação não tem ID",
+    "status_deleting_schedule": "Excluindo programação…",
+    "err_tag_name": "Insira um nome de etiqueta",
+    "status_adding_tag": "Adicionando etiqueta…",
+    "err_no_tag_selected": "Selecione uma etiqueta para remover",
+    "err_tag_no_id": "Não é possível excluir: a etiqueta não tem ID",
+    "status_removing_tag": "Removendo etiqueta…",
+    "err_limit_range": "Insira um valor entre 1 e 10",
+    "status_updating_limit": "Atualizando o limite de transmissões…"
   },
   "libraryadminactions": {
     "loading_status": "Carregando status…",
@@ -535,7 +554,8 @@
     "refresh_status": "Atualizar status",
     "rescan": "Reescanear (completo)",
     "scan": "Escanear (incremental)",
-    "never_scanned": "Nunca escaneado"
+    "never_scanned": "Nunca escaneado",
+    "status_queuing": "Na fila…"
   },
   "useradminactions": {
     "approve": "Aprovar",
@@ -561,5 +581,24 @@
     "err_unavailable": "O serviço de pareamento está ocupado. Tente mais tarde.",
     "status_starting": "Criando um código de pareamento…",
     "status_waiting": "Aguardando aprovação no seu celular…"
+  },
+  "livetv": {
+    "unavailable": "TV ao vivo indisponível",
+    "no_channels": "Nenhum canal",
+    "start_failed": "Não foi possível iniciar o canal",
+    "tuning": "Sintonizando…"
+  },
+  "guide": {
+    "no_programs": "Nenhum programa"
+  },
+  "recordings": {
+    "no_recordings": "Nenhuma gravação"
+  },
+  "useradmin": {
+    "empty": "Nenhum usuário",
+    "not_found": "Usuário não encontrado"
+  },
+  "libraryadmin": {
+    "empty": "Nenhuma biblioteca"
   }
 }

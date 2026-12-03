@@ -44,7 +44,7 @@ sub Init()
 
     m.servers = []
 
-    SetStatus("Loading…")
+    SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init. active_server_id is empty at this point, so the
     ' ApiTask's GetApiClient binds to the bare hub url -> the call hits the hub.
