@@ -16581,4 +16581,107 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 108: the Quick Connect collapse reads wire code through the boxed-String law; no bare roString code-compare survives in components/ (ROK-S09b era) ==="
+# NUMBERING: next-free after 107. The S-roku-09 pairing era wrote the law
+# docblock ('The boxed-String type idiom ... is applied at EVERY
+# parsed-payload read') and obeyed it inside QuickConnectLaws.brs, but the
+# scene's token-failure collapse still compared
+# type(result.data.code) = "roString" outright - the device's spelling
+# only. QuickConnectPollDecision's structural-token legs were pinned both
+# ways; the collapse arm was the one payload-string read the law's own
+# carrier did not cover. R1 pins the leaf (IsQuickConnectString defined
+# exactly once, admitting BOTH boxed spellings); R2 is the negative census
+# (no masked `type(<dotted>.code) =/<> "roString"` compare survives any
+# shipped components/ .brs) plus the carrier pin (HandleQuickConnectToken
+# routes its structural read through IsQuickConnectString exactly once -
+# strip the call and R2 alone reddens, the r0 defect shape re-planted is
+# convicted by name); R3 docs pair: this row. The carrier deliberately
+# ships NO CHANGELOG self-pin leg (the Check 107 precedent: AGENT-RULES
+# section 4 routes step CHANGELOG entries through
+# reviews/exec/changelog-bank/phlix-roku-client/, folded by F-roku, and a
+# "Check 108" pin on the not-yet-folded in-tree CHANGELOG would fabricate
+# reds on every lane running this script).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def mask(text):
+    return "\n".join(l.split("'")[0] for l in text.splitlines())
+
+
+LAWS = os.path.join("source", "lib", "QuickConnectLaws.brs")
+laws = read(LAWS)
+if laws is None:
+    problems.append("  %s - CHECK108 R1: unreadable" % LAWS)
+else:
+    lt = mask(laws)
+    if len(re.findall(r'(?m)^function\s+IsQuickConnectString\s*\(', lt)) != 1:
+        problems.append("  QuickConnectLaws.brs - CHECK108 R1: IsQuickConnectString must be defined exactly once - the collapse's admission gate has one owner")
+    elif 't = "roString" or t = "String"' not in lt:
+        problems.append('  QuickConnectLaws.brs - CHECK108 R1: the boxed-String leaf no longer admits both spellings (t = "roString" or t = "String") - a one-spelling admission is the r0 collapse bug wearing the law\'s clothes')
+
+BARE_ROSTRING = re.compile(r'type\(\s*[A-Za-z_][A-Za-z0-9_.]*\.code\s*\)\s*(?:=|<>)\s*"roString"')
+brs_files = []
+for dirpath, dirnames, filenames in os.walk("components"):
+    dirnames.sort()
+    for fn in sorted(filenames):
+        if fn.endswith(".brs"):
+            brs_files.append(os.path.join(dirpath, fn))
+for path in brs_files:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK108 R2: unreadable" % path)
+        continue
+    for ln, line in enumerate(mask(src).splitlines(), 1):
+        if BARE_ROSTRING.search(line):
+            problems.append('  %s:%d - CHECK108 R2: bare type(...code) compare on "roString" - the device boxes payload strings as "roString" and the headless box answers "String"; route every parsed-payload string read through IsQuickConnectString' % (path, ln))
+
+scene = read(os.path.join("components", "LoginScene.brs"))
+if scene is None:
+    problems.append("  components/LoginScene.brs - CHECK108 R2: carrier unreadable")
+else:
+    st = mask(scene)
+    m = re.search(r"(?ms)^\s*sub\s+HandleQuickConnectToken\b.*?^\s*end sub\b", st)
+    if m is None:
+        problems.append("  components/LoginScene.brs - CHECK108 R2: HandleQuickConnectToken member not found")
+    elif m.group(0).count("IsQuickConnectString(result.data.code)") != 1:
+        problems.append("  LoginScene.brs - CHECK108 R2: the token-failure collapse must read result.data.code through IsQuickConnectString exactly once")
+
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*108\s*\|.*$", DOCS)
+    if not row:
+        problems.append("  docs/static-checks.md - CHECK108 R3: no row 108 in the checks table")
+    elif "ROK-S09b" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK108 R3: row 108 does not name ROK-S09b")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK108: %d boxed-String collapse pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print('  CHECK108: the boxed-String leaf admits both spellings, no shipped')
+print('  components/ site compares a ".code" payload read against "roString"')
+print("  outright, and the token collapse routes its structural read")
+print("  through IsQuickConnectString exactly once")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))

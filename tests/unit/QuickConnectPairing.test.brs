@@ -11,7 +11,9 @@
 ' scene drives: the server-mint code/secret shape mirrors (client refuses
 ' locally what the server could never have minted), the status-decision
 ' table (the poll's ONE exhaustive verdict), the one-shot exchange payload
-' gates, the backed-off cadence, and the give-up ceiling.
+' gates, the backed-off cadence, the give-up ceiling, and - since
+' S-roku-09b - the boxed-String admission leaf every payload-string read in
+' the family routes through.
 '
 ' WIRE TRUTH (read at implementation, QuickConnectController.php +
 ' QuickConnectStateStore.php): initiate answers {code, secret, expiresIn}
@@ -214,4 +216,38 @@ sub TestQuickConnectFrameIdEchoPredicate()
     assertFalse(QuickConnectEchoCarries(invalid), "no request, no echo")
     assertFalse(QuickConnectEchoCarries("requestId"), "a string is not a request")
     print "TestQuickConnectFrameIdEchoPredicate passed"
+end sub
+
+sub TestQuickConnectBoxedStringAdmission()
+    ' [S-roku-09b phlix-roku-011] The boxed-String law, pinned at its leaf.
+    ' The device boxes parsed payload strings as "roString" while the
+    ' headless interpreter answers "String" (measured above the law file),
+    ' so a read admitting only ONE spelling is live on device and blind in
+    ' the battery. The r0 token-failure collapse in LoginScene carried
+    ' exactly that bug (type(result.data.code) = "roString"); Check 108
+    ' owns the static carrier side, this leg owns the leaf and mirrors the
+    ' collapse verdict through the same admission the scene now calls.
+    assertTrue(IsQuickConnectString("pairing_not_found"), "the headless boxed 'String' spelling is admitted")
+    assertTrue(IsQuickConnectString("ACDEFG"), "codes admit through the same door")
+    assertTrue(IsQuickConnectString(""), "admission is a TYPE law - emptiness is the callers' gate (the collapse compares against the token, the payload gates check <>'')")
+    assertFalse(IsQuickConnectString(42), "boxed integers refuse")
+    assertFalse(IsQuickConnectString(1.5), "boxed floats refuse")
+    assertFalse(IsQuickConnectString(invalid), "missing refuses")
+    assertFalse(IsQuickConnectString({ state: "approved" }), "associatives refuse")
+    assertFalse(IsQuickConnectString(["pairing_not_found"]), "arrays refuse")
+    ' The collapse verdict, mirrored: a boxed-String wire code must reach
+    ' the pairing_not_found branch exactly as the device's roString would.
+    data = { error: "Pairing not found", code: "pairing_not_found" }
+    code = ""
+    if data.DoesExist("code") and IsQuickConnectString(data.code) then
+        code = data.code
+    end if
+    assertEqual(code, "pairing_not_found", "the boxed spelling reaches the collapse verdict")
+    data2 = { error: "Bad Request", code: 400 }
+    code2 = ""
+    if data2.DoesExist("code") and IsQuickConnectString(data2.code) then
+        code2 = data2.code
+    end if
+    assertEqual(code2, "", "a boxed-number code never impersonates a wire token")
+    print "TestQuickConnectBoxedStringAdmission passed"
 end sub

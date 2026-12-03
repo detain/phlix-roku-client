@@ -387,9 +387,14 @@ sub HandleQuickConnectToken(result as Object)
         ' The token endpoint collapses unknown/spent/wrong-secret/expired
         ' to ONE 404 pairing_not_found; transport buckets keep their own
         ' honest sentence; anything else is a plain exchange failure.
+        ' [S-roku-09b] The structural read rides the boxed-String law in
+        ' source/lib/QuickConnectLaws.brs (Check 108): the device boxes
+        ' payload strings as "roString", the headless interpreter answers
+        ' "String" - a read admitting only one spelling is live on device
+        ' and blind in the battery, so IsQuickConnectString owns the gate.
         code = ""
         if result.data <> invalid and type(result.data) = "roAssociativeArray" then
-            if result.data.DoesExist("code") and type(result.data.code) = "roString" then
+            if result.data.DoesExist("code") and IsQuickConnectString(result.data.code) then
                 code = result.data.code
             end if
         end if

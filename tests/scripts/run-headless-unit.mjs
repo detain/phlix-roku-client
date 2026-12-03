@@ -256,7 +256,8 @@ const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
     PlayerSceneTrickplay: true,
     // S-roku-09: every pairing leg convicts through typed gates; the suite
-    // header claims trailer conviction for all ten legs - armed, not reworded.
+    // header claims trailer conviction for all eleven legs (the eleventh
+    // joined with S-roku-09b's boxed-String leaf pin) - armed, not reworded.
     QuickConnectPairing: true,
 };
 
