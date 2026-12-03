@@ -79,6 +79,11 @@ const ALLOWED = [
     // S-roku-55 r1: the legacy transport-key alias map is component-scope
     // (components/RemoteKeys.brs); the pure function rides the same door.
     "RemoteKeys",
+    // S-roku-37 r1: the collection picker's wire-truth laws (membership map,
+    // row shape law, mode/rows/exit/index resolution) are component-scope
+    // pure functions in components/DetailScene.brs; second DetailScene door
+    // entry, per-test interpreter runs (the PlayerScene pair precedent).
+    "DetailSceneCollectionPicker",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -211,6 +216,10 @@ const EXTRA_SOURCES = {
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
+    // S-roku-37 r1: the collection picker law table lives in
+    // components/DetailScene.brs (second DetailScene door entry, same
+    // component never co-loaded into another suite's program).
+    DetailSceneCollectionPicker: ["components/DetailScene.brs"],
 };
 
 // --- symbol index -----------------------------------------------------------

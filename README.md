@@ -434,7 +434,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **35 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **36 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -491,7 +491,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 35 rooibos suites, one *.test.brs per module
+├── unit/                                  # 36 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -500,6 +500,7 @@ tests/
 │   ├── CaptionsMode.test.brs
 │   ├── CollectionSceneRoutines.test.brs
 │   ├── ContentIdGuard.test.brs
+│   ├── DetailSceneCollectionPicker.test.brs  # collection picker membership/row/index laws (S-roku-37)
 │   ├── DetailSceneYear.test.brs
 │   ├── Discovery.test.brs
 │   ├── FavoritesSceneRoutines.test.brs
@@ -658,7 +659,10 @@ at the ends — never wraps):
   exactly like Library/Favorites (series → series view, season → season view, otherwise → detail).
   The browse itself is display-only; membership changes live on the item detail page, where Add
   to Collection / Remove from Collection opens a picker over your collections and applies the
-  mutation to the one you chose — it no longer silently targets the first [S-roku-37].
+  mutation to the one you chose — it no longer silently targets the first. Which collections
+  already hold the item is judged honestly before the picker opens: each collection is opened
+  once (GET /collections/{id} detail fetches, a bounded sequential prefetch — the list endpoint
+  carries no items) and a collection whose check failed stays an add candidate [S-roku-37].
 - **Settings** — open the settings screen: account/logout, server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
   from both sides (Collections ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain

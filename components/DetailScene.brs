@@ -102,7 +102,23 @@ sub Init()
     m.userData = invalid
 
     ' R7.11: Collections state - list of available collections.
+    ' [S-roku-37 r1] Wire truth (server origin): GET /collections returns
+    ' Collection::toArray() rows — id/name/library_id/... — and NO items key;
+    ' membership is therefore NOT readable from the list. m.membership maps
+    ' trimmed collection-id -> Boolean, filled ONLY by the bounded sequential
+    ' GET /collections/{id} prefetch chain (the detail route is the sole
+    ' wire source of an item list); absent key = membership UNKNOWN, and an
+    ' unknown row degrades honestly to an add candidate. m.membershipLoaded
+    ' gates reopen; m.probeQueue/m.probeCurrent are the chain cursor;
+    ' m.lastMutation remembers which collection the in-flight add/remove
+    ' named so the success arm can update the map (no response echo exists:
+    ' ApiTask.ApplyEnvelope carries only op/ok/data/error).
     m.collections = []
+    m.membership = {}
+    m.membershipLoaded = false
+    m.probeQueue = []
+    m.probeCurrent = ""
+    m.lastMutation = invalid
 
     ' [W-min93 M-ROKU-22/23, review roku__exploiter m1/m2] In-flight guards —
     ' the ParentalControlsScene m.pendingOp serialization idiom at the detail
@@ -123,13 +139,18 @@ sub Init()
 end sub
 
 ' Single serialization point for every detail-page mutation (see guards in
-' Init). [W-min93 M-ROKU-23]
-sub SendMutation(request as Object)
-    if m.mutationPending then return
+' Init). [W-min93 M-ROKU-23] [S-roku-37 r1] Returns whether the request
+' ACTUALLY went out: callers that must remember dispatch context (the
+' collection add/remove arms stamping m.lastMutation) may only remember it
+' on a true return — a swallowed-by-pending request must not leave a
+' phantom mutation for a later response to apply.
+function SendMutation(request as Object) as Boolean
+    if m.mutationPending then return false
     m.mutationPending = true
     m.apiTask.request = request
     m.apiTask.control = "run"
-end sub
+    return true
+end function
 
 ' Release the mutation guard when the owning response lands (success OR
 ' failure — the arms below keep their own revert logic). [W-min93 M-ROKU-23]
@@ -356,7 +377,12 @@ sub OnApiResponse(event as Object)
         end if
     else if resp.op = "getCollections" then
         EndMutation()
-        ' R7.11: Store collections list and show picker.
+        ' R7.11: Store collections list. [S-roku-37 r1] The picker does NOT
+        ' open from here: list rows carry no items (server toArray), so mode
+        ' would always be a guess. The bounded membership prefetch chain runs
+        ' first and opens the picker when its truth table is as complete as
+        ' the wire allows.
+        m.membershipLoaded = false
         if resp.ok and resp.data <> invalid then
             collectionsArray = invalid
             if type(resp.data) = "roAssociativeArray" and resp.data.DoesExist("collections") then
@@ -369,16 +395,38 @@ sub OnApiResponse(event as Object)
             else
                 m.collections = []
             end if
-            RenderCollection()
-            ShowCollectionPicker()
         end if
+        StartCollectionMembershipChain()
+    else if resp.op = "getCollection" then
+        ' [S-roku-37 r1] Membership probe answer. The chain serializes through
+        ' SendMutation/mutationPending, so m.probeCurrent is exactly the id
+        ' this response answers (no response echo exists). A detail that lands
+        ' records true/false for its collection; a failed detail leaves the
+        ' key ABSENT = unknown, and unknown rides the add arm honestly.
+        EndMutation()
+        probedId = m.probeCurrent
+        m.probeCurrent = ""
+        if probedId <> "" and m.membership <> invalid then
+            if resp.ok and resp.data <> invalid and type(resp.data) = "roAssociativeArray" then
+                if resp.data.DoesExist("items") then
+                    m.membership[probedId] = CollectionDetailRowsHoldsItem(resp.data.items, m.itemId)
+                end if
+            end if
+        end if
+        NextMembershipProbe()
     else if resp.op = "addToCollection" then
         EndMutation()
+        ' [S-roku-37 r1] Success updates the membership map and re-renders
+        ' the label; the picker reopens from the map, never stale. A failure
+        ' forgets the dispatch WITHOUT touching the map (no optimistic flip
+        ' exists to revert).
+        ApplyCollectionMutationOutcome(resp.ok = true)
         if not resp.ok then
             ShowErrorDialog(m.top, Translate("common_error"), GetErrorMessage(resp.error))
         end if
     else if resp.op = "removeFromCollection" then
         EndMutation()
+        ApplyCollectionMutationOutcome(resp.ok = true)
         if not resp.ok then
             ShowErrorDialog(m.top, Translate("common_error"), GetErrorMessage(resp.error))
         end if
@@ -556,23 +604,36 @@ sub RenderLike()
 end sub
 
 ' ---------------------------------------------------------------------
-' [S-roku-37 phlix-roku-041] Membership law in ONE place, shared by the
-' button label below and the picker's add/remove filter: a wire collection
-' counts as holding the item only when its items array carries a String id
-' equal to m.itemId (cross-type `=` never matched before either, so the
-' lift is behavior-identical; the TextOrEmpty shape law just says so).
+' [S-roku-37 r1 phlix-roku-041] Membership law in pure, headless-drivable
+' pieces (tests/unit/DetailSceneCollectionPicker.test.brs pins each one).
+'
+' WIRE TRUTH that forced this rewrite: GET /collections answers Collection::
+' toArray() rows — id/name/library_id/smart flags — with NO items key, so
+' the r0 law (scan col.items) could never know anything on the real wire and
+' the picker's remove mode was unreachable. The ONLY route carrying an item
+' list is GET /collections/{id}, whose items are RAW DB rows: top-level
+' id/name/type, poster_url/overview/year under metadata.* — the CARDINAL
+' LANDMINE note of components/CollectionScene.brs. Membership therefore
+' arrives through the bounded sequential detail-prefetch chain (StartCol-
+' lectionMembershipChain below), recorded per TRIMMED collection id in
+' m.membership; these functions own every judgement over that map.
 ' ---------------------------------------------------------------------
-function CollectionHoldsItem(col as Object) as Boolean
-    if type(col) <> "roAssociativeArray" then return false
-    if not col.DoesExist("items") then return false
-    items = col.items
-    if type(items) <> "roArray" then return false
-    for each entry in items
-        if type(entry) = "roAssociativeArray" then
-            if entry.DoesExist("id") and TextOrEmpty(entry.id) = m.itemId then return true
-        end if
-    end for
-    return false
+
+' Usable row id as IsSafeContentId judges it (String shape; trimmed value
+' in [0-9A-Za-z_-]); returns the RAW value so callers keep Trim in their own
+' hands, "" when the row cannot ride the mutation wire.
+function CollectionRowId(col as Object) as String
+    if type(col) <> "roAssociativeArray" then return ""
+    if not col.DoesExist("id") then return ""
+    if not IsSafeContentId(col.id) then return ""
+    return col.id
+end function
+
+' Membership-map key law: every store and every lookup uses the TRIMMED id.
+' IsSafeContentId passes " abc " on its own trim, so raw-vs-trimmed key
+' drift would silently orphan a probe answer.
+function CollectionRowKey(col as Object) as String
+    return CollectionRowId(col).Trim()
 end function
 
 ' A picker row must be able to ride the mutation wire: IsSafeContentId on
@@ -580,9 +641,96 @@ end function
 ' enforce, so rows that fail it are filtered at BUILD time and a selection
 ' can never land on a dead row.
 function CollectionRowUsable(col as Object) as Boolean
-    if type(col) <> "roAssociativeArray" then return false
-    if not col.DoesExist("id") then return false
-    return IsSafeContentId(col.id)
+    return CollectionRowId(col) <> ""
+end function
+
+' Detail-route membership test over the RAW item rows GET /collections/{id}
+' answers: only a top-level String id equal to itemId counts — TextOrEmpty
+' lifts Strings alone, so a boxed-number id row can never false-match.
+function CollectionDetailRowsHoldsItem(items as Object, itemId as String) as Boolean
+    if type(items) <> "roArray" then return false
+    for each entry in items
+        if type(entry) = "roAssociativeArray" then
+            if entry.DoesExist("id") and TextOrEmpty(entry.id) = itemId then return true
+        end if
+    end for
+    return false
+end function
+
+' Known-truth lookup over the probe map. An ABSENT key is UNKNOWN, which is
+' deliberately FALSE here: an unknown row stays an add candidate — a failed
+' detail fetch must never hide a collection from the add list (documented
+' honest degradation).
+function CollectionKnownMembership(col as Object, membership as Object) as Boolean
+    key = CollectionRowKey(col)
+    if key = "" then return false
+    if membership = invalid then return false
+    if not membership.DoesExist(key) then return false
+    return membership[key] = true
+end function
+
+' Scene-side single source consulted by RenderCollection and the picker
+' filter: does the probe map KNOW this collection holds the item?
+function CollectionHoldsItem(col as Object) as Boolean
+    return CollectionKnownMembership(col, m.membership)
+end function
+
+' Picker mode from the map over the usable rows: "remove" iff at least one
+' row is known-true. Unknown/false rows can never flip the mode — and on the
+' real wire the reverse (always-add) is exactly what r0 shipped unknowingly.
+function CollectionPickerModeFor(rows as Object, membership as Object) as String
+    if type(rows) <> "roArray" then return "add"
+    for each col in rows
+        if CollectionKnownMembership(col, membership) then return "remove"
+    end for
+    return "add"
+end function
+
+' The visible list: "remove" offers ONLY the containing collections (the
+' mutation must name a collection the item is really in); "add" offers every
+' usable row — known-false and unknown alike.
+function CollectionPickerRowsFor(rows as Object, membership as Object, mode as String) as Object
+    out = []
+    if type(rows) <> "roArray" then return out
+    for each col in rows
+        if mode = "remove" then
+            if CollectionKnownMembership(col, membership) then out.Push(col)
+        else
+            out.Push(col)
+        end if
+    end for
+    return out
+end function
+
+' Post-mutation map verdict, pure: the mutation op names its own effect;
+' any other op is not a membership change ("" = leave the map alone).
+' [S-roku-37 r1] String-token law: a function returning `as Object` boxes
+' Booleans into roBooleans, which compare UNequal against literals on the
+' brs headless runtime (device-safe, test-blind) — plain Strings pin the
+' same three-state law identically on both runtimes. TextOrEmpty judges the
+' op so a non-String never rides an invalid-compare.
+function CollectionMutationMapVerdict(op as Object) as String
+    key = TextOrEmpty(op)
+    if key = "addToCollection" then return "true"
+    if key = "removeFromCollection" then return "false"
+    return ""
+end function
+
+' Focus-stop law when the picker closes: the strip button is a legal stop
+' only while it exists AND is visible (invisible-without-user_data mirrors
+' the similar overlay's honest-stop law); otherwise the scene itself.
+function CollectionPickerExitStop(buttonFocusable as Boolean) as String
+    if buttonFocusable then return "collection"
+    return "none"
+end function
+
+' Selection resolution: index -> trimmed still-usable collection id; "" for
+' out-of-bounds or a row that lost its shape law in the interim. The whole
+' "never a position guess" contract in one pure line-set.
+function PickerSelectedRowId(rows as Object, index as Integer) as String
+    if type(rows) <> "roArray" then return ""
+    if index < 0 or index >= rows.Count() then return ""
+    return CollectionRowKey(rows[index])
 end function
 
 ' ---------------------------------------------------------------------
@@ -612,21 +760,71 @@ sub RenderCollection()
 end sub
 
 ' ---------------------------------------------------------------------
-' R7.11: Handle collection button press. Shows a picker to select which
-' collection to add the item to, then calls the API.
+' R7.11: Handle collection button press (the picker itself lives below,
+' behind the membership prefetch chain).
 ' ---------------------------------------------------------------------
 sub OnCollectionPressed()
     if m.itemId = "" or m.userData = invalid then return
     if m.mutationPending then return
 
-    ' First, fetch the list of collections if not already loaded.
+    ' [S-roku-37 r1] Fresh list -> fetch it (the getCollections arm then runs
+    ' the membership chain, which opens the picker). Loaded list but no map
+    ' yet (e.g. rows prefetched by another flow path) -> run the chain now.
+    ' Map already built -> open straight away.
     if m.collections.count() = 0 then
         SendMutation({ op: "getCollections" })
         return
     end if
+    if not m.membershipLoaded then
+        StartCollectionMembershipChain()
+        return
+    end if
 
-    ' If collections are loaded, show the picker.
     ShowCollectionPicker()
+end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-37 r1] The bounded membership prefetch. Every usable list row
+' gets ONE GET /collections/{id} probe — fired STRICTLY one at a time
+' through SendMutation (mutationPending serializes the chain: each probe
+' arm EndMutations before queueing its successor, so a fire-and-forget
+' burst on the single task node is structurally impossible). When the
+' queue drains the map is as true as the wire allows, the label re-renders
+' from it, and the picker opens.
+' ---------------------------------------------------------------------
+sub StartCollectionMembershipChain()
+    m.membership = {}
+    m.membershipLoaded = false
+    queue = []
+    if m.collections <> invalid then
+        for each col in m.collections
+            key = CollectionRowKey(col)
+            if key <> "" then queue.Push(key)
+        end for
+    end if
+    m.probeQueue = queue
+    NextMembershipProbe()
+end sub
+
+sub NextMembershipProbe()
+    if m.probeQueue.Count() = 0 then
+        m.membershipLoaded = true
+        RenderCollection()
+        ShowCollectionPicker()
+        return
+    end if
+    nextId = m.probeQueue[0]
+    m.probeQueue = m.probeQueue.Delete(0)
+    m.probeCurrent = nextId
+    if not SendMutation({ op: "getCollection", collectionId: nextId }) then
+        ' Unreachable in the serialized flow (every entry point has just
+        ' released the guard), but a dropped probe must degrade, never hang
+        ' the chain: forget this probe's unknown and open with what is known.
+        m.probeCurrent = ""
+        m.membershipLoaded = true
+        RenderCollection()
+        ShowCollectionPicker()
+    end if
 end sub
 
 ' ---------------------------------------------------------------------
@@ -636,30 +834,32 @@ end sub
 ' left RemoveItemFromCollection dead code. roAlert cannot carry an
 ' arbitrary-length list, so the picker is an in-scene overlay: a LabelList
 ' of every targetable collection, built on the similarPanel precedent
-' (opaque Rectangle, focus mode, index-keyed selection). The mode is
-' RECOMPUTED from live membership on each open: an item already in one or
-' more collections gets a remove list — only the containing ones — which
-' finally drives the existing removeFromCollection wire path; everything
-' else gets the add list.
+' (opaque Rectangle, focus mode, index-keyed selection). Mode and rows come
+' from the probe map filled by StartCollectionMembershipChain (list rows
+' carry no items — Collection::toArray — so the detail route is the only
+' membership source): "remove", offering ONLY the known containers, iff the
+' item is known to be in one; otherwise "add" over every usable row, known-
+' false and unknown alike. Edge-key law while the overlay holds focus:
+' Back closes; left/right are CLAIMED WALLS (the LabelList has no use for
+' them, and releasing them could let default navigation park focus on a
+' sibling the overlay covers while actionFocus still names
+' "collectionPicker" — the S-roku-01 desync walls exist to prevent);
+' up/down are DEFERRED so the list scrolls in both directions — the scene
+' handler runs before the list's own handling, so claiming either would
+' blind-scroll an arbitrary-length picker. Vertical edge posture is the
+' same firmware deferral the similar overlay has always carried (recorded
+' parity decision, INFO-4 r1).
 ' ---------------------------------------------------------------------
 sub ShowCollectionPicker()
     if m.collectionPickerPanel = invalid or m.collectionPickerList = invalid then return
     if m.collections = invalid then m.collections = []
 
-    mode = "add"
-    for each col in m.collections
-        if CollectionHoldsItem(col) then
-            mode = "remove"
-            exit for
-        end if
-    end for
-
     rows = []
     for each col in m.collections
-        if CollectionRowUsable(col) then
-            if mode = "add" or CollectionHoldsItem(col) then rows.Push(col)
-        end if
+        if CollectionRowUsable(col) then rows.Push(col)
     end for
+    mode = CollectionPickerModeFor(rows, m.membership)
+    rows = CollectionPickerRowsFor(rows, m.membership, mode)
 
     if rows.count() = 0 then
         ' Two honest empties: nothing to choose from, vs. collections on
@@ -697,14 +897,13 @@ sub ShowCollectionPicker()
     m.actionFocus = "collectionPicker"
 end sub
 
-' Leave the picker: hide the overlay and hand focus back to the strip
-' button the user entered from (the button is invisible without user_data,
-' exactly like the similar overlay's honest-stop law), so the state
-' machine never names a node that does not hold focus.
+' Leave the picker: hide the overlay and hand focus back through the pure
+' exit-stop law (the strip button only while it can legally hold focus), so
+' the state machine never names a node that does not hold focus.
 sub CloseCollectionPicker()
     if m.collectionPickerPanel <> invalid then m.collectionPickerPanel.visible = false
     m.pickerCollections = []
-    if m.collectionButton <> invalid and m.collectionButton.visible then
+    if CollectionPickerExitStop(m.collectionButton <> invalid and m.collectionButton.visible) = "collection" then
         m.collectionButton.SetFocus(true)
         m.actionFocus = "collection"
     else
@@ -714,22 +913,20 @@ sub CloseCollectionPicker()
 end sub
 
 ' The picker's answer: resolve the focused row back to the collection the
-' user actually chose (never a position guess), shape-judge its id, and run
-' the mutation the open-time mode promised. The overlay closes FIRST so the
-' result — or a failure dialog — lands on the page, not behind the panel.
+' user actually chose (never a position guess) through the pure index→
+' trimmed-id law, then run the mutation the open-time mode promised. The
+' overlay closes FIRST so the result — or a failure dialog — lands on the
+' page, not behind the panel.
 sub OnCollectionRowSelected(event as Object)
     index = event.getData()
-    if index < 0 or index >= m.pickerCollections.Count() then return
-
-    col = m.pickerCollections[index]
+    if index = invalid then return
+    collectionId = PickerSelectedRowId(m.pickerCollections, index)
     CloseCollectionPicker()
 
-    if col = invalid or not col.DoesExist("id") or not IsSafeContentId(col.id) then
+    if collectionId = "" then
         ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_collection_no_id"))
         return
     end if
-    ' IsSafeContentId CONTRACT: build the request from the TRIMMED value.
-    collectionId = col.id.Trim()
 
     if m.pickerMode = "remove" then
         RemoveItemFromCollection(collectionId)
@@ -738,17 +935,45 @@ sub OnCollectionRowSelected(event as Object)
     end if
 end sub
 
+' [S-roku-37 r1] MINOR-3 cure, as a pure-verdict-driven arm helper: the op
+' saved at dispatch names its own map effect, so a SUCCESS lands the truth
+' (map entry + label re-render: no stale "Add" button, no silently
+' re-addable row, reopen reads fresh membership). Failure touches nothing —
+' the map never carried an optimistic flip, so there is nothing to revert.
+sub ApplyCollectionMutationOutcome(ok as Boolean)
+    mut = m.lastMutation
+    m.lastMutation = invalid
+    if not ok then return
+    if mut = invalid then return
+    verdict = CollectionMutationMapVerdict(mut.op)
+    if verdict = "" then return
+    key = TextOrEmpty(mut.collectionId)
+    if key = "" then return
+    if m.membership = invalid then m.membership = {}
+    if verdict = "true" then
+        m.membership[key] = true
+    else
+        m.membership[key] = false
+    end if
+    RenderCollection()
+end sub
+
 ' ---------------------------------------------------------------------
 ' R7.11: Add the current item to a collection.
 ' @param collectionId String - the collection ID to add to
 ' ---------------------------------------------------------------------
 sub AddItemToCollection(collectionId as String)
-    ' [RT-093 W16L5] Server-returned collection ids (picker rows, the
-    ' firstCollection.id shortcut) flow in here; shape-judge both ids
-    ' before they ride the request dict into the /collections/ path.
+    ' [RT-093 W16L5] Server-returned collection ids (picker rows) flow in
+    ' here; shape-judge both ids before they ride the request dict into the
+    ' /collections/ path.
     if not IsSafeContentId(m.itemId) or not IsSafeContentId(collectionId) then return
 
-    SendMutation({ op: "addToCollection", collectionId: collectionId, itemId: m.itemId })
+    ' [S-roku-37 r1] Remember the dispatch ONLY when it truly went out: the
+    ' response echo carries no request fields, so the success arm reads this
+    ' to know which map key the verdict belongs to.
+    if SendMutation({ op: "addToCollection", collectionId: collectionId, itemId: m.itemId }) then
+        m.lastMutation = { op: "addToCollection", collectionId: collectionId }
+    end if
 end sub
 
 ' ---------------------------------------------------------------------
@@ -759,7 +984,10 @@ sub RemoveItemFromCollection(collectionId as String)
     ' [RT-093 W16L5] Same custody as the add arm: both ids shape-judged.
     if not IsSafeContentId(m.itemId) or not IsSafeContentId(collectionId) then return
 
-    SendMutation({ op: "removeFromCollection", collectionId: collectionId, itemId: m.itemId })
+    ' [S-roku-37 r1] Same dispatch-remembered law as the add arm.
+    if SendMutation({ op: "removeFromCollection", collectionId: collectionId, itemId: m.itemId }) then
+        m.lastMutation = { op: "removeFromCollection", collectionId: collectionId }
+    end if
 end sub
 
 sub RenderAggregateRating()
@@ -1206,6 +1434,13 @@ end function
 ' not track. Scene and grid hold focus outside the strip: false lets the
 ' framework handle the key as before.
 function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
+    ' [S-roku-37 r1 INFO-4] The picker overlay CLAIMS left/right as walls:
+    ' the LabelList has no horizontal use for them, and releasing them would
+    ' let default navigation park focus on a sibling the opaque overlay
+    ' covers while m.actionFocus still names "collectionPicker" — exactly
+    ' the desync the S-roku-01 walls exist to prevent.
+    if current = "collectionPicker" then return true
+
     if current = "rating" then
         if goLeft then
             if m.pendingRating > 0 then m.pendingRating = m.pendingRating - 1
