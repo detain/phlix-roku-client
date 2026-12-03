@@ -122,11 +122,14 @@ jobs:
       - name: Build sideload zip (manifest + source + images)
         run: make package
 
-      - name: Verify sideload zip layout (C08 — root manifest or Roku rejects it)
+      - name: Verify sideload zip layout + size ceiling (C08 — root manifest or Roku rejects it)
         # make package self-verifies, but this job uploads and release-latest
         # publishes the artifact: name the assert where the bytes ship.
         # Red-leg proven in scripts/verify-package.sh's header contract (the
-        # OLD build/manifest layout reddens root-manifest + build-entries legs).
+        # OLD build/manifest layout reddens root-manifest + build-entries legs;
+        # the S-roku-30 leg convicts when the archive's own bytes pass the
+        # 4,194,304 B submission ceiling — sabotage-proven with a planted
+        # incompressible member).
         run: make verify-package
 
       - name: Record sideload digest (M-ROKU-20)
