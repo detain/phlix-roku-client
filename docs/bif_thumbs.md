@@ -260,7 +260,7 @@ convert-on-ingest) are history; what actually shipped is the pre-generate-and-ca
 
 All of the above is pinned by the `PlayerSceneTrickplay` suite
 (`tests/unit/PlayerSceneTrickplay.test.brs`, 8 legs — dispatch shape, apply byte-exact,
-boxed-String acceptance, and each no-op arm), registered via the PlayerScene door in
+hostile non-String refusal, and the remaining no-op arms), registered via the PlayerScene door in
 `tests/scripts/run-headless-unit.mjs` and armed in `TRAILER_REQUIRED_SUITES`.
 
 > **Why a separate route and not the playback-info payload?** The old wiring read
