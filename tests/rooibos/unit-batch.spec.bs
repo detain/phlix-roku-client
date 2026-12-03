@@ -115,6 +115,11 @@ class PhlixRooibosUtilitiesSuite extends rooibos.BaseTestSuite
         TestConcurrentStreamLimitTextSelectionLaw()
     end sub
 
+    @it("TestTrackAndChapterCountSelectionLaw")
+    sub t_TestTrackAndChapterCountSelectionLaw()
+        TestTrackAndChapterCountSelectionLaw()
+    end sub
+
     @it("TestBuildBareLocaleIndexParity")
     sub t_TestBuildBareLocaleIndexParity()
         TestBuildBareLocaleIndexParity()

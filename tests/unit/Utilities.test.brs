@@ -189,6 +189,60 @@ sub TestConcurrentStreamLimitTextSelectionLaw()
     print "TestConcurrentStreamLimitTextSelectionLaw passed"
 end sub
 
+' ---- [S-roku-14c] (finding phlix-roku-016): the singular/plural selection
+' law for the four repaired count lines. Same headless key-echo discipline
+' as TestConcurrentStreamLimitTextSelectionLaw above: assertions compare
+' against direct TranslateWithParams calls (law holds in BOTH catalog
+' states) and pin each branch with assertNotEqual across the boundary.
+sub TestTrackAndChapterCountSelectionLaw()
+    ' player.audio_track_count family ([S-roku-14c] de-slash mint).
+    assertEqual(PlayerAudioTrackCountText(1), TranslateWithParams("player_audio_track_count_one", { count: 1 }))
+    assertEqual(PlayerAudioTrackCountText(0), TranslateWithParams("player_audio_track_count", { count: 0 }))
+    assertEqual(PlayerAudioTrackCountText(2), TranslateWithParams("player_audio_track_count", { count: 2 }))
+    assertEqual(PlayerAudioTrackCountText(3), TranslateWithParams("player_audio_track_count", { count: 3 }))
+    assertEqual(PlayerAudioTrackCountText(1.7), TranslateWithParams("player_audio_track_count_one", { count: 1 }))
+    assertEqual(PlayerAudioTrackCountText(3.0), TranslateWithParams("player_audio_track_count", { count: 3 }))
+    assertNotEqual(PlayerAudioTrackCountText(1), PlayerAudioTrackCountText(2))
+    assertTrue(TranslateWithParams("player_audio_track_count", { count: 1 }) <> "")
+    assertTrue(TranslateWithParams("player_audio_track_count_one", { count: 1 }) <> "")
+
+    ' player.chapter_count family ([S-roku-14c] de-slash mint).
+    assertEqual(PlayerChapterCountText(1), TranslateWithParams("player_chapter_count_one", { count: 1 }))
+    assertEqual(PlayerChapterCountText(0), TranslateWithParams("player_chapter_count", { count: 0 }))
+    assertEqual(PlayerChapterCountText(2), TranslateWithParams("player_chapter_count", { count: 2 }))
+    assertEqual(PlayerChapterCountText(3), TranslateWithParams("player_chapter_count", { count: 3 }))
+    assertEqual(PlayerChapterCountText(1.7), TranslateWithParams("player_chapter_count_one", { count: 1 }))
+    assertEqual(PlayerChapterCountText(3.0), TranslateWithParams("player_chapter_count", { count: 3 }))
+    assertNotEqual(PlayerChapterCountText(1), PlayerChapterCountText(2))
+    assertTrue(TranslateWithParams("player_chapter_count", { count: 1 }) <> "")
+    assertTrue(TranslateWithParams("player_chapter_count_one", { count: 1 }) <> "")
+
+    ' player.subtitle_track_count family ([S-roku-14c] de-slash mint).
+    assertEqual(PlayerSubtitleTrackCountText(1), TranslateWithParams("player_subtitle_track_count_one", { count: 1 }))
+    assertEqual(PlayerSubtitleTrackCountText(0), TranslateWithParams("player_subtitle_track_count", { count: 0 }))
+    assertEqual(PlayerSubtitleTrackCountText(2), TranslateWithParams("player_subtitle_track_count", { count: 2 }))
+    assertEqual(PlayerSubtitleTrackCountText(3), TranslateWithParams("player_subtitle_track_count", { count: 3 }))
+    assertEqual(PlayerSubtitleTrackCountText(1.7), TranslateWithParams("player_subtitle_track_count_one", { count: 1 }))
+    assertEqual(PlayerSubtitleTrackCountText(3.0), TranslateWithParams("player_subtitle_track_count", { count: 3 }))
+    assertNotEqual(PlayerSubtitleTrackCountText(1), PlayerSubtitleTrackCountText(2))
+    assertTrue(TranslateWithParams("player_subtitle_track_count", { count: 1 }) <> "")
+    assertTrue(TranslateWithParams("player_subtitle_track_count_one", { count: 1 }) <> "")
+
+    ' detail.chapters_count family ([S-roku-14c] - the flat plural call
+    ' rendered "1 chapters"; the singular twin is the repair).
+    assertEqual(DetailChaptersCountText(1), TranslateWithParams("detail_chapters_count_one", { count: 1 }))
+    assertEqual(DetailChaptersCountText(0), TranslateWithParams("detail_chapters_count", { count: 0 }))
+    assertEqual(DetailChaptersCountText(2), TranslateWithParams("detail_chapters_count", { count: 2 }))
+    assertEqual(DetailChaptersCountText(3), TranslateWithParams("detail_chapters_count", { count: 3 }))
+    assertEqual(DetailChaptersCountText(1.7), TranslateWithParams("detail_chapters_count_one", { count: 1 }))
+    assertEqual(DetailChaptersCountText(3.0), TranslateWithParams("detail_chapters_count", { count: 3 }))
+    assertNotEqual(DetailChaptersCountText(1), DetailChaptersCountText(2))
+    assertTrue(TranslateWithParams("detail_chapters_count", { count: 1 }) <> "")
+    assertTrue(TranslateWithParams("detail_chapters_count_one", { count: 1 }) <> "")
+
+    print "TestTrackAndChapterCountSelectionLaw passed"
+end sub
+
 ' ROK-27: the precomputed bare-key index must resolve exactly what the former
 ' per-miss section probe did (first section in Keys() order, string leaves
 ' only, "_metadata" skipped).

@@ -3429,7 +3429,7 @@ sub OpenAudioTrackList()
     end for
 
     if m.trackList <> invalid then m.trackList.content = content
-    SetTrackListStatus(TranslateWithParams("player_audio_track_count", { count: m.audioTracks.Count().toStr() }))
+    SetTrackListStatus(PlayerAudioTrackCountText(m.audioTracks.Count()))
 
     m.trackListPanelOpen = true
     if m.trackListPanel <> invalid then m.trackListPanel.visible = true
@@ -3471,7 +3471,7 @@ sub OpenSubtitleTrackList()
     end for
 
     if m.trackList <> invalid then m.trackList.content = content
-    SetTrackListStatus(TranslateWithParams("player_subtitle_track_count", { count: m.subtitleTracks.Count().toStr() }))
+    SetTrackListStatus(PlayerSubtitleTrackCountText(m.subtitleTracks.Count()))
 
     m.trackListPanelOpen = true
     if m.trackListPanel <> invalid then m.trackListPanel.visible = true
@@ -3589,7 +3589,7 @@ sub OpenChapterPicker()
     end for
 
     if m.trackList <> invalid then m.trackList.content = content
-    SetTrackListStatus(TranslateWithParams("player_chapter_count", { count: chapters.Count().toStr() }))
+    SetTrackListStatus(PlayerChapterCountText(chapters.Count()))
 
     m.trackListPanelOpen = true
     if m.trackListPanel <> invalid then m.trackListPanel.visible = true

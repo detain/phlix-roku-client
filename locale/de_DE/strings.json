@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.28.0",
+    "version": "1.29.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -130,6 +130,7 @@
     "rating_label": "Bewertung: {rating}/10",
     "rated_label": "Eingestuft als {rating}",
     "chapters_count": "{count} Kapitel",
+    "chapters_count_one": "{count} Kapitel",
     "error_favorite_save_message": "Ihr Favorit konnte nicht gespeichert werden. Bitte erneut versuchen.",
     "error_favorite_remove_message": "Ihr Favorit konnte nicht entfernt werden. Bitte erneut versuchen.",
     "error_rating_save_message": "Ihre Bewertung konnte nicht gespeichert werden. Bitte erneut versuchen.",
@@ -293,7 +294,8 @@
     "fallback": "Ein Synchronisierungsfehler ist aufgetreten."
   },
   "player": {
-    "audio_track_count": "{count} Audiospur(en)",
+    "audio_track_count": "{count} Audiospuren",
+    "audio_track_count_one": "{count} Audiospur",
     "audio_tracks": "Audiospuren",
     "btn_forward": "+10s",
     "btn_pause": "Pause",
@@ -301,6 +303,7 @@
     "btn_rewind": "-10s",
     "caption_current": "Aktuell: {mode}",
     "chapter_count": "{count} Kapitel",
+    "chapter_count_one": "{count} Kapitel",
     "chapter_default": "Kapitel",
     "create_group": "Gruppe erstellen",
     "current_suffix": "(aktuell)",
@@ -344,7 +347,8 @@
     "sleep_timer": "Sleep-Timer",
     "status_audio_track": "Audiospur: {track}",
     "status_subtitle_track": "Untertitelspur: {track}",
-    "subtitle_track_count": "{count} Untertitelspur(en)",
+    "subtitle_track_count": "{count} Untertitelspuren",
+    "subtitle_track_count_one": "{count} Untertitelspur",
     "subtitle_tracks": "Untertitelspuren",
     "sync_hub_unavailable": "Gemeinsam schauen ist im Hub-Modus noch nicht verfügbar",
     "sync_members_in_group": "{count} in Gruppe",

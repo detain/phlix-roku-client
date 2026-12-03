@@ -137,6 +137,7 @@ const EXCLUDED_TESTS = {
     },
     Utilities: {
         TestConcurrentStreamLimitTextSelectionLaw: "brs gap: ConcurrentStreamLimitText -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1542) — the same exclusion family as the TranslateWithParams trio above; device runs execute it — now PINNED: S-roku-03 batch 1 puts the whole Utilities file in the Rooibos device plan (tests/rooibos/unit-batch.spec.bs + bsconfig.rooibos.json remap)",
+        TestTrackAndChapterCountSelectionLaw: "brs gap: the four [S-roku-14c] count helpers -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state — same family as TestConcurrentStreamLimitTextSelectionLaw above (its 1542 ref was already era-stale; the measured crash point at this commit is Utilities.brs:1992); device runs execute it — PINNED at mint: tests/rooibos/unit-batch.spec.bs Utilities suite @it entry (the S-roku-03 batch 1 whole-file remap)",
     },
     WireGuard: {
         // RT-095: the catalog-minted GetErrorMessage returns now traverse

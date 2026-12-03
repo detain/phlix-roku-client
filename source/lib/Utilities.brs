@@ -380,6 +380,57 @@ function ConcurrentStreamLimitText(n as Object) as String
     return TranslateWithParams("parentalcontrols_current_limit", { count: count })
 end function
 
+' One or many: the audio-track status line ([S-roku-14c], finding
+' phlix-roku-016 - the "(s)"-slashed English is retired, singular when the
+' panel lists exactly one track). Count normalized through Int(), key
+' choice section-qualified, both per the ConcurrentStreamLimitText /
+' MembersCountText precedent; ApplyNamedTokens fills the same {count} slot
+' either way and Int() renders identically to the retired .toStr() path.
+' The two literal TranslateWithParams anchors are MANDATED by CHECK 24:
+' every reference to a token-bearing key must sit inside a literal call in
+' source/ or components/, and an unconsumed token key is dead copy - which
+' is why the selection lives here per domain instead of behind one
+' key-parameterized helper. CHECK48 R3 / CHECK93 R3 / CHECK94 R4 hold the
+' catalog half; the headless law is asserted in tests/unit/Utilities.test.brs.
+function PlayerAudioTrackCountText(n as Object) as String
+    count = Int(n)
+    if count = 1 then
+        return TranslateWithParams("player_audio_track_count_one", { count: count })
+    end if
+    return TranslateWithParams("player_audio_track_count", { count: count })
+end function
+
+' One or many: the chapter status line ([S-roku-14c], same
+' PlayerAudioTrackCountText law and CHECK 24 anchoring shape).
+function PlayerChapterCountText(n as Object) as String
+    count = Int(n)
+    if count = 1 then
+        return TranslateWithParams("player_chapter_count_one", { count: count })
+    end if
+    return TranslateWithParams("player_chapter_count", { count: count })
+end function
+
+' One or many: the subtitle-track status line ([S-roku-14c], same
+' PlayerAudioTrackCountText law and CHECK 24 anchoring shape).
+function PlayerSubtitleTrackCountText(n as Object) as String
+    count = Int(n)
+    if count = 1 then
+        return TranslateWithParams("player_subtitle_track_count_one", { count: count })
+    end if
+    return TranslateWithParams("player_subtitle_track_count", { count: count })
+end function
+
+' One or many: the detail-page chapter count ([S-roku-14c] - the flat
+' plural call rendered "1 chapters"; same PlayerAudioTrackCountText law
+' and CHECK 24 anchoring shape).
+function DetailChaptersCountText(n as Object) as String
+    count = Int(n)
+    if count = 1 then
+        return TranslateWithParams("detail_chapters_count_one", { count: count })
+    end if
+    return TranslateWithParams("detail_chapters_count", { count: count })
+end function
+
 ' Ceiling in bytes for ANY API response body this client parses (RT-034,
 ' review roku__exploiter #8: the send sites fed an unbounded-length 2xx body
 ' straight into ParseJSON). Honest scope: roUrlEvent carries the FULL body

@@ -526,7 +526,7 @@ sub RenderItem()
         ' P2-S5: show chapter count if chapters are available on the item.
         if item.chapters <> invalid and type(item.chapters) = "roArray" and item.chapters.count() > 0 then
             if info <> "" then info = info + " • "
-            info = info + TranslateWithParams("detail_chapters_count", { count: item.chapters.count() })
+            info = info + DetailChaptersCountText(item.chapters.count())
         end if
         m.infoLabel.text = info
     end if

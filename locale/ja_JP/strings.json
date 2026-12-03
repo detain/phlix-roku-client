@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.28.0",
+    "version": "1.29.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -130,6 +130,7 @@
     "rating_label": "評価: {rating}/10",
     "rated_label": "{rating} レーティング",
     "chapters_count": "{count} 章",
+    "chapters_count_one": "{count} 章",
     "error_favorite_save_message": "お気に入りを保存できませんでした。もう一度お試しください。",
     "error_favorite_remove_message": "お気に入りを削除できませんでした。もう一度お試しください。",
     "error_rating_save_message": "評価を保存できませんでした。もう一度お試しください。",
@@ -294,6 +295,7 @@
   },
   "player": {
     "audio_track_count": "音声トラック {count} 件",
+    "audio_track_count_one": "音声トラック {count} 件",
     "audio_tracks": "音声トラック",
     "btn_forward": "+10秒",
     "btn_pause": "一時停止",
@@ -301,6 +303,7 @@
     "btn_rewind": "-10秒",
     "caption_current": "現在: {mode}",
     "chapter_count": "チャプター {count} 件",
+    "chapter_count_one": "チャプター {count} 件",
     "chapter_default": "チャプター",
     "create_group": "グループを作成",
     "current_suffix": "(現在)",
@@ -345,6 +348,7 @@
     "status_audio_track": "音声トラック: {track}",
     "status_subtitle_track": "字幕トラック: {track}",
     "subtitle_track_count": "字幕トラック {count} 件",
+    "subtitle_track_count_one": "字幕トラック {count} 件",
     "subtitle_tracks": "字幕トラック",
     "sync_hub_unavailable": "ハブモードではいっしょに視聴は現在利用できません",
     "sync_members_in_group": "グループ内 {count} 人",
