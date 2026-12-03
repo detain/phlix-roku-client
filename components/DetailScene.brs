@@ -1150,10 +1150,12 @@ sub PlayItem()
     playerScene = CreateObject("roSGNode", "PlayerScene")
     m.top.Append(playerScene)
     playerScene.ObserveField("requestClose", "OnChildRequestClose")
-    ' P2-S5: trickplay BIF previews are not wired on Roku — the server provides
-    ' sprite-sheet format (sprite.jpg + timeline.json) but Roku's Video.bifDisplay
-    ' requires a binary BIF file. The dead m.trickplay plumbing was removed to
-    ' avoid leaving write-only state (server gap: no BIF URL is currently exposed).
+    ' [S-roku-12, phlix-roku-013] Trickplay BIF scrub previews ARE wired — in
+    ' PlayerScene, not here: the scene dispatches the getTrickplay op against
+    ' GET /media/{id}/trickplay and applies the signed trickplay_bif_url to
+    ' Video.bifDisplay when the server has a binary .bif on disk (it omits the
+    ' key otherwise). The old "server gap: no BIF URL is currently exposed"
+    ' note was stale; DetailScene passes no trickplay state of its own.
 
     playerScene.Show(m.itemId, {
         item: m.item
