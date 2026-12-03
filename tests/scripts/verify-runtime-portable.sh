@@ -1870,8 +1870,11 @@ open(app, "w", encoding="utf-8").write(text)
 pl = os.path.join(repo, "components/PlayerScene.brs")
 text = open(pl, encoding="utf-8").read()
 needle = "    toast.setScene(m.top)\n"
-assert text.count(needle) == 1, "CHECK49 plant: the PlayerScene delivery wire shape drifted"
-text = text.replace(needle, "", 1)
+# S-roku-28 rotation: two shipped delivery-wire sites ride master since the
+# sibling invalid-guard notice (guard site + progress-warning site); CHECK49
+# R6 is a presence law, so the plant strips BOTH (whitespace remnants inert).
+assert text.count(needle) == 2, "CHECK49 plant: the PlayerScene delivery wire shape drifted"
+text = text.replace(needle, "")
 open(pl, "w", encoding="utf-8").write(text)
 PYEOF
 set +e
