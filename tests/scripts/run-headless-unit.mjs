@@ -159,6 +159,9 @@ const EXCLUDED_TESTS = {
         TestCaptionsModeLabelNormalizesSystemOff: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole CaptionsMode file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
         TestCaptionsModeLabelPassesUnknownThrough: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole CaptionsMode file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
     },
+    SleepTimer: {
+        TestSleepTimerBuildPresetContent: "brs gap: the cancel row now speaks catalog copy — buildPresetContent -> Translate(\"player_sleep_timer\") [S-roku-14 r1] -> LoadLocaleStrings function-object state (measured at Utilities.brs:1981 — the same family as the CaptionsMode/TranslateWithParams/WireGuard entries); device runs execute it — the whole SleepTimer file rides the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
+    },
     SyncPlayErrors: {
         TestLocalizeSyncPlayErrorUnknownCodeUsesServerMessage: "brs gap: LocalizeSyncPlayError -> Translate -> LoadLocaleStrings function-object state (Utilities.brs:1462); device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole SyncPlayErrors file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestLocalizeSyncPlayErrorKnownCodeNeverEmpty: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole SyncPlayErrors file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",

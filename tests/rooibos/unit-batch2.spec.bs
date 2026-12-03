@@ -550,6 +550,11 @@ class PhlixRooibosSleepTimerSuite extends rooibos.BaseTestSuite
         TestSleepTimerOnSleepTimerTickNotActive()
     end sub
 
+    @it("TestSleepTimerTickExpiryFiresAndRestores")
+    sub t_TestSleepTimerTickExpiryFiresAndRestores()
+        TestSleepTimerTickExpiryFiresAndRestores()
+    end sub
+
     @it("TestFormatDuration")
     sub t_TestFormatDuration()
         TestFormatDuration()

@@ -155,6 +155,38 @@ sub TestSleepTimerOnSleepTimerTickNotActive()
     print "TestSleepTimerOnSleepTimerTickNotActive passed"
 end sub
 
+' ---- [S-roku-14 r1] regression pin ----
+' The round-1 review claimed the expiry path's volume-restore was a dead
+' branch and the isActive clear missing. Refuted against the landed
+' [S-roku-21] file: fireTimer clears isActive, restores the player volume
+' UNCONDITIONALLY (cancel() has a separate originalVolume-guarded restore;
+' the expiry path has no such guard), hides the label, and fires the
+' callback. This leg pins the expiry law itself so the claim can never
+' silently become true.
+sub SleepTimerR1FireProbe()
+    g = GetGlobalAA()
+    g.r1Fired = g.r1Fired + 1
+end sub
+
+sub TestSleepTimerTickExpiryFiresAndRestores()
+    g = GetGlobalAA()
+    g.r1Fired = 0
+    timer = SleepTimer()
+    timer.videoPlayer = { volume: 0.3 }
+    timer.onTimerFire = SleepTimerR1FireProbe
+    timer.startWithSeconds(1)
+    ' fadeStartMs ships 5000; one tick lands remainingMs at 0, so the fade
+    ' arm (0 <= 5000) records originalVolume and the expiry branch fires in
+    ' the same tick.
+    timer.OnSleepTimerTick()
+    assertEqual(timer.remainingMs, 0)
+    assertTrue(not timer.isActive)
+    assertEqual(timer.videoPlayer.volume, 1.0)
+    assertEqual(timer.intervalId, invalid)
+    assertEqual(g.r1Fired, 1)
+    print "TestSleepTimerTickExpiryFiresAndRestores passed"
+end sub
+
 sub TestFormatDuration()
     ' Test formatDuration function
     assertEqual(formatDuration(0), "0:00")

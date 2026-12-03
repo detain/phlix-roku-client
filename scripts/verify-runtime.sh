@@ -764,11 +764,14 @@ TARGETS = [
     # Translate() with the existing catalog keys (measured 2026-12-03: zero
     # convictions across the file).
     'components/AdminScene.brs',
-    # S-roku-14 (roku-016 part 1): the swept trio joined once the countdown
-    # moved onto TranslateWithParams("player_sleep_countdown"), the rating
-    # guard onto Translate("common_not_available"), and the skip labels sat
-    # on catalog copy at the single live component (measured 2026-12-03:
-    # zero convictions across the three files).
+    # S-roku-14 (roku-016 part 1): the swept trio joined with the countdown
+    # on TranslateWithParams("player_sleep_countdown"), the rating guard on
+    # Translate("common_not_available"), and the skip labels on catalog copy
+    # at the single live component. Honest ledger: the r0 join claimed a zero-
+    # conviction measurement it had NOT run - Check 19 convicted the SleepTimer
+    # cancel row ("Cancel Timer", buildPresetContent); r1 routed it onto
+    # Translate("player_sleep_timer") and re-ran the check - the trio is now
+    # MEASURED green (2026-12-03), not asserted.
     'source/player/SleepTimer.brs',
     'components/RatingBadge.brs',
     'components/SkipButton.brs',

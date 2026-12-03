@@ -9,7 +9,7 @@
 ' through the runner's EXTRA_SOURCES door (tests/scripts/run-headless-unit.mjs
 ' loads that file verbatim, so the component's top-levels are callable and m
 ' binds to the global associative array - the same door the RemoteKeys alias
-' suite rides). The 22 leg names are preserved on purpose for history and for
+' suite rides). The 22 landing leg names are preserved on purpose for history and for
 ' the runner's per-suite accounting.
 '
 ' Harness contract:
@@ -31,7 +31,9 @@
 ' re-aim because the subject is now a component-scope door file; per the
 ' tests/rooibos-NOTES.md door law a spec-scope import of a component-owned
 ' .brs double-declares against its XML attachment, so the headless battery is
-' the sole executor of these 22 legs (the names stay in tests/rooibos-NOTES.md
+' the sole executor of these 26 legs (22 landing legs + the four [S-roku-14 r1]
+'
+' boundary legs; the names stay in tests/rooibos-NOTES.md
 ' history).
 
 ' ---- harness ----
@@ -140,6 +142,24 @@ sub TestIsPositionInIntroRangeTrue()
     print "TestIsPositionInIntroRangeTrue passed"
 end sub
 
+' [S-roku-14 r1] inclusive-boundary restoration: the r0 rewrite dropped the
+' ==start / ==end probes the old factory suite carried INSIDE its True legs.
+' Flipping the >= at components/SkipButton.brs:141 reddens the start-edge leg;
+' flipping the <= reddens the end-edge leg - mutation-proven at r1.
+sub TestIsPositionInIntroRangeStartEdge()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertTrue(isPositionInIntroRange(10))
+    print "TestIsPositionInIntroRangeStartEdge passed"
+end sub
+
+sub TestIsPositionInIntroRangeEndEdge()
+    g = skipHarnessSeed()
+    setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
+    assertTrue(isPositionInIntroRange(90))
+    print "TestIsPositionInIntroRangeEndEdge passed"
+end sub
+
 sub TestIsPositionInIntroRangeFalse()
     g = skipHarnessSeed()
     setMarkers({ skip_intro_start: 10, skip_intro_end: 90 })
@@ -158,6 +178,20 @@ sub TestIsPositionInOutroRangeTrue()
     setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
     assertTrue(isPositionInOutroRange(2400))
     print "TestIsPositionInOutroRangeTrue passed"
+end sub
+
+sub TestIsPositionInOutroRangeStartEdge()
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(isPositionInOutroRange(2340))
+    print "TestIsPositionInOutroRangeStartEdge passed"
+end sub
+
+sub TestIsPositionInOutroRangeEndEdge()
+    g = skipHarnessSeed()
+    setMarkers({ skip_outro_start: 2340, skip_outro_end: 2520 })
+    assertTrue(isPositionInOutroRange(2520))
+    print "TestIsPositionInOutroRangeEndEdge passed"
 end sub
 
 sub TestIsPositionInOutroRangeFalse()

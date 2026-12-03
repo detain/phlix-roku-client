@@ -85,7 +85,10 @@ function SleepTimer() as Object
             end for
             ' Add "Cancel" option
             cancelItem = CreateObject("roSGNode", "ContentNode")
-            cancelItem.title = "Cancel Timer"
+            ' [S-roku-14 r1] roku-016: the cancel row speaks catalog copy
+            ' (player_sleep_timer ships in all seven locales; the value carries no
+            ' {tokens}, so the bare Translate form is the lawful call).
+            cancelItem.title = Translate("player_sleep_timer")
             cancelItem.addFields({ presetIndex: -1, durationMinutes: 0 })
             content.appendChild(cancelItem)
             return content

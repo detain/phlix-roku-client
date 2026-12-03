@@ -36,7 +36,7 @@ exclusions are the same brs-gap family and the file is device-safe (only
 |---|---|---|---|
 | PhlixRooibosUtilities2Suite | tests/unit/Utilities2.test.brs | 77 | unit-batch2.spec.bs |
 | PhlixRooibosSkipButtonSuite | tests/unit/SkipButton.test.brs | 22 | unit-batch2.spec.bs (left the plan 2026-12-03 [S-roku-14] — re-aimed onto the component door, see deferred ledger) |
-| PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 21 | unit-batch2.spec.bs |
+| PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 22 (21 at landing; +1 expiry-pin leg TestSleepTimerTickExpiryFiresAndRestores [S-roku-14 r1]) | unit-batch2.spec.bs |
 | PhlixRooibosSyncPlayErrorsSuite | tests/unit/SyncPlayErrors.test.brs | 19 | unit-batch2.spec.bs |
 | PhlixRooibosDiscoverySuite | tests/unit/Discovery.test.brs | 18 | unit-batch2.spec.bs |
 | PhlixRooibosSyncPlayManagerSuite | tests/unit/SyncPlayManager.test.brs | 17 | unit-batch3.spec.bs |
@@ -155,7 +155,7 @@ with the blocking reason — each line is the precheck that fails, not an
 omission:
 
 Component-scope door files (13 suites, 126 subs since [S-roku-14] re-aimed
-SkipButton onto the door; 12 suites, 104 subs at landing) — their subject lives
+SkipButton onto the door, 26 legs after the r1 boundary restoration; 12 suites, 104 subs at landing) — their subject lives
 in a component script (`components/*.brs`), loaded by the headless harness
 through the EXTRA_SOURCES door only. A blind remap cannot work on device: the
 RooibosScene runner never instantiates those components, so the suites' bare
@@ -171,9 +171,10 @@ AdminScanRoutines 8 (LibraryAdminActionsScene), LibrarySceneRoutines 12
 (HomeScene), FavoritesSceneRoutines 3 (FavoritesScene),
 CollectionSceneRoutines 3 (CollectionScene), ContentIdGuard 22 (ApiTask),
 PlayerSceneProgressBaseline 7 (PlayerScene), PlayerSceneSessionClassification
-7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs), SkipButton 22 (SkipButton.brs,
+7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs), SkipButton 26 (SkipButton.brs,
 joined 2026-12-03 by RE-AIM, not by initial deferral: the orphan headless
-factory `source/player/SkipButton.brs` was retired and the suite's 22 legs now
+factory `source/player/SkipButton.brs` was retired and the suite's legs (22 at
+landing, 26 since the r1 boundary restoration) now
 drive the live component, which makes it door-bound — its batch-2 adapter
 class, spec imports, and `bsconfig.rooibos.json` remap pair were removed in
 the same commit, because importing a component-owned .brs from spec scope is
