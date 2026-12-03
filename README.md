@@ -653,9 +653,12 @@ at the ends — never wraps):
 - **Search** — open the search screen.
 - **For You** — open the personalized Recommendations screen.
 - **Favorites** — browse your favorited items.
-- **Collections** — open the read-only Collections browse flow: `Home → Collections (list of
+- **Collections** — open the Collections browse flow: `Home → Collections (list of
   collection names) → a collection's items (poster grid) → item detail`. Items are type-routed
   exactly like Library/Favorites (series → series view, season → season view, otherwise → detail).
+  The browse itself is display-only; membership changes live on the item detail page, where Add
+  to Collection / Remove from Collection opens a picker over your collections and applies the
+  mutation to the one you chose — it no longer silently targets the first [S-roku-37].
 - **Settings** — open the settings screen: account/logout, server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
   from both sides (Collections ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain

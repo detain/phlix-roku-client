@@ -148,6 +148,24 @@
                         id="similarGrid" />
         </Rectangle>
 
+        <!-- [S-roku-37 phlix-roku-041] Collection picker overlay. Add-to-Collection
+             used to silently persist m.collections[0] (the old comment admitted
+             "roAlert only supports up to 3 buttons. For now, use the first
+             collection." — wrong-data persistence with no user choice, and
+             Remove-from-Collection was dead code). roAlert cannot carry a list of
+             arbitrary length, so the picker is an in-scene mode built on the
+             similarPanel precedent above: a LabelList of collection names (the
+             CollectionsScene row shape). The heading rides Translate() at open
+             time from the existing detail_collection_add / detail_collection_remove
+             keys — no static XML text, so no CHECK25 chrome addition and zero new
+             catalog keys (CHECK21 7-locale parity untouched). -->
+        <Rectangle id="collectionPickerPanel" height="720" width="1280" color="#0d0d1a" visible="false">
+            <Label id="collectionPickerTitle" text="" height="60" width="1160"
+                   translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
+            <LabelList id="collectionPickerList" height="480" width="1160"
+                       translation="[60,120]" />
+        </Rectangle>
+
         <!-- Loading Indicator -->
         <!-- Loading Indicator — MN-10: full-plane centering,
              hidden until a fetch starts (no boot-time flicker),

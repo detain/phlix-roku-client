@@ -55,6 +55,19 @@ sub Init()
         m.collectionButton.ObserveField("buttonSelected", "OnCollectionPressed")
     end if
 
+    ' [S-roku-37 phlix-roku-041] Collection picker wiring: selection is
+    ' index-keyed into m.pickerCollections (the same law the similar grid
+    ' uses), and the row list is rebuilt on every open, so a mutation never
+    ' rides a stale position guess.
+    m.collectionPickerPanel = m.top.FindNode("collectionPickerPanel")
+    m.collectionPickerTitle = m.top.FindNode("collectionPickerTitle")
+    m.collectionPickerList = m.top.FindNode("collectionPickerList")
+    m.pickerCollections = []
+    m.pickerMode = "add"
+    if m.collectionPickerList <> invalid then
+        m.collectionPickerList.ObserveField("itemSelected", "OnCollectionRowSelected")
+    end if
+
     ' [review roku__gameux CR-1] "More Like This" overlay wiring: selection is
     ' index-keyed into m.similarItems (the SearchScene results[] idiom), and
     ' the panel is entered ONLY through the OnActionDown ladder once it has
@@ -82,7 +95,8 @@ sub Init()
     ' works); "play"/"favorite"/"rating"/"watched"/"like"/"collection" = that
     ' strip button holds focus; "similar" = the "More Like This" overlay grid
     ' holds focus [CR-1; S-roku-01 widened the stop set to every visible
-    ' button of both in-canvas rows].
+    ' button of both in-canvas rows]; "collectionPicker" = the collection
+    ' picker overlay list holds focus [S-roku-37].
     m.actionFocus = "none"
     m.pendingRating = 0
     m.userData = invalid
@@ -542,6 +556,36 @@ sub RenderLike()
 end sub
 
 ' ---------------------------------------------------------------------
+' [S-roku-37 phlix-roku-041] Membership law in ONE place, shared by the
+' button label below and the picker's add/remove filter: a wire collection
+' counts as holding the item only when its items array carries a String id
+' equal to m.itemId (cross-type `=` never matched before either, so the
+' lift is behavior-identical; the TextOrEmpty shape law just says so).
+' ---------------------------------------------------------------------
+function CollectionHoldsItem(col as Object) as Boolean
+    if type(col) <> "roAssociativeArray" then return false
+    if not col.DoesExist("items") then return false
+    items = col.items
+    if type(items) <> "roArray" then return false
+    for each entry in items
+        if type(entry) = "roAssociativeArray" then
+            if entry.DoesExist("id") and TextOrEmpty(entry.id) = m.itemId then return true
+        end if
+    end for
+    return false
+end function
+
+' A picker row must be able to ride the mutation wire: IsSafeContentId on
+' the raw id is exactly the law AddItemToCollection/RemoveItemFromCollection
+' enforce, so rows that fail it are filtered at BUILD time and a selection
+' can never land on a dead row.
+function CollectionRowUsable(col as Object) as Boolean
+    if type(col) <> "roAssociativeArray" then return false
+    if not col.DoesExist("id") then return false
+    return IsSafeContentId(col.id)
+end function
+
+' ---------------------------------------------------------------------
 ' R7.11: Render collection button state. Shows "Add to Collection" when
 ' collections are available. Button is visible only when userData exists.
 ' ---------------------------------------------------------------------
@@ -549,25 +593,19 @@ sub RenderCollection()
     if m.collectionButton = invalid then return
     if m.userData = invalid then return
 
-    if m.collections <> invalid and m.collections.count() > 0 then
-        ' Check if item is already in any collection
-        itemInCollection = false
+    ' [S-roku-37] Same behavior, shared law: no collections loaded, or the
+    ' item in none of them -> add label; in at least one -> remove label.
+    itemInCollection = false
+    if m.collections <> invalid then
         for each col in m.collections
-            if col.DoesExist("items") and col.items <> invalid then
-                for each item in col.items
-                    if item.DoesExist("id") and item.id = m.itemId then
-                        itemInCollection = true
-                        exit for
-                    end if
-                end for
+            if CollectionHoldsItem(col) then
+                itemInCollection = true
+                exit for
             end if
-            if itemInCollection then exit for
         end for
-        if itemInCollection then
-            m.collectionButton.text = Translate("detail_collection_remove")
-        else
-            m.collectionButton.text = Translate("detail_collection_add")
-        end if
+    end if
+    if itemInCollection then
+        m.collectionButton.text = Translate("detail_collection_remove")
     else
         m.collectionButton.text = Translate("detail_collection_add")
     end if
@@ -592,23 +630,111 @@ sub OnCollectionPressed()
 end sub
 
 ' ---------------------------------------------------------------------
-' R7.11: Show a picker dialog to select a collection.
-' Uses roAlert with up to 3 collection buttons (Roku limitation).
-' For more options, a full-screen picker would be needed.
+' [S-roku-37 phlix-roku-041] THE collection picker. Was: "roAlert only
+' supports up to 3 buttons. For now, use the first collection." — it
+' persisted m.collections[0] with no user choice (wrong-data writes) and
+' left RemoveItemFromCollection dead code. roAlert cannot carry an
+' arbitrary-length list, so the picker is an in-scene overlay: a LabelList
+' of every targetable collection, built on the similarPanel precedent
+' (opaque Rectangle, focus mode, index-keyed selection). The mode is
+' RECOMPUTED from live membership on each open: an item already in one or
+' more collections gets a remove list — only the containing ones — which
+' finally drives the existing removeFromCollection wire path; everything
+' else gets the add list.
 ' ---------------------------------------------------------------------
 sub ShowCollectionPicker()
-    if m.collections.count() = 0 then
-        ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_collections_available"))
+    if m.collectionPickerPanel = invalid or m.collectionPickerList = invalid then return
+    if m.collections = invalid then m.collections = []
+
+    mode = "add"
+    for each col in m.collections
+        if CollectionHoldsItem(col) then
+            mode = "remove"
+            exit for
+        end if
+    end for
+
+    rows = []
+    for each col in m.collections
+        if CollectionRowUsable(col) then
+            if mode = "add" or CollectionHoldsItem(col) then rows.Push(col)
+        end if
+    end for
+
+    if rows.count() = 0 then
+        ' Two honest empties: nothing to choose from, vs. collections on
+        ' screen whose ids cannot ride the mutation wire.
+        if m.collections.count() = 0 then
+            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_collections_available"))
+        else
+            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_collection_no_id"))
+        end if
         return
     end if
 
-    ' roAlert only supports up to 3 buttons. For now, use the first collection.
-    ' A full picker implementation would use a custom XML scene.
-    firstCollection = m.collections[0]
-    if firstCollection.DoesExist("id") then
-        AddItemToCollection(firstCollection.id)
+    content = CreateObject("roSGNode", "ContentNode")
+    for each col in rows
+        node = content.CreateChild("ContentNode")
+        name = TextOrEmpty(col.name)
+        if name = "" then name = Translate("common_collection")
+        node.Title = name
+        node.accessibleLabel = name
+    end for
+
+    if m.collectionPickerTitle <> invalid then
+        if mode = "remove" then
+            m.collectionPickerTitle.text = Translate("detail_collection_remove")
+        else
+            m.collectionPickerTitle.text = Translate("detail_collection_add")
+        end if
+    end if
+
+    m.pickerCollections = rows
+    m.pickerMode = mode
+    m.collectionPickerList.content = content
+    m.collectionPickerPanel.visible = true
+    m.collectionPickerList.SetFocus(true)
+    m.actionFocus = "collectionPicker"
+end sub
+
+' Leave the picker: hide the overlay and hand focus back to the strip
+' button the user entered from (the button is invisible without user_data,
+' exactly like the similar overlay's honest-stop law), so the state
+' machine never names a node that does not hold focus.
+sub CloseCollectionPicker()
+    if m.collectionPickerPanel <> invalid then m.collectionPickerPanel.visible = false
+    m.pickerCollections = []
+    if m.collectionButton <> invalid and m.collectionButton.visible then
+        m.collectionButton.SetFocus(true)
+        m.actionFocus = "collection"
     else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
+end sub
+
+' The picker's answer: resolve the focused row back to the collection the
+' user actually chose (never a position guess), shape-judge its id, and run
+' the mutation the open-time mode promised. The overlay closes FIRST so the
+' result — or a failure dialog — lands on the page, not behind the panel.
+sub OnCollectionRowSelected(event as Object)
+    index = event.getData()
+    if index < 0 or index >= m.pickerCollections.Count() then return
+
+    col = m.pickerCollections[index]
+    CloseCollectionPicker()
+
+    if col = invalid or not col.DoesExist("id") or not IsSafeContentId(col.id) then
         ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_collection_no_id"))
+        return
+    end if
+    ' IsSafeContentId CONTRACT: build the request from the TRIMMED value.
+    collectionId = col.id.Trim()
+
+    if m.pickerMode = "remove" then
+        RemoveItemFromCollection(collectionId)
+    else
+        AddItemToCollection(collectionId)
     end if
 end sub
 
@@ -905,6 +1031,12 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             if m.actionFocus = "similar" then
                 CloseSimilarPanel()
                 handled = true
+            else if m.actionFocus = "collectionPicker" then
+                ' [S-roku-37] Back inside the picker exits the MODE, not the
+                ' scene — the same two-backs-for-one-exit law the overlay
+                ' above enforces.
+                CloseCollectionPicker()
+                handled = true
             else
                 m.top.requestClose = true
                 handled = true
@@ -1012,6 +1144,10 @@ end sub
 ' the ladder from its head rather than dead-ending.
 function OnActionDown() as Boolean
     if m.actionFocus = "similar" then return false
+    ' [S-roku-37] Inside the picker, Down is LIST SCROLLING (the focused
+    ' LabelList consumes it once the scene handler declines) — never a strip
+    ' move. Up is declined the same way below; Back is the mode's exit.
+    if m.actionFocus = "collectionPicker" then return false
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
@@ -1044,6 +1180,7 @@ function OnActionUp() as Boolean
         CloseSimilarPanel()
         return true
     end if
+    if m.actionFocus = "collectionPicker" then return false ' [S-roku-37] list scroll, not a strip move
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
