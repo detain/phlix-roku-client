@@ -216,10 +216,11 @@ const EXTRA_SOURCES = {
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
-    // S-roku-37 r1: the collection picker law table lives in
-    // components/DetailScene.brs (second DetailScene door entry, same
-    // component never co-loaded into another suite's program).
-    DetailSceneCollectionPicker: ["components/DetailScene.brs"],
+    // S-roku-37 r3 fix: the component door for DetailSceneCollectionPicker is
+    // GONE — the 14 pure picker laws now live in source/lib/CollectionPickerLaws.brs,
+    // which the symbol index resolves normally (device program + headless suite
+    // alike). The r4 review proved tail subs calling through the extras path bound
+    // silently without executing their convictions; the indexed module is the cure.
 };
 
 // --- symbol index -----------------------------------------------------------

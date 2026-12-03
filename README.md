@@ -783,6 +783,7 @@ phlix-roku/
 │   │   ├── ApiClient.brs         # API client (communication layer)
 │   │   ├── AppContext.brs        # Hub/connection-state core (active server, relay routing, server_url custody)
 │   │   ├── AuthManager.brs       # Authentication manager
+│   │   ├── CollectionPickerLaws.brs  # DetailScene collection-picker pure laws (wire-truth row/membership/mode/verdict shapes; [S-roku-37])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
 │   │   ├── SyncPlayManager.brs   # SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot + WS session-state coordinator for the abandoned standalone room; its ONLY caller is the never-instantiated components/SyncPlayScene.brs; retained for room revival (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)

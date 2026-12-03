@@ -249,15 +249,22 @@ sub TestCollectionMembershipMapForItemReuseSwitch()
 end sub
 
 sub TestCollectionMutationWriteVerdict()
+    ' [S-roku-37 r3 fix] FOUR arms now: the write must match the SCREEN item
+    ' (drift) AND the MAP OWNER (ownership) - the r4 MAJOR scenario was a
+    ' mutation answer for B landing in A's map while both ids equalled B on
+    ' screen. Owner stamp empty/absent = never-owned map = no write.
     mutAdd = { op: "addToCollection", collectionId: "c1", itemId: "a" }
-    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a"), "true", "owner's add lands")
-    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "b"), "", "drifted item: the answer is not this item's")
-    assertEqual(CollectionMutationWriteVerdict(mutAdd, false, "a"), "", "failure never writes")
-    assertEqual(CollectionMutationWriteVerdict(invalid, true, "a"), "", "absent stamp never writes")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a", "a"), "true", "owner's add lands")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "b", "a"), "", "drifted item: the answer is not this item's")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a", "b"), "", "map owned by another item never takes the write")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a", ""), "", "unstamped owner = no write")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, "a", invalid), "", "absent owner stamp = no write")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, false, "a", "a"), "", "failure never writes")
+    assertEqual(CollectionMutationWriteVerdict(invalid, true, "a", "a"), "", "absent stamp never writes")
     mutNoId = { op: "addToCollection", collectionId: "c1" }
-    assertEqual(CollectionMutationWriteVerdict(mutNoId, true, "a"), "", "unstamped stamp never writes")
+    assertEqual(CollectionMutationWriteVerdict(mutNoId, true, "a", "a"), "", "unstamped stamp never writes")
     mutFav = { op: "favorite", collectionId: "c1", itemId: "a" }
-    assertEqual(CollectionMutationWriteVerdict(mutFav, true, "a"), "", "foreign op has no collection verdict")
-    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, invalid), "", "no item on screen = no write")
+    assertEqual(CollectionMutationWriteVerdict(mutFav, true, "a", "a"), "", "foreign op has no collection verdict")
+    assertEqual(CollectionMutationWriteVerdict(mutAdd, true, invalid, "a"), "", "no item on screen = no write")
     print "TestCollectionMutationWriteVerdict passed"
 end sub

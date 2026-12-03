@@ -20,6 +20,10 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <!-- [S-roku-37 r3 fix] the collection-picker laws ride this scene: the
+         component script list is its scope — without the include every law
+         call is a runtime "not a function" (bsc BS1140 flags exactly that). -->
+    <script type="text/brightscript" uri="pkg:/source/lib/CollectionPickerLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/DetailScene.brs" />
     <children>
