@@ -76,6 +76,13 @@ sub Init()
     m.settingsList.observeField("itemFocused", "OnItemFocused")
 
     BuildLabelList()
+
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the settings
+    ' LabelList so itemSelected/itemFocused fire - a scene with no focused
+    ' child never gets list selection.
+    if m.settingsList <> invalid then
+        m.settingsList.SetFocus(true)
+    end if
 end sub
 
 sub BuildLabelList()
@@ -487,6 +494,11 @@ sub OnChildRequestClose(event as Object)
     if child = invalid or child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-04 phlix-roku-004] With the dialog child gone, hand focus back to
+    ' a live interactive child (the settings list) so selection works again.
+    if m.settingsList <> invalid then
+        m.settingsList.SetFocus(true)
+    end if
 end sub
 
 ' Helper function to handle conditional values

@@ -23,6 +23,12 @@ sub Init()
     m.top.SetFocus(true)
 
     m.fullImage = m.top.FindNode("fullImage")
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the poster node
+    ' so it is the visible focusable target; key events still bubble to the
+    ' scene's OnKeyEvent handler.
+    if m.fullImage <> invalid then
+        m.fullImage.SetFocus(true)
+    end if
     m.captionLabel = m.top.FindNode("captionLabel")
     m.prefetchImage = m.top.FindNode("prefetchImage")
 

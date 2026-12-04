@@ -25,6 +25,9 @@ sub Init()
     if m.photosGrid <> invalid then
         m.photosGrid.ObserveField("itemSelected", "OnPhotoSelected")
         m.photosGrid.ObserveField("itemFocused", "OnPhotoFocused")
+        ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the grid so
+        ' itemSelected/itemFocused fire - m.top alone receives no list events.
+        m.photosGrid.SetFocus(true)
     end if
 
     ' UI nodes.
@@ -184,6 +187,11 @@ sub OnChildRequestClose(event as Object)
     if child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-04 phlix-roku-004] With the viewer child gone, hand focus back to
+    ' the live grid so navigation and selection work again.
+    if m.photosGrid <> invalid then
+        m.photosGrid.SetFocus(true)
+    end if
 end sub
 
 function OnKeyEvent(key as String, press as Boolean) as Boolean

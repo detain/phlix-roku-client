@@ -64,6 +64,14 @@ sub Init()
     ' Progress failure tracking
     m.progressConsecutiveFailures = 0
     m.progressFailuresBeforeWarning = 3
+
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the primary
+    ' transport control so OK works on arrival - m.top alone receives no
+    ' buttonSelected. (The Audio node itself is not a focusable node; the
+    ' estate focuses players only where the node is Video.)
+    if m.playPauseButton <> invalid then
+        m.playPauseButton.SetFocus(true)
+    end if
 end sub
 
 sub LoadAudiobook(audiobook as Object)
