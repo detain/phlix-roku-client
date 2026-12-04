@@ -10,8 +10,12 @@ not exist in Rooibos 5.17.0 — the real grammar is `@suite` / `@describe` /
 `@it` on BrighterScript classes. Part 1 is the foundation leg: the framework is
 vendored, the annotation plan is armed and pinned by offline convictions, and
 `make device-test-arm` fails loud on an empty plan (the old vacuous-pass shape
-is extinct by construction). Parts 2-4 (S-roku-03b/c/d) completed the device
-plan to 22 suites / 306 @it cases across every device-safe flat file.
+is extinct by construction). Parts 2-4 built the tranche plan (22 suites /
+306 cases at their landing); the [S-roku-14] SkipButton re-aim brought it to
+21 / 300, and part 3/4 (S-roku-03c) found and cured a device-registration
+defect that made the whole plan invisible to the device main thread, while
+converting the last remaining device-safe flat (QuickConnectPairing, +11).
+Live plan since S-roku-03c: 22 suites / 311 @it cases.
 
 ## Batch 1 (landed, 59 @it cases)
 
@@ -81,6 +85,61 @@ logic, zero `pkg:/` reads, zero scene state). Live plan after the [S-roku-14]
 SkipButton retirement, the boundary legs and this re-arm: 21 suites / 300 @it
 cases (16 + 8 + 11 + 29 / 87 + 22 + 19 + 18 / 62 / 28).
 
+## Device-registration cure and the QuickConnectPairing tranche (S-roku-03c, 2026-12-04)
+
+**Defect (found by staging-tree inspection; every prior offline conviction was
+blind to it).** The spec adapters shipped through the
+`tests/rooibos/**/*.spec.bs` glob, so their compiled suite classes staged at
+`pkg:/tests/rooibos/*.spec.brs`. A real Roku loads NO thread from
+`pkg:/tests/` — only `source/**` auto-registers on the main thread, which is
+where `rooibos_init` evaluates the injected
+`getTestSuiteClassMap()`'s bare constructor references. The armed plan would
+have faulted (or run empty) on hardware while `make device-test-arm` passed:
+the `"PhlixRooibos` grep never inspected WHERE the classes were staged, and bsc
+emits zero diagnostics for the glob shape (probe B: a re-globbed build compiles
+rc=0). Device sideload was never executed (venue law), so the class never
+convicted itself.
+
+**Cure.** `bsconfig.rooibos.json` drops the spec glob; each
+`tests/rooibos/unit-batch*.spec.bs` now carries an explicit full-file remap
+to `source/phlix_tests/rooibos/unit-batch*.spec.brs` — the same dest
+legislation the flat remaps already obeyed (the assert shim has sat under
+that directory since batch 1). After this leg nothing compiled sits at
+`pkg:/tests/` at all; the only staged `tests/` artifact is the deliberate
+`tests/fixtures/error-codes.json` data remap (SyncPlayErrors reads exactly
+that pkg path).
+
+**Registration law, enforced in three places, each convicted by probe:**
+
+1. preflight contract item 5 (static): every spec file on disk must have an
+   explicit remap with dest under `source/`, and no glob or plain entry may
+   stage `.spec.bs`. Probe A flipped one dest to `tests/rooibos/` — FAIL loud;
+   probe C re-added the glob — FAIL loud.
+2. `make device-test-arm` (post-build): FAIL if `find
+   build/rooibos-staging -name '*.spec.brs' ! -path '*/source/*'` is
+   non-empty. Probe B's legacy-shape staging convicted (an earlier loose
+   `*tests*` predicate false-positive caught `phlix_tests` itself — the
+   predicate is the strict one shipped).
+3. `make device-test-arm` (post-build): every quoted `"PhlixRooibos*"`
+   class-map key must have a staged `^function <cls>(` definition under
+   `source/phlix_tests/rooibos/` — non-vacuity of the map on the thread that
+   evaluates it. Probe D renamed the staged QuickConnectPairing constructor —
+   FAIL loud.
+
+**Tranche.** `tests/unit/QuickConnectPairing.test.brs` (S-roku-09 [phlix-roku-011],
+11 legs) was the last non-door, non-fiction uncovered flat: every leg drives
+pure functions in `source/lib/QuickConnectLaws.brs` (on the device program via
+the source/ ship glob already), the shim asserts, `Left/Len/Mid` builtins and
+`doesExist` member calls — zero `CreateObject`, zero scene/interface state,
+zero `pkg:/` reads, zero catalog path (the flat header pins the Translate
+crash-class avoidance). Top-level name census: `QCPairingSecret` plus the 11
+`TestQuickConnect*` subs collide with nothing in source/, components/ or the
+remapped flats. Adapter `PhlixRooibosQuickConnectPairingSuite` lands in new
+`tests/rooibos/unit-batch5.spec.bs` with the full-file flat remap. Live plan:
+22 suites / 311 @it cases. Headless census is UNCHANGED by design
+(total=389 failed=0): the flat already ran headless and stays
+TRAILER_REQUIRED; conversion only adds the device executor.
+
 ## Offline conviction chain (`make device-test-arm`)
 
 1. `node scripts/rooibos-plan-preflight.mjs` — static: suites/describes/@it all
@@ -93,6 +152,12 @@ cases (16 + 8 + 11 + 29 / 87 + 22 + 19 + 18 / 62 / 28).
 3. grep the staged `source/rooibos/RuntimeConfig.brs` for `"PhlixRooibos`
    (non-empty device plan) and staged `source/main.brs` for
    `Rooibos_init("RooibosScene")` (the sideload actually boots the runner).
+4. [S-roku-03c] grep the staged TREE: no compiled `*.spec.brs` outside
+   `source/` (location law — main-thread registration), and every class-map
+   key resolves to a staged `^function <cls>(` definition under
+   `source/phlix_tests/rooibos/` (constructor law — the map is non-vacuous on
+   the thread that evaluates it). Preflight contract 5 statically demands the
+   same shape, so a missing spec remap dies before the build.
 
 A scratch copy with the @it lines deleted fails step 1 loudly
 ("empty rooibos plan: 0 @it cases ... would pass vacuously") — the conviction
@@ -162,14 +227,22 @@ the AST). The plugin flips `needsTranspiled` on `source/main.brs` at
   is `rooibos`, so npm could not resolve `rooibos-roku` as an executable.
 All three shapes are replaced by the armed dispatch above.
 
-## Deferred ledger (what parts 2-4 did NOT convert: 13 files, 111 subs)
+## Deferred ledger (unconverted as of S-roku-03c: 16 door-bound files / 160 subs, plus Theme fiction)
 
-Landed total after this commit: 22 files / 306 @it cases (59 + 247). Deferred,
+Landed at the S-roku-03c close: 22 files / 311 @it cases (59 + 247 at parts
+2-4, −22 SkipButton re-aimed onto the door by [S-roku-14], +11
+QuickConnectPairing [S-roku-03c] — the last non-door, non-fiction flat; every
+remaining file below fails a precheck, none is an omission). Deferred,
 with the blocking reason — each line is the precheck that fails, not an
 omission:
 
-Component-scope door files (13 suites, 126 subs since [S-roku-14] re-aimed
-SkipButton onto the door, 26 legs after the r1 boundary restoration; 12 suites, 104 subs at landing) — their subject lives
+Component-scope door files (16 suites, 160 subs as of S-roku-03c: the 13
+suites / 126 subs since [S-roku-14] re-aimed SkipButton onto the door, 26 legs
+after the r1 boundary restoration; 12 suites, 104 subs at parts 2-4 landing;
+plus late joiners DetailSceneCollectionPicker 15, PlayerSceneFinalizeOrder 6
+and PlayerSceneTrickplay 8, which arrived after that census and are door-bound
+like their siblings — PlayerSceneSessionClassification also grew 7→8 legs via
+[S-roku-57]) — their subject lives
 in a component script (`components/*.brs`), loaded by the headless harness
 through the EXTRA_SOURCES door only. A blind remap cannot work on device: the
 RooibosScene runner never instantiates those components, so the suites' bare
@@ -183,9 +256,10 @@ DetailSceneYear 4 (DetailScene), PhlixApp 19 (PhlixApp),
 AdminScanRoutines 8 (LibraryAdminActionsScene), LibrarySceneRoutines 12
 (LibraryScene), SearchSceneRoutines 7 (SearchScene), HomeSceneRoutines 5
 (HomeScene), FavoritesSceneRoutines 3 (FavoritesScene),
-CollectionSceneRoutines 3 (CollectionScene), ContentIdGuard 22 (ApiTask),
-PlayerSceneProgressBaseline 7 (PlayerScene), PlayerSceneSessionClassification
-7 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs), SkipButton 26 (SkipButton.brs,
+CollectionSceneRoutines 3 (CollectionScene), DetailSceneCollectionPicker 15
+(DetailScene), ContentIdGuard 22 (ApiTask),
+PlayerSceneFinalizeOrder 6 (PlayerScene), PlayerSceneProgressBaseline 7 (PlayerScene), PlayerSceneTrickplay 8 (PlayerScene), PlayerSceneSessionClassification
+8 (PlayerScene), RemoteKeys 7 (RemoteKeys.brs), SkipButton 26 (SkipButton.brs,
 joined 2026-12-03 by RE-AIM, not by initial deferral: the orphan headless
 factory `source/player/SkipButton.brs` was retired and the suite's legs (22 at
 landing, 26 since the r1 boundary restoration) now
@@ -198,7 +272,9 @@ the sole executor and the suite is opted into TRAILER_REQUIRED_SUITES).
 Theme 7 (13th file) — grep-verified rooibos-era fiction: the suite drives
 `Theme()`/theme constants that exist nowhere in source/ or components/; the
 tests never ran anywhere, device included. Delete-or-rebuild is S-roku-19
-follow-up, deliberately NOT blind-remapped into the device plan.
+follow-up, deliberately NOT blind-remapped into the device plan — and when it
+is rebuilt, [S-roku-03c] contract item 5 demands its spec ship remapped under
+`source/phlix_tests/rooibos/`, never glob-staged at `pkg:/tests/`.
 
 (The earlier per-file census line: Utilities2 77, SkipButton 22,
 ContentIdGuard 22, SleepTimer 21, SyncPlayErrors 19, PhlixApp 19, Discovery
@@ -223,6 +299,10 @@ CollectionSceneRoutines 3, HubRelayOriginLaw 1.)
 This keystone ran every leg EXCEPT the device itself. No Roku device or
 emulator was used or available in this environment; the `ROKU_HOST` sideload +
 telnet verdict leg is the 'Could not verify' class by venue law. The offline
-convictions (preflight census, zero-diagnostic bsc build, staged class map,
-staged launch hook, empty-plan fail-loud) are what can be proven without
-hardware, and all five are green.
+convictions (preflight census, spec registration law incl. probes A/C,
+zero-diagnostic bsc build, staged class map, staged launch hook, staged-tree
+location + constructor convictions incl. probes B/D, empty-plan fail-loud) are
+what can be proven without hardware, and all of them are green. What this
+class of defect teaches: a grep on generated config proves the PLAN exists, not
+that the DEVICE CAN LOAD IT — location and resolvability of the staged classes
+are now themselves convictions.

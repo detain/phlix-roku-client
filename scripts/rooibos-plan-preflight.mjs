@@ -19,7 +19,14 @@
 //      bsconfig.rooibos.json exists and contributes at least one annotated
 //      case — a remap with no @it FAILS. (Harness-only remaps such as the
 //      assert shim's source/phlix_tests/rooibos/ entry are skipped.)
-// Prints a census line: ROOIBOS-PREFLIGHT suites=N describes=N its=M OK
+//   5. SPEC REGISTRATION LAW (S-roku-03c): every tests/rooibos/*.spec.bs file
+//      on disk must be EXPLICITLY remapped into a dest under source/ — and no
+//      glob entry may stage specs at all. On a real device only source/**
+//      registers on the main thread; pkg:/tests/** is loaded by no thread, yet
+//      the injected class map bare-references every suite constructor, so a
+//      default-glob-staged spec yields a plan that faults at class-map
+//      evaluation — the vacuous-pass shape this keystone exists to bury.
+// Prints a census line: ROOIBOS-PREFLIGHT suites=N describes=N its=M flatSubsTotal=K OK
 // Exit codes: 0 green, 1 fail-loud (empty plan / dangling reference), 2 usage.
 // ===========================================================================
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -118,6 +125,40 @@ for (const entry of remapped) {
         for (const n of names) {
             if (!itNames.includes(n)) fail(`flat sub '${n}' in ${src} is not covered by an @it case (batch drift)`);
         }
+    }
+}
+
+// --- contract 5: spec registration law (S-roku-03c) ------------------------
+// On device only source/** registers on the main thread; the injected
+// getTestSuiteClassMap() bare-references every suite constructor, so every
+// compiled spec MUST be remapped under source/ and NO glob may stage specs
+// at their default pkg:/tests path (a glob-staged plan faults on hardware).
+const specDestBySrc = new Map();
+for (const entry of remapped) {
+    for (const src of Array.isArray(entry.src) ? entry.src : [entry.src]) {
+        if (src.includes("*")) continue;
+        if (!src.endsWith(".spec.bs")) continue;
+        specDestBySrc.set(src, entry.dest);
+    }
+}
+for (const entry of cfg.files || []) {
+    if (typeof entry !== "string") continue;
+    if (entry.startsWith("!")) continue;
+    if (/tests\/rooibos\/.*\.spec\.bs$/.test(entry.replace(/\*\*/g, "X")) || entry.includes("*") && entry.includes(".spec.bs")) {
+        fail(`bsconfig.rooibos.json stages specs via glob entry "${entry}" — specs must be individually remapped with dest under source/ (device main-thread registration law; S-roku-03c)`);
+    }
+    if (entry.endsWith(".spec.bs")) {
+        fail(`bsconfig.rooibos.json lists spec "${entry}" as a plain entry — it must carry a dest remap under source/ (S-roku-03c)`);
+    }
+}
+for (const p of specFiles) {
+    const rel = p.slice(ROOT.length + 1).split("\\").join("/");
+    const dest = specDestBySrc.get(rel);
+    if (!dest) {
+        fail(`${rel} is not explicitly remapped in bsconfig.rooibos.json — its suite classes would compile to pkg:/tests/... where NO device thread loads them (class-map evaluation would fault; S-roku-03c)`);
+    }
+    if (!dest.startsWith("source/") || !dest.endsWith(".brs")) {
+        fail(`${rel} remaps to "${dest}" — spec dest must sit under source/ with a .brs package path so the main thread registers the suite constructors (S-roku-03c)`);
     }
 }
 

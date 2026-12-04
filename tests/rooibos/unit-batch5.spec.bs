@@ -1,0 +1,105 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, batch 5 (S-roku-03, part 3/4: S-roku-03c).
+'
+' Same delegation contract as batch 1 (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub the headless harness executes; assert failures flow through the
+' __brsHdr* protocol in tests/rooibos/assert-shim.brs.
+' scripts/rooibos-plan-preflight.mjs enforces full-file coverage: every
+' Test* sub of every file remapped in bsconfig.rooibos.json must have a
+' matching @it here, and remapping is all-of-file-or-not-yet per the
+' tests/rooibos-NOTES.md conversion contract.
+'
+' Device-safety census (tests/rooibos-NOTES.md): QuickConnectPairing is
+' pure-function law — all eleven legs drive source/lib/QuickConnectLaws.brs
+' (auto-loaded on the device main thread via the source/ ship glob), the
+' shim's bare asserts, Roku builtins (Left/Len/Mid) and one member call
+' (doesExist); zero CreateObject, zero scene/interface state, zero pkg:/
+' reads, no Translate() on any path (the flat header pins that the catalog
+' crash class is deliberately untouched here). Top-level name census:
+' QCPairingSecret + the 11 TestQuickConnect* subs collide with nothing in
+' source/, components/, or any other remapped flat.
+' Files: QuickConnectPairing
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/unit/QuickConnectPairing.test.brs"
+
+@suite
+class PhlixRooibosQuickConnectPairingSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "QuickConnectPairing"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestQuickConnectCodeShapeLaw")
+    sub t_TestQuickConnectCodeShapeLaw()
+        TestQuickConnectCodeShapeLaw()
+    end sub
+
+    @it("TestQuickConnectAlphabetMirrorsTheServerMint")
+    sub t_TestQuickConnectAlphabetMirrorsTheServerMint()
+        TestQuickConnectAlphabetMirrorsTheServerMint()
+    end sub
+
+    @it("TestQuickConnectSecretShapeLaw")
+    sub t_TestQuickConnectSecretShapeLaw()
+        TestQuickConnectSecretShapeLaw()
+    end sub
+
+    @it("TestQuickConnectPollDecisionTable")
+    sub t_TestQuickConnectPollDecisionTable()
+        TestQuickConnectPollDecisionTable()
+    end sub
+
+    @it("TestQuickConnectBackoffCadence")
+    sub t_TestQuickConnectBackoffCadence()
+        TestQuickConnectBackoffCadence()
+    end sub
+
+    @it("TestQuickConnectGiveUpCeiling")
+    sub t_TestQuickConnectGiveUpCeiling()
+        TestQuickConnectGiveUpCeiling()
+    end sub
+
+    @it("TestQuickConnectInitiatePayloadLaw")
+    sub t_TestQuickConnectInitiatePayloadLaw()
+        TestQuickConnectInitiatePayloadLaw()
+    end sub
+
+    @it("TestQuickConnectTokenPayloadLaw")
+    sub t_TestQuickConnectTokenPayloadLaw()
+        TestQuickConnectTokenPayloadLaw()
+    end sub
+
+    @it("TestQuickConnectRequestRefusedGuard")
+    sub t_TestQuickConnectRequestRefusedGuard()
+        TestQuickConnectRequestRefusedGuard()
+    end sub
+
+    @it("TestQuickConnectFrameIdEchoPredicate")
+    sub t_TestQuickConnectFrameIdEchoPredicate()
+        TestQuickConnectFrameIdEchoPredicate()
+    end sub
+
+    @it("TestQuickConnectBoxedStringAdmission")
+    sub t_TestQuickConnectBoxedStringAdmission()
+        TestQuickConnectBoxedStringAdmission()
+    end sub
+end class

@@ -5,7 +5,6 @@
     "files": [
         "manifest",
         "source/**/*.brs",
-        "tests/rooibos/**/*.spec.bs",
         "components/**/*.brs",
         "components/**/*.xml",
         "images/**/*",
@@ -96,6 +95,30 @@
         {
             "src": "tests/unit/HubRelayOriginLaw.test.brs",
             "dest": "source/phlix_tests/unit/HubRelayOriginLaw.test.brs"
+        },
+        {
+            "src": "tests/unit/QuickConnectPairing.test.brs",
+            "dest": "source/phlix_tests/unit/QuickConnectPairing.test.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch2.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch2.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch3.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch3.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch4.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch4.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch5.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch5.spec.brs"
         },
         {
             "src": "tests/fixtures/error-codes.json",

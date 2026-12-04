@@ -248,7 +248,18 @@ device-test-arm:
 		echo "FAIL: staged source/main.brs lacks the Rooibos_init launch hook — the sideloaded build would boot the app, not the tests."; \
 		exit 1; \
 	fi
-	@echo "OK: device plan armed offline (suites mapped, launch hook staged)."
+	@if find build/rooibos-staging -name '*.spec.brs' ! -path '*/source/*' | grep -q .; then \
+		echo "FAIL: a compiled Rooibos spec staged outside source/ — pkg:/tests never registers on the device main thread, so its suite classes would fault the class map (S-roku-03c registration law)."; \
+		find build/rooibos-staging -name '*.spec.brs' ! -path '*/source/*'; \
+		exit 1; \
+	fi
+	@for cls in $$(grep -oE '"PhlixRooibos[A-Za-z0-9_]*"' build/rooibos-staging/source/rooibos/RuntimeConfig.brs | tr -d '"' | sort -u); do \
+		if ! grep -qs "^function $$cls(" build/rooibos-staging/source/phlix_tests/rooibos/*.spec.brs; then \
+			echo "FAIL: suite class $$cls is mapped in the staged device plan but not defined in any staged source/ spec — the device class-map evaluation would fault (empty-plan-by-venue, phlix-roku-003)."; \
+			exit 1; \
+		fi; \
+	done
+	@echo "OK: device plan armed offline (suites mapped, launch hook staged, every class-map suite constructor registered on the main thread)."
 	@echo "NOTE: the device leg itself (rooibos sideload + telnet verdict) still needs ROKU_HOST/ROKU_PASSWORD and is not executed here."
 
 _run_rooibos_unit: device-test-arm
