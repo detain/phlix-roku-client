@@ -59,7 +59,7 @@ This document records the first-boot verification procedure for the Phlix Roku c
 
 ## Known Defects to Look For
 
-### §5.1 — `Storage` Factory Runtime Error (FIXED R0.2)
+### §5.1 — `Storage` Factory Runtime Error (STATIC CLEARED R0.2 — DEVICE RE-VERIFY BLOCKED R0.1)
 
 **Error code:** `&hEC` ("Dot operator attempted with invalid left-hand side")
 
@@ -79,7 +79,7 @@ the grep verification.
 
 ---
 
-### §5.2 — `m.top.Close()` Member Function Not Found (FIXED R0.4)
+### §5.2 — `m.top.Close()` Member Function Not Found (STATIC CLEARED R0.4 — DEVICE RE-VERIFY BLOCKED R0.1)
 
 **Error code:** `&hF4` ("Member function not found in BrightScript Component or interface")
 
@@ -177,7 +177,7 @@ writes and explicit flush calls at sync points. Auth tokens (`auth_token`,
 
 ## R6.2 Channel Art Review
 
-**Reference:** `client_missing.md` §3.1 — placeholder art assets (166–6,917 bytes) will fail Roku channel certification review.
+**Reference:** `client_missing.md` §3.1 (archived in the phlix-docs repo under `docs/old/`) — placeholder art assets (166–6,917 bytes) will fail Roku channel certification review.
 
 ### Required Channel Art Assets (per Roku specification)
 
@@ -254,35 +254,38 @@ a substitute for real design work before store submission.
 
 ## R6.3 Cold-Launch Deep Linking
 
-**Reference:** `client_missing.md` §2.3 and §3.2 — certification blocker. Deep linking
+**Reference:** `client_missing.md` §2.3 and §3.2 (archived in the phlix-docs repo under `docs/old/`) — certification blocker. Deep linking
 required for content catalog apps. Implementation in `source/main.brs` + `components/PhlixApp.brs`.
 
 ### Test Commands (ECP via cURL)
 
 Roku's External Control Protocol (ECP) sends deep-link params on the launch URL.
 The channel ID for a sideloaded dev channel is `dev`.
+These are direct :8060 ECP calls — the same protocol `make launch` drives, with
+the deep-link params added; `$ROKU_IP` follows the repo-wide device-IP convention
+(`Makefile`: `ROKU_IP ?= 192.168.1.100`).
 
 ```bash
 # Set your device IP
-export ROKU_DEV_TARGET=192.168.1.XXX
+export ROKU_IP=192.168.1.XXX
 
 # Test movie deep link (direct playback)
-curl -d '' "http://$ROKU_DEV_TARGET:8060/launch/dev?contentId=movie123&mediaType=movie"
+curl -d '' "http://$ROKU_IP:8060/launch/dev?contentId=movie123&mediaType=movie"
 
 # Test episode deep link (direct playback)
-curl -d '' "http://$ROKU_DEV_TARGET:8060/launch/dev?contentId=ep456&mediaType=episode"
+curl -d '' "http://$ROKU_IP:8060/launch/dev?contentId=ep456&mediaType=episode"
 
 # Test series deep link (smart bookmark - next unwatched or resume)
-curl -d '' "http://$ROKU_DEV_TARGET:8060/launch/dev?contentId=series789&mediaType=series"
+curl -d '' "http://$ROKU_IP:8060/launch/dev?contentId=series789&mediaType=series"
 
 # Test season deep link (episode picker)
-curl -d '' "http://$ROKU_DEV_TARGET:8060/launch/dev?contentId=season101&mediaType=season"
+curl -d '' "http://$ROKU_IP:8060/launch/dev?contentId=season101&mediaType=season"
 
 # Test short-form video deep link
-curl -d '' "http://$ROKU_DEV_TARGET:8060/launch/dev?contentId=clip202&mediaType=shortformvideo"
+curl -d '' "http://$ROKU_IP:8060/launch/dev?contentId=clip202&mediaType=shortformvideo"
 
 # Test while app is already running (warm launch via input command)
-curl -d '' "http://$ROKU_DEV_TARGET:8060/input?contentId=movie123&mediaType=movie"
+curl -d '' "http://$ROKU_IP:8060/input?contentId=movie123&mediaType=movie"
 ```
 
 ### Expected Behaviors (per Roku deep-linking spec)
@@ -312,7 +315,7 @@ Source: [Roku Deep Linking Documentation](https://developer.roku.com/dev/docs/de
 
 ## R6.5 Global Caption Mode
 
-**Reference:** `client_missing.md` §3.3 — certification blocker. Zero references to
+**Reference:** `client_missing.md` §3.3 (archived in the phlix-docs repo under `docs/old/`) — certification blocker. Zero references to
 `globalCaptionMode`, `subtitleConfig`, `captionStyle`, or `availableSubtitleTracks`.
 
 **Goal:** The channel respects the device's caption preference.

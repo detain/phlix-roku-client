@@ -605,8 +605,6 @@ offers no keystore; the full disclosure lives in that document's section
 ```bash
 # Sideload directly for testing
 make install
-
-# Or use roku's dev channel mechanism
 ```
 
 ## API Endpoints
@@ -811,7 +809,7 @@ at the ends — never wraps):
 ## Project Structure
 
 ```
-phlix-roku/
+phlix-roku-client/
 ├── source/
 │   ├── main.brs                  # Main entry point
 │   ├── lib/
@@ -900,7 +898,7 @@ phlix-roku/
 │   ├── it_IT/strings.json
 │   ├── ja_JP/strings.json
 │   └── pt_BR/strings.json
-├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, BLOCKED_R0.1/R0.8
+├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, testing, wire-contract-gaps, BLOCKED_R0.1/R0.8
 ├── tools/                        # gen_channel_art.py (channel-art generator)
 ├── images/                       # App icons and splash screens
 ├── manifest                      # Roku channel manifest

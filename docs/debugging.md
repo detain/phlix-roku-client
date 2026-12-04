@@ -146,6 +146,9 @@ Useful for driving the channel without a remote:
 | `POST /keypress/<key>` | Send keypresses (e.g. `/keypress/home`, `/keypress/play`) |
 
 ```bash
+# Set the device IP (the Makefile default is 192.168.1.100)
+export ROKU_IP=192.168.1.XXX
+
 # Launch the channel
 curl -X POST "http://$ROKU_IP:8060/launch/dev?contentId=&t="
 
@@ -153,8 +156,11 @@ curl -X POST "http://$ROKU_IP:8060/launch/dev?contentId=&t="
 curl -X POST http://$ROKU_IP:8060/keypress/play
 ```
 
-`make install`, `make launch` and `make stop` wrap the same router calls with
-the `ROKU_IP` / `ROKU_DEV` / `ROKU_PASSWORD` variables.
+`make launch` and `make stop` wrap the `/launch/dev` and `/keypress/home` router
+calls above using the `ROKU_IP` / `ROKU_DEV` / `ROKU_PASSWORD` variables.
+`make install` is not an ECP call: it is a digest-authenticated
+`:80 /plugin_install` upload (the installer web interface — see
+`docs/publishing.md`).
 
 ---
 
