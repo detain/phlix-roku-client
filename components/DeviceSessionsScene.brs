@@ -59,6 +59,12 @@ end sub
 ' to the token's own family, and nothing on the estate exposes another
 ' user's sessions to a TV.
 sub LoadSessions()
+    ' [S-roku-45b fix1 phlix-roku-075] task-state busy-guard (the CHECK11 law,
+    ' PlayerScene.brs:753 precedent): a refresh while a run is outstanding is
+    ' REFUSED at this site, never stacked - stacked control="run" on a busy
+    ' Task is the silent-drop class, and the dropped request here is a list
+    ' the user is staring at an empty status line for.
+    if m.apiTask.state = "run" then return
     SetStatus(Translate("common_loading"))
     m.apiTask.request = { op: "listAuthSessions" }
     m.apiTask.control = "run"
@@ -131,6 +137,16 @@ sub OnRevokeResponse(resp as Object)
     if resp.ok then
         m.holdStatus = true
         SetStatus(Translate("devicesessions_revoked"))
+        ' [S-roku-45b fix1 phlix-roku-075] drop the stale rows BEFORE the
+        ' refresh re-run (the CHECK11 race the review named: old rows stay
+        ' selectable while a new run is outstanding, and a second confirm
+        ' firing control="run" on a busy Task is the silent-drop class -
+        ' here it would silently NOT revoke after a 'revoked' status). The
+        ' empty list cannot be clicked, and the task-state busy-guard below
+        ' refuses any stacked run outright.
+        m.sessions = []
+        m.deviceSessionsList.content = CreateObject("roSGNode", "ContentNode")
+        if m.apiTask.state = "run" then return
         m.apiTask.request = { op: "listAuthSessions" }
         m.apiTask.control = "run"
     else
@@ -192,6 +208,12 @@ sub OnRevokeConfirmed(event as Object)
         SetStatus("")
         return
     end if
+
+    ' [S-roku-45b fix1 phlix-roku-075] CHECK11 busy-guard: a confirm landing
+    ' while the re-list (or any run) is still outstanding is REFUSED, never
+    ' stacked - the dialog is already dismissed above, so returning here is
+    ' clean, and the row set the user sees next is the server-truth refresh.
+    if m.apiTask.state = "run" then return
 
     SetStatus(Translate("common_working"))
     m.pendingOp = "revokeAuthSession"

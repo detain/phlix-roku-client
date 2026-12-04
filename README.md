@@ -885,7 +885,7 @@ phlix-roku-client/
 │   ├── UserAdminScene.brs        # Admin users list (LabelList of all users; drills into per-user actions)
 │   ├── UserAdminActionsScene.brs # Per-user admin actions (Approve / Disable / Make-or-Remove Admin / Reset Password / Profiles / Refresh + user detail line)
 │   ├── ProfilesScene.brs         # Profile list, DUAL-MODE: admin per-user list (one-shot LabelList; drills into per-profile actions) + self-service switcher (PIN ceremony, Settings entry) [S-roku-10/10b]
-    ├── DeviceSessionsScene.brs   # TV device-session list + revoke (Settings -> Devices & sessions; current-device guard, confirm Dialog, server-truth re-list) [S-roku-45b]
+│   ├── DeviceSessionsScene.brs   # TV device-session list + revoke (Settings -> Devices & sessions; current-device guard, confirm Dialog, server-truth re-list) [S-roku-45b]
 │   ├── ProfileActionsScene.brs   # Per-profile admin actions (7 Rating buttons / Clear PIN / Refresh + profile detail line)
 │   ├── ApiTask.brs               # Generic one-operation API Task — the render-thread network choke (docs/architecture-apitask.md, "The Threading Model": every scene's blocking HTTP runs here)
 │   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP — Simple Service Discovery Protocol — via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)

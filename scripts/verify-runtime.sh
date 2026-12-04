@@ -14344,7 +14344,7 @@ for loc in LOCALES:
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
     if cat.get("_metadata", {}).get("version") != "1.34.0":
-        r4.append(f"{path}: _metadata.version is not 1.33.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rides it")
+        r4.append(f"{path}: _metadata.version is not 1.34.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -17136,7 +17136,7 @@ else:
         table = ((1, "account"), (2, "profiles"), (3, "sessions"), (5, "server"), (7, "playback"), (9, "captions"), (10, "pip"), (12, "clearHistory"), (18, "about"))
         arms = re.findall(r"if i = (\d+) then return \"([A-Za-z]+)\"", lb)
         if [(int(a), b) for a, b in arms] != list(table):
-            problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the index table reads %s, not the ratified 1-account/2-profiles/4-server/6-playback/8-captions/9-pip/11-clearHistory/17-about sequence - drift here opens the wrong dialog on TV and the headless sweep is the only other witness" % arms)
+            problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the index table reads %s, not the ratified 1-account/2-profiles/3-sessions/5-server/7-playback/9-captions/10-pip/12-clearHistory/18-about sequence - drift here opens the wrong dialog on TV and the headless sweep is the only other witness" % arms)
         if 'return ""' not in lb.split("if i = 1")[0]:
             problems.append('  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the non-integer guard before the arms is gone - the law must fail closed on a boxed type it cannot trust')
 
