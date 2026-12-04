@@ -84,8 +84,9 @@ Each scene that dispatches through `ApiTask` must observe this rule. R1.4 added 
 
 The `req.op` chain inside `ExecRequest()` (`components/ApiTask.brs`, from the `getLibraries` branch to the `logout` branch) is a 95-branch if/else
 chain (re-measured 2026-12-04 at tip `02bfc7f1` by counting `req.op = ` matches scoped to `sub ExecRequest()`; the cache-helper layer above
-`ExecRequest()` is not the dispatch — a repo-wide `grep -c 'req.op = '` returns 98, the 3 extra hits sit in the `ContentIdRequestRefused`
-id-gate above the chain, not in it). A table dispatch would be better:
+`ExecRequest()` is not the dispatch — a `grep -c 'req.op = '` over `components/ApiTask.brs` returns 98, the 3 extra hits sit in the
+`ContentIdRequestRefused` id-gate above the chain, not in it; a repo-wide grep across all `.brs` returns 103, the further 5 being
+`ProfileSwitchLaws.brs`/`QuickConnectLaws.brs` guard arms, not dispatch ops). A table dispatch would be better:
 
 ```brightscript
 ' Better: table-based dispatch

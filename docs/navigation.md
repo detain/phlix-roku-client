@@ -146,7 +146,7 @@ truth (R3).
 
 ## Architectural Note: Nested Scenes
 
-The channel's screens `extend="Scene"` — 38 of the 47 XML components in `components/` (the
+The channel's screens `extends="Scene"` — 38 of the 47 XML components in `components/` (the
 other 9: 6 `Task`, and one each `Dialog`, `Group`, `Rectangle` — re-measured 2026-12-04 at
 tip `02bfc7f1`; supersedes the 48/10-era count). The child scenes are added
 as children of other Scene nodes via `CreateObject("roSGNode", "XScene")` +
