@@ -274,6 +274,9 @@ function WaitForConnect(host as String, port as Integer, path as String, relayTo
         Authorization: "Bearer " + relayToken
         "X-Phlix-Client-Version": ProtocolChannelVersion()
     })
+    ' [phlix-roku-036] typed refusal: the relay path/serverId or an offer
+    ' header carried CR/LF — send NOTHING; the ladder re-dials whole.
+    if req = invalid then return false
     sent = m.sock.SendStr(req)
     ' MN-11: a SHORT upgrade write desyncs the server parser exactly like a
     ' negative one - refuse the dial; the ladder re-sends it whole.

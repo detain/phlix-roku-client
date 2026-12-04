@@ -14,8 +14,8 @@
 ' helper (XorByte) stay per-test EXCLUDED with measured file:line evidence in
 ' tests/scripts/run-headless-unit.mjs (EXCLUDED_TESTS, pinned by
 ' EXCLUSION_CHECKS); payload-bearing ParseFrames legs need the product-
-' internal payBA (:301) and continuation assembly needs m.fragBytes.Append
-' (:340), so they are device-only too. Arming the harness trailer sentinel for
+' internal payBA (:329) and continuation assembly needs m.fragBytes.Append
+' (:368), so they are device-only too. Arming the harness trailer sentinel for
 ' this suite additionally exposed five pre-existing VACUOUS legs (the timesync
 ' family: TimeSyncInitialState/Max1/Reset/AddPong x2) — brs aborts on the
 ' product's 'as Double' typed returns the device coerces; they now sit on the
@@ -129,9 +129,9 @@ sub TestSyncPlayProtocolBuildHandshakeRequest()
     ' in TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer below.
     ' [S-roku-16] RE-ADMITTED headless: the old exclusion blamed a roByteArray
     ' .Push path inside BuildHandshakeRequest, but the builder is pure string
-    ' ops (SyncPlayProtocol.brs:534-550, measured); the only real blocker was
+    ' ops (SyncPlayProtocol.brs:580-609, measured); the only real blocker was
     ' the TEST-side proto.NewWebSocketKey() call, whose key generator IS
-    ' roByteArray-bound (:488/:491). A literal RFC6455 sample key makes this
+    ' roByteArray-bound (:516/:519). A literal RFC6455 sample key makes this
     ' leg drive the shipped builder for real; key generation itself stays
     ' excluded (TestSyncPlayProtocolNewWebSocketKey*).
     proto = SyncPlayProtocol()
@@ -178,6 +178,69 @@ sub TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer()
     ' The credential must never appear in the request-line query.
     assertTrue(req.Instr(0, "?token=") < 0)
     print "TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer passed"
+end sub
+
+sub TestSyncPlayProtocolBuildHandshakeRequestCrlfRefused()
+    ' [phlix-roku-036] every spliced request field is CR/LF-screened BEFORE
+    ' assembly: a lone CR, a lone LF, or a full CRLF in host, path, or the
+    ' Sec-WebSocket-Key value returns invalid (typed refusal) - the crafted
+    ' bytes never exist, so no caller can send them. Key stays a real String
+    ' on the hostile legs (brs refuses invalid for the as-String formal -
+    ' same law that excludes the key GENERATOR here; passing the poisoned
+    ' literal is exactly what a hostile hub JSON / cfg.path override yields).
+    proto = SyncPlayProtocol()
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
+    crlf = Chr(13) + Chr(10)
+    ' Host smuggling a whole header line - and the two lone-terminator forms.
+    assertEqual(proto.BuildHandshakeRequest("evil" + crlf + "X-Injected: 1", 8097, "/syncplay", keyB64), invalid)
+    assertEqual(proto.BuildHandshakeRequest("evil" + Chr(13), 8097, "/syncplay", keyB64), invalid)
+    assertEqual(proto.BuildHandshakeRequest("evil" + Chr(10), 8097, "/syncplay", keyB64), invalid)
+    ' Path cutting the request line short (the hub serverId ride shape - the
+    ' dial site pre-refuses it via IsSafeContentId (MJ-18/CHECK77 R3); this is
+    ' the codec's own second choke).
+    assertEqual(proto.BuildHandshakeRequest("localhost", 8097, "/syncplay" + crlf + "GET /evil HTTP/1.1", keyB64), invalid)
+    ' Key echo-carrier with a bare LF closing its header early.
+    assertEqual(proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64 + Chr(10)), invalid)
+    print "TestSyncPlayProtocolBuildHandshakeRequestCrlfRefused passed"
+end sub
+
+sub TestSyncPlayProtocolBuildHandshakeRequestHeaderCrlfRefused()
+    ' [phlix-roku-036] extraHeaders screening BOTH ways: a value carrying a
+    ' CRLF (the classic response-splitting shape) and a header NAME carrying
+    ' a lone CR/LF (AddReplace lets any string be a key - the verbatim splice
+    ' would write it into the request raw).
+    proto = SyncPlayProtocol()
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
+    crlf = Chr(13) + Chr(10)
+    poisonedValue = {}
+    poisonedValue.AddReplace("X-H", "a" + crlf + "injected: 1")
+    assertEqual(proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64, poisonedValue), invalid)
+    poisonedName = {}
+    poisonedName.AddReplace("Good", "ok")
+    poisonedName.AddReplace("Bad" + Chr(10) + "Name", "v")
+    assertEqual(proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64, poisonedName), invalid)
+    print "TestSyncPlayProtocolBuildHandshakeRequestHeaderCrlfRefused passed"
+end sub
+
+sub TestSyncPlayProtocolBuildHandshakeRequestCleanAdmitted()
+    ' [phlix-roku-036] over-refusal guard: the sanctioned SHAPES must still
+    ' assemble exactly as before the screening landed - bare path with no
+    ' offer header, and the bearer offer + Authorization carriers on clean
+    ' values (mirrors the assertions of the two pre-existing builder tests).
+    proto = SyncPlayProtocol()
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
+    req = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64)
+    assertTrue(req <> invalid)
+    assertTrue(req.Instr(0, "GET /syncplay HTTP/1.1") >= 0)
+    assertTrue(req.Instr(0, "Host: localhost:8097") >= 0)
+    assertTrue(req.Instr(0, "Sec-WebSocket-Key: " + keyB64) >= 0)
+    assertTrue(req.Instr(0, "Sec-WebSocket-Protocol:") < 0)
+    assertTrue(req.Instr(0, "?token=") < 0)
+    req2 = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64, { "Authorization": "Bearer x.y.z" })
+    assertTrue(req2 <> invalid)
+    assertTrue(req2.Instr(0, "Authorization: Bearer x.y.z" + Chr(13) + Chr(10)) >= 0)
+    assertTrue(req2.Instr(0, Chr(13) + Chr(10) + Chr(13) + Chr(10)) >= 0)
+    print "TestSyncPlayProtocolBuildHandshakeRequestCleanAdmitted passed"
 end sub
 
 sub TestSyncPlayProtocolHandshakeAcceptedToleratesBearerEcho()
@@ -349,7 +412,7 @@ end sub
 ' shipped product before it was written into this file (scratch probe under
 ' /tmp/opencode, harness PRELUDE + real SyncPlayProtocol.brs). All legs drive
 ' zero-payload frames so the product-internal roByteArray (payBA at
-' SyncPlayProtocol.brs:301) is never method-touched; payload-bearing and
+' SyncPlayProtocol.brs:329) is never method-touched; payload-bearing and
 ' continuation-assembly legs are device-only (see the file header).
 
 sub TestSyncPlayProtocolParseFramesEmptyClose()
@@ -480,6 +543,83 @@ sub TestSyncPlayProtocolParseFrames127ZeroLengthAccepted()
     assertFalse(r.rejectedOversize)
     assertEqual(r.frames[0].opcode, 9)
     print "TestSyncPlayProtocolParseFrames127ZeroLengthAccepted passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesControl126CeilingRejected()
+    ' [phlix-roku-035] RFC6455 §5.5: a control frame declaring MORE than 125
+    ' payload bytes is rejected at the declared length, before payload
+    ' assembly and before the frameEnd wait (a hostile host cannot drip-feed
+    ' toward it). Extended-16 CLOSE declaring exactly 126, and extended-16
+    ' PING declaring 300, each on a fresh parser: nothing delivered, nothing
+    ' consumed, rejectedOversize true (same class as 126NonMinimalRejected).
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([136, 126, 0, 126])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertTrue(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([137, 126, 1, 44])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertTrue(r2.rejectedOversize)
+    print "TestSyncPlayProtocolParseFramesControl126CeilingRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesControl127CeilingRejected()
+    ' [phlix-roku-035] the same ceiling on the other shapes: extended-64
+    ' PONG declaring 200, and a MASKED extended-16 CLOSE declaring 126 (mask
+    ' bytes present, refused pre-assembly like the unmasked case).
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([138, 127, 0, 0, 0, 0, 0, 0, 0, 200])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertTrue(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([136, 254, 0, 126, 1, 2, 3, 4])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertTrue(r2.rejectedOversize)
+    print "TestSyncPlayProtocolParseFramesControl127CeilingRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesControlCeilingMidStream()
+    ' [phlix-roku-035] a healthy empty CLOSE then an oversized PING: the good
+    ' frame stands (delivered, consumed covers its 2 bytes), the poisoned
+    ' control halts the loop. The ceiling fires BEFORE assembly, so unlike
+    ' the fragmented-control case in TestSyncPlayProtocolParseFramesMidStream-
+    ' RejectHalts (whose rejection lands after assembly and skips to the
+    ' declared end), the rejected frame's declared bytes are NOT skipped -
+    ' the caller drops the whole socket on rejectedOversize anyway.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([136, 0, 137, 126, 0, 200])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 2)
+    assertTrue(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 8)
+    print "TestSyncPlayProtocolParseFramesControlCeilingMidStream passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesControlAtCeilingWaits()
+    ' [phlix-roku-035] boundary: 125 is ON the ceiling, not past it — the
+    ' parser must WAIT for such a frame's bytes, never convict it. Extended-64
+    ' PING declaring 125 (10-byte header present, payload incomplete) and the
+    ' inline 125 form both wait: nothing consumed, nothing rejected. (Full
+    ' delivery of a 125-payload control needs the product's roByteArray
+    ' assembly - device-only per the payload-bearing exclusion law in this
+    ' file's header; the zero-length 127-form delivery stays pinned by
+    ' TestSyncPlayProtocolParseFrames127ZeroLengthAccepted, which the ceiling
+    ' must not convict - payLen 0 is well under 125.)
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([137, 127, 0, 0, 0, 0, 0, 0, 0, 125])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertFalse(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([137, 125])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertFalse(r2.rejectedOversize)
+    print "TestSyncPlayProtocolParseFramesControlAtCeilingWaits passed"
 end sub
 
 sub TestSyncPlayProtocolParseFramesWaitsForMoreBytes()

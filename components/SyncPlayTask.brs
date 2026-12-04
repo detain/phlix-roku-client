@@ -348,6 +348,9 @@ function WaitForConnect(host as String, port as Integer, path as String, bearerT
         extraHeaders.AddReplace("Sec-WebSocket-Protocol", offer)
     end if
     req = m.proto.BuildHandshakeRequest(host, port, path, keyB64, extraHeaders)
+    ' [phlix-roku-036] typed refusal: a dial field carried CR/LF — send
+    ' NOTHING on the wire; the ladder treats this as a dial failure.
+    if req = invalid then return false
     sent = m.sock.SendStr(req)
     ' MJ-8/MN-11: a SHORT write desyncs the server-side parser exactly like
     ' a negative one (the upgrade request is one atomic message) - refuse

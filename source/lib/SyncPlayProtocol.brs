@@ -20,6 +20,10 @@
 '      requires every client->server frame to be masked); SERVER frames arrive
 '      unmasked. Opcodes used: text 0x1, close 0x8, ping 0x9, pong 0xA. Length
 '      encodings: <126 inline | 126 -> 2-byte big-endian | 127 -> 8-byte BE.
+'      Control frames (opcode >= 0x8) carry AT MOST 125 payload bytes
+'      (RFC6455 §5.5, `MaxControlFrameBytes`): a longer DECLARED control
+'      payload is a protocol error and rejects the stream at parse time
+'      [phlix-roku-035].
 '
 '   2. The canonical FLAT SyncPlay JSON codec (Encode/Decode). Every SyncPlay
 '      message is a single flat JSON object: { type:"syncplay_<name>",
@@ -78,6 +82,15 @@ function SyncPlayProtocol() as Object
         '     of buffering forever.
         MaxHandshakeHeaderBytes: 65536
         MaxFrameBytes: 1048576
+
+        ' [phlix-roku-035, review roku__fuzz] RFC 6455 §5.5 control-
+        ' frame ceiling: a frame whose opcode is a control (>= 0x8) MUST NOT
+        ' carry more than 125 payload bytes — an endpoint that receives one
+        ' MUST fail the connection. ParseFrames enforces it at the DECLARED
+        ' length, before any payload assembly, so the PING->PONG echo path
+        ' (SyncPlayTask/HubCommandTask BuildPongFrame) can never be made to
+        ' copy an oversized control payload.
+        MaxControlFrameBytes: 125
 
         ' Bearer credential carrier law: the marker subprotocol offered FIRST in
         ' the two-entry Sec-WebSocket-Protocol handshake (["bearer", <jwt>]).
@@ -278,6 +291,21 @@ function SyncPlayProtocol() as Object
                                     rejected = true
                                 end if
                             end if
+                        end if
+
+                        ' [phlix-roku-035] RFC 6455 §5.5 control ceiling: a
+                        ' control frame declaring more than MaxControlFrameBytes
+                        ' of payload is a protocol error no matter how much of
+                        ' it has actually arrived — reject at the DECLARED
+                        ' length, before payload assembly. Fail-fast joins the
+                        ' existing rejectedOversize class (produce nothing; both
+                        ' consumers drop the socket), and it happens BEFORE the
+                        ' frameEnd wait so a hostile host cannot drip-feed the
+                        ' declared bytes. The 7-bit inline form encodes lengths
+                        ' up to 125 exactly, so only the 126/127 extended forms
+                        ' can trip this arm.
+                        if opcode >= 8 and payLen > m.MaxControlFrameBytes then
+                            rejected = true
                         end if
 
                         maskLen = 0
@@ -513,6 +541,21 @@ function SyncPlayProtocol() as Object
             return m.BEARER_SUBPROTOCOL + ", " + token
         end function
 
+        ' [phlix-roku-036, review roku__fuzz] lone CR or lone LF in
+        ' any field spliced into the upgrade request closes the request line
+        ' or a header early — header injection and, once a body follows,
+        ' request smuggling. The hub relay's path embeds the server-assigned
+        ' serverId, and a SyncPlay dial echoes server/hub-supplied strings,
+        ' so these fields ARE attacker-influenceable even though every dial
+        ' site also pre-screens its inputs (IsSafeContentId on serverId).
+        ' This is the codec's own choke: presence test only (a real CRLF is
+        ' never reflowed — the dial refuses outright, typed invalid).
+        HasHttpCrlf: function(value as Dynamic) as Boolean
+            t = type(value)
+            if t <> "roString" and t <> "String" then return false
+            return value.Instr(0, Chr(13)) >= 0 or value.Instr(0, Chr(10)) >= 0
+        end function
+
         ' Build the GET upgrade request string (CRLF-joined, trailing blank line).
         ' The path already carries the relay path (`/syncplay/{server_id}`, built
         ' by the caller). We send a valid random key; the caller validates the
@@ -530,8 +573,24 @@ function SyncPlayProtocol() as Object
         ' @param path String - the request path
         ' @param keyB64 String - NewWebSocketKey()
         ' @param extraHeaders Object - optional { "Authorization": "Bearer x" }
-        ' @return String - the raw request bytes to Send
-        BuildHandshakeRequest: function(host as String, port as Integer, path as String, keyB64 as String, extraHeaders = invalid as Object) as String
+        ' @return Object - String raw request bytes to Send, or invalid as a
+        '   typed refusal [phlix-roku-036] when any spliced field (host, path,
+        '   keyB64, or an extraHeaders name/value) carries CR/LF — callers MUST
+        '   treat invalid as "refuse this dial" and send nothing.
+        BuildHandshakeRequest: function(host as String, port as Integer, path as String, keyB64 as String, extraHeaders = invalid as Object) as Object
+            ' [phlix-roku-036] choke BEFORE any splice: every field below is
+            ' written into the request VERBATIM, so a CR/LF anywhere in any of
+            ' them is refused outright (never reflowed, never sent).
+            if m.HasHttpCrlf(host) or m.HasHttpCrlf(path) or m.HasHttpCrlf(keyB64) then
+                return invalid
+            end if
+            if extraHeaders <> invalid then
+                for each h in extraHeaders
+                    if m.HasHttpCrlf(h) or m.HasHttpCrlf(extraHeaders[h]) then
+                        return invalid
+                    end if
+                end for
+            end if
             crlf = Chr(13) + Chr(10)
             hostHeader = host + ":" + str(port).Trim()
             req = "GET " + path + " HTTP/1.1" + crlf
