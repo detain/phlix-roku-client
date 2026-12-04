@@ -697,3 +697,122 @@ sub TestBootBackPopsPushedSceneEvenWithBootWindow()
     assertEqual(g.authTimer.control, "start")
     print "TestBootBackPopsPushedSceneEvenWithBootWindow passed"
 end sub
+
+' =============================================================================
+' [S-roku-22 phlix-roku-021/055] ShowHome dedup + consumer detach-after-stop.
+'
+' 021: every ShowHome call appended a FRESH HomeScene on the root with no
+' named reference and no RemoveChild, so repeated home returns piled up live
+' nodes. Cure = the M-ROKU-28 named-reference idiom (m.homeScene, exactly like
+' m.connectScene/m.loginScene/m.pickerScene): detach-then-append. 055:
+' StopHubCommandConsumer wrote the {kind:"close"} command and detached the
+' node in the same breath - the write raced the thread's port delivery, so a
+' same-turn detach could kill the consumer before the close was ever handled.
+' Cure = the M-ROKU-25 precedent formalised for this Task leg: queue the close
+' write, then the control="stop" request, and only THEN RemoveChild - the same
+' stop-before-detach shape the Timer legs in this file and PlayerScene's
+' syncTask leg use.
+'
+' HEADLESS SHAPE (measured law, see the W14L1 disclosure above): brs returns
+' Invalid for CreateObject("roSGNode","HomeScene"), so the device-only "second
+' call leaves EXACTLY ONE HomeScene child" positive leg cannot execute here -
+' the two headless-pinnable arms are (a) the dedup detach runs FIRST against a
+' seeded ref and (b) the invalid-node creation is refused VISIBLE instead of
+' appending invalid + crashing SetFocus (that refusal also makes ShowHome
+' executable headless at all). The consumer leg is fully dynamic: the fake
+' top snapshots the node's control + command AT RemoveChild time, which
+' convicts the ORDER, not just the calls.
+' =============================================================================
+
+sub SetupHomeDedupFakeTree()
+    g = GetGlobalAA()
+    g.homeTree = CreateObject("roArray", 8, true)
+    g.homeRemoved = CreateObject("roArray", 8, true)
+    g.homeAppended = CreateObject("roArray", 8, true)
+    ' The live home a previous ShowHome call left behind, tracked by name.
+    g.homeScene = { marker: "homeA" }
+    g.homeTree.Push(g.homeScene)
+    g.top = {
+        Append: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.homeAppended.Push(node)
+            gg.homeTree.Push(node)
+        end sub,
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.homeRemoved.Push(node.marker)
+            i = gg.homeTree.Count() - 1
+            while i >= 0
+                if gg.homeTree[i].marker = node.marker then gg.homeTree.Delete(i)
+                i = i - 1
+            end while
+        end sub
+    }
+end sub
+
+sub TestPhlixAppShowHomeDetachesOldHomeBeforeAppend()
+    g = GetGlobalAA()
+    SetupHomeDedupFakeTree()
+    ShowHome()
+    ' Dedup arm ran FIRST: the tracked home is off the root exactly once.
+    assertEqual(g.homeRemoved.Count(), 1)
+    assertEqual(g.homeRemoved[0], "homeA")
+    assertEqual(g.homeTree.Count(), 0)
+    ' Headless CreateObject("roSGNode","HomeScene") returns invalid: the new
+    ' refusal leg must bail VISIBLE (no Append(invalid) poison, no SetFocus
+    ' crash) and drop the reference so nothing stale remains tracked.
+    assertEqual(g.homeAppended.Count(), 0)
+    assertEqual(g.homeScene, invalid)
+    print "TestPhlixAppShowHomeDetachesOldHomeBeforeAppend passed"
+end sub
+
+sub TestPhlixAppShowHomeWithoutTrackedHomeIsANoDetachNoOp()
+    g = GetGlobalAA()
+    SetupHomeDedupFakeTree()
+    ShowHome()   ' consumes the seeded ref
+    ShowHome()   ' ref now invalid: must NOT detach anything, must not crash
+    assertEqual(g.homeRemoved.Count(), 1)
+    assertEqual(g.homeAppended.Count(), 0)
+    print "TestPhlixAppShowHomeWithoutTrackedHomeIsANoDetachNoOp passed"
+end sub
+
+sub SetupConsumerStopFakeTree()
+    g = GetGlobalAA()
+    g.hubUnhooked = CreateObject("roArray", 4, true)
+    g.consumerRemoved = CreateObject("roArray", 4, true)
+    g.hubCommandTask = {
+        marker: "hubCmdTask",
+        control: "run",
+        command: invalid,
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hubUnhooked.Push(f)
+        end sub
+    }
+    g.top = {
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            ' Snapshot what the node carried AT detach - the order conviction.
+            kind = invalid
+            if node.command <> invalid then kind = node.command.kind
+            gg.consumerRemoved.Push({ marker: node.marker, control: node.control, commandKind: kind })
+        end sub
+    }
+end sub
+
+sub TestPhlixAppStopHubCommandConsumerStopsBeforeDetach()
+    g = GetGlobalAA()
+    SetupConsumerStopFakeTree()
+    StopHubCommandConsumer()
+    assertEqual(g.hubUnhooked.Count(), 1)
+    assertEqual(g.hubUnhooked[0], "event")
+    rec = g.consumerRemoved[0]
+    assertEqual(rec.marker, "hubCmdTask")
+    ' The graceful-close write is still there (thread closes its own socket +
+    ' emits "closed" through Cleanup when it drains the port)...
+    assertEqual(rec.commandKind, "close")
+    ' ...AND the stop request is queued BEFORE the detach (M-ROKU-25 formal
+    ' shape): pre-fix the node still carried "run" at RemoveChild time.
+    assertEqual(rec.control, "stop")
+    assertEqual(g.hubCommandTask, invalid)
+    print "TestPhlixAppStopHubCommandConsumerStopsBeforeDetach passed"
+end sub

@@ -751,8 +751,31 @@ sub OnServerPicked()
 end sub
 
 sub ShowHome()
+    ' [S-roku-22 phlix-roku-021] ONE HomeScene on the root at a time: every
+    ' call site (auth/hub/login/server-pick legs, the deep-link fallbacks)
+    ' used to append a fresh node, so repeated home returns piled up live
+    ' HomeScenes. RemoveChild-first via the named reference - the M-ROKU-28
+    ' idiom, exactly like the connect/login/picker legs above. The wipe paths
+    ' (WipeRuntimeChildren / OnLogout) detach the root wholesale WITHOUT
+    ' touching this reference - same accepted posture as the other named
+    ' legs - so a stale ref here only ever no-ops: RemoveChild of a
+    ' non-child node is a documented no-op on-device.
+    if m.homeScene <> invalid then
+        m.top.RemoveChild(m.homeScene)
+        m.homeScene = invalid
+    end if
     homeScene = CreateObject("roSGNode", "HomeScene")
+    if homeScene = invalid then
+        ' Honest VISIBLE refusal. A named-component create failing is fatal
+        ' on-device (the scene does not exist), and under the headless brs
+        ' harness it is the MEASURED truth for every named node - without
+        ' this guard the old shape appended invalid and crashed the next
+        ' line, poisoning whole test runs (S-roku-22 red-first evidence).
+        print "ShowHome refused: HomeScene node could not be created"
+        return
+    end if
     m.top.Append(homeScene)
+    m.homeScene = homeScene
     homeScene.SetFocus(true)
 end sub
 
@@ -831,7 +854,18 @@ end sub
 sub StopHubCommandConsumer()
     if m.hubCommandTask = invalid then return
     m.hubCommandTask.UnobserveField("event")
+    ' [S-roku-22 phlix-roku-055] M-ROKU-25 formalised for this Task leg:
+    ' detach-after-stop. The close write and the control="stop" request are
+    ' queued to the node in WRITE ORDER, so the thread drains the graceful
+    ' close first (its own Cleanup: socket Close + connectionState="closed")
+    ' and the stop request stands behind it as the guaranteed teardown. The
+    ' pre-fix shape detached in the same breath as the close write - a
+    ' same-turn kill could drop the command before delivery (red-first
+    ' evidence: the node still carried control="run" at RemoveChild time).
+    ' Same order PlayerScene's syncTask leg and this file's Timer legs use;
+    ' Task control="stop" is a declared option value (vendored bsc data.json).
     m.hubCommandTask.command = { kind: "close" }
+    m.hubCommandTask.control = "stop"
     m.top.RemoveChild(m.hubCommandTask)
     m.hubCommandTask = invalid
 end sub
