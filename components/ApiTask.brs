@@ -87,6 +87,12 @@ function CacheShouldSkip(op as String) as Boolean
     if op = "createMarker" return true
     if op = "deleteMarker" return true
     if op = "getItemMarkers" return true
+    ' [S-roku-45b phlix-roku-075] Self device-session state: a successful
+    ' revoke RE-LISTS for server truth, so a cached list would keep showing
+    ' the spent row; and a cached revoke would replay a spent revocation as
+    ' a fresh success toast. Both ops never cached.
+    if op = "listAuthSessions" return true
+    if op = "revokeAuthSession" return true
     return false
 end function
 
@@ -520,6 +526,15 @@ sub ExecRequest()
             ' network. Same single-sink landing as the arms above.
             result.error = ProfileSwitchInvalidReason()
             print "ApiTask: profile-switch shape law refused this request"
+        else if DeviceSessionsRequestRefused(req) then
+            ' [S-roku-45b phlix-roku-075] Device-session shape law: a
+            ' revokeAuthSession request without a non-empty string sessionId
+            ' never reaches the URL concat or the network (the id can be
+            ' absent, boxed-wrong-typed, or whitespace - the 204-vs-404 wire
+            ' asymmetry makes a garbage concat worth a refusal, not a
+            ' request). Same single-sink landing as the arms above.
+            result.error = DeviceSessionsInvalidReason()
+            print "ApiTask: device-session shape law refused this request"
         else if req.op = "getLibraries" then
             ' R5.9: Cache at request level (full envelope, unwrap on both hit
             ' and miss). ENVELOPE LAW + scene contract: HomeScene/LibraryAdmin
@@ -1006,6 +1021,19 @@ sub ExecRequest()
             ' shape law convicts anything the server could never accept
             ' before this arm is reached.
             ApplyEnvelope(result, api.setProfilePin(req.profileId, req.pin))
+        else if req.op = "listAuthSessions" then
+            ' [S-roku-45b phlix-roku-075] Self device-session list. Auth
+            ' middleware-scoped (the caller's token names its own session
+            ' family; there is no admin shape on this route); the WHOLE
+            ' {sessions:[...]} envelope rides back and the scene drills
+            ' .data.sessions per the CHECK26 envelope law.
+            ApplyEnvelope(result, api.listAuthSessions())
+        else if req.op = "revokeAuthSession" then
+            ' [S-roku-45b phlix-roku-075] Revoke one listed session. The
+            ' shape law convicted malformed ids before this arm is reached;
+            ' 204 rides back ok with an empty data body - the scene re-lists
+            ' for server truth instead of deleting the row locally.
+            ApplyEnvelope(result, api.revokeAuthSession(req.sessionId))
         else if req.op = "getChannels" then
             ApplyEnvelope(result, api.getChannels())
         else if req.op = "getChannelStreamUrl" then

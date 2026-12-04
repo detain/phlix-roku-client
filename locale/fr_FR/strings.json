@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.33.0",
+    "version": "1.34.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -64,6 +65,8 @@
     "item_version": "Version",
     "desc_user_email": "Afficher l'e-mail de votre compte et vous déconnecter",
     "desc_profiles": "Changer de profil actif",
+    "item_sessions": "Appareils et sessions",
+    "desc_sessions": "Voir les appareils connectés et révoquer ceux auxquels vous ne faites plus confiance",
     "desc_server_url": "Afficher et changer l'adresse du serveur",
     "desc_playback_preferences": "Configurer la qualité de lecture et la lecture automatique",
     "desc_caption_mode": "Activer ou désactiver les sous-titres",
@@ -539,6 +542,19 @@
     "switched": "Connecté en tant que {profile}.",
     "switch_failed": "Impossible de changer de profil.",
     "throttled": "Trop de tentatives de code PIN. Réessayez dans quelques minutes."
+  },
+  "devicesessions": {
+    "title": "Appareils et sessions",
+    "empty": "Aucune session trouvée",
+    "unknown": "Appareil",
+    "current": "Cet appareil",
+    "confirm_title": "Révoquer la session ?",
+    "confirm_message": "L'autre appareil sera déconnecté.",
+    "revoke": "Révoquer",
+    "revoked": "Session révoquée",
+    "revoke_failed": "Impossible de révoquer cette session.",
+    "list_failed": "Impossible de charger vos sessions.",
+    "current_blocked": "Ceci est l'appareil que vous utilisez actuellement."
   },
   "parentalcontrols": {
     "access_schedules": "Planifications d'accès",

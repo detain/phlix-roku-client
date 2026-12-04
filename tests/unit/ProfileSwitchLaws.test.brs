@@ -252,44 +252,47 @@ sub TestProfileSwitchRenderLatchTable()
 end sub
 
 ' ---------------------------------------------------------------------
-' [S-roku-10b] The settings-menu action table. The switcher entry lands
-' at index 2 under Account, which shifts EVERY row behind it by one;
-' these pins are the whole defense against a stale magic-int dispatch
-' compiling, linting and drawing the menu fine, then opening the wrong
-' dialog on TV. The table is the SHIPPED 18-row post-insertion shape;
-' the non-table indices are the headers (0/3/5/7/10/13/16), the static
-' info rows (14/15) and the pre-existing handler-less view-history row
-' (12) - all honest "" no-ops, fail-closed.
+' [S-roku-10b] The settings-menu action table, [S-roku-45b] ROTATED. The
+' device-session entry lands at index 3 under Account, which shifts every
+' arm behind it by one; these pins are the whole defense against a stale
+' magic-int dispatch compiling, linting and drawing the menu fine, then
+' opening the wrong dialog on TV. The table is the SHIPPED 19-row
+' post-S-roku-45b shape (1 account | 2 profiles | 3 sessions | 5 server |
+' 7 playback | 9 captions | 10 pip | 12 clearHistory | 18 about); the
+' non-table indices are the headers (0/4/6/8/11/14/17), the static info
+' rows (15/16) and the pre-existing handler-less view-history row (13) -
+' all honest "" no-ops, fail-closed.
 ' ---------------------------------------------------------------------
 sub TestSettingsMenuActionTable()
     assertEqual(SettingsMenuActionForIndex(1), "account", "row 1 stays the account dialog")
-    assertEqual(SettingsMenuActionForIndex(2), "profiles", "row 2 is the new self-service switcher")
-    assertEqual(SettingsMenuActionForIndex(4), "server", "row 4 server (was 3 - shifted)")
-    assertEqual(SettingsMenuActionForIndex(6), "playback", "row 6 playback (was 5 - shifted)")
-    assertEqual(SettingsMenuActionForIndex(8), "captions", "row 8 captions (was 7 - shifted)")
-    assertEqual(SettingsMenuActionForIndex(9), "pip", "row 9 picture-in-picture (was 8 - shifted)")
-    assertEqual(SettingsMenuActionForIndex(11), "clearHistory", "row 11 clear-history (was 10 - shifted)")
-    assertEqual(SettingsMenuActionForIndex(17), "about", "row 17 version/about (was 16 - shifted)")
+    assertEqual(SettingsMenuActionForIndex(2), "profiles", "row 2 is the self-service switcher")
+    assertEqual(SettingsMenuActionForIndex(3), "sessions", "row 3 is the new device-session entry")
+    assertEqual(SettingsMenuActionForIndex(5), "server", "row 5 server (was 4 - shifted by S-roku-45b)")
+    assertEqual(SettingsMenuActionForIndex(7), "playback", "row 7 playback (was 6 - shifted)")
+    assertEqual(SettingsMenuActionForIndex(9), "captions", "row 9 captions (was 8 - shifted)")
+    assertEqual(SettingsMenuActionForIndex(10), "pip", "row 10 picture-in-picture (was 9 - shifted)")
+    assertEqual(SettingsMenuActionForIndex(12), "clearHistory", "row 12 clear-history (was 11 - shifted)")
+    assertEqual(SettingsMenuActionForIndex(18), "about", "row 18 version/about (was 17 - shifted)")
 
-    ' The old spellings must answer "" - a table that kept a pre-insert
-    ' index would open the row BEHIND the press; these legs convict that
-    ' exact drift.
-    assertEqual(SettingsMenuActionForIndex(3), "", "old server index 3 is now a header - no action")
-    assertEqual(SettingsMenuActionForIndex(5), "", "old playback index 5 is now a header - no action")
-    assertEqual(SettingsMenuActionForIndex(7), "", "old captions index 7 is now a header - no action")
-    assertEqual(SettingsMenuActionForIndex(10), "", "old clear-history index 10 is now a header - no action")
-    assertEqual(SettingsMenuActionForIndex(16), "", "old about index 16 is the about header - no action")
+    ' The pre-S-roku-45b spellings must answer "" - a table that kept a
+    ' pre-insertion index would open the row BEHIND the press; these legs
+    ' convict that exact drift.
+    assertEqual(SettingsMenuActionForIndex(4), "", "old server index 4 is now the server header - no action")
+    assertEqual(SettingsMenuActionForIndex(6), "", "old playback index 6 is now a header - no action")
+    assertEqual(SettingsMenuActionForIndex(8), "", "old captions index 8 is now a header - no action")
+    assertEqual(SettingsMenuActionForIndex(11), "", "old clear-history index 11 is now a header - no action")
+    assertEqual(SettingsMenuActionForIndex(17), "", "old about index 17 is the about header - no action")
 
     ' Headers and static rows answer "".
     assertEqual(SettingsMenuActionForIndex(0), "", "account header - no action")
-    assertEqual(SettingsMenuActionForIndex(12), "", "view-history row keeps its pre-existing no-handler")
-    assertEqual(SettingsMenuActionForIndex(13), "", "notifications header - no action")
-    assertEqual(SettingsMenuActionForIndex(14), "", "push info row - no action")
-    assertEqual(SettingsMenuActionForIndex(15), "", "email info row - no action")
+    assertEqual(SettingsMenuActionForIndex(13), "", "view-history row keeps its pre-existing no-handler")
+    assertEqual(SettingsMenuActionForIndex(14), "", "notifications header - no action")
+    assertEqual(SettingsMenuActionForIndex(15), "", "push info row - no action")
+    assertEqual(SettingsMenuActionForIndex(16), "", "email info row - no action")
 
     ' Out-of-range and non-integer answers fail CLOSED.
     assertEqual(SettingsMenuActionForIndex(-1), "", "negative index - no action")
-    assertEqual(SettingsMenuActionForIndex(18), "", "past the last row - no action")
+    assertEqual(SettingsMenuActionForIndex(19), "", "past the last row - no action")
     assertEqual(SettingsMenuActionForIndex(999), "", "far past the end - no action")
     assertEqual(SettingsMenuActionForIndex(invalid), "", "invalid index - no action")
     assertEqual(SettingsMenuActionForIndex("2"), "", "a string is NOT an index - no action")

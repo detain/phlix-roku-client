@@ -249,14 +249,16 @@ end function
 ' EVERY arm behind it: a stale table would still compile, still lint and
 ' still draw the menu, then open the wrong dialog (or none) on TV. The
 ' mapping now lives here as data the headless harness convicts row by
-' row. The table is the SHIPPED post-S-roku-10b shape:
-'   1 account | 2 profiles | 4 server | 6 playback | 8 captions
-'   9 pip | 11 clearHistory | 17 about
-' and everything else answers "" fail-closed - the headers (0/3/5/7/10/
-' 13/16), the static push/email info rows (14/15), the pre-existing
-' handler-less view-history row (12, unchanged here) and any negative,
+' row. The table is the SHIPPED post-S-roku-45b shape:
+'   1 account | 2 profiles | 3 sessions | 5 server | 7 playback
+'   9 captions | 10 pip | 12 clearHistory | 18 about
+' and everything else answers "" fail-closed - the headers (0/4/6/8/11/
+' 14/17), the static push/email info rows (15/16), the pre-existing
+' handler-less view-history row (13, unchanged here) and any negative,
 ' out-of-range or non-integer index all mean "this row does not act".
-' The scene keeps its header early-return BEFORE calling
+' The S-roku-45b sessions row (device list/revoke entry under Account)
+' shifted 4/6/8/11/17 to 5/7/9/12/18 in the same commit that rotated
+' CHECK110's pin and the builder. The scene keeps its header early-return BEFORE calling
 ' this law; the "" answer for a header is belt-and-braces, never a
 ' silently-stale int comparison (CHECK110).
 ' ---------------------------------------------------------------------
@@ -266,11 +268,15 @@ function SettingsMenuActionForIndex(index as Object) as String
     i = Int(index)
     if i = 1 then return "account"
     if i = 2 then return "profiles"
-    if i = 4 then return "server"
-    if i = 6 then return "playback"
-    if i = 8 then return "captions"
-    if i = 9 then return "pip"
-    if i = 11 then return "clearHistory"
-    if i = 17 then return "about"
+    ' [S-roku-45b phlix-roku-075] Device-session entry minted at 3; every
+    ' arm behind it shifts one row (the magic-index drift this law exists
+    ' to convict - CHECK110/R1 + CHECK114).
+    if i = 3 then return "sessions"
+    if i = 5 then return "server"
+    if i = 7 then return "playback"
+    if i = 9 then return "captions"
+    if i = 10 then return "pip"
+    if i = 12 then return "clearHistory"
+    if i = 18 then return "about"
     return ""
 end function

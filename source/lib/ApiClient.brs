@@ -1546,6 +1546,33 @@ function ApiClient(baseUrl as String) as Object
             return m.request("POST", "/profiles/" + UrlEncode(profileId) + "/pin", { pin: pin })
         end function
 
+        ' ------------------------------------------------------------------
+        ' [S-roku-45b phlix-roku-075] Self device-session surface (the TV
+        ' half of the estate's session-revocation crown feature, shipped
+        ' server-side at D-1a/CP-029 and hub-side long before). Both routes
+        ' are manifest-verified in tests/fixtures/server-route-manifest.json
+        ' (['GET','/api/v1/auth/sessions'] + ['DELETE',
+        ' '/api/v1/auth/sessions/{id}']). GET answers 200 with the WHOLE
+        ' {sessions:[...]} envelope - callers drill .data.sessions per the
+        ' CHECK26 law (never a sub-key the shaper might drop). DELETE
+        ' answers 204 on success AND on the caller's own already-gone row,
+        ' and 404 "Session not found" for unknown OR foreign ids alike
+        ' (deliberately no probe oracle). device_type/device_name are NULL
+        ' on server-minted rows today - the surface falls back to the
+        ' catalog's generic label, it never fabricates a friendly name the
+        ' wire never sent. NEITHER leg is ever cached: the ApiTask
+        ' CacheShouldSkip list pins both ops (a stale list after a revoke
+        ' would show a spent row; a cached revoke would replay a spent
+        ' revocation as a fresh toast).
+        ' ------------------------------------------------------------------
+        listAuthSessions: function() as Object
+            return m.request("GET", "/auth/sessions", invalid)
+        end function
+
+        revokeAuthSession: function(sessionId as String) as Object
+            return m.request("DELETE", "/auth/sessions/" + UrlEncode(sessionId), invalid)
+        end function
+
         ' ---------------------------------------------------------------------
         ' Live TV (F9a). /admin/livetv/* require is_admin+active (AdminMiddleware).
         ' getChannels returns the WHOLE envelope {success,channels:[...]} (admin

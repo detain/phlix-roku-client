@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.33.0",
+    "version": "1.34.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -64,6 +65,8 @@
     "item_version": "Version",
     "desc_user_email": "View your account email and log out",
     "desc_profiles": "Switch your active profile",
+    "item_sessions": "Devices & sessions",
+    "desc_sessions": "See which devices are signed in and revoke ones you no longer trust",
     "desc_server_url": "View and switch the server address",
     "desc_playback_preferences": "Configure playback quality and autoplay",
     "desc_caption_mode": "Toggle captions on or off",
@@ -539,6 +542,19 @@
     "switched": "Signed in as {profile}.",
     "switch_failed": "Could not switch profiles.",
     "throttled": "Too many PIN attempts. Try again in a few minutes."
+  },
+  "devicesessions": {
+    "title": "Devices & Sessions",
+    "empty": "No sessions found",
+    "unknown": "Device",
+    "current": "This device",
+    "confirm_title": "Revoke session?",
+    "confirm_message": "The other device will be signed out.",
+    "revoke": "Revoke",
+    "revoked": "Session revoked",
+    "revoke_failed": "Could not revoke that session.",
+    "list_failed": "Could not load your sessions.",
+    "current_blocked": "This is the device you are using now."
   },
   "parentalcontrols": {
     "access_schedules": "Access Schedules",

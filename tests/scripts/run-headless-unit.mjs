@@ -121,6 +121,12 @@ const ALLOWED = [
     // functions in source/lib/ProfileSwitchLaws.brs - an indexed module,
     // no component door (the QuickConnectLaws precedent).
     "ProfileSwitchLaws",
+    // S-roku-45b: the device-session list/revoke laws (id stringify guard,
+    // current-flag read, caption composition, task-thread shape guard,
+    // render-status latch) are pure functions in
+    // source/lib/DeviceSessionsLaws.brs - an indexed module, no component
+    // door (the ProfileSwitchLaws/QuickConnectLaws precedent).
+    "DeviceSessionsLaws",
     // S-roku-47: the marker create/list/delete judgement laws are pure
     // functions in source/lib/MarkerLaws.brs - an indexed module, no
     // component door (the CollectionPickerLaws r3/r4 precedent).
@@ -390,6 +396,11 @@ const TRAILER_REQUIRED_SUITES = {
     // trailer conviction for all twelve legs (the twelfth joined with the
     // S-roku-10 fix1 render-latch table), so the claim is armed here.
     ProfileSwitchLaws: true,
+    // S-roku-45b: every caption/id/shape/latch leg pins a conviction the
+    // device-session scene and task read paths depend on; the suite header
+    // claims trailer conviction for all of its legs, so the claim is armed
+    // here (the ProfileSwitchLaws idiom).
+    DeviceSessionsLaws: true,
     // [S-roku-16] armed with the framing family: every SyncPlayProtocol leg
     // (executed ones included the two re-admitted handshake builders and the
     // sixteen ParseFrames vectors) prints its name-bearing completion trailer

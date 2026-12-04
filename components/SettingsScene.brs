@@ -25,6 +25,13 @@ sub Init()
         ' self-service mode under Account; CHECK110 pins row position, both
         ' catalog keys and the index table.
         { title: Translate("settings_item_profiles"), type: "action", description: Translate("settings_desc_profiles") },
+        ' [S-roku-45b phlix-roku-075] The user-facing entry to the TV
+        ' device-session surface (finding: the estate's session-revocation
+        ' crown feature shipped server-side and hub-side with NO TV half).
+        ' Opens DeviceSessionsScene (list + confirm-revoke, current row
+        ' locally blocked) under Account; CHECK114 pins row position, both
+        ' catalog keys and the rotated index table.
+        { title: Translate("settings_item_sessions"), type: "action", description: Translate("settings_desc_sessions") },
         { title: Translate("settings_section_server"), type: "header" },
         { title: Translate("settings_item_server_url"), type: "info", description: Translate("settings_desc_server_url") },
         { title: Translate("settings_section_playback"), type: "header" },
@@ -73,6 +80,9 @@ sub Init()
     ' [S-roku-10b] Live child handle for the ShowProfiles idempotence guard -
     ' cleared when the child raises requestClose (OnChildRequestClose).
     m.profilesScene = invalid
+    ' [S-roku-45b] Live child handle for the ShowSessions idempotence guard -
+    ' cleared when the child raises requestClose (OnChildRequestClose).
+    m.deviceSessionsScene = invalid
     m.apiTask.request = { op: "getMe" }
     ' M-ROKU-16: a dead no-op field write used to sit here and was the only
     ' shape Check 11's busy-guard census saw in this function. Init runs
@@ -138,6 +148,9 @@ sub OnItemSelected(event as Object)
         ShowAccount()
     else if action = "profiles" then
         ShowProfiles()
+    else if action = "sessions" then
+        ' [S-roku-45b phlix-roku-075] Device-session list/revoke child scene.
+        ShowSessions()
     else if action = "server" then
         ShowServer()
     else if action = "playback" then
@@ -222,6 +235,21 @@ sub ShowProfiles()
     scene.ObserveField("requestClose", "OnChildRequestClose")
     m.profilesScene = scene
     scene.LoadSelfService()
+end sub
+
+sub ShowSessions()
+    ' [S-roku-45b phlix-roku-075] Append + focus the device-session child
+    ' (the ShowProfiles idiom verbatim): idempotence via the live handle,
+    ' requestClose observed by the shared OnChildRequestClose, self-service
+    ' list driven across the component boundary (the XML interface fn is
+    ' what makes it callable).
+    if m.deviceSessionsScene <> invalid then return
+
+    scene = CreateObject("roSGNode", "DeviceSessionsScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    m.deviceSessionsScene = scene
+    scene.LoadSessions()
 end sub
 
 sub ShowServer()
@@ -534,6 +562,8 @@ sub OnChildRequestClose(event as Object)
     ' switcher can be opened again after closing (plain state, no unobserve -
     ' the removal-arm rules above are about observers, not about fields).
     if child = m.profilesScene then m.profilesScene = invalid
+    ' [S-roku-45b] Same handle-retire law for the device-session child.
+    if child = m.deviceSessionsScene then m.deviceSessionsScene = invalid
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
     ' [S-roku-04 phlix-roku-004] With the dialog child gone, hand focus back to

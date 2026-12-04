@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.33.0",
+    "version": "1.34.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -64,6 +65,8 @@
     "item_version": "Versión",
     "desc_user_email": "Ver el correo de tu cuenta y cerrar sesión",
     "desc_profiles": "Cambiar el perfil activo",
+    "item_sessions": "Dispositivos y sesiones",
+    "desc_sessions": "Mira qué dispositivos han iniciado sesión y revoca los en los que ya no confías",
     "desc_server_url": "Ver y cambiar la dirección del servidor",
     "desc_playback_preferences": "Configurar la calidad de reproducción y la reproducción automática",
     "desc_caption_mode": "Activar o desactivar los subtítulos",
@@ -539,6 +542,19 @@
     "switched": "Sesión iniciada como {profile}.",
     "switch_failed": "No se pudo cambiar de perfil.",
     "throttled": "Demasiados intentos de PIN. Inténtalo de nuevo en unos minutos."
+  },
+  "devicesessions": {
+    "title": "Dispositivos y sesiones",
+    "empty": "No se encontraron sesiones",
+    "unknown": "Dispositivo",
+    "current": "Este dispositivo",
+    "confirm_title": "¿Revocar sesión?",
+    "confirm_message": "El otro dispositivo cerrará su sesión.",
+    "revoke": "Revocar",
+    "revoked": "Sesión revocada",
+    "revoke_failed": "No se pudo revocar esa sesión.",
+    "list_failed": "No se pudieron cargar tus sesiones.",
+    "current_blocked": "Este es el dispositivo que estás usando ahora."
   },
   "parentalcontrols": {
     "access_schedules": "Horarios de acceso",

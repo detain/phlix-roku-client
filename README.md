@@ -25,6 +25,7 @@ A native Roku application for the Phlix Media Server platform. Stream your media
 - **Audio & subtitle track selection**: press **Down** in the player to open a **Settings** panel (Audio / Subtitles). The tracks are read from playback info (`audio_tracks` / `subtitle_tracks`); picking a subtitle track applies it to the `Video` node (`currentSubtitleTrack`, with "Off" to disable) and picking an audio track records the preference. The choice is remembered (`Storage` keys `preferred_audio_track` / `preferred_subtitle_track`). Additive: the panel is hidden by default, so the default playback path is unchanged when it is never opened, and it degrades gracefully to an empty-state message when no tracks are present.
 - **Profile Management (admin)**: View a user's profiles and adjust the parental-control rating or clear a forgotten PIN — button-driven, no keyboard. Reached via `Admin → Users → (select user) → Profiles`
 - **Profile switching (self-service)**: the signed-in user switches their own active profile on TV — `Settings → Profiles` opens `ProfilesScene` in self-service mode over `GET /api/v1/profiles` (caller-scoped rows; `is_active` marks the current binding). A non-active row opens the PIN ceremony when the profile carries a PIN (`pin/verify` pre-gate; 409 "no pin" proceeds — the switch route itself never verifies); a successful `POST /api/v1/profiles/{id}/switch` persists the re-minted token pair. Shipped at S-roku-10 / S-roku-10b (finding phlix-roku-010 — the server has always carried both routes; the client had only shipped the admin halves).
+- **Device sessions (self-service)**: `Settings → Devices & sessions` lists every live session for the signed-in user (`GET /api/v1/auth/sessions`, caller-scoped) with the current TV tagged; a non-current row opens a confirm Dialog and a POST-less `DELETE /api/v1/auth/sessions/{id}` revokes it (204 idempotent for the caller's own gone rows, 404 "Session not found" for unknown or foreign — no probe oracle); the scene never offers revoke on the current-device row. `device_type`/`device_name` are NULL on server-minted rows today, so captions fall back to the generic device label plus the session-id tail — never a fabricated device name. Shipped at S-roku-45b (finding phlix-roku-075 — the server/hub crown feature finally has its TV surface).
 
 ### Not Yet Implemented
 
@@ -436,7 +437,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **44 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **45 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -520,7 +521,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 44 rooibos suites, one *.test.brs per module
+├── unit/                                   # 45 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -546,6 +547,7 @@ tests/
 │   ├── PlayerSceneSessionClassification.test.brs  # createSession failure buckets: answered 401/403 vs transport/5xx (S-roku-56)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── ProfileSwitchLaws.test.brs  # self-service profile switch laws: raw PIN shape mirror, verify verdict table, task guard, adoption gate (S-roku-10)
+│   ├── DeviceSessionsLaws.test.brs  # device-session laws: id-text gate, current truthiness table, caption composition, task guard, renderer latch (S-roku-45b)
 │   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
 │   ├── QuickConnectPairing.test.brs  # pair-by-code laws: code/secret shape mirror, poll decision table, backoff, payload gates (S-roku-09)
 │   ├── RedirectCustody.test.brs
@@ -830,6 +832,7 @@ phlix-roku-client/
 │   │   ├── CollectionPickerLaws.brs  # DetailScene collection-picker pure laws (wire-truth row/membership/mode/verdict shapes; [S-roku-37])
 │   │   ├── QuickConnectLaws.brs  # Quick Connect pure laws (server-mint code/secret shape mirror, poll decision table, backoff cadence, payload gates; [S-roku-09])
 │   │   ├── ProfileSwitchLaws.brs  # Self-service profile-switch pure laws (GET /profiles + switch/pin/pin-verify wire mirror: raw PIN shape law, verify verdict table, task-thread guard, adoption gate; [S-roku-10])
+│   │   ├── DeviceSessionsLaws.brs  # Device-session list/revoke pure laws (GET /auth/sessions + DELETE /auth/sessions/{id} wire mirror: id-text stringify gate, current-flag truthiness, caption composition, task-thread shape guard, renderer latch; [S-roku-45b])
 │   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
 │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
 │   │   ├── Storage.brs           # Persistent storage (registry)
@@ -882,6 +885,7 @@ phlix-roku-client/
 │   ├── UserAdminScene.brs        # Admin users list (LabelList of all users; drills into per-user actions)
 │   ├── UserAdminActionsScene.brs # Per-user admin actions (Approve / Disable / Make-or-Remove Admin / Reset Password / Profiles / Refresh + user detail line)
 │   ├── ProfilesScene.brs         # Profile list, DUAL-MODE: admin per-user list (one-shot LabelList; drills into per-profile actions) + self-service switcher (PIN ceremony, Settings entry) [S-roku-10/10b]
+    ├── DeviceSessionsScene.brs   # TV device-session list + revoke (Settings -> Devices & sessions; current-device guard, confirm Dialog, server-truth re-list) [S-roku-45b]
 │   ├── ProfileActionsScene.brs   # Per-profile admin actions (7 Rating buttons / Clear PIN / Refresh + profile detail line)
 │   ├── ApiTask.brs               # Generic one-operation API Task — the render-thread network choke (docs/architecture-apitask.md, "The Threading Model": every scene's blocking HTTP runs here)
 │   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP — Simple Service Discovery Protocol — via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)

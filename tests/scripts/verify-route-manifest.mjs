@@ -365,10 +365,22 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * restorations are precisely the tuples the CR-1 row above retired from the
  * builder set — ratings stays unbuilt, its route is manifest-served but has
  * no consumer).
+ * S-roku-45b: 106->108 / ApiClient 98->100 - the two device-session legs
+ * this step adds (listAuthSessions GET /auth/sessions, revokeAuthSession
+ * DELETE /auth/sessions/{id} - UrlEncode-built m.request limbs in
+ * source/lib/ApiClient.brs) are the only new request sites; ApiTask stays 8
+ * (its two new op branches forward to the typed methods, same non-site law
+ * as S-roku-46). The rotation was measured from this gate's own red at the
+ * S-roku-45b tree (got exactly {ApiClient:100, ApiTask:8}, total 108), and
+ * the gate's own green re-run measures the 97-distinct set ALL tuple-exact
+ * against the vendored 418-route manifest (both tuples ship in it: GET
+ * /api/v1/auth/sessions and DELETE /api/v1/auth/sessions/{id} at serverSha
+ * 413765b6 - the server-side crown feature's routes, which the TV finally
+ * drives).
  */
 const CHECK_COUNTS = {
-  totalSites: 106,
-  perFile: { 'source/lib/ApiClient.brs': 98, 'components/ApiTask.brs': 8 },
+  totalSites: 108,
+  perFile: { 'source/lib/ApiClient.brs': 100, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

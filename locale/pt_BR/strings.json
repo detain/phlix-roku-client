@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.33.0",
+    "version": "1.34.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -64,6 +65,8 @@
     "item_version": "Versão",
     "desc_user_email": "Ver o e-mail da sua conta e sair",
     "desc_profiles": "Trocar o perfil ativo",
+    "item_sessions": "Dispositivos e sessões",
+    "desc_sessions": "Veja quais dispositivos estão conectados e revogue aqueles em que você não confia mais",
     "desc_server_url": "Ver e alterar o endereço do servidor",
     "desc_playback_preferences": "Configurar qualidade de reprodução e reprodução automática",
     "desc_caption_mode": "Ativar ou desativar as legendas",
@@ -539,6 +542,19 @@
     "switched": "Conectado como {profile}.",
     "switch_failed": "Não foi possível trocar de perfil.",
     "throttled": "Muitas tentativas de PIN. Tente novamente em alguns minutos."
+  },
+  "devicesessions": {
+    "title": "Dispositivos e sessões",
+    "empty": "Nenhuma sessão encontrada",
+    "unknown": "Dispositivo",
+    "current": "Este dispositivo",
+    "confirm_title": "Revogar sessão?",
+    "confirm_message": "O outro dispositivo será desconectado.",
+    "revoke": "Revogar",
+    "revoked": "Sessão revogada",
+    "revoke_failed": "Não foi possível revogar essa sessão.",
+    "list_failed": "Não foi possível carregar suas sessões.",
+    "current_blocked": "Este é o dispositivo que você está usando agora."
   },
   "parentalcontrols": {
     "access_schedules": "Programações de acesso",
