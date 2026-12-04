@@ -101,6 +101,10 @@
             "dest": "source/phlix_tests/unit/QuickConnectPairing.test.brs"
         },
         {
+            "src": "tests/unit/ProfileSwitchLaws.test.brs",
+            "dest": "source/phlix_tests/unit/ProfileSwitchLaws.test.brs"
+        },
+        {
             "src": "tests/rooibos/unit-batch.spec.bs",
             "dest": "source/phlix_tests/rooibos/unit-batch.spec.brs"
         },
@@ -119,6 +123,10 @@
         {
             "src": "tests/rooibos/unit-batch5.spec.bs",
             "dest": "source/phlix_tests/rooibos/unit-batch5.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/unit-batch6.spec.bs",
+            "dest": "source/phlix_tests/rooibos/unit-batch6.spec.brs"
         },
         {
             "src": "tests/fixtures/error-codes.json",

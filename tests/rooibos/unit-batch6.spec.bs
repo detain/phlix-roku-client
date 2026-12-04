@@ -1,0 +1,107 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, batch 6 (S-roku-03, part 4/4: S-roku-03d).
+'
+' Same delegation contract as batch 1 (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub the headless harness executes; assert failures flow through the
+' __brsHdr* protocol in tests/rooibos/assert-shim.brs.
+' scripts/rooibos-plan-preflight.mjs enforces full-file coverage: every
+' Test* sub of every file remapped in bsconfig.rooibos.json must have a
+' matching @it here, and remapping is all-of-file-or-not-yet per the
+' tests/rooibos-NOTES.md conversion contract.
+'
+' Device-safety census (tests/rooibos-NOTES.md): ProfileSwitchLaws joined
+' the tree AFTER the S-roku-03c ledger ([S-roku-10] phlix-roku-010, landed
+' at 7780e48), and S-roku-03d is the tranche that arms it on device. All
+' eleven legs drive source/lib/ProfileSwitchLaws.brs (auto-loaded on the
+' device main thread via the source/ ship glob), the shim's bare asserts,
+' and Roku builtins (Len/Left/Mid/Instr, type()); zero CreateObject, zero
+' scene/interface state, zero pkg:/ reads, no Translate() on any path (the
+' flat header pins that the catalog crash class is deliberately untouched
+' — copy lives in the scene, LAW lives here). Top-level name census: the
+' 11 TestProfile* subs collide with nothing in source/, components/, or
+' any other remapped flat (executed grep per-name: dup=0 x11).
+' Files: ProfileSwitchLaws
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/unit/ProfileSwitchLaws.test.brs"
+
+@suite
+class PhlixRooibosProfileSwitchLawsSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "ProfileSwitchLaws"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat unit")
+    sub flatUnit()
+    end sub
+
+    @it("TestProfilePinShapeLaw")
+    sub t_TestProfilePinShapeLaw()
+        TestProfilePinShapeLaw()
+    end sub
+
+    @it("TestProfileVerifyOutcomeVerified")
+    sub t_TestProfileVerifyOutcomeVerified()
+        TestProfileVerifyOutcomeVerified()
+    end sub
+
+    @it("TestProfileVerifyOutcomeStructuralCodeFirst")
+    sub t_TestProfileVerifyOutcomeStructuralCodeFirst()
+        TestProfileVerifyOutcomeStructuralCodeFirst()
+    end sub
+
+    @it("TestProfileVerifyOutcomeStatusFallback")
+    sub t_TestProfileVerifyOutcomeStatusFallback()
+        TestProfileVerifyOutcomeStatusFallback()
+    end sub
+
+    @it("TestProfileVerifyOutcomeMessageLift")
+    sub t_TestProfileVerifyOutcomeMessageLift()
+        TestProfileVerifyOutcomeMessageLift()
+    end sub
+
+    @it("TestProfileSwitchAdoptableGate")
+    sub t_TestProfileSwitchAdoptableGate()
+        TestProfileSwitchAdoptableGate()
+    end sub
+
+    @it("TestProfileRowIdTextLaw")
+    sub t_TestProfileRowIdTextLaw()
+        TestProfileRowIdTextLaw()
+    end sub
+
+    @it("TestProfileRowIsActiveLaw")
+    sub t_TestProfileRowIsActiveLaw()
+        TestProfileRowIsActiveLaw()
+    end sub
+
+    @it("TestProfileSwitchRequestRefusedMatrix")
+    sub t_TestProfileSwitchRequestRefusedMatrix()
+        TestProfileSwitchRequestRefusedMatrix()
+    end sub
+
+    @it("TestProfileSwitchInvalidReasonLeaf")
+    sub t_TestProfileSwitchInvalidReasonLeaf()
+        TestProfileSwitchInvalidReasonLeaf()
+    end sub
+
+    @it("TestProfileSwitchStringAdmissionLeaf")
+    sub t_TestProfileSwitchStringAdmissionLeaf()
+        TestProfileSwitchStringAdmissionLeaf()
+    end sub
+end class

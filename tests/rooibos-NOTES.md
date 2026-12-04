@@ -15,7 +15,10 @@ is extinct by construction). Parts 2-4 built the tranche plan (22 suites /
 21 / 300, and part 3/4 (S-roku-03c) found and cured a device-registration
 defect that made the whole plan invisible to the device main thread, while
 converting the last remaining device-safe flat (QuickConnectPairing, +11).
-Live plan since S-roku-03c: 22 suites / 311 @it cases.
+Live plan since S-roku-03c: 22 suites / 311 @it cases. Part 4/4
+(S-roku-03d) armed ProfileSwitchLaws — the pure-law flat [S-roku-10] landed
+after that ledger closed (+11) — taking the live plan to 23 suites /
+322 @it cases; the door-bound deferred set is UNCHANGED by that tranche.
 
 ## Batch 1 (landed, 59 @it cases)
 
@@ -140,6 +143,27 @@ remapped flats. Adapter `PhlixRooibosQuickConnectPairingSuite` lands in new
 (total=389 failed=0): the flat already ran headless and stays
 TRAILER_REQUIRED; conversion only adds the device executor.
 
+## The ProfileSwitchLaws tranche (S-roku-03d, 2026-12-05)
+
+`tests/unit/ProfileSwitchLaws.test.brs` (S-roku-10 [phlix-roku-010], 11 legs)
+arrived at 7780e48 — after the S-roku-03c close, so it was not on that
+tranche's ledger. It is the non-door, non-fiction shape the contract expects:
+every leg drives `source/lib/ProfileSwitchLaws.brs` (auto-loaded on the device
+main thread via the source/ ship glob — the same idiom as QuickConnectLaws),
+plus the shim's bare asserts, Roku builtins, and `type()`; zero CreateObject,
+zero scene/interface state, zero pkg:/ reads, no Translate() on any path
+(flat header pins "copy lives in the scene, LAW lives here"). Top-level name
+census executed before arming: the 11 TestProfile* subs collide with nothing
+in source/, components/, or any other remapped flat (dup=0 x11). Adapter
+`PhlixRooibosProfileSwitchLawsSuite` lands in new `tests/rooibos/
+unit-batch6.spec.bs` with the full-file flat remap and its own spec remap
+([S-roku-03c] contract item 5: the spec stages under
+`source/phlix_tests/rooibos/`, never glob-staged at `pkg:/tests/`). Live plan:
+23 suites / 322 @it cases. Headless census is UNCHANGED by this tranche
+(total=400 failed=0 at the S-roku-03d close — the +11 over the 389 recorded
+at the S-roku-03c close arrived WITH [S-roku-10]'s flat itself, already
+TRAILER_REQUIRED; conversion only adds the device executor).
+
 ## Offline conviction chain (`make device-test-arm`)
 
 1. `node scripts/rooibos-plan-preflight.mjs` — static: suites/describes/@it all
@@ -227,12 +251,14 @@ the AST). The plugin flips `needsTranspiled` on `source/main.brs` at
   is `rooibos`, so npm could not resolve `rooibos-roku` as an executable.
 All three shapes are replaced by the armed dispatch above.
 
-## Deferred ledger (unconverted as of S-roku-03c: 16 door-bound files / 160 subs, plus Theme fiction)
+## Deferred ledger (unconverted as of S-roku-03c: 16 door-bound files / 160 subs, plus Theme fiction; UNCHANGED at the S-roku-03d close — the 03d tranche armed the post-03c joiner ProfileSwitchLaws, not a door file)
 
 Landed at the S-roku-03c close: 22 files / 311 @it cases (59 + 247 at parts
 2-4, −22 SkipButton re-aimed onto the door by [S-roku-14], +11
 QuickConnectPairing [S-roku-03c] — the last non-door, non-fiction flat; every
-remaining file below fails a precheck, none is an omission). Deferred,
+remaining file below fails a precheck, none is an omission; the one post-03c
+non-door joiner, ProfileSwitchLaws [S-roku-10], was armed by [S-roku-03d] and
+is therefore NOT part of this deferred set). Deferred,
 with the blocking reason — each line is the precheck that fails, not an
 omission:
 
