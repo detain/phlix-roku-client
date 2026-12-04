@@ -34,10 +34,13 @@ This document provides detailed information for developers working on the Phlix 
 ### Data Flow
 
 1. **User Input** → Remote button press
-2. **Scene Component** → Handles key event
-3. **Manager Classes** → Business logic
-4. **ApiClient** → HTTP API calls
-5. **Response** → Parse JSON, update UI
+2. **Scene Component** → handles the key event and dispatches the work as an
+   `ApiTask` operation field — a scene never calls `ApiClient` directly from
+   the render thread (M-ROKU-55)
+3. **`ApiTask`** → its task-thread leg performs the HTTP round trip through
+   `ApiClient`, off the render thread
+4. **Response** → the `response` field re-enters the scene's observer, which
+   parses the result and updates the UI
 
 ### Key Components
 
@@ -54,8 +57,13 @@ This document provides detailed information for developers working on the Phlix 
 The era `SessionManager`, `LibraryManager` and `TaskManager` rows were deleted
 in the R7.5 manager cull and are gone: `AppContext` owns the server connection
 and device identity, `AuthManager` owns the session lifecycle, `Storage` owns
-the registry, and scenes fetch data through `ApiTask` operation fields — there
-are no other manager classes on the shipped surface.
+the registry, and scenes fetch data through `ApiTask` operation fields. What
+remains of the manager surface is exactly what the table above ships:
+`AuthManager` and `ToastManager` are live (session lifecycle, notices) while
+`SyncPlayManager` is DEAD PATH — not wired into the shipped UI (its table row
+carries the full note). None of them is a data-fetch tier: the
+"Manager Classes → Business logic" hop this document's Data Flow once taught
+contradicted that law and has been retired here.
 
 See [docs/architecture-apitask.md](docs/architecture-apitask.md) for detailed ApiTask dispatch architecture.
 
@@ -111,7 +119,10 @@ The `source/lib/` directory contains pure BrightScript modules:
 
 - **ApiClient** - Factory function returning API object
 - **Storage** - Factory function returning storage object
-- **Managers** - Factory functions returning manager objects
+- **Managers** - Factory functions returning the surviving manager objects:
+  `AuthManager` (session lifecycle) and `ToastManager` (notices); the
+  `SyncPlayManager` factory is DEAD PATH — not wired into the shipped UI
+  (its row in the Key Components table carries the full note)
 
 ## BrightScript Coding Standards
 
@@ -312,19 +323,17 @@ m.top.addChild(node)
 
 ```brightscript
 ' tests/unit/ApiClient.test.brs
-
-' Test helper functions (provided by test framework)
-sub assertEqual(actual, expected)
-    if actual <> expected then
-        print "FAIL: " + actual + " <> " + expected
-    end if
-end sub
-
-sub assertTrue(value as Boolean)
-    if not value then
-        print "FAIL: expected true"
-    end if
-end sub
+'
+' The assert helpers this file calls are NOT defined in it. They are provided
+' once, for every suite, by tests/rooibos/assert-shim.brs, which the device-free
+' CI gate (tests/scripts/run-headless-unit.mjs) loads as an assertion prelude
+' ahead of each program. This example used to re-define assertEqual/assertTrue
+' in-file and label that "provided by test framework" - a stale pre-rooibos
+' fiction, retired here. Suites are plain Test* legs (the harness matches both
+' sub Test* and function Test*). Run them with make test-unit, which dispatches
+' on ROKU_HOST: with a device set it drives the rooibos plan (adapter grammar
+' and staging: tests/rooibos-NOTES.md + bsconfig.rooibos.json), without one it
+' runs the headless gate.
 
 ' Individual test functions
 sub TestApiClientInit()
@@ -547,18 +556,68 @@ end sub
 
 ### Error State Pattern
 
+The example this section once carried force-removed the top scene on a 401
+(`m.top.RemoveChild(m.top.GetChild(m.top.GetChildCount() - 1))`, then a bare
+`ShowLogin()`). That pattern violated this repo's navigation law
+([docs/navigation.md](docs/navigation.md)) twice: a child must never
+restructure its parent's child list by position — `Task` nodes are root
+children too, so the last child may well be a task, and positional removal
+skips the `UnObserveField` that `PopScreen` performs — and `ShowLogin()` is a
+`PhlixApp` root method, not a child scene's to call. The shipped
+401-after-refresh pattern classifies the status, surfaces it, and hands the
+ceremony to the root:
+
 ```brightscript
-sub OnApiError(error as Object)
-    if error.code = 401 then
-        ' Force re-login
-        m.top.RemoveChild(m.top.GetChild(m.top.GetChildCount() - 1))
-        ShowLogin()
-    else
-        ' Show error message
-        m.top.findNode("errorLabel").text = error.message
+' PlayerScene.brs - classification, consumed by OnProgressResponse. Nested
+' guards, never `and`: BrightScript's `and` is not short-circuit.
+function IsAuthStatusVerdict(resp as Object) as Boolean
+    if type(resp) = "roAssociativeArray"
+        if resp.DoesExist("status")
+            status = resp.status
+            if status = 401 or status = 403 then return true
+        end if
+    end if
+    return false
+end function
+
+' Surface: stop playback, translate the copy (law: CHECK51), flag it, focus OK.
+sub ShowProgressAuthError()
+    StopPlayback()
+    if m.errorOverlay <> invalid then
+        if m.errorMessageLabel <> invalid then
+            m.errorMessageLabel.text = Translate("player_err_session_expired")
+        end if
+        m.errorIsAuth = true
+        m.errorOverlay.visible = true
+        if m.errorOkButton <> invalid then m.errorOkButton.SetFocus(true)
     end if
 end sub
+
+' Acknowledgement: walk the parent chain and hand the wipe-and-return-to-login
+' ceremony to the root. PhlixApp.OnLogout() captures the teardown credentials
+' BEFORE the wipe (M-ROKU-03), resets the six auth/session keys, clears
+' m.screenStack, runs WipeRuntimeChildren() (named refs, unhook-before-detach)
+' and only then calls ShowLogin() - from root scope, where it belongs.
+sub OnErrorOkPressed()
+    if m.errorOverlay <> invalid then m.errorOverlay.visible = false
+    wasAuthFailure = (m.errorIsAuth = true)
+    m.errorIsAuth = false
+    if wasAuthFailure then
+        root = m.top
+        while root.GetParent() <> invalid
+            root = root.GetParent()
+        end while
+        if root <> invalid and root.HasMethod("OnLogout") then
+            root.OnLogout()
+            return
+        end if
+    end if
+    ClosePlayer()
+end sub
 ```
+
+For non-auth errors the scene stays put: surface translated copy and leave the
+navigation stack untouched.
 
 ## Code Review Checklist
 

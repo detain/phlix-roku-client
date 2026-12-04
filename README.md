@@ -435,7 +435,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **41 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **42 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -448,10 +448,13 @@ ROKU_HOST=192.168.1.100 make test-unit
 # which executes every pure-logic suite in brs and exits non-zero on any
 # failure. Suites are excluded there with per-test reasons (function-object
 # state, roByteArray, NUL bytes…), listed in that script's EXCLUDED maps and
-# the W-min91 fixlog — one entry is NOT a device idiom but a fiction class:
-# the `Theme` suite drives theme constants that exist nowhere in the tree, so
-# those tests never ran anywhere, device included. Integration suites
-# still require a device: `make test-integration` says so and fails loudly.
+# the W-min91 fixlog. The one non-device-idiom entry that once sat in those
+# maps — the `Theme` suite, driving theme constants that exist nowhere in the
+# tree, so its tests never ran anywhere, device included — was retired at
+# S-roku-19: the file and both map entries are gone (delete-path, not a
+# re-aim), leaving only real device-venue gaps as exclusions. Integration
+# suites still require a device: `make test-integration` says so and fails
+# loudly.
 ```
 
 ### Running Tests on Device
@@ -512,7 +515,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 41 rooibos suites, one *.test.brs per module
+├── unit/                                  # 42 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -548,6 +551,7 @@ tests/
 │   ├── SyncPlayJoinCode.test.brs
 │   ├── SyncPlayManager.test.brs
 │   ├── SyncPlayProtocol.test.brs
+│   ├── SyncPlayTaskInboundLaws.test.brs
 │   ├── SyncPlayWsTls.test.brs
 │   ├── TrackSelection.test.brs
 │   ├── TranslateWithParams.test.brs
