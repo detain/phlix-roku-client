@@ -825,6 +825,173 @@ function SyncPlayProtocol() as Object
         end function
 
         ' -----------------------------------------------------------------
+        ' SPEC §3 inbound catalog - decoder passthrough for the watch-party
+        ' broadcasts ([phlix-roku-040] / S-roku-36, 2026-12-04). Decode above
+        ' is already a flat type-agnostic passthrough; these members give the
+        ' task dispatch an AUTHORITY for which SPEC server->group broadcasts
+        ' must never be silently dropped, and build their scene events PURELY
+        ' (no TimeSync, no I/O, no roByteArray) so every leg stays headless-
+        ' executable through the component door.
+        '
+        ' Deliberately NOT inbound (SPEC §6/§7 decision record):
+        ' syncplay_member_joined / syncplay_member_left /
+        ' syncplay_position_report are NOT wire types - the SPEC §7 names them
+        ' client inventions (Tizen/Windows). Joins ride syncplay_info with
+        ' member_id/member_name (§6; the info arm already renders them),
+        ' roster changes ride the group_state diff, and the periodic position
+        ' cadence is syncplay_playback_sync. syncplay_host_transfer is
+        ' CLIENT->SERVER only (voluntary §3 hand-off): HostTransferPayload
+        ' builds its outbound frame, there is no inbound arm.
+        ' -----------------------------------------------------------------
+
+        ' The four server->group SPEC broadcasts a conformant client must
+        ' dispatch. @param t String - wire type @return Boolean
+        IsSpecInboundType: function(t as String) as Boolean
+            return t = "syncplay_chat" or t = "syncplay_typing" or t = "syncplay_playback_queue" or t = "syncplay_playback_sync"
+        end function
+
+        ' Build the scene event for a decoded SPEC inbound frame. Field law
+        ' per SPEC §3: chat.member_id is SERVER-AUTHENTICATED (a client's own
+        ' self-assertion is ignored server-side); typing.is_typing honors the
+        ' read law (Boolean true, or the legacy "1" string - consumers MUST
+        ' expire stale indicators themselves, the wire has no cleanup floor;
+        ' expiry is UI/sibling territory); queue items are OPAQUE (media_info
+        ' is host-supplied with no minimum keys) and pass through UNVALIDATED
+        ' on purpose - this broadcast is the only live queue-change signal;
+        ' a playback_sync ECHO never carries nudge (a present nudge assoc is
+        ' the unicast soft-desync correction - suggested_rate is guidance,
+        ' never a command, and the Roku rate/ignore fallback stays the
+        ' R-SP-W2-04 posture). Chat TEXT custody: the String field rides
+        ' ParseFrames' ToAsciiString decode (byte-lossy outside ASCII,
+        ' [phlix-roku-066]) - the task attaches the untouched frame bytes as
+        ' messageBytes so a device consumer can UTF-8 decode properly; the
+        ' ToUTF8String frame-path swap stays gated on the S-34 device probe,
+        ' this builder never sees bytes.
+        ' @param msg Object - the flat decoded frame
+        ' @return Object - the scene event, or invalid (non-catalog type or
+        '         malformed queue frame - an arrayless queue carries nothing
+        '         a scene could honour, so the drop is honest, not silent)
+        SpecSceneEvent: function(msg as Object) as Object
+            if msg = invalid or type(msg) <> "roAssociativeArray" then return invalid
+            t = m.ProtoText(msg, "type", "")
+
+            if t = "syncplay_chat" then
+                return {
+                    kind: "chat"
+                    member_id: m.ProtoId(msg, "member_id")
+                    member_name: m.ProtoText(msg, "member_name", "")
+                    message: m.ProtoText(msg, "message", "")
+                    timestamp_ms: m.ProtoNum(msg, "timestamp", 0&)
+                }
+            end if
+
+            if t = "syncplay_typing" then
+                return {
+                    kind: "typing"
+                    member_id: m.ProtoId(msg, "member_id")
+                    is_typing: m.ProtoFlag(msg, "is_typing")
+                }
+            end if
+
+            if t = "syncplay_playback_queue" then
+                if not msg.DoesExist("queue") then return invalid
+                q = msg.queue
+                if type(q) <> "roArray" then return invalid
+                return { kind: "queue", queue: q }
+            end if
+
+            if t = "syncplay_playback_sync" then
+                ev = {
+                    kind: "playback_sync"
+                    member_id: m.ProtoId(msg, "member_id")
+                    current_media_id: m.ProtoId(msg, "current_media_id")
+                    position_ms: m.ProtoNum(msg, "position", 0&)
+                    is_playing: m.ProtoFlag(msg, "is_playing")
+                    server_time_ms: m.ProtoNum(msg, "server_time", NowMs())
+                    nudge: invalid
+                }
+                if msg.DoesExist("nudge") and type(msg.nudge) = "roAssociativeArray" then
+                    n = msg.nudge
+                    ' tolerance/cooldown carry the SPEC §3 defaults
+                    ' (2000ms / 1000ms) when absent.
+                    ev.nudge = {
+                        direction: m.ProtoText(n, "direction", "")
+                        drift_ms: m.ProtoNum(n, "drift_ms", 0&)
+                        tolerance_ms: m.ProtoNum(n, "tolerance_ms", 2000&)
+                        cooldown_ms: m.ProtoNum(n, "cooldown_ms", 1000&)
+                    }
+                    ' suggested_rate passes through RAW and ONLY when present:
+                    ' it is guidance (producer band [0.9,1.1]), never a
+                    ' command, and a literal read of an absent member would
+                    ' throw on device — so the key's absence is preserved.
+                    if n.DoesExist("suggested_rate") then
+                        ev.nudge.suggested_rate = n.suggested_rate
+                    end if
+                end if
+                return ev
+            end if
+
+            return invalid
+        end function
+
+        ' Outbound syncplay_host_transfer payload (SPEC §3 voluntary hand-off;
+        ' every id stringified defensively so a numeric id never reaches
+        ' FormatJSON as a raw Integer the receivers would have to re-read).
+        ' @param cmd Object - scene command (group_id/current_host_id/new_host_id)
+        ' @return Object - the flat payload assoc
+        HostTransferPayload: function(cmd as Object) as Object
+            if cmd = invalid or type(cmd) <> "roAssociativeArray" then cmd = {}
+            return {
+                group_id: m.ProtoId(cmd, "group_id")
+                current_host_id: m.ProtoId(cmd, "current_host_id")
+                new_host_id: m.ProtoId(cmd, "new_host_id")
+            }
+        end function
+
+        ' --- SPEC-builder readers (self-contained: a source/lib module never
+        ' depends on component-scope helpers; these mirror the task file's
+        ' ReadStr/ReadLong/StringifyId semantics under distinct names).
+
+        ProtoId: function(msg as Object, key as String) as String
+            if not msg.DoesExist(key) then return ""
+            v = msg[key]
+            if v = invalid then return ""
+            tp = type(v)
+            if tp = "String" or tp = "roString" then return v
+            if tp = "Integer" or tp = "roInt" then return str(v).Trim()
+            if tp = "LongInteger" or tp = "roLongInteger" then return str(v).Trim()
+            if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return str(Int(v)).Trim()
+            return ""
+        end function
+
+        ProtoText: function(msg as Object, key as String, dflt as String) as String
+            if not msg.DoesExist(key) then return dflt
+            v = msg[key]
+            if type(v) = "String" or type(v) = "roString" then return v
+            return dflt
+        end function
+
+        ProtoNum: function(msg as Object, key as String, dflt as LongInteger) as LongInteger
+            if not msg.DoesExist(key) then return dflt
+            v = msg[key]
+            if v = invalid then return dflt
+            tp = type(v)
+            if tp = "LongInteger" or tp = "roLongInteger" then return v
+            if tp = "Integer" or tp = "roInt" then return v + 0&
+            if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return Int(v) + 0&
+            return dflt
+        end function
+
+        ProtoFlag: function(msg as Object, key as String) as Boolean
+            if not msg.DoesExist(key) then return false
+            v = msg[key]
+            if type(v) = "Boolean" then return v
+            ' SPEC §3 typing read law: legacy producers sent "1" as a string.
+            if (type(v) = "String" or type(v) = "roString") and v = "1" then return true
+            return false
+        end function
+
+        ' -----------------------------------------------------------------
         ' TimeSync (NTP-style offset + drift, milliseconds scale)
         ' Implements @phlix/syncplay SPEC §5 exactly.
         ' -----------------------------------------------------------------

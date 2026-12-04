@@ -531,7 +531,10 @@ function HandleSocketEvent() as Boolean
         else if op = m.proto.OP_PONG then
             ' Ignore unsolicited pongs.
         else if op = m.proto.OP_TEXT then
-            one = BuildSceneEvent(frame.payload)
+            ' [S-roku-36] the raw frame bytes ride along (invalid-tolerant):
+            ' the chat leg carries them untouched as messageBytes for UTF-8
+            ' custody per [phlix-roku-066]; every other arm ignores them.
+            one = BuildSceneEvent(frame.payload, frame.payloadBytes)
             if one <> invalid then pending.Push(one)
         end if
     end for
@@ -556,8 +559,10 @@ end function
 ' the caller, which batches all events from one ParseFrames pass into a single
 ' field write). Returns invalid for an undecodable / unhandled frame. Side effects
 ' that must happen at decode time (TimeSync.AddPong, learning our member id) run
-' here.
-function BuildSceneEvent(jsonText as String) as Object
+' here. [S-roku-36] gains an optional second formal: the UNTOUCHED frame bytes
+' (frame.payloadBytes, or invalid), carried so the chat leg can hand a device
+' consumer UTF-8 custody per [phlix-roku-066]; every other arm ignores it.
+function BuildSceneEvent(jsonText as String, wireBytes as Object) as Object
     msg = m.proto.Decode(jsonText)
     if msg = invalid then return invalid
     if not msg.DoesExist("type") then return invalid
@@ -630,6 +635,27 @@ function BuildSceneEvent(jsonText as String) as Object
         if msg.DoesExist("elected_id") and msg.elected_id <> invalid then electedId = StringifyId(msg.elected_id)
         return { kind: "host_elect", elected_id: electedId }
 
+    else if m.proto.IsSpecInboundType(t) then
+        ' [S-roku-36] 2026-12-04 SPEC §3 decoder passthrough ([phlix-roku-040]):
+        ' the four server->group broadcasts get their scene events built in
+        ' the protocol (pure, headless-testable builders); this arm wires the
+        ' task-side custody the SPEC demands.
+        ev = m.proto.SpecSceneEvent(msg)
+        if ev <> invalid then
+            if ev.kind = "playback_sync" then
+                ' Scene-side drift math, mirroring the play/pause/seek arms.
+                ev.adjusted_ms = m.proto.GetAdjustedPositionMs(ev.position_ms, ev.server_time_ms)
+            end if
+            if ev.kind = "chat" and wireBytes <> invalid then
+                ' [phlix-roku-066] UTF-8 custody: the untouched frame bytes
+                ' ride along for the device consumer; the ASCII-decoded
+                ' message stays the fallback and the frame-path ToUTF8String
+                ' swap remains gated on the S-34 device probe.
+                ev.messageBytes = wireBytes
+            end if
+            return ev
+        end if
+
     else if t = "syncplay_error" then
         ' SP2 emits error_code; read it for logging, fall back to code.
         codeStr = ""
@@ -655,6 +681,15 @@ function BuildSceneEvent(jsonText as String) as Object
         return { kind: "error", message: localized }
     end if
 
+    ' [S-roku-36] 2026-12-04 [phlix-roku-040] decision record: the SPEC §3
+    ' inbound set (chat/typing/playback_queue/playback_sync) is dispatched
+    ' above. Reaching here for syncplay_member_joined / member_left /
+    ' position_report is CORRECT, not an omission: those names are §7
+    ' client-side inventions and are not wire types (§6 member events ride
+    ' syncplay_info, roster truth rides syncplay_group_state diffs, position
+    ' cadence rides syncplay_playback_sync). syncplay_host_transfer is
+    ' client->server only, so an inbound frame using it is off-spec. The
+    ' silent drop below is the conformant decision.
     return invalid
 end function
 
@@ -717,6 +752,13 @@ function HandleCommand(cmd as Object) as Boolean
         if cmd.DoesExist("from_ms") and cmd.from_ms <> invalid then fromMs = cmd.from_ms
         if cmd.DoesExist("to_ms") and cmd.to_ms <> invalid then toMs = cmd.to_ms
         if not SendMessage("syncplay_playback_seek", { group_id: GroupIdOf(cmd), member_id: m.yourId, from_position: fromMs, to_position: toMs, server_time: NowMs() }) then return false
+
+    else if kind = "host_transfer" then
+        ' [S-roku-36] SPEC §3 voluntary hand-off — CLIENT->SERVER only (no
+        ' inbound arm by design; see the §7 decision record in
+        ' BuildSceneEvent). Wire custody mirrors the play/pause write law;
+        ' the UI trigger leg is sibling S-roku-36b.
+        if not SendMessage("syncplay_host_transfer", m.proto.HostTransferPayload(cmd)) then return false
 
     else if kind = "close" then
         ' MJ-8: latch the stop BEFORE the close - the ladder must never

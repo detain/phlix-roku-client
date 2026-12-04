@@ -122,6 +122,10 @@ const ALLOWED = [
     // functions in source/lib/MarkerLaws.brs - an indexed module, no
     // component door (the CollectionPickerLaws r3/r4 precedent).
     "MarkerLaws",
+    // S-roku-36: [phlix-roku-040] SPEC §3 inbound dispatch legs — the
+    // chat/typing/queue/playback_sync arms, the §7 invention-drop decision,
+    // and the host_transfer wire custody, driven through the component door.
+    "SyncPlayTaskInboundLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -319,6 +323,11 @@ const EXTRA_SOURCES = {
     // component scope; the symbol index auto-resolves the source/lib
     // closure, so the door names only PlayerScene.brs.
     PlayerSceneUpNext: ["components/PlayerScene.brs"],
+    // S-roku-36: the SPEC §3 inbound dispatch laws live as top-level functions
+    // in the task component (BuildSceneEvent/HandleCommand); the door names
+    // components/SyncPlayTask.brs and the symbol index auto-resolves the
+    // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
+    SyncPlayTaskInboundLaws: ["components/SyncPlayTask.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -350,6 +359,10 @@ const TRAILER_REQUIRED_SUITES = {
     // S-roku-06: every leg convicts through typed gates; a silently
     // truncated brs leg must redden the battery, not vacuously pass.
     PlayerSceneUpNext: true,
+    // S-roku-36: every inbound-dispatch leg convicts through the door — the
+    // extras-path silence class (S-roku-37 r4) must redden the battery here,
+    // not vacuously pass: each of the thirteen legs prints its trailer.
+    SyncPlayTaskInboundLaws: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.

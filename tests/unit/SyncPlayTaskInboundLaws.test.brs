@@ -1,0 +1,318 @@
+' ============================================================================
+' Headless unit suite: SPEC §3 inbound dispatch laws in components/
+' SyncPlayTask.brs — the [phlix-roku-040] cure ([S-roku-36] 2026-12-04).
+'
+' Door: components/SyncPlayTask.brs ONLY. The scene-event builders themselves
+' live in source/lib/SyncPlayProtocol.brs (loaded through the closure index);
+' this suite proves the TASK-side wiring: the catalog arm routes each inbound
+' broadcast through the protocol decoder, attaches the scene-side drift math
+' to playback_sync, carries raw frame bytes on chat ([phlix-roku-066] UTF-8
+' custody), keeps the §7 inventions (member_joined/member_left/position_
+' report) a documented silent drop, and writes the client->server-only
+' syncplay_host_transfer wire message from the host_transfer command arm.
+'
+' Legs drive the REAL SyncPlayProtocol() through a thin stand-in that only
+' replaces GetAdjustedPositionMs (its 'as Double' typed return is a measured
+' brs silent-abort gap — the TimeSyncDoubleReturns family; zero EXCLUDED
+' growth) and captures the Encode/BuildTextFrame custody of command writes.
+'
+' @copyright 2026 Joe Huss <detain@interserver.net>
+' @license   MIT
+' ============================================================================
+
+' Thin delegation: every member except the brs-gap shim and the write capture
+' forwards to a REAL SyncPlayProtocol() instance, so these legs convict real
+' product logic and never replicate it.
+function makeTaskInboundProto() as Object
+    return {
+        real: SyncPlayProtocol()
+        sentBox: {}
+        Decode: function(jsonText as String) as Object
+            return m.real.Decode(jsonText)
+        end function
+        IsSpecInboundType: function(t as String) as Boolean
+            return m.real.IsSpecInboundType(t)
+        end function
+        SpecSceneEvent: function(msg as Object) as Object
+            return m.real.SpecSceneEvent(msg)
+        end function
+        HostTransferPayload: function(cmd as Object) as Object
+            return m.real.HostTransferPayload(cmd)
+        end function
+        Encode: function(typeStr as String, payload as Object) as String
+            json = m.real.Encode(typeStr, payload)
+            m.sentBox.json = json
+            return json
+        end function
+        GetAdjustedPositionMs: function(positionMs as LongInteger, serverTimeMs as LongInteger)
+            ' Untyped-return shim: the real member is 'as Double' and brs
+            ' aborts such calls silently (measured TimeSyncDoubleReturns
+            ' family). Return a constant in the Long range the task arm
+            ' stores unchanged into adjusted_ms.
+            return 4243&
+        end function
+        BuildTextFrame: function(json as String) as Object
+            m.sentBox.json = json
+            frameBox = { total: Len(json) }
+            frameBox.Count = function() as Integer
+                return m.total
+            end function
+            return frameBox
+        end function
+    }
+end function
+
+' Full-write socket: Send reports the exact byte count it was asked to write.
+function makeTaskInboundSock() as Object
+    return {
+        Send: function(data as Object, offset as Integer, length as Integer) as Integer
+            return length
+        end function
+    }
+end function
+
+' Short-write socket: Send reports nothing written (0 <> frame count).
+function makeTaskInboundShortSock() as Object
+    return {
+        Send: function(data as Object, offset as Integer, length as Integer) as Integer
+            return 0
+        end function
+    }
+end function
+
+sub seedTaskInboundGlobals(fakeProto as Object, shortSock as Boolean)
+    g = GetGlobalAA()
+    g.hdr_fails = 0
+    g.proto = fakeProto
+    if shortSock then
+        g.sock = makeTaskInboundShortSock()
+    else
+        g.sock = makeTaskInboundSock()
+    end if
+    g.top = {
+        event: invalid
+        connectionState: "connected"
+        config: { memberName: "self-1" }
+        UnObserveField: sub(field as String)
+        end sub
+    }
+    g.stopped = false
+    g.missedPings = 0
+    g.yourId = "self-1"
+    g.replayCmd = invalid
+end sub
+
+sub taskInboundFail(note as String)
+    g = GetGlobalAA()
+    g.hdr_fails = g.hdr_fails + 1
+    print "HDR-FAIL " + note
+end sub
+
+' --- Legs -------------------------------------------------------------------
+
+sub TestChatFrameDispatchesAuthenticatedEvent()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_chat"",""member_id"":""m1"",""member_name"":""Ada"",""message"":""hello"",""timestamp"":1234}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid then
+        taskInboundFail("chat frame dropped")
+    else
+        if ev.kind <> "chat" then taskInboundFail("chat kind")
+        if ev.member_id <> "m1" then taskInboundFail("chat member_id")
+        if ev.member_name <> "Ada" then taskInboundFail("chat member_name")
+        if ev.message <> "hello" then taskInboundFail("chat message")
+        if ev.timestamp_ms <> 1234 then taskInboundFail("chat timestamp_ms")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestChatFrameDispatchesAuthenticatedEvent passed"
+end sub
+
+sub TestChatFrameCarriesRawWireBytes()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_chat"",""member_id"":""m1"",""message"":""x""}"
+    bytesBox = { markerBox: "bytes" }
+    ev = BuildSceneEvent(frame, bytesBox)
+    if ev = invalid or ev.messageBytes = invalid or ev.messageBytes.markerBox <> "bytes" then
+        taskInboundFail("chat raw bytes not carried")
+    end if
+    ' Absent bytes (the replayCmd path calls with invalid) must not stamp the
+    ' key at all — the ASCII message alone is the event.
+    ev2 = BuildSceneEvent(frame, invalid)
+    if ev2 = invalid or ev2.DoesExist("messageBytes") then
+        taskInboundFail("chat bytes stamped when absent")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestChatFrameCarriesRawWireBytes passed"
+end sub
+
+sub TestTypingArmReadLaw()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    evTrue = BuildSceneEvent("{""type"":""syncplay_typing"",""member_id"":""m2"",""is_typing"":true}", invalid)
+    evOne = BuildSceneEvent("{""type"":""syncplay_typing"",""member_id"":""m2"",""is_typing"":""1""}", invalid)
+    evFalse = BuildSceneEvent("{""type"":""syncplay_typing"",""member_id"":""m2"",""is_typing"":false}", invalid)
+    evAbsent = BuildSceneEvent("{""type"":""syncplay_typing"",""member_id"":""m2""}", invalid)
+    if evTrue = invalid or evTrue.is_typing <> true then taskInboundFail("typing true")
+    if evOne = invalid or evOne.is_typing <> true then taskInboundFail("typing legacy 1")
+    if evFalse = invalid or evFalse.is_typing <> false then taskInboundFail("typing false")
+    if evAbsent = invalid or evAbsent.is_typing <> false then taskInboundFail("typing absent")
+    if evAbsent = invalid or evAbsent.member_id <> "m2" then taskInboundFail("typing member_id")
+    if GetGlobalAA().hdr_fails = 0 then print "TestTypingArmReadLaw passed"
+end sub
+
+sub TestQueueArmOpaquePassthrough()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_queue"",""queue"":[{""media_id"":""a""},{""media_id"":""b"",""media_info"":{""title"":""Opaque""},""added_at"":1700000000,""added_by"":""u9""}]}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid or ev.kind <> "queue" then
+        taskInboundFail("queue event missing")
+    else
+        if ev.queue.Count() <> 2 then taskInboundFail("queue count")
+        if ev.queue[1].media_info.title <> "Opaque" then taskInboundFail("queue opaque media_info")
+        if ev.queue[1].added_by <> "u9" then taskInboundFail("queue added_by")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestQueueArmOpaquePassthrough passed"
+end sub
+
+sub TestQueueArmMalformedDropped()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    evNotArray = BuildSceneEvent("{""type"":""syncplay_playback_queue"",""queue"":""x""}", invalid)
+    evMissing = BuildSceneEvent("{""type"":""syncplay_playback_queue""}", invalid)
+    if evNotArray <> invalid then taskInboundFail("queue non-array accepted")
+    if evMissing <> invalid then taskInboundFail("queue key missing accepted")
+    if GetGlobalAA().hdr_fails = 0 then print "TestQueueArmMalformedDropped passed"
+end sub
+
+sub TestPlaybackSyncArmRosterFields()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""current_media_id"":null,""position"":4200,""is_playing"":true,""server_time"":99000}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid or ev.kind <> "playback_sync" then
+        taskInboundFail("sync event missing")
+    else
+        if ev.member_id <> "h1" then taskInboundFail("sync member_id")
+        if ev.current_media_id <> "" then taskInboundFail("sync null media")
+        if ev.position_ms <> 4200 then taskInboundFail("sync position_ms")
+        if ev.is_playing <> true then taskInboundFail("sync is_playing")
+        if ev.server_time_ms <> 99000 then taskInboundFail("sync server_time_ms")
+        if ev.adjusted_ms <> 4243& then taskInboundFail("sync adjusted_ms")
+        if ev.nudge <> invalid then taskInboundFail("sync echo carries nudge")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncArmRosterFields passed"
+end sub
+
+sub TestPlaybackSyncNudgeCustody()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""position"":10,""is_playing"":true,""server_time"":20,""nudge"":{""direction"":""behind"",""drift_ms"":250,""suggested_rate"":1.05}}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid or ev.nudge = invalid then
+        taskInboundFail("sync nudge missing")
+    else
+        if ev.nudge.direction <> "behind" then taskInboundFail("nudge direction")
+        if ev.nudge.drift_ms <> 250 then taskInboundFail("nudge drift_ms")
+        if ev.nudge.tolerance_ms <> 2000 then taskInboundFail("nudge tolerance default")
+        if ev.nudge.cooldown_ms <> 1000 then taskInboundFail("nudge cooldown default")
+        ' suggested_rate must ride RAW: an Int coercion would collapse 1.05
+        ' to 1 and turn guidance into a silent no-op (or worse, a command).
+        if ev.nudge.suggested_rate <= 1 then taskInboundFail("nudge rate coerced")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncNudgeCustody passed"
+end sub
+
+sub TestPlaybackSyncNudgeWithoutRateSurvives()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""position"":10,""is_playing"":false,""server_time"":20,""nudge"":{""direction"":""ahead""}}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid or ev.nudge = invalid then
+        taskInboundFail("nudge without rate dropped")
+    else
+        if ev.nudge.direction <> "ahead" then taskInboundFail("nudge ahead")
+        if ev.nudge.drift_ms <> 0 then taskInboundFail("nudge drift default")
+        if ev.nudge.DoesExist("suggested_rate") then taskInboundFail("absent rate invented")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncNudgeWithoutRateSurvives passed"
+end sub
+
+sub TestNonProtocolMemberInventionsDropped()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    evJoin = BuildSceneEvent("{""type"":""syncplay_member_joined"",""member_id"":""m3""}", invalid)
+    evLeft = BuildSceneEvent("{""type"":""syncplay_member_left"",""member_id"":""m3""}", invalid)
+    if evJoin <> invalid then taskInboundFail("member_joined is not wire (§7)")
+    if evLeft <> invalid then taskInboundFail("member_left is not wire (§7)")
+    if GetGlobalAA().hdr_fails = 0 then print "TestNonProtocolMemberInventionsDropped passed"
+end sub
+
+sub TestPositionReportNotProtocol()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    ev = BuildSceneEvent("{""type"":""syncplay_position_report"",""member_id"":""h1"",""position"":100}", invalid)
+    if ev <> invalid then taskInboundFail("position_report is not wire (§7)")
+    if GetGlobalAA().hdr_fails = 0 then print "TestPositionReportNotProtocol passed"
+end sub
+
+sub TestHostTransferEchoNotProtocol()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    ev = BuildSceneEvent("{""type"":""syncplay_host_transfer"",""group_id"":""g7"",""current_host_id"":""h1"",""new_host_id"":""h2""}", invalid)
+    if ev <> invalid then taskInboundFail("host_transfer is client->server only (§3)")
+    if GetGlobalAA().hdr_fails = 0 then print "TestHostTransferEchoNotProtocol passed"
+end sub
+
+sub TestHostTransferCommandArmWritesWireMessage()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    cmd = { kind: "host_transfer", group_id: "g7", current_host_id: 42, new_host_id: "h2" }
+    ok = HandleCommand(cmd)
+    if ok <> true then
+        taskInboundFail("host_transfer command not accepted")
+    else
+        json = proto.sentBox.json
+        if json = invalid then
+            taskInboundFail("host_transfer wrote nothing")
+        else
+            sent = ParseJSON(json)
+            if sent = invalid then
+                taskInboundFail("host_transfer json unparseable")
+            else
+                if sent.type <> "syncplay_host_transfer" then taskInboundFail("host_transfer type")
+                if sent.group_id <> "g7" then taskInboundFail("host_transfer group_id")
+                if sent.current_host_id <> "42" then taskInboundFail("host_transfer numeric id not stringified")
+                if sent.new_host_id <> "h2" then taskInboundFail("host_transfer new_host_id")
+                if sent.protocol_version <> 1 then taskInboundFail("host_transfer protocol_version")
+                if not sent.DoesExist("timestamp") then taskInboundFail("host_transfer timestamp")
+            end if
+        end if
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestHostTransferCommandArmWritesWireMessage passed"
+end sub
+
+sub TestHostTransferShortWriteExitsLoop()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, true)
+    cmd = { kind: "host_transfer", group_id: "g7", current_host_id: "h1", new_host_id: "h2" }
+    ok = HandleCommand(cmd)
+    if ok <> false then taskInboundFail("short write kept the loop alive")
+    if GetGlobalAA().hdr_fails = 0 then print "TestHostTransferShortWriteExitsLoop passed"
+end sub
+
+sub RunTests()
+    TestChatFrameDispatchesAuthenticatedEvent()
+    TestChatFrameCarriesRawWireBytes()
+    TestTypingArmReadLaw()
+    TestQueueArmOpaquePassthrough()
+    TestQueueArmMalformedDropped()
+    TestPlaybackSyncArmRosterFields()
+    TestPlaybackSyncNudgeCustody()
+    TestPlaybackSyncNudgeWithoutRateSurvives()
+    TestNonProtocolMemberInventionsDropped()
+    TestPositionReportNotProtocol()
+    TestHostTransferEchoNotProtocol()
+    TestHostTransferCommandArmWritesWireMessage()
+    TestHostTransferShortWriteExitsLoop()
+end sub
