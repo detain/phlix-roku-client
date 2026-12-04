@@ -141,7 +141,7 @@ sub TestRt093OpSetMembership()
     ' Every id-carrying dispatch op must be in the gated set: the list here
     ' mirrors ApiTask's request-dict law EXACTLY (CHECK102 pins the function
     ' shape; this pins its membership by execution).
-    gated = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "reportProgress", "getCollection", "addToCollection", "removeFromCollection", "createMarker", "deleteMarker", "getItemMarkers"]
+    gated = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "getItemTrailers", "getItemExtras", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "reportProgress", "getCollection", "addToCollection", "removeFromCollection", "createMarker", "deleteMarker", "getItemMarkers"]
     for each op in gated
         assertTrue(OpCarriesContentId(op), "op not gated: " + op)
     end for
@@ -160,6 +160,10 @@ sub TestRt093OpSetMembership()
     assertFalse(OpCarriesContentId("createMarkerX"))
     assertFalse(OpCarriesContentId("deleteMarkerX"))
     assertFalse(OpCarriesContentId("getItemMarkersX"))
+    ' [S-roku-43c phlix-roku-044] the restored enrichment ops joined the
+    ' gate; their near-misses stay outside it by the same shape law.
+    assertFalse(OpCarriesContentId("getItemTrailersX"))
+    assertFalse(OpCarriesContentId("getItemExtrasX"))
     assertFalse(OpCarriesContentId(""))
     assertFalse(OpCarriesContentId(invalid))
     assertFalse(OpCarriesContentId(123))
@@ -176,7 +180,7 @@ sub TestRt093ItemIdFamilyRefusals()
     ' hostility — an op that must carry an id and does not must never
     ' reach concat), and the numeric wire value refuses (the exact class
     ' that raised the task-thread Type Mismatch before any response).
-    ops = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "createMarker", "deleteMarker", "getItemMarkers"]
+    ops = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "getItemTrailers", "getItemExtras", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "createMarker", "deleteMarker", "getItemMarkers"]
     for each op in ops
         assertFalse(ContentIdRequestRefused({ op: op, itemId: Rt093GoodId() }))
         assertTrue(ContentIdRequestRefused({ op: op, itemId: "a/../../b" }))

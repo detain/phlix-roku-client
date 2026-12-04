@@ -62,6 +62,9 @@ function loadBrs() {
 // --- suite allow-list -------------------------------------------------------
 // Every entry must be green before it is admitted; removals need a reason.
 const ALLOWED = [
+    // S-roku-43c: [phlix-roku-044] the enrichment-chain pure laws and the
+    // scene serialization legs (door: components/DetailScene.brs).
+    "DetailEnrichmentLaws", "DetailSceneExtrasChain",
     "SyncPlayProtocol", "TranslateWithParams", "ApiEnvelope", "SyncPlayErrors",
     "Utilities", "Utilities2", "CaptionsMode", "SkipButton", "SleepTimer",
     "ContentIdGuard", "Discovery", "RedirectCustody", "Storage",
@@ -291,6 +294,9 @@ const EXCLUDED_TESTS = {
 // never silently green. Suites WITHOUT an entry keep a byte-identical load
 // set — the existing battery cannot shift shape through this door.
 const EXTRA_SOURCES = {
+    // S-roku-43c: the chain door-drives DetailScene subs with hand-built m
+    // state (the DetailSceneYear precedent).
+    DetailSceneExtrasChain: ["components/DetailScene.brs"],
     DetailSceneYear: ["components/DetailScene.brs"],
     // W13L3 RT-045: the warm-deeplink timer-release + in-flight-choke legs
     // drive components/PhlixApp.brs subs directly (same door, same law).
@@ -352,6 +358,10 @@ const EXTRA_SOURCES = {
 // today, so the claim is armed, not reworded.
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
+    // S-roku-43c: every chain/label leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    DetailEnrichmentLaws: true,
+    DetailSceneExtrasChain: true,
     // S-roku-47: every marker law leg prints its trailer; a silently
     // truncated brs leg must redden the battery, not vacuously pass.
     MarkerLaws: true,

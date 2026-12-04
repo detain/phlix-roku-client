@@ -435,7 +435,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **42 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **44 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -515,7 +515,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 42 rooibos suites, one *.test.brs per module
+├── unit/                                   # 44 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -524,7 +524,9 @@ tests/
 │   ├── CaptionsMode.test.brs
 │   ├── CollectionSceneRoutines.test.brs
 │   ├── ContentIdGuard.test.brs
+│   ├── DetailEnrichmentLaws.test.brs  # detail-enrichment pure laws (three-leg chain order, trailers/extras envelope + title-filter truth, cast/crew render, row labels; [S-roku-43c])
 │   ├── DetailSceneCollectionPicker.test.brs  # collection picker membership/row/index laws (S-roku-37)
+│   ├── DetailSceneExtrasChain.test.brs  # DetailScene door-serialization chain laws (chain-open through the shared mutation door, refusal unwind, drain order, publish guards; [S-roku-43c])
 │   ├── DetailSceneYear.test.brs
 │   ├── Discovery.test.brs
 │   ├── FavoritesSceneRoutines.test.brs
@@ -823,6 +825,7 @@ phlix-roku-client/
 │   │   ├── CollectionPickerLaws.brs  # DetailScene collection-picker pure laws (wire-truth row/membership/mode/verdict shapes; [S-roku-37])
 │   │   ├── QuickConnectLaws.brs  # Quick Connect pure laws (server-mint code/secret shape mirror, poll decision table, backoff cadence, payload gates; [S-roku-09])
 │   │   ├── ProfileSwitchLaws.brs  # Self-service profile-switch pure laws (GET /profiles + switch/pin/pin-verify wire mirror: raw PIN shape law, verify verdict table, task-thread guard, adoption gate; [S-roku-10])
+│   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
 │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)

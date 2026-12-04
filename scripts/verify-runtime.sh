@@ -17461,4 +17461,114 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 113: trailers/extras/cast display surface keeps its serialized chain (phlix-roku-044 / S-roku-43c) ==="
+# NUMBERING: next-free after 112 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 112; 'Check 113'/'CHECK113' answered rc=0 hits only
+# against this lane's own inserts - verify-runtime.sh and docs/static-checks.md).
+# WHY: [S-roku-43c phlix-roku-044] part 2/2 of S-roku-43. CR-1 over-reach
+# killed the DetailScene trailers/extras/cast surface; part 1 (f08175fe)
+# restored the ApiClient legs with wire truth. This mints the DISPLAY half:
+# the three-leg chain must stay door-serialized (a re-inlined back-to-back
+# control="run" burst is the exact CR-1 defect class), the forwarding arms
+# must keep riding ApiClient (op arms are not request sites - CHECK_COUNTS
+# 106/98/8 and CHECK102's encoded-path census stay UNMOVED), the stop
+# chrome must keep its i18n pairing, and the pure laws must stay in the
+# indexed module (the S-roku-37 r4 silent-bind law).
+# WHAT IT PINS: R1 ApiTask op arms forward through the part-1 legs.
+# R2 both ops joined the OpCarriesContentId gate. R3 DetailScene consumes
+# the chain (pure-law symbols + per-leg response arms) and the door law:
+# LoadAdditionalData's body must NOT contain a direct apiTask burst.
+# R4 the XML chrome exists (3 buttons, 3 overlay panels, module include).
+# R5 the indexed laws module carries its 8 symbols. R6 docs pair.
+PYRET=0
+PYOUT=$(python3 - <<'PYEOF'
+import io, re, sys
+
+problems = []
+
+def read(path):
+    try:
+        return io.open(path, encoding="utf-8").read()
+    except OSError as e:
+        problems.append("R0 cannot read %s: %s" % (path, e))
+        return ""
+
+task = read("components/ApiTask.brs")
+scene = read("components/DetailScene.brs")
+xml = read("components/DetailScene.xml")
+laws = read("source/lib/DetailEnrichmentLaws.brs")
+docs = read("docs/static-checks.md")
+
+# R1: forwarding arms exist and call the part-1 ApiClient legs.
+for token in ['req.op = "getItemTrailers"', "api.getItemTrailers(req.itemId)",
+              'req.op = "getItemExtras"', "api.getItemExtras(req.itemId)"]:
+    if token not in task:
+        problems.append("R1 ApiTask.brs lost the forwarding-arm token: %s" % token)
+
+# R2: the path-interpolating ops ride the content-id gate.
+gate = re.search(r'(?m)^    return o = "getItem".*$', task)
+if gate is None:
+    problems.append("R2 OpCarriesContentId return line not found")
+else:
+    for op in ('"getItemTrailers"', '"getItemExtras"'):
+        if op not in gate.group(0):
+            problems.append("R2 content-id gate lost op %s" % op)
+
+# R3: the scene consumes the chain through the pure laws...
+for token in ["BuildEnrichmentRequests(m.itemId)", "AdvanceEnrichmentLeg()",
+              "HandleEnrichmentArm(resp.op", 'resp.op = "getItemTrailers"',
+              'resp.op = "getItemExtras"', "function StripRowDetails",
+              "ApplyDetailSectionStops()", "TrailersFromResponse(",
+              "ExtrasFromResponse(", "CastRowsFromItem(",
+              'n.text = Translate("detail_row_trailers")',
+              'n.text = Translate("detail_row_extras")',
+              'n.text = Translate("detail_row_cast")']:
+    if token not in scene:
+        problems.append("R3 DetailScene.brs lost the chain token: %s" % token)
+
+# ...and the door law: no direct apiTask burst may return to LoadAdditionalData.
+body = re.search(r"(?ms)^sub LoadAdditionalData\(\)(.*?)^end sub", scene)
+if body is None:
+    problems.append("R3 LoadAdditionalData not found")
+elif 'm.apiTask.request = { op: "getItemSimilar"' in body.group(1):
+    problems.append("R3 LoadAdditionalData re-inlined the CR-1 back-to-back dispatch burst")
+
+# R4: the chrome nodes and the module include exist in the component.
+for token in ['id="trailersButton"', 'id="extrasButton"', 'id="castButton"',
+              'id="trailersPanel"', 'id="extrasPanel"', 'id="castPanel"',
+              'id="trailersList"', 'id="extrasList"', 'id="castList"',
+              "source/lib/DetailEnrichmentLaws.brs"]:
+    if token not in xml:
+        problems.append("R4 DetailScene.xml lost: %s" % token)
+
+# R5: the indexed laws module carries its contract symbols (S-roku-37 r4).
+if not laws:
+    problems.append("R5 source/lib/DetailEnrichmentLaws.brs missing")
+else:
+    for sym in ["function BuildEnrichmentRequests", "function NextEnrichmentLeg",
+                "function TrailersFromResponse", "function ExtrasFromResponse",
+                "function CastRowsFromItem", "function DetailSectionRowLabels",
+                "function TrailerRowLabel", "function SectionHasRows"]:
+        if sym not in laws:
+            problems.append("R5 laws module lost symbol: %s" % sym)
+
+# R6: docs pair (the sibling-check binding).
+row = re.search(r"(?m)^\|\s*113\s*\|.*$", docs)
+if row is None:
+    problems.append("R6 docs/static-checks.md has no row 113")
+elif "S-roku-43c" not in row.group(0):
+    problems.append("R6 docs row 113 lost the S-roku-43c attribution")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  R1 forwarding arms | R2 gated ops | R3 scene chain + door law |")
+print("  R4 XML chrome | R5 laws module | R6 docs pair - all present")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))

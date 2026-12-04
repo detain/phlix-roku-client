@@ -26,6 +26,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/CollectionPickerLaws.brs" />
     <!-- [S-roku-47] same law for the marker listing/delete judgement module. -->
     <script type="text/brightscript" uri="pkg:/source/lib/MarkerLaws.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/DetailEnrichmentLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/DetailScene.brs" />
     <children>
@@ -136,6 +137,38 @@
                         visible="false"
                         focusable="true"
                         id="markerButton" />
+
+                <!-- [S-roku-43c phlix-roku-044] Details row (part 2/2 of
+                     S-roku-43): the trailers/extras/cast listing stops.
+                     Static texts are the en_US catalog values for the
+                     EXISTING detail row_* keys (Trailers and Promos /
+                     Extras / Cast) — ApplyXmlChrome pairs every one with
+                     its Translate() override (Check 25 law), so zero
+                     catalog change. Visibility is content-gated: the
+                     serialized enrichment chain arms show trailers/extras
+                     when their legs land titled rows; RenderItem's
+                     ApplyDetailSectionStops shows cast when the detail
+                     payload carries cast/crew people. An empty section is
+                     no stop at all (the OpenSimilarPanel law). Row sits at
+                     y=470 inside the 880-wide info panel: absolute 610..670
+                     on the 720 plane — on-canvas, inside the 580-high
+                     content Rectangle's reach (the CR-1 y-coordinate sin
+                     stays cured). -->
+                <Button height="60" width="340" translation="[10,470]"
+                        text="Trailers and Promos"
+                        visible="false"
+                        focusable="true"
+                        id="trailersButton" />
+                <Button height="60" width="170" translation="[370,470]"
+                        text="Extras"
+                        visible="false"
+                        focusable="true"
+                        id="extrasButton" />
+                <Button height="60" width="150" translation="[560,470]"
+                        text="Cast"
+                        visible="false"
+                        focusable="true"
+                        id="castButton" />
             </Rectangle>
 
         </Rectangle>
@@ -146,18 +179,24 @@
              [0,460]/[0,640]/[0,820]/[0,1000] — absolute 560/740/920/1100 on
              the 720p plane, i.e. clipped or fully off-canvas, and the
              OnActionDown ladder never armed them: invisible-and-unreachable
-             chrome. Cast/crew have NO wire source at all (getItemCast was
-             retired per S280 — the route exists on neither server registry),
-             and the trailers/extras endpoints ship only TMDB YouTube links
-             and local file paths — nothing Roku Video can play — so the
-             fabricated-shape parsers came out instead of faking the feature.
+             chrome. The S280-era "no wire source" claim was half-true and
+             the fabricated-shape parsers came out anyway: GET
+             /media/{id}/trailers and /media/{id}/extras ARE live server
+             routes (vendored manifest @413765b6; ApiClient legs restored by
+             S-roku-43 part 1, commit f08175fe), and cast/crew ride the
+             GET /media/{id} detail payload directly — there was never a
+             per-item /cast route, which stays true. What was genuinely
+             unjustified was PLAYBACK (the endpoints answer TMDB links and
+             local file paths), so the removal took the whole section. The
+             DISPLAY halves return under S-roku-43c as informational panels
+             fed by the real wire shapes; playback remains out of scope.
              This overlay is backed by the LIVE GET /media/{id}/similar wire
              and built from node types already proven in this repo
              (PosterGrid, HomeScene rail idiom). Enter via Down from the
-             action strip; Back/Up closes it. No static heading - a text
-             chrome would need a 7-locale catalog key (Check25/Check48R3 set
-             bump), deferred to a dedicated i18n batch rather than smuggled
-             into this reachability fix. -->
+             action strip; Back/Up closes it. No static heading - the grid
+             carries no title label; the S-roku-43c section panels ride the
+             EXISTING detail row_* catalog keys (present in all seven
+             locales), which Translate() applies at open. -->
         <Rectangle id="similarPanel" height="720" width="1280" color="#0d0d1a" visible="false">
             <PosterGrid height="420" width="1160" translation="[60,120]"
                         numColumns="4" numRows="1"
@@ -198,6 +237,37 @@
             <Label id="markersPanelTitle" text="" height="60" width="1160"
                    translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
             <LabelList id="markersList" height="480" width="1160"
+                       translation="[60,120]" />
+        </Rectangle>
+
+        <!-- [S-roku-43c phlix-roku-044] The three detail-section panels:
+             trailers / extras / cast listings, each built on the markers
+             overlay shape (opaque full-plane Rectangle + heading Label whose
+             text is EMPTY in XML — the heading rides Translate of the
+             existing detail row_* key at open, Check 25 law) + a LabelList.
+             These are INFORMATIONAL listings: no itemSelected observer,
+             because trailer/extra rows carry TMDB links and local file
+             paths, not Roku-playable media (playback is out of scope — the
+             parity surface is seeing the sections, matching the other
+             clients). Cast rows join "name · role" with crew under the same
+             heading (shapeDetail carries both lists); profile_url is not
+             rendered (the LabelList row shape is text-only). -->
+        <Rectangle id="trailersPanel" height="720" width="1280" color="#0d0d1a" visible="false">
+            <Label id="trailersPanelTitle" text="" height="60" width="1160"
+                   translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
+            <LabelList id="trailersList" height="480" width="1160"
+                       translation="[60,120]" />
+        </Rectangle>
+        <Rectangle id="extrasPanel" height="720" width="1280" color="#0d0d1a" visible="false">
+            <Label id="extrasPanelTitle" text="" height="60" width="1160"
+                   translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
+            <LabelList id="extrasList" height="480" width="1160"
+                       translation="[60,120]" />
+        </Rectangle>
+        <Rectangle id="castPanel" height="720" width="1280" color="#0d0d1a" visible="false">
+            <Label id="castPanelTitle" text="" height="60" width="1160"
+                   translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
+            <LabelList id="castList" height="480" width="1160"
                        translation="[60,120]" />
         </Rectangle>
 

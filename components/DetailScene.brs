@@ -103,6 +103,56 @@ sub Init()
         m.markersList.ObserveField("itemSelected", "OnMarkerRowSelected")
     end if
 
+    ' [S-roku-43c phlix-roku-044] Trailers / extras / cast listing surface
+    ' (the display half of S-roku-43; part 1 f08175fe landed the ApiClient
+    ' legs). The three strip buttons start INVISIBLE and only earn a focus
+    ' stop once their section has rows (the OpenSimilarPanel empty-means-no-
+    ' stop law); the panels are informational LabelLists — the similarPanel/
+    ' markersPanel shape minus any selection handler: trailer/extra urls are
+    ' TMDB links and local file paths, nothing here is playable on this
+    ' platform, and inventing a dead row action is what CR-1 convicted.
+    ' Cast/crew are built from the detail payload itself (shapeDetail riders
+    ' cast/crew — there is NO /cast route), so the cast section costs zero
+    ' requests. Headings ride Translate at open (detail_row_trailers /
+    ' detail_row_extras / detail_row_cast — existing catalog keys, zero
+    ' additions): no static XML chrome, the S-roku-37 picker precedent.
+    m.trailersButton = m.top.FindNode("trailersButton")
+    m.extrasButton = m.top.FindNode("extrasButton")
+    m.castButton = m.top.FindNode("castButton")
+    m.trailersPanel = m.top.FindNode("trailersPanel")
+    m.trailersPanelTitle = m.top.FindNode("trailersPanelTitle")
+    m.trailersList = m.top.FindNode("trailersList")
+    m.extrasPanel = m.top.FindNode("extrasPanel")
+    m.extrasPanelTitle = m.top.FindNode("extrasPanelTitle")
+    m.extrasList = m.top.FindNode("extrasList")
+    m.castPanel = m.top.FindNode("castPanel")
+    m.castPanelTitle = m.top.FindNode("castPanelTitle")
+    m.castList = m.top.FindNode("castList")
+    if m.trailersButton <> invalid then
+        m.trailersButton.ObserveField("buttonSelected", "OnTrailersPressed")
+    end if
+    if m.extrasButton <> invalid then
+        m.extrasButton.ObserveField("buttonSelected", "OnExtrasPressed")
+    end if
+    if m.castButton <> invalid then
+        m.castButton.ObserveField("buttonSelected", "OnCastPressed")
+    end if
+    ' Fetched section rows (label strings) + the cast rows built per render.
+    m.trailerRows = []
+    m.extrasRows = []
+    m.castRows = []
+    ' Which detail listing is currently open ('' = none): focus and teardown
+    ' resolve the owning panel/button through this stamp.
+    m.detailPanelOpen = ""
+    ' Enrichment chain state: the three read legs queue and run through the
+    ' SAME serialized apiTask door SendMutation provides — never back-to-
+    ' back re-runs of one node (the CR-1 over-reach mechanics: firing several
+    ' control="run" strokes without waiting for responses raced the runs
+    ' against each other). Ownership stamp mirrors markersItemId.
+    m.enrichQueue = []
+    m.enrichFetchPending = false
+    m.enrichItemId = ""
+
     ' [review roku__gameux CR-1] "More Like This" overlay wiring: selection is
     ' index-keyed into m.similarItems (the SearchScene results[] idiom), and
     ' the panel is entered ONLY through the OnActionDown ladder once it has
@@ -248,6 +298,32 @@ sub LoadItem(itemId as String)
     m.markerReqQueue = []
     m.markersItemId = ""
     m.pendingDeleteMarkerId = ""
+
+    ' [S-roku-43c phlix-roku-044] The reuse law over the detail listings: the
+    ' scene node survives deep-link re-pushes, so every previous item's
+    ' section state drops here — open panel, mode, rows, stops, and the
+    ' enrichment chain (queue + door claim + ownership stamp). Focus is NOT
+    ' restored through the panel-close path here: the stops being cleared may
+    ' be about to hide, and a load re-enters the ladder from "none" anyway.
+    if m.detailPanelOpen <> "" then
+        if m.actionFocus = "detailPanel" then m.actionFocus = "none"
+        m.detailPanelOpen = ""
+    end if
+    if m.trailersPanel <> invalid then m.trailersPanel.visible = false
+    if m.extrasPanel <> invalid then m.extrasPanel.visible = false
+    if m.castPanel <> invalid then m.castPanel.visible = false
+    if m.trailersList <> invalid then m.trailersList.content = invalid
+    if m.extrasList <> invalid then m.extrasList.content = invalid
+    if m.castList <> invalid then m.castList.content = invalid
+    if m.trailersButton <> invalid then m.trailersButton.visible = false
+    if m.extrasButton <> invalid then m.extrasButton.visible = false
+    if m.castButton <> invalid then m.castButton.visible = false
+    m.trailerRows = []
+    m.extrasRows = []
+    m.castRows = []
+    m.enrichQueue = []
+    m.enrichFetchPending = false
+    m.enrichItemId = ""
 
     m.itemId = itemId
 
@@ -433,22 +509,29 @@ sub OnApiResponse(event as Object)
             ShowErrorDialog(m.top, Translate("common_error"), GetErrorMessage(resp.error))
         end if
     else if resp.op = "getItemSimilar" then
-        ' R7.4: "More Like This" enrichment — the one enrichment wire that is
-        ' both live (WebPortalRouter /media/{id}/similar) AND playable on this
-        ' platform (the items are media items; selecting one re-enters
-        ' DetailScene). Trailers/extras/cast/crew fetches were removed with
-        ' CR-1: no HTTP-playable url shape, cast/crew no route at all.
-        if resp.ok and resp.data <> invalid then
-            similarItems = invalid
-            if type(resp.data) = "roAssociativeArray" then
-                if resp.data.DoesExist("items") then
-                    similarItems = resp.data.items
-                else
-                    similarItems = resp.data
-                end if
-            end if
-            DisplaySimilar(similarItems)
-        end if
+        ' [S-roku-43c phlix-roku-044] Similar enrichment became ONE leg of the
+        ' serialized detail-enrichment chain (with the trailers and extras
+        ' legs below). The door releases FIRST on every chain arm — the
+        ' S-roku-47 r1 release-before-guard law: a stray or discarded leg
+        ' must never strand the shared task door mid-mutation. "More Like
+        ' This" stays the only enrichment with an action (selecting a
+        ' suggestion re-enters DetailScene); trailers/extras are informational
+        ' listings and cast/crew build from the detail payload itself.
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
+    else if resp.op = "getItemTrailers" then
+        ' [S-roku-43c phlix-roku-044] Trailers leg: rows parse through the
+        ' part-1 wire-truth shape ({trailers:[...],count}); a failed or empty
+        ' answer leaves the stop hidden (no fabricated chrome).
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
+    else if resp.op = "getItemExtras" then
+        ' [S-roku-43c phlix-roku-044] Extras leg twin of the trailers arm.
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
     else if resp.op = "getItemMarkers" then
         ' [S-roku-47 phlix-roku-077] One leg of the five-leg per-type marker
         ' listing (the only id-bearing read route is /markers/search?type=X,
@@ -675,6 +758,13 @@ sub RenderItem()
 
     ' P1-S8: Render content rating (G, PG, PG-13, R, etc.)
     RenderContentRating()
+
+    ' [S-roku-43c phlix-roku-044] Cast/crew ride the detail payload itself
+    ' (shapeDetail riders; there is no /cast route to fetch): rebuild the
+    ' cast rows on every render and gate the Cast stop on rows existing.
+    ' Trailers/extras stops are gated here too so a re-render of a rowless
+    ' item cannot resurrect a stale stop from the previous render.
+    ApplyDetailSectionStops()
 end sub
 
 sub RenderFavorite()
@@ -1440,7 +1530,13 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' [S-roku-47 phlix-roku-077] Back inside the markers panel exits
             ' the MODE, not the scene — same two-backs-for-one-exit law the
             ' overlay arms above enforce, first in the ladder.
-            if m.actionFocus = "markersPanel" then
+            ' [S-roku-43c phlix-roku-044] The detail-section overlays (trailers/
+            ' extras/cast) join the ladder at the head: Back closes the listing
+            ' mode, never the scene.
+            if m.actionFocus = "detailPanel" then
+                CloseDetailSectionPanel()
+                handled = true
+            else if m.actionFocus = "markersPanel" then
                 CloseMarkersPanel()
                 handled = true
             else if m.actionFocus = "similar" then
@@ -1521,6 +1617,18 @@ function StripRowBottom() as Object
     return row
 end function
 
+' [S-roku-43c phlix-roku-044] Row three: the detail-section stops. A stop
+' exists only while its rows landed (ApplyDetailSectionStops keeps visibility
+' honest), so an item without trailers never grows a trailers row member —
+' the empty=no-stop law of the similar grid, applied to the strip.
+function StripRowDetails() as Object
+    row = []
+    if m.trailersButton <> invalid and m.trailersButton.visible then row.Push("trailers")
+    if m.extrasButton <> invalid and m.extrasButton.visible then row.Push("extras")
+    if m.castButton <> invalid and m.castButton.visible then row.Push("cast")
+    return row
+end function
+
 function StripButton(name as String) as Object
     if name = "play" then return m.playButton
     if name = "favorite" then return m.favoriteButton
@@ -1529,6 +1637,9 @@ function StripButton(name as String) as Object
     if name = "like" then return m.likeButton
     if name = "collection" then return m.collectionButton
     if name = "marker" then return m.markerButton ' [S-roku-47]
+    if name = "trailers" then return m.trailersButton ' [S-roku-43c]
+    if name = "extras" then return m.extrasButton ' [S-roku-43c]
+    if name = "cast" then return m.castButton ' [S-roku-43c]
     return invalid
 end function
 
@@ -1569,27 +1680,41 @@ function OnActionDown() as Boolean
     ' [S-roku-47] The markers list consumes Down as scrolling, exactly like
     ' the picker above — never a strip move.
     if m.actionFocus = "markersPanel" then return false
+    ' [S-roku-43c phlix-roku-044] The three detail-section lists (trailers/
+    ' extras/cast) consume Down as scrolling the same way — never a strip
+    ' move; Back is the mode's exit, mirroring the markers law.
+    if m.actionFocus = "detailPanel" then return false
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
+    detailsRow = StripRowDetails()
 
     if m.actionFocus = "none" then
         if topRow.Count() > 0 then return FocusStrip(topRow[0])
         if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
         return OpenSimilarPanel()
     end if
 
     if StripRowIndex(topRow, m.actionFocus) >= 0 then
         if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
         return OpenSimilarPanel()
     end if
 
     if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
+        return OpenSimilarPanel()
+    end if
+
+    ' [S-roku-43c] Row three is the last stop before the grid.
+    if StripRowIndex(detailsRow, m.actionFocus) >= 0 then
         return OpenSimilarPanel()
     end if
 
     if topRow.Count() > 0 then return FocusStrip(topRow[0])
     if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+    if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
     return false
 end function
 
@@ -1603,9 +1728,20 @@ function OnActionUp() as Boolean
     end if
     if m.actionFocus = "collectionPicker" then return false ' [S-roku-37] list scroll, not a strip move
     if m.actionFocus = "markersPanel" then return false ' [S-roku-47] same list-scroll law
+    if m.actionFocus = "detailPanel" then return false ' [S-roku-43c] same list-scroll law
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
+    detailsRow = StripRowDetails()
+
+    ' [S-roku-43c] Row three leaves upward exactly like row two: last stop of
+    ' the details row returns to the last stop of row two.
+    if StripRowIndex(detailsRow, m.actionFocus) >= 0 then
+        if bottomRow.Count() > 0 then return FocusStrip(bottomRow[bottomRow.Count() - 1])
+        if topRow.Count() > 0 then return FocusStrip(topRow[topRow.Count() - 1])
+        ReleaseStripFocus()
+        return true
+    end if
 
     if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
         if topRow.Count() > 0 then return FocusStrip(topRow[topRow.Count() - 1])
@@ -1638,6 +1774,8 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
     ' LabelList has no horizontal use for them and default navigation must
     ' not park focus on a node the state machine does not track.
     if current = "markersPanel" then return true
+    ' [S-roku-43c] The detail-section overlays wall left/right identically.
+    if current = "detailPanel" then return true
 
     if current = "rating" then
         if goLeft then
@@ -1651,6 +1789,7 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
 
     row = StripRowTop()
     if StripRowIndex(row, current) < 0 then row = StripRowBottom()
+    if StripRowIndex(row, current) < 0 then row = StripRowDetails() ' [S-roku-43c]
     idx = StripRowIndex(row, current)
     if idx < 0 then return false
 
@@ -1698,11 +1837,212 @@ end sub
 ' is both live and actionable on this platform, so it is the only fetch
 ' that survives.
 ' ---------------------------------------------------------------------
+' ---------------------------------------------------------------------
+' [S-roku-43c phlix-roku-044] DETAIL ENRICHMENT CHAIN (display half of
+' S-roku-43; part 1 f08175fe landed the ApiClient legs). R7.4 originally
+' fired FOUR back-to-back control="run" strokes at this point — three of
+' them over fabricated response shapes — and the re-runs raced the shared
+' task node (CR-1). Only the similar leg survived the cut, dispatched as a
+' single unserialized run. Restored under this step as THREE legs —
+' similar, trailers, extras — serialized through the SendMutation door the
+' markers chain introduced: every leg owns the door until its response
+' lands, the responses dispatch on the SAME observed node, so the race is
+' structurally gone rather than merely unlikely. The door trade is honest:
+' a user press that arrives inside the chain window is refused silent-by-
+' design (same posture as an open markers chain — see the refusal notes in
+' the CHANGELOG bank entry), which is strictly better than the CR-1 shape
+' where racing strokes could strand a request mid-flight. Cast/crew are NOT
+' a leg: they ride the detail payload (ApplyDetailSectionStops), zero cost.
+' A leg whose answer fails or is empty simply leaves its stop hidden — the
+' empty-means-no-focus-stop law every section shares with OpenSimilarPanel.
+' ---------------------------------------------------------------------
 sub LoadAdditionalData()
     if m.itemId = "" or m.item = invalid then return
 
-    m.apiTask.request = { op: "getItemSimilar", itemId: m.itemId }
-    m.apiTask.control = "run"
+    reqs = BuildEnrichmentRequests(m.itemId)
+    if reqs = invalid then return
+
+    ' Fresh item: stale stops from a previous render die at open (the
+    ' teardown above already dropped rows/queue; this covers a chain opened
+    ' against nodes that survived without a LoadItem pass).
+    if m.trailersButton <> invalid then m.trailersButton.visible = false
+    if m.extrasButton <> invalid then m.extrasButton.visible = false
+    m.trailerRows = []
+    m.extrasRows = []
+    ' Stamp ownership at open: the legs answer about THIS item only.
+    m.enrichQueue = reqs
+    m.enrichItemId = m.itemId
+    m.enrichFetchPending = true
+    if not AdvanceEnrichmentLeg() then
+        ' Refusal is reachable ONLY here (an in-flight mutation past the
+        ' door's own gate on the response stroke): unwind the chain silently,
+        ' exactly the markers open-refusal posture.
+        m.enrichFetchPending = false
+        m.enrichQueue = []
+        m.enrichItemId = ""
+    end if
+end sub
+
+' Pop and dispatch the next chain leg through the serialized door. A false
+' return is reachable only from a caller that still holds the door claim;
+' mid-chain the response arm releases BEFORE advancing, so a refusal there
+' is unreachable (which keeps the arm's non-unwinding path honest rather
+' than a stall hazard). A drained queue closes the chain: the ownership
+' stamp dies with it, pending clears, and true comes back so no arm reads
+' the close as a refusal.
+function AdvanceEnrichmentLeg() as Boolean
+    leg = NextEnrichmentLeg(m.enrichQueue)
+    if leg = invalid then
+        m.enrichFetchPending = false
+        m.enrichItemId = ""
+        return true
+    end if
+    return SendMutation(leg)
+end function
+
+' The three chain arms' shared judgement, extracted so the headless suite
+' drives it directly (OnApiResponse needs a live event object no fake
+' carries — the pure-laws extraction is the S-roku-37 r4 idiom). Returns
+' true when the response belongs to the running chain. A stray leg (chain
+' closed or the item switched underneath it) is refused WITHOUT touching any
+' section state; a failed leg is tolerated honestly (its rows stay empty and
+' its stop stays hidden — never a fabricated listing).
+function HandleEnrichmentArm(op as String, ok as Boolean, data as Object) as Boolean
+    if not m.enrichFetchPending then return false
+    if m.enrichItemId <> m.itemId then return false
+
+    if op = "getItemSimilar" then
+        if ok and data <> invalid then
+            similarItems = data
+            if type(data) = "roAssociativeArray" then
+                if data.DoesExist("items") then similarItems = data.items
+            end if
+            DisplaySimilar(similarItems)
+        end if
+    else if op = "getItemTrailers" then
+        if ok then m.trailerRows = DetailSectionRowLabels(TrailersFromResponse(data))
+        ApplyDetailSectionStops()
+    else if op = "getItemExtras" then
+        if ok then m.extrasRows = DetailSectionRowLabels(ExtrasFromResponse(data))
+        ApplyDetailSectionStops()
+    else
+        return false
+    end if
+    return true
+end function
+
+' Gate the three section stops on rows actually present (built on the
+' similarPanel no-phantom-stop law). Cast rows rebuild from the current
+' detail payload on every pass; trailers/extras reflect the stored chain
+' results, so a re-render can neither invent a stop nor keep a stale one.
+sub ApplyDetailSectionStops()
+    m.castRows = CastRowsFromItem(m.item)
+    if m.castButton <> invalid then m.castButton.visible = SectionHasRows(m.castRows)
+    if m.trailersButton <> invalid then m.trailersButton.visible = SectionHasRows(m.trailerRows)
+    if m.extrasButton <> invalid then m.extrasButton.visible = SectionHasRows(m.extrasRows)
+end sub
+
+' Section buttons open their cached panel — NO fetch on press (the legs ran
+' at load; a re-fetch would re-race the chain for zero freshness the listing
+' needs). Empty means the button is already hidden, so the guard is for
+' re-entrant presses only; an open detail panel likewise refuses (one panel
+' at a time, the markers/picker posture).
+sub OnTrailersPressed()
+    if m.trailerRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("trailers")
+end sub
+
+sub OnExtrasPressed()
+    if m.extrasRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("extras")
+end sub
+
+sub OnCastPressed()
+    if m.castRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("cast")
+end sub
+
+' Open one listing: label rows -> ContentNode children (Title +
+' accessibleLabel, the ShowMarkersPanel chrome law), heading rides
+' Translate AT OPEN (no static XML chrome), focus goes to the list and the
+' scene enters the "detailPanel" mode one stamp owns (m.detailPanelOpen
+' names which panel — focus return resolves through it).
+sub ShowDetailSectionPanel(which as String)
+    panel = invalid
+    title = invalid
+    list = invalid
+    rows = invalid
+    headingKey = ""
+    if which = "trailers" then
+        panel = m.trailersPanel
+        title = m.trailersPanelTitle
+        list = m.trailersList
+        rows = m.trailerRows
+        headingKey = "detail_row_trailers"
+    else if which = "extras" then
+        panel = m.extrasPanel
+        title = m.extrasPanelTitle
+        list = m.extrasList
+        rows = m.extrasRows
+        headingKey = "detail_row_extras"
+    else if which = "cast" then
+        panel = m.castPanel
+        title = m.castPanelTitle
+        list = m.castList
+        rows = m.castRows
+        headingKey = "detail_row_cast"
+    end if
+    if panel = invalid or list = invalid then return
+    if not SectionHasRows(rows) then return
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each line in rows
+        node = content.CreateChild("ContentNode")
+        node.Title = line
+        node.accessibleLabel = line
+    end for
+
+    if title <> invalid then title.text = Translate(headingKey)
+    list.content = content
+    panel.visible = true
+    list.SetFocus(true)
+    m.detailPanelOpen = which
+    m.actionFocus = "detailPanel"
+end sub
+
+' Leave a listing: hide the open panel, drop the stamp, and hand focus back
+' through the owning strip button only while it can legally hold it
+' (CloseMarkersPanel law). The three panels are mutually exclusive by the
+' open-gate, so one shared close covers all.
+sub CloseDetailSectionPanel()
+    which = m.detailPanelOpen
+    m.detailPanelOpen = ""
+    if which = "trailers" then
+        if m.trailersPanel <> invalid then m.trailersPanel.visible = false
+    else if which = "extras" then
+        if m.extrasPanel <> invalid then m.extrasPanel.visible = false
+    else if which = "cast" then
+        if m.castPanel <> invalid then m.castPanel.visible = false
+    end if
+
+    button = invalid
+    if which = "trailers" then
+        button = m.trailersButton
+    else if which = "extras" then
+        button = m.extrasButton
+    else if which = "cast" then
+        button = m.castButton
+    end if
+    if button <> invalid and button.visible then
+        button.SetFocus(true)
+        m.actionFocus = which
+    else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
 end sub
 
 ' ---------------------------------------------------------------------
@@ -1711,8 +2051,12 @@ end sub
 ' year, score, reason}, ...]. [review roku__gameux CR-1] This used to be a
 ' no-op that only parked the array on m.similarData ("displayed if UI nodes
 ' existed" - none ever did, and the Row chrome that did exist was off-canvas
-' and unreachable); the cast/ratings/trailers/extras siblings that shared
-' this fetch were dead chrome over fabricated response shapes and are gone.
+' and unreachable); the ratings sibling that shared this fetch stayed dead
+' and is gone (part 1 law: no UI consumer). [S-roku-43c phlix-roku-044]
+' RESTORED: the trailers/extras listing arms (chain above) and the cast/crew
+' listing (detail payload riders) return as gated stops — the display halves
+' the original over-reach deleted; the fetches were the fabricated part, the
+' listing surface was owed.
 ' Now it actually feeds the PosterGrid the scene ships, so the enrichment is
 ' real and reachable.
 ' ---------------------------------------------------------------------
@@ -1806,4 +2150,16 @@ sub ApplyXmlChrome()
     ' action buttons ride.
     n = m.top.findNode("markerButton")
     if n <> invalid then n.text = Translate("detail_markers")
+    ' [S-roku-43c phlix-roku-044] Detail-section stop chrome. The heading keys
+    ' already exist in all seven catalogs (detail row_* leaves — the browse-row
+    ' names); these pairings are the CHECK25 override path for the XML fallback
+    ' literals on the three buttons. Panel headings ride Translate at open
+    ' (ShowDetailSectionPanel) — no static XML panel text, per the picker/
+    ' markers precedent.
+    n = m.top.findNode("trailersButton")
+    if n <> invalid then n.text = Translate("detail_row_trailers")
+    n = m.top.findNode("extrasButton")
+    if n <> invalid then n.text = Translate("detail_row_extras")
+    n = m.top.findNode("castButton")
+    if n <> invalid then n.text = Translate("detail_row_cast")
 end sub

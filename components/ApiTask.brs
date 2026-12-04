@@ -425,7 +425,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -638,6 +638,22 @@ sub ExecRequest()
             ApplyEnvelope(result, api.getTrickplay(req.itemId))
         else if req.op = "getItemSimilar" then
             ApplyEnvelope(result, api.getItemSimilar(req.itemId))
+        else if req.op = "getItemTrailers" then
+            ' [S-roku-43c phlix-roku-044] Detail enrichment read (part 2/2 of
+            ' S-roku-43; the ApiClient leg landed in part 1 f08175fe). GET
+            ' /media/{id}/trailers is a registered route in the vendored
+            ' manifest (@serverSha 413765b6); this is a FORWARDING arm — no new
+            ' m.request site here, so the request-site census (CHECK_COUNTS
+            ' 106/98/8, Check 102 R3 negative) stays UNMOVED. Uncached like
+            ' getTrickplay/getItemSimilar: per-item enrichment rows can appear
+            ' server-side between plays and a task-lifetime cache would strand
+            ' the absence. The hostile-id shape law refused bad itemIds above.
+            ApplyEnvelope(result, api.getItemTrailers(req.itemId))
+        else if req.op = "getItemExtras" then
+            ' [S-roku-43c phlix-roku-044] extras twin of the trailers arm above
+            ' (GET /media/{id}/extras, same manifest era, same forwarding-arm
+            ' and uncached laws).
+            ApplyEnvelope(result, api.getItemExtras(req.itemId))
         else if req.op = "startTranscode" then
             ApplyEnvelope(result, api.startTranscode(req.itemId))
         else if req.op = "getTranscodeStatus" then
