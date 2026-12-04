@@ -126,8 +126,21 @@ const ALLOWED = [
 // AppContext legs execute headless. AppContext's six stragglers moved to
 // EXCLUDED_TESTS with per-leg measured reasons; the ApiClient suite stays
 // suite-level blocked one layer deeper (ChannelInfo wall, S-roku-17b).
+// [S-roku-17b] That deeper wall is now cured the same way: ChannelInfo()
+// carries its cache on GetGlobalAA() (roAppInfo itself is fully mocked by brs —
+// probe measured GetVersion=".."/GetID="dev"), so the ApiClient suite is LIFTED
+// and the twenty-two construction-chain stragglers executed: all six
+// AuthManager legs, all four AppContext client legs, ten of the twelve
+// SyncPlayManager legs and six of nine ApiClient legs run green (battery
+// measured: executed 460 -> 486, excluded 67 -> 50, failed 0). Five legs
+// re-enter EXCLUDED_TESTS with freshly MEASURED reasons: one brs mock gap
+// (device-id firmware source), one brs transport gap (roUrlTransfer carries no
+// SetPort headless), and three test artifacts that fail identically on
+// firmware (deviceProfile/buildWsParts symbols never existed anywhere in
+// source/ or components/; the wipe-verdicts leg asserts invalid where the
+// product contractually answers ""). Each stays pinned by EXCLUSION_CHECKS;
+// the two AppContext clean-registry artifacts stay out too.
 const EXCLUDED = {
-    ApiClient: "brs gap [S-roku-17 re-measured]: the Storage() function-object wall this note used to cite is CURED at the source (Storage.brs now carries the singleton on GetGlobalAA()); all 9 legs still crash, now one layer deeper — the ApiClient() constructor chain reaches ChannelInfo()'s function-object cache (AppContext.brs:352 'Attempting to retrieve property from non-iterable value', crash x9 measured); S-roku-17b territory; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); wall shape pinned by EXCLUSION_CHECKS",
     // [S-roku-19] The Theme suite is retired (delete-path, not re-aim): the
     // 7-sub file drove `Theme()`/`THEME_*` symbols with zero definitions
     // anywhere in this repo's source/ or components/ (grep re-verified at
@@ -231,54 +244,32 @@ const EXCLUDED_TESTS = {
         TestExtractServerOriginRejectsForeignSchemes: "brs gap: same invalid-to-typed-formal strictness (ExtractServerOrigin); device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Discovery file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestParseSsdpResponseRejectsGarbage: "brs gap: same invalid-to-typed-formal strictness (ParseSsdpResponse); device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Discovery file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
     },
-    AuthManager: {
-        // [S-roku-17] Re-anchored by measurement: the Storage() function-object
-        // wall these legs cited is cured at the source; the surviving wall is the
-        // ApiClient() constructor chain into ChannelInfo()'s function-object
-        // cache. The three invalid-api legs (never constructing an ApiClient)
-        // execute headless green; these six construct and crash at :352.
-        TestAuthManagerInit: "brs gap [S-roku-17 re-measured]: leg constructs ApiClient() whose chain reaches ChannelInfo()'s function-object cache (AppContext.brs:352 'Attempting to retrieve property from non-iterable value', measured crash); the old Storage.brs:78 wall is cured (S-roku-17); S-roku-17b territory; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); wall shape pinned by EXCLUSION_CHECKS",
-        TestAuthManagerCheckAuthWithValidApi: "brs gap [S-roku-17 re-measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerLogout: "brs gap [S-roku-17 re-measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerLogoutWithApi: "brs gap [S-roku-17 re-measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerGetCurrentUser: "brs gap [S-roku-17 re-measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerGetCurrentUserAfterLogin: "brs gap [S-roku-17 re-measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-    },
     // [S-roku-17] AppContext suite re-admitted headless after the Storage
-    // singleton cure — the five legs that never construct a client (state
-    // readers and mode probes) execute green. The six stragglers stay out with per-leg MEASURED
-    // reasons: four construct through the ApiClient chain and hit the same
-    // ChannelInfo wall as the ApiClient suite (S-roku-17b territory); two are
-    // test artifacts — they assert a non-empty server URL out of a clean
-    // registry, where the product's unset arm legitimately answers "" (a
-    // factory-fresh device fails the same way, so nothing real hides here).
+    // singleton cure. [S-roku-17b] The four ChannelInfo-wall client legs are
+    // re-admitted too (the wall is cured; they execute green as measured in
+    // this step's battery run). Two stragglers stay out with per-leg MEASURED
+    // reasons: they are test artifacts — they assert a non-empty server URL
+    // out of a clean registry, where the product's unset arm legitimately
+    // answers "" (a factory-fresh device fails the same way, so nothing real
+    // hides here).
     AppContext: {
         TestGetServerUrl: "test artifact (no brs gap) [S-roku-17 measured]: leg asserts url.Len() > 0 but headless starts with a clean registry and GetServerUrl's unset arm returns \"\" (AppContext.brs:31) — the leg depends on previously-chosen-server device state; the same arm is pinned by EXCLUSION_CHECKS; device runs with stored state execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
         TestGetMediaBaseUrl: "test artifact (no brs gap) [S-roku-17 measured]: same clean-registry dependency as TestGetServerUrl — derives from server_url, so a fresh process answers \"\" and the Len() > 0 conviction fails (measured HDR-FAIL assertTrue); source unset arm pinned by EXCLUSION_CHECKS; device runs with stored state execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestGetApiClient: "brs gap [S-roku-17 measured]: GetApiClient() constructs ApiClient() whose chain reaches ChannelInfo()'s function-object cache (AppContext.brs:352 'Attempting to retrieve property from non-iterable value', measured crash x4 across these four legs) — same wall as the suite-level ApiClient exclusion; S-roku-17b territory; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); wall shape pinned by EXCLUSION_CHECKS",
-        TestGetHubApiClient: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352) reached through the hub-client construction; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAppContextMultipleGetApiClient: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352) reached through repeated GetApiClient() construction; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAppContextHubApiClientVsMediaApiClient: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352) reached through both client constructions; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
+    },
+    ApiClient: {
+        // [S-roku-17b] The suite is admitted (ChannelInfo wall cured; 6/9 legs
+        // execute green) and these three re-join the per-leg list with freshly
+        // MEASURED reasons — none is the construction crash the suite-level
+        // note used to cite.
+        TestApiClientDeviceId: "brs gap [S-roku-17b measured]: the leg asserts firmware identity (deviceId Len() > 0 and 'roku-' prefix) but the product sources the id straight from roDeviceInfo.GetChannelClientId() (ApiClient.brs constructor, measured HDR-FAIL assertTrue x2) and brs's roDeviceInfo mock answers \"\" on a clean registry; device runs with a real firmware id execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); firmware-sourced arm pinned by EXCLUSION_CHECKS",
+        TestApiClientDeviceProfile: "test artifact (no brs gap) [S-roku-17b measured]: asserts client.deviceProfile.MaxStreamingBitrate/.Name but deviceProfile is never built anywhere (source/ + components/ grep = 0 hits at this commit; the reads return invalid and the 'Attempting to add non-homogeneous values' prelude abort is brs rendering that invalid read — measured HDR-BAD); the leg fails identically on firmware; delete-or-re-aim is follow-up work outside this step; absent-shape pinned by EXCLUSION_CHECKS; device plan unaffected (no profile exists to execute)",
+        TestRestoreSessionWipesOnVerdictsOnly: "test artifact (no brs gap) [S-roku-17b measured]: wipe arm expects token/sessionId to read invalid after restore wipes them, but the product wipes by DELETION (setToken/setSession empty arms call GetStorage().delete, ApiClient.brs:143-165) and Storage.get contractually answers \"\" for absent keys (Storage.brs:154-165 docblock; registry fallback maps invalid->\"\"); the assertEqual(actual=[], expected=[invalid]) conviction x3 fails identically on firmware; the sibling keeps-on-server-error leg executes green; delete-or-re-aim is follow-up work outside this step; delete-on-wipe shape pinned by EXCLUSION_CHECKS",
     },
     SyncPlayManager: {
-        // [S-roku-17] Re-anchored by measurement: the Storage() function-object
-        // wall these legs cited is cured at the source; the surviving wall is the
-        // valid-ApiClient construction in each leg's setup, which reaches
-        // ChannelInfo()'s function-object cache. The five invalid-api legs
-        // (never constructing a client) execute headless green; these twelve
-        // construct and crash at AppContext.brs:352.
-        TestSyncPlayManagerInit: "brs gap [S-roku-17 measured]: the Storage() function-object wall this leg cited is cured at the source; the surviving wall is the valid-ApiClient construction in the leg setup reaching ChannelInfo()'s function-object cache (AppContext.brs:352 'Attempting to retrieve property from non-iterable value', measured crash) — S-roku-17b territory; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); wall shape pinned by EXCLUSION_CHECKS",
-        TestSyncPlayManagerGetGroupsWithNonArrayResult: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerLeaveGroupWithNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerIsInGroup: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerIsHostWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetGroupIdWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetSessionIdWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetServerUrlWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetGroupNameWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetMemberCountWhenNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerBuildWsPartsWithNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerUpdateFromGroupStateWithNoSession: "brs gap [S-roku-17 measured]: same ChannelInfo._cache wall class (AppContext.brs:352, measured) reached through the valid-ApiClient construction in the leg setup; device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
+        // [S-roku-17b] Ten of twelve re-admitted legs execute green (the
+        // ChannelInfo wall is cured); these two carry fresh measured reasons.
+        TestSyncPlayManagerGetGroupsWithNonArrayResult: "brs gap [S-roku-17b measured]: with the construction chain cured the leg now runs and crashes at ApiClient.brs:289 \"'SetPort' is not a function\" — brs's roUrlTransfer mock carries no SetPort (node_modules/brs grep = 0 files at this commit), so the valid-api getGroups route cannot reach its non-array verdict headless (the assertion itself is fine: SyncPlayManager.brs:83-95 answers [] on any non-array); device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); port-armed sendRaw shape pinned by EXCLUSION_CHECKS",
+        TestSyncPlayManagerBuildWsPartsWithNoSession: "test artifact (no brs gap) [S-roku-17b measured]: the leg calls mgr.buildWsParts() but buildWsParts is defined nowhere (source/ + components/ grep = 0 hits at this commit; the live seam is the PlayerScene.brs global BuildSyncPlayWsParts — SyncPlayManager.brs:38/:57 docblocks); the 'is not a function' abort at the test line reproduces on firmware; delete-or-re-aim is follow-up work outside this step; not-a-member shape pinned by EXCLUSION_CHECKS",
     },
 };
 
@@ -380,6 +371,10 @@ const TRAILER_REQUIRED_SUITES = {
     // all four print their completion trailers, so a silently truncated leg
     // must redden the battery rather than vacuously pass.
     Storage: true,
+    // [S-roku-17b] the construction-chain legs admitted by the ChannelInfo
+    // cure; every ApiClient leg prints its completion trailer, so a silently
+    // truncated leg reddens the battery rather than vacuously passing.
+    ApiClient: true,
 };
 
 // --- symbol index -----------------------------------------------------------
@@ -593,15 +588,55 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion stale: the GetOffset/Max1 'as Double' shapes changed — re-admit the timesync legs");
         }
     },
-    // [S-roku-17] The post-Storage-cure wall for every construction chain: while
-    // the ChannelInfo-wall exclusions stand (ApiClient suite, AuthManager 6,
-    // SyncPlayManager 12, AppContext 4), the product must still carry the
-    // function-object cache; S-roku-17b's cure re-admits via this pin aborting.
-    "ApiClient::ChannelInfoFunctionObject": (load) => {
+    // [S-roku-17b] The ChannelInfo wall is CURED at the source — the cache
+    // now rides GetGlobalAA().phlixChannelInfoCache (R1.6 carrier idiom), so
+    // every construction-chain suite (ApiClient, AuthManager, SyncPlayManager,
+    // AppContext client legs) executes headless. This pin is INVERTED against
+    // its S-roku-17 predecessor: while the legs stand re-admitted, the carrier
+    // shape must stand — restoring a ChannelInfo._cache function-object probe
+    // would re-crash the whole chain and aborts the run instead.
+    "ApiClient::ChannelInfoGlobalAACarrier": (load) => {
         const body = functionBody(load("ChannelInfo"), "ChannelInfo");
         if (!body) throw new Error("exclusion check: ChannelInfo definition not found");
-        if (!/ChannelInfo\._cache\s*<>\s*invalid/.test(body)) {
-            throw new Error("exclusion stale: ChannelInfo no longer caches on the function object — re-admit the construction-chain legs");
+        if (/ChannelInfo\._cache\s*<>\s*invalid/.test(body)) {
+            throw new Error("cure regressed: ChannelInfo caches on the function object again — the re-admitted construction-chain legs would crash headless");
+        }
+        if (!/GetGlobalAA\(\)/.test(body) || !/phlixChannelInfoCache/.test(body)) {
+            throw new Error("cure regressed: ChannelInfo no longer carries its cache on GetGlobalAA().phlixChannelInfoCache — re-measure the construction-chain legs before keeping them admitted");
+        }
+    },
+    // [S-roku-17b] The five freshly-measured exclusions above carry their own
+    // product-shape pins: while each leg sits out, the shape that convicts it
+    // must still hold; a cure that changes the shape aborts the run and forces
+    // re-admission — the same law every S-roku-16/17 pin enforces.
+    "ApiClient::DeviceIdFromFirmware": (load) => {
+        const src = load("ApiClient");
+        if (!/GetChannelClientId/.test(src)) {
+            throw new Error("exclusion stale: ApiClient no longer sources its device id from GetChannelClientId — re-admit the device-id leg");
+        }
+    },
+    "ApiClient::DeviceProfileNotBuilt": (load) => {
+        const src = load("ApiClient");
+        if (/deviceProfile/.test(src)) {
+            throw new Error("exclusion stale: ApiClient now builds a deviceProfile — re-aim/re-admit the device-profile leg");
+        }
+    },
+    "ApiClient::WipeDeletesNotStoresInvalid": (load) => {
+        const body = functionBody(load("setToken"), "setToken");
+        if (!body || !/GetStorage\(\)\.delete/.test(body)) {
+            throw new Error("exclusion stale: setToken no longer wipes by deletion — the wipe-verdicts leg's invalid expectation may now hold; re-admit");
+        }
+    },
+    "SyncPlayManager::ApiClientSendRawSetPort": (load) => {
+        const body = functionBody(load("sendRaw"), "sendRaw");
+        if (!body || !/SetPort/.test(body)) {
+            throw new Error("exclusion stale: sendRaw no longer arms an event port — re-admit the non-array-groups leg");
+        }
+    },
+    "SyncPlayManager::BuildWsPartsNotAMember": (load) => {
+        const src = load("SyncPlayManager");
+        if (/buildWsParts/.test(src)) {
+            throw new Error("exclusion stale: SyncPlayManager now carries a buildWsParts member — re-admit/re-aim the ws-parts leg");
         }
     },
     // [S-roku-17] The two AppContext clean-registry artifact legs: while they
