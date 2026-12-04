@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.30.0",
+    "version": "1.31.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -511,7 +511,18 @@
   },
   "profiles": {
     "title_with_name": "プロフィール — {profile}",
-    "empty": "プロフィールがありません"
+    "empty": "プロフィールがありません",
+    "verify": "確認",
+    "verify_title": "このプロファイルのPINを入力してください",
+    "verify_failed": "そのPINは正しくありません。",
+    "pin_hint": "PIN",
+    "pin_missing": "このプロファイルのPINを入力してください。",
+    "pin_length": "PINは4桁または6桁で入力してください。",
+    "pin_digits": "PINには数字のみ使用できます。",
+    "already_active": "このプロファイルは既に使用中です。",
+    "switched": "{profile}としてサインインしました。",
+    "switch_failed": "プロファイルを切り替えできませんでした。",
+    "throttled": "PINの入力試行が多すぎます。数分後に再試行してください。"
   },
   "parentalcontrols": {
     "access_schedules": "アクセス可能スケジュール",

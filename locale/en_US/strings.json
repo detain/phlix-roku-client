@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.30.0",
+    "version": "1.31.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -511,7 +511,18 @@
   },
   "profiles": {
     "title_with_name": "Profiles — {profile}",
-    "empty": "No profiles"
+    "empty": "No profiles",
+    "verify": "Verify",
+    "verify_title": "Enter this profile's PIN",
+    "verify_failed": "That PIN is not correct.",
+    "pin_hint": "PIN",
+    "pin_missing": "Enter the PIN for this profile.",
+    "pin_length": "The PIN must be 4 or 6 digits.",
+    "pin_digits": "The PIN must contain only digits.",
+    "already_active": "This profile is already in use.",
+    "switched": "Signed in as {profile}.",
+    "switch_failed": "Could not switch profiles.",
+    "throttled": "Too many PIN attempts. Try again in a few minutes."
   },
   "parentalcontrols": {
     "access_schedules": "Access Schedules",

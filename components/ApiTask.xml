@@ -17,5 +17,6 @@
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/QuickConnectLaws.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/ProfileSwitchLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
 </component>

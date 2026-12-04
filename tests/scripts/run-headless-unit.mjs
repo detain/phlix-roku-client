@@ -100,6 +100,12 @@ const ALLOWED = [
     // source/lib/QuickConnectLaws.brs - an indexed module, no component
     // door (the CollectionPickerLaws r3/r4 precedent).
     "QuickConnectPairing",
+    // S-roku-10: the self-service profile-switch laws (PIN shape mirror,
+    // verify-verdict table with structural-code-first conviction, re-mint
+    // adopt gate, defensive row reads, task-thread shape guard) are pure
+    // functions in source/lib/ProfileSwitchLaws.brs - an indexed module,
+    // no component door (the QuickConnectLaws precedent).
+    "ProfileSwitchLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -276,6 +282,10 @@ const TRAILER_REQUIRED_SUITES = {
     // all eight legs print trailers (the eighth joined with the mint), so a
     // silently truncated leg must redden the battery, not vacuously pass.
     PlayerSceneSessionClassification: true,
+    // S-roku-10: every verdict-table and shape-guard leg pins a conviction
+    // that the scene/task read paths depend on; the suite header claims
+    // trailer conviction for all eleven legs, so the claim is armed here.
+    ProfileSwitchLaws: true,
 };
 
 // --- symbol index -----------------------------------------------------------

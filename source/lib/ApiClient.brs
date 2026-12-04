@@ -1409,6 +1409,64 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' [S-roku-10 phlix-roku-010] SELF-SERVICE profiles - the user-facing
+        ' halves that lived beside these admin routes all along (server
+        ' ProfilesController.php, AuthMiddleware only):
+        '   GET  /profiles                       -> {profiles:[...]} (own rows)
+        '   POST /profiles/{id}/switch           -> 200 re-mints the token pair
+        '   POST /profiles/{id}/pin              -> body {pin} (4-or-6 digits;
+        '                                            empty string REMOVES)
+        '   POST /profiles/{id}/pin/verify       -> body {pin}; 403 mismatch /
+        '                                            409 no_pin / 429 limiter
+        ' All return the TRANSPORT envelope. Shape judgement (id/pin/adopt)
+        ' lives in source/lib/ProfileSwitchLaws.brs where the headless suite
+        ' can pin it; these legs stay pure transport, and switchProfile alone
+        ' persists custody because the SUCCESS IS a login-shaped payload.
+        ' profileId arrives stringified by the caller (never an Integer into
+        ' the URL concat).
+        ' ---------------------------------------------------------------------
+        listUserProfiles: function() as Object
+            return m.request("GET", "/profiles", invalid)
+        end function
+
+        switchProfile: function(profileId as String) as Object
+            ' NO body - the server switches the CALLER's session to an owned
+            ' profile (denyUnlessProfileManageable collapses foreign/missing
+            ' to a plain 404, and PasswordChangeRequired can still arrive as
+            ' a 403 AFTER the switch committed - the scene just surfaces the
+            ' envelope error word, never flips state optimistically).
+            env = m.request("POST", "/profiles/" + UrlEncode(profileId) + "/switch", invalid)
+
+            ' The re-minted pair must be PERSISTED exactly like login (the
+            ' profile claim lives inside the JWT, so the old pair is dead on
+            ' arrival for the new profile). MJ-5b / CHECK43 law verbatim:
+            ' type-gate every wire lift into the as-String setters.
+            if env.ok and type(env.data) = "roAssociativeArray" and type(env.data.access_token) = "roString" then
+                m.setToken(env.data.access_token)
+                if type(env.data.refresh_token) = "roString" then
+                    m.setRefreshToken(env.data.refresh_token)
+                end if
+                m.user = invalid
+                if type(env.data.user) = "roAssociativeArray" then
+                    m.user = env.data.user
+                end if
+            end if
+
+            return env
+        end function
+
+        verifyProfilePin: function(profileId as String, pin as String) as Object
+            ' The ceremony gate. Rate-limit policy belongs to the server
+            ' (5 strikes / 300s per profile) - callers NEVER count attempts
+            ' locally; the 429 rides back as a plain !ok envelope.
+            return m.request("POST", "/profiles/" + UrlEncode(profileId) + "/pin/verify", { pin: pin })
+        end function
+
+        setProfilePin: function(profileId as String, pin as String) as Object
+            return m.request("POST", "/profiles/" + UrlEncode(profileId) + "/pin", { pin: pin })
+        end function
+
+        ' ---------------------------------------------------------------------
         ' Live TV (F9a). /admin/livetv/* require is_admin+active (AdminMiddleware).
         ' getChannels returns the WHOLE envelope {success,channels:[...]} (admin
         ' getters do not unwrap). getChannelStreamUrl resolves the Bearer-gated 302

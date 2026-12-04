@@ -1,0 +1,212 @@
+' @copyright 2026 Joe Huss <detain@interserver.net>
+' @license   MIT
+' tests/unit/ProfileSwitchLaws.test.brs
+
+' ===========================================
+' [S-roku-10 phlix-roku-010] Self-service profile-switch laws - unit tests
+'
+' Review phlix-roku-010 (HIGH): the client never gave the signed-in user a
+' way to switch profile - only the ADMIN halves of the profile API existed.
+' This suite pins the PURE law module the scene + task drive: the PIN shape
+' mirror of the server mint policy, the ONE exhaustive verify-verdict table
+' (structural data.code first, status fallback after), the re-minted-
+' credential adopt gate, the defensive row reads, and the task-thread shape
+' guard. Request-shape pins live HERE, never against ApiClient (its
+' function-object state is brs-excluded - the QuickConnectLaws precedent).
+'
+' WIRE TRUTH (read at implementation, ProfilesController.php): pin/verify
+' answers 200 {verified:true} | 403 code='profile.pin_mismatch' | 409
+' code='profile.no_pin' | 429 (limiter profile-pin:{id}) with the envelope
+' .error carrying human prose - so the verdict table MUST read the
+' structural token first (pinned below). switch answers the snake_case
+' mintAuthResponse (access_token/refresh_token/user/profile_id) and the
+' route itself NEVER verifies - the ceremony is a UX gate, 409 no-pin
+' PROCEEDS. Pin policy: exactly 4 or 6 RAW digits (the server checks
+' strlen/ctype_digit on the untrimmed string), length checked BEFORE the
+' digit class; the client mirrors that rawness and that order so a
+' mistyped PIN costs no round-trip and no limiter tick. SET additionally
+' admits the EMPTY string (its documented PIN-removal payload); VERIFY
+' refuses it.
+'
+' Translate() crashes the headless interpreter, so NOTHING here touches the
+' catalog path - copy lives in the scene, LAW lives here. Every leg reaches
+' its 'passed' trailer; the suite is opted into TRAILER_REQUIRED_SUITES.
+' ===========================================
+
+sub TestProfilePinShapeLaw()
+    ' Server setPin policy, RAW: exactly 4 or 6 digits; length BEFORE
+    ' digit-class; no trimming anywhere on the wire path.
+    assertEqual(ProfilePinShapeReason("1234"), "", "4 digits are wire-legal")
+    assertEqual(ProfilePinShapeReason("123456"), "", "6 digits are wire-legal")
+    assertEqual(ProfilePinShapeReason("0000"), "", "leading zeros are digits")
+    assertEqual(ProfilePinShapeReason("123"), "length", "3 digits refuse on length")
+    assertEqual(ProfilePinShapeReason("12345"), "length", "5 digits refuse on length")
+    assertEqual(ProfilePinShapeReason("1234567"), "length", "7 digits refuse on length")
+    assertEqual(ProfilePinShapeReason("123456a"), "length", "length is checked BEFORE the digit class")
+    assertEqual(ProfilePinShapeReason("12a4"), "digits", "4 long but non-digit")
+    assertEqual(ProfilePinShapeReason("12 34"), "length", "a 5-char space is NOT trimmed away - raw length convicts")
+    assertEqual(ProfilePinShapeReason(" 1234"), "length", "a leading space breaks the raw length, as it does server-side")
+    assertEqual(ProfilePinShapeReason("1234 "), "length", "a trailing space breaks the raw length, as it does server-side")
+    assertEqual(ProfilePinShapeReason("12 3"), "digits", "legal raw length with an interior space reaches the class check")
+    assertEqual(ProfilePinShapeReason("abcd"), "digits", "letters at legal length hit the class check")
+    assertEqual(ProfilePinShapeReason(""), "missing", "empty never reaches the VERIFY wire")
+    assertEqual(ProfilePinShapeReason("   "), "length", "whitespace is not trimmed - raw 3 refuses on length")
+    assertEqual(ProfilePinShapeReason(invalid), "missing", "absent pin refuses")
+    assertEqual(ProfilePinShapeReason(1234), "missing", "a boxed number is not a string pin")
+    assertEqual(ProfilePinShapeReason({}), "missing", "associatives refuse at the type gate")
+    print "TestProfilePinShapeLaw passed"
+end sub
+
+sub TestProfileVerifyOutcomeVerified()
+    ' 2xx wins over any shape: the route answered ok.
+    outcome = ProfileVerifyOutcome(200, { verified: true })
+    assertEqual(outcome.kind, "verified", "200 verifies")
+    outcome = ProfileVerifyOutcome(204, invalid)
+    assertEqual(outcome.kind, "verified", "the 2xx band verifies regardless of body")
+    print "TestProfileVerifyOutcomeVerified passed"
+end sub
+
+sub TestProfileVerifyOutcomeStructuralCodeFirst()
+    ' The envelope .error on these legs is HUMAN PROSE (never a token), so
+    ' conviction must come from data.code - pinned with prose that would
+    ' mislead any table reading .error.
+    outcome = ProfileVerifyOutcome(403, { code: "profile.pin_mismatch", error: "That is not correct" })
+    assertEqual(outcome.kind, "mismatch", "403 + structural mismatch code")
+    assertEqual(outcome.message, "That is not correct", "server word lifts for the scene")
+
+    outcome = ProfileVerifyOutcome(409, { code: "profile.no_pin", error: "This profile has no PIN configured to verify" })
+    assertEqual(outcome.kind, "no-pin", "409 + structural no-pin is nothing-to-verify")
+
+    ' The limiter's 429 answers prose 'Too Many Requests' + code
+    ' rate_limited - the QuickConnect pairing_not_found class of trap.
+    outcome = ProfileVerifyOutcome(429, { code: "rate_limited", error: "Too Many Requests" })
+    assertEqual(outcome.kind, "throttled", "429 convictions through the structural token")
+
+    ' code present but unknown: the status fallback inside the same branch
+    ' still classifies a familiar status.
+    outcome = ProfileVerifyOutcome(403, { code: "password.change_required", error: "Password change required" })
+    assertEqual(outcome.kind, "mismatch", "unknown code at 403 falls to the status arm")
+    print "TestProfileVerifyOutcomeStructuralCodeFirst passed"
+end sub
+
+sub TestProfileVerifyOutcomeStatusFallback()
+    ' Plain (non-JSON-strict) refusals carry no code - status alone decides.
+    outcome = ProfileVerifyOutcome(403, { error: "Forbidden" })
+    assertEqual(outcome.kind, "mismatch", "bare 403")
+    outcome = ProfileVerifyOutcome(409, { error: "Conflict" })
+    assertEqual(outcome.kind, "no-pin", "bare 409")
+    outcome = ProfileVerifyOutcome(429, { error: "Too Many Requests" })
+    assertEqual(outcome.kind, "throttled", "bare 429")
+    outcome = ProfileVerifyOutcome(404, { error: "Profile not found" })
+    assertEqual(outcome.kind, "error", "ownership 404 is an error, never a verdict")
+    outcome = ProfileVerifyOutcome(500, invalid)
+    assertEqual(outcome.kind, "error", "server faults stay errors")
+    outcome = ProfileVerifyOutcome(invalid, invalid)
+    assertEqual(outcome.kind, "error", "absent status (task-side refusal) reads as error")
+    outcome = ProfileVerifyOutcome("429", invalid)
+    assertEqual(outcome.kind, "error", "a STRING status is not a numeric answer")
+    outcome = ProfileVerifyOutcome(200, { code: "profile.no_pin" })
+    assertEqual(outcome.kind, "verified", "2xx outranks any code (band first)")
+    print "TestProfileVerifyOutcomeStatusFallback passed"
+end sub
+
+sub TestProfileVerifyOutcomeMessageLift()
+    ' message is advisory copy: lifts ONLY a boxed string, else "".
+    outcome = ProfileVerifyOutcome(403, { code: "profile.pin_mismatch", error: "That is not correct" })
+    assertEqual(outcome.message, "That is not correct", "string error lifts")
+    outcome = ProfileVerifyOutcome(403, { code: "profile.pin_mismatch", error: 5 })
+    assertEqual(outcome.message, "", "a boxed number never lifts as prose")
+    outcome = ProfileVerifyOutcome(403, { code: "profile.pin_mismatch" })
+    assertEqual(outcome.message, "", "absent error degrades to empty")
+    outcome = ProfileVerifyOutcome(403, invalid)
+    assertEqual(outcome.message, "", "no data at all is still a verdict")
+    print "TestProfileVerifyOutcomeMessageLift passed"
+end sub
+
+sub TestProfileSwitchAdoptableGate()
+    ' Without a non-empty access_token NOTHING was switched - the scene must
+    ' refuse to announce success (fail-closed, QuickConnectTokenPayloadValid
+    ' family).
+    assertTrue(ProfileSwitchAdoptable({ access_token: "jwt-like", token_type: "bearer" }), "shaped re-mint adopts")
+    assertFalse(ProfileSwitchAdoptable({ access_token: "" }), "empty credential refuses")
+    assertFalse(ProfileSwitchAdoptable({ token_type: "bearer" }), "missing credential refuses")
+    assertFalse(ProfileSwitchAdoptable({ access_token: 1 }), "non-string credential refuses")
+    assertFalse(ProfileSwitchAdoptable(invalid), "no payload refuses")
+    assertFalse(ProfileSwitchAdoptable("access_token"), "a string is not a payload")
+    print "TestProfileSwitchAdoptableGate passed"
+end sub
+
+sub TestProfileRowIdTextLaw()
+    ' Ids arrive String OR JSON-number; "/profiles/" + an Integer CRASHES,
+    ' so every leg crosses as text.
+    assertEqual(ProfileRowIdText({ id: "abc-123" }), "abc-123", "strings ride as-is")
+    assertEqual(ProfileRowIdText({ id: 42 }), "42", "numeric stringify")
+    assertEqual(ProfileRowIdText({}), "", "missing id refuses")
+    assertEqual(ProfileRowIdText({ id: invalid }), "", "explicit invalid refuses")
+    assertEqual(ProfileRowIdText({ id: { a: 1 } }), "", "containers refuse")
+    assertEqual(ProfileRowIdText(invalid), "", "no row, no id")
+    print "TestProfileRowIdTextLaw passed"
+end sub
+
+sub TestProfileRowIsActiveLaw()
+    ' is_active is bool-or-TINYINT - the flag law is the ONLY safe read
+    ' (a <> "" compare on an Integer CRASHES, the LANDMINES law).
+    assertTrue(ProfileRowIsActive({ is_active: true }), "boolean true")
+    assertTrue(ProfileRowIsActive({ is_active: 1 }), "TINYINT 1")
+    assertFalse(ProfileRowIsActive({ is_active: false }), "boolean false")
+    assertFalse(ProfileRowIsActive({ is_active: 0 }), "TINYINT 0")
+    assertFalse(ProfileRowIsActive({}), "absent flag is not active")
+    assertFalse(ProfileRowIsActive({ is_active: "yes" }), "strings never fabricate truth")
+    print "TestProfileRowIsActiveLaw passed"
+end sub
+
+sub TestProfileSwitchRequestRefusedMatrix()
+    ' The task-thread guard: every profile-scoped op needs a non-empty
+    ' string profileId. The PIN legs differ exactly where the server
+    ' differs: VERIFY demands a wire-legal non-empty pin (its limiter
+    ' strikes before any body check, so an impossible shape is refused
+    ' locally to save the tick); SET ADMITS the empty string - the
+    ' server's documented PIN-removal payload. Nothing else (other ops,
+    ' foreign shapes) may be convicted by this arm.
+    assertFalse(ProfileSwitchRequestRefused({ op: "switchProfile", profileId: "p1" }), "well-shaped switch")
+    assertTrue(ProfileSwitchRequestRefused({ op: "switchProfile" }), "missing id")
+    assertTrue(ProfileSwitchRequestRefused({ op: "switchProfile", profileId: "" }), "empty id")
+    assertTrue(ProfileSwitchRequestRefused({ op: "switchProfile", profileId: "   " }), "whitespace id")
+    assertTrue(ProfileSwitchRequestRefused({ op: "switchProfile", profileId: 7 }), "numeric id never crosses typed legs")
+
+    assertFalse(ProfileSwitchRequestRefused({ op: "verifyProfilePin", profileId: "p1", pin: "1234" }), "well-shaped verify")
+    assertTrue(ProfileSwitchRequestRefused({ op: "verifyProfilePin", profileId: "p1" }), "verify without pin")
+    assertTrue(ProfileSwitchRequestRefused({ op: "verifyProfilePin", profileId: "p1", pin: "" }), "verify refuses the empty string (400 PIN is required server-side)")
+    assertTrue(ProfileSwitchRequestRefused({ op: "verifyProfilePin", profileId: "p1", pin: "12" }), "illegal pin shape")
+    assertTrue(ProfileSwitchRequestRefused({ op: "verifyProfilePin", profileId: "p1", pin: "12a4" }), "non-digit pin")
+    assertFalse(ProfileSwitchRequestRefused({ op: "setProfilePin", profileId: "p1", pin: "123456" }), "well-shaped set")
+    assertFalse(ProfileSwitchRequestRefused({ op: "setProfilePin", profileId: "p1", pin: "" }), "empty SET is the legal removal payload")
+    assertTrue(ProfileSwitchRequestRefused({ op: "setProfilePin", profileId: "p1" }), "SET without a pin string")
+    assertTrue(ProfileSwitchRequestRefused({ op: "setProfilePin", profileId: "p1", pin: "12 3" }), "SET still convicts a bad shape")
+    assertTrue(ProfileSwitchRequestRefused({ op: "setProfilePin", pin: "1234" }), "set without id")
+
+    assertFalse(ProfileSwitchRequestRefused({ op: "listUserProfiles" }), "the id-less list op is never convicted")
+    assertFalse(ProfileSwitchRequestRefused({ op: "getLibraries" }), "foreign ops pass through untouched")
+    assertFalse(ProfileSwitchRequestRefused({}), "no op, no jurisdiction")
+    assertFalse(ProfileSwitchRequestRefused(invalid), "non-AA refuses to refuse")
+    print "TestProfileSwitchRequestRefusedMatrix passed"
+end sub
+
+sub TestProfileSwitchInvalidReasonLeaf()
+    ' The refusal token rides a named getter (a bare literal on the .error
+    ' line is the scan-convicted shape).
+    assertEqual(ProfileSwitchInvalidReason(), "invalid_profile_switch_request", "token leaf")
+    print "TestProfileSwitchInvalidReasonLeaf passed"
+end sub
+
+sub TestProfileSwitchStringAdmissionLeaf()
+    ' The boxed-String admission leaf (IsQuickConnectString idiom): the
+    ' headless harness type-boxes AA-member strings as "String" while the
+    ' device answers "roString" - every payload read admits both.
+    row = { id: "boxed-leaf" }
+    assertTrue(IsProfileSwitchString(row.id), "harness-boxed String admits")
+    assertTrue(IsProfileSwitchString("direct"), "direct literal admits")
+    assertFalse(IsProfileSwitchString(invalid), "invalid refuses")
+    assertFalse(IsProfileSwitchString(3), "numbers refuse")
+    print "TestProfileSwitchStringAdmissionLeaf passed"
+end sub

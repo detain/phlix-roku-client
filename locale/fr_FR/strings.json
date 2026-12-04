@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.30.0",
+    "version": "1.31.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -511,7 +511,18 @@
   },
   "profiles": {
     "title_with_name": "Profils — {profile}",
-    "empty": "Aucun profil"
+    "empty": "Aucun profil",
+    "verify": "Vérifier",
+    "verify_title": "Saisissez le code PIN de ce profil",
+    "verify_failed": "Ce code PIN est incorrect.",
+    "pin_hint": "PIN",
+    "pin_missing": "Saisissez le code PIN de ce profil.",
+    "pin_length": "Le code PIN doit comporter 4 ou 6 chiffres.",
+    "pin_digits": "Le code PIN ne doit contenir que des chiffres.",
+    "already_active": "Ce profil est déjà utilisé.",
+    "switched": "Connecté en tant que {profile}.",
+    "switch_failed": "Impossible de changer de profil.",
+    "throttled": "Trop de tentatives de code PIN. Réessayez dans quelques minutes."
   },
   "parentalcontrols": {
     "access_schedules": "Planifications d'accès",

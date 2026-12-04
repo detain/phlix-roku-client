@@ -69,6 +69,17 @@ function CacheShouldSkip(op as String) as Boolean
     ' whose success the user must see confirmed on every press.
     if op = "getPlaybackPreferences" return true
     if op = "clearWatchHistory" return true
+    ' [S-roku-10 phlix-roku-010] Self-service profile switch is a state
+    ' machine, never a cacheable read: the list's is_active flags mark the
+    ' profile the CURRENT token is bound to (they move the instant a switch
+    ' re-mints the pair, so a cached list would show a stale active row);
+    ' the switch itself re-mints session state and must hit the network;
+    ' and a cached PIN-verify would replay a verdict past the server's own
+    ' 5-per-300s limiter, silently bypassing the ceremony every time.
+    if op = "listUserProfiles" return true
+    if op = "switchProfile" return true
+    if op = "verifyProfilePin" return true
+    if op = "setProfilePin" return true
     return false
 end function
 
@@ -494,6 +505,14 @@ sub ExecRequest()
             ' speaks.
             result.error = QuickConnectInvalidReason()
             print "ApiTask: quick-connect shape law refused this request"
+        else if ProfileSwitchRequestRefused(req) then
+            ' [S-roku-10 phlix-roku-010] Self-service profile shape law: a
+            ' switchProfile/verifyProfilePin/setProfilePin request without a
+            ' non-empty string profileId (or, for the PIN legs, a pin the
+            ' server could never accept) never reaches the URL concat or the
+            ' network. Same single-sink landing as the arms above.
+            result.error = ProfileSwitchInvalidReason()
+            print "ApiTask: profile-switch shape law refused this request"
         else if req.op = "getLibraries" then
             ' R5.9: Cache at request level (full envelope, unwrap on both hit
             ' and miss). ENVELOPE LAW + scene contract: HomeScene/LibraryAdmin
@@ -899,6 +918,33 @@ sub ExecRequest()
             ApplyEnvelope(result, api.setProfileRating(req.profileId, req.rating))
         else if req.op = "clearProfilePin" then
             ApplyEnvelope(result, api.clearProfilePin(req.profileId))
+        else if req.op = "listUserProfiles" then
+            ' [S-roku-10 phlix-roku-010] Self-service list: GET /profiles
+            ' returns the WHOLE {profiles:[...]} (same drill-your-own-reads
+            ' contract as the admin getter above; AuthMiddleware-scoped to
+            ' the CALLER, so the envelope carries exactly the signed-in
+            ' user's rows and is_active marks the profile the current token
+            ' is bound to).
+            ApplyEnvelope(result, api.listUserProfiles())
+        else if req.op = "switchProfile" then
+            ' A success RE-MINTS the token pair (profile claim lives in the
+            ' JWT) and the persistence happens INSIDE switchProfile() on a
+            ' shaped payload, the login() law verbatim. A 403
+            ' PasswordChangeRequired can arrive AFTER the switch committed -
+            ' it still rides as a plain !ok envelope with the server word;
+            ' the scene keeps the old session honestly and re-lists.
+            ApplyEnvelope(result, api.switchProfile(req.profileId))
+        else if req.op = "verifyProfilePin" then
+            ' Ceremony gate. The verdict table (verified/mismatch/no-pin/
+            ' throttled) lives in ProfileSwitchLaws.ProfileVerifyOutcome -
+            ' the scene reads result.status + result.data there, never the
+            ' human prose in result.error.
+            ApplyEnvelope(result, api.verifyProfilePin(req.profileId, req.pin))
+        else if req.op = "setProfilePin" then
+            ' Pin SET (4-or-6 digits; empty string REMOVES server-side). The
+            ' shape law convicts anything the server could never accept
+            ' before this arm is reached.
+            ApplyEnvelope(result, api.setProfilePin(req.profileId, req.pin))
         else if req.op = "getChannels" then
             ApplyEnvelope(result, api.getChannels())
         else if req.op = "getChannelStreamUrl" then

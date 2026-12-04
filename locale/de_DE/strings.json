@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.30.0",
+    "version": "1.31.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -511,7 +511,18 @@
   },
   "profiles": {
     "title_with_name": "Profile — {profile}",
-    "empty": "Keine Profile"
+    "empty": "Keine Profile",
+    "verify": "Bestätigen",
+    "verify_title": "PIN dieses Profils eingeben",
+    "verify_failed": "Diese PIN ist nicht korrekt.",
+    "pin_hint": "PIN",
+    "pin_missing": "PIN für dieses Profil eingeben.",
+    "pin_length": "Die PIN muss 4 oder 6 Ziffern haben.",
+    "pin_digits": "Die PIN darf nur Ziffern enthalten.",
+    "already_active": "Dieses Profil ist bereits aktiv.",
+    "switched": "Angemeldet als {profile}.",
+    "switch_failed": "Profilwechsel fehlgeschlagen.",
+    "throttled": "Zu viele PIN-Versuche. In wenigen Minuten erneut versuchen."
   },
   "parentalcontrols": {
     "access_schedules": "Zugriffszeitpläne",
