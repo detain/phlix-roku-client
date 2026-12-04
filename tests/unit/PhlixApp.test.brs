@@ -482,3 +482,218 @@ sub TestPhlixAppWipeRuntimeChildrenToleratesFreshTree()
     assertEqual(g.hooked.Count(), 5)
     print "TestPhlixAppWipeRuntimeChildrenToleratesFreshTree passed"
 end sub
+
+' ===========================================
+' S-roku-08b - Back during the boot window (phlix-roku-007 completion)
+'
+' Part 1 re-attached the chrome every wipe path needs; part 2 owns the key
+' path: while the boot window is open (empty stack + pending auth check, or
+' the error chrome visibly on screen) Back must be consumed and answered
+' with the focused retry surface - never an exit onto wiped credentials.
+' Fakes record what the app does to them; the assertions are behavior.
+' Translate is deliberately off these paths (the LoadLocaleStrings
+' function-object state is a known brs gap - recovery surfaces the label's
+' EXISTING localized text, so no catalog leg is needed or exercised).
+' ===========================================
+
+sub SetupBootBackFakeTree()
+    g = GetGlobalAA()
+    g.fakeChildren = CreateObject("roArray", 8, true)
+    g.wipeRemoved = CreateObject("roArray", 16, true)
+    g.bootBackUnhook = CreateObject("roArray", 8, true)
+    g.bootBackFocus = CreateObject("roArray", 8, true)
+    g.retryFocusCalls = 0
+    g.top = {
+        exitChannel: false,
+        GetChildCount: function() as Integer
+            return GetGlobalAA().fakeChildren.Count()
+        end function,
+        GetChild: function(i as Integer) as Dynamic
+            return GetGlobalAA().fakeChildren[i]
+        end function,
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.wipeRemoved.Push(node.marker)
+            i = gg.fakeChildren.Count() - 1
+            while i >= 0
+                if gg.fakeChildren[i].marker = node.marker then gg.fakeChildren.Delete(i)
+                i = i - 1
+            end while
+        end sub,
+        AppendChild: sub(node as Dynamic)
+            GetGlobalAA().fakeChildren.Push(node)
+        end sub
+    }
+    g.bootLoadingLabel = { marker: "bootLoadingLabel", visible: true }
+    g.bootErrorLabel = { marker: "bootErrorLabel", text: "Can't reach the server" }
+    g.bootRetryButton = {
+        marker: "bootRetryButton",
+        SetFocus: function(focus as Boolean) as Void
+            gg = GetGlobalAA()
+            gg.retryFocusCalls = gg.retryFocusCalls + 1
+        end function
+    }
+    g.bootErrorGroup = { marker: "bootErrorGroup", visible: false, children: [g.bootErrorLabel, g.bootRetryButton] }
+    g.fakeChildren.Push(g.bootLoadingLabel)
+    g.fakeChildren.Push(g.bootErrorGroup)
+    ' The window as the reconnect legs leave it: empty stack, check pending,
+    ' task + watchdog attached, spinner up, error group down.
+    g.screenStack = CreateObject("roArray", 16, true)
+    g.authCheckDone = false
+    g.authTask = { marker: "authTask" }
+    g.authTimer = { marker: "authTimer", control: "start" }
+    g.fakeChildren.Push(g.authTask)
+    g.fakeChildren.Push(g.authTimer)
+end sub
+
+function BootBackFakeScene(name as String) as Object
+    scene = {
+        marker: name,
+        visible: true,
+        hasFocus: false,
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push(m.marker + ":" + field)
+        end sub,
+        SetFocus: sub(focus as Boolean)
+            gg = GetGlobalAA()
+            gg.bootBackFocus.Push(m.marker)
+        end sub
+    }
+    return scene
+end function
+
+sub TestBootBackWindowPredicateMatrix()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Empty stack + pending check: the window is open.
+    assertTrue(BootBackWindowActive())
+    ' A pushed scene owns Back first: never the boot window.
+    g.screenStack.Push(BootBackFakeScene("pushed"))
+    assertEqual(BootBackWindowActive(), false)
+    g.screenStack.Pop()
+    ' Answered and chrome hidden (OnAuthResponse hides the chrome BEFORE it
+    ' routes to ShowLogin): the CHECK 31 law governs again.
+    g.authCheckDone = true
+    g.authTask = invalid
+    assertEqual(BootBackWindowActive(), false)
+    ' Error chrome visible: open again regardless of the flag - Back on the
+    ' retry surface must keep the surface, not exit.
+    g.bootErrorGroup.visible = true
+    assertTrue(BootBackWindowActive())
+    ' Degenerate pair (flag lowered but no task to abort, chrome hidden):
+    ' closed - Back behaves exactly as pre-cure outside the window.
+    g.bootErrorGroup.visible = false
+    g.authCheckDone = false
+    assertEqual(BootBackWindowActive(), false)
+    assertEqual(g.top.exitChannel, false)
+    print "TestBootBackWindowPredicateMatrix passed"
+end sub
+
+sub TestBootBackDuringPendingAuthCheckSurfacesRetry()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    ' The law: in-window Back NEVER exits.
+    assertEqual(g.top.exitChannel, false)
+    ' Pending leg aborted with OnAuthTimeout parity: watchdog stopped,
+    ' task detached once through m.top and released.
+    assertEqual(g.authTimer.control, "stop")
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "authTask")
+    assertEqual(g.authTask, invalid)
+    ' The recovery path is VISIBLE and FOCUSED: spinner down, error chrome
+    ' up carrying its message, Retry takes focus (M-ROKU-16 law).
+    assertEqual(g.bootLoadingLabel.visible, false)
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.bootErrorLabel.text, "Can't reach the server")
+    assertEqual(g.retryFocusCalls, 1)
+    ' An abort is a stop, not a fresh attempt - Retry still arms a check.
+    assertEqual(g.authCheckDone, false)
+    ' A late response from the detached task can only reach
+    ' OnAuthResponse's identity gate: no routing, no second detach, the
+    ' retry surface the user is looking at survives untouched.
+    g.staleTask = { marker: "authTask" }
+    ev = {
+        GetNode: function() as Dynamic
+            return GetGlobalAA().staleTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { user: {} } }
+        end function
+    }
+    OnAuthResponse(ev)
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.screenStack.Count(), 0)
+    assertEqual(g.top.exitChannel, false)
+    assertEqual(g.wipeRemoved.Count(), 1)
+    print "TestBootBackDuringPendingAuthCheckSurfacesRetry passed"
+end sub
+
+sub TestBootBackOnRetrySurfaceKeepsSurface()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' The timeout scenario: the check is answered (flag raised), the task
+    ' and watchdog are gone, and the error chrome is what the user sees.
+    g.authCheckDone = true
+    g.authTask = invalid
+    g.authTimer = invalid
+    g.bootLoadingLabel.visible = false
+    g.bootErrorGroup.visible = true
+    g.retryFocusCalls = 0
+    h1 = OnKeyEvent("back", true)
+    h2 = OnKeyEvent("back", true)
+    assertTrue(h1)
+    assertTrue(h2)
+    assertEqual(g.top.exitChannel, false)
+    ' Nothing to abort: the pending legs never fire.
+    assertEqual(g.wipeRemoved.Count(), 0)
+    ' Each press re-asserts the focused retry surface and keeps the message.
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.bootErrorLabel.text, "Can't reach the server")
+    assertEqual(g.retryFocusCalls, 2)
+    print "TestBootBackOnRetrySurfaceKeepsSurface passed"
+end sub
+
+sub TestBootBackOnHomeStillExits()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Outside the window (CHECK 31 domain): Home is appended, never pushed,
+    ' the chrome is hidden and the check is answered - one Back exits.
+    g.authCheckDone = true
+    g.authTask = invalid
+    g.authTimer = invalid
+    g.bootLoadingLabel.visible = false
+    g.bootErrorGroup.visible = false
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertTrue(g.top.exitChannel)
+    assertEqual(g.retryFocusCalls, 0)
+    assertEqual(g.bootErrorGroup.visible, false)
+    print "TestBootBackOnHomeStillExits passed"
+end sub
+
+sub TestBootBackPopsPushedSceneEvenWithBootWindow()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Worst case: window legs all say "open" while a pushed scene sits on
+    ' the stack - PopScreen must win and no boot leg may run.
+    g.screenStack.Push(BootBackFakeScene("sceneA"))
+    g.screenStack.Push(BootBackFakeScene("sceneB"))
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertEqual(g.top.exitChannel, false)
+    assertEqual(g.bootBackUnhook.Count(), 1)
+    assertEqual(g.bootBackUnhook[0], "sceneB:requestClose")
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "sceneB")
+    assertEqual(g.bootBackFocus.Count(), 1)
+    assertEqual(g.bootBackFocus[0], "sceneA")
+    ' Boot legs untouched: Retry not focused, spinner still up (the check
+    ' really is still in flight behind the popped scene).
+    assertEqual(g.retryFocusCalls, 0)
+    assertTrue(g.bootLoadingLabel.visible)
+    assertEqual(g.authTimer.control, "start")
+    print "TestBootBackPopsPushedSceneEvenWithBootWindow passed"
+end sub

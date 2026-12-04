@@ -287,6 +287,57 @@ sub HideBootUI()
     end if
 end sub
 
+' =====================================================================
+' Boot-window Back law - S-roku-08b (phlix-roku-007 [high], completion)
+'
+' Part 1 (S-roku-08) made every wipe path leave the boot chrome attached
+' and drivable. This half owns the key path: after OnLogout/OnSwitchServer
+' the screen stack is EMPTY (the bootstrap scenes Connect/Login/Home are
+' appended, never pushed) while StartAuthCheck may still be in flight -
+' and PopScreen false plus an empty stack was, pre-cure, an unconditional
+' exitChannel. Exiting mid-reconnect lands the user on wiped credentials
+' with the app's own retry chrome on screen and no visible way back to it.
+'
+' Law: Back fired inside the boot window is CONSUMED and answered with the
+' visible, focusable retry surface instead of an exit. The window is
+' exactly the pre-login reconnect state: the screen stack is empty
+' (PopScreen already declined) AND either an auth check is pending
+' (authCheckDone lowered by StartAuthCheck/ShowBootLoading while the live
+' authTask gates it) or the boot error chrome is the visible surface (a
+' Back press must never destroy the retry path the user is standing on).
+' Outside the window the CHECK 31 law is untouched: Home and every other
+' stack-empty bootstrap surface still exits on Back.
+' =====================================================================
+function BootBackWindowActive() as Boolean
+    if m.screenStack = invalid then return false
+    if m.screenStack.Count() <> 0 then return false
+    if m.authCheckDone = false and m.authTask <> invalid then return true
+    if m.bootErrorGroup <> invalid and m.bootErrorGroup.visible then return true
+    return false
+end function
+
+' S-roku-08b: consume a Back press fired inside the boot window. The
+' pending leg aborts the in-flight auth check exactly as OnAuthTimeout
+' does - stop the watchdog, detach and release the task - so a late
+' response can only ever reach OnAuthResponse's task-identity gate, never
+' a route. Then the error chrome is surfaced visible and FOCUSED on the
+' Retry button (ShowBootError's legs at :258). The label keeps the message
+' already written on it (ApplyXmlChrome/ShowBootError localize on write,
+' so a re-surface is honest in every locale without touching the catalog)
+' and authCheckDone is NOT lowered: an abort is a stop, not a fresh
+' attempt - the user's Retry press restarts the check through
+' OnBootRetryButton. CHECK 112 pins this sub's shape.
+sub HandleBackDuringBoot()
+    if m.authCheckDone = false and m.authTask <> invalid then
+        if m.authTimer <> invalid then m.authTimer.control = "stop"
+        m.top.RemoveChild(m.authTask)
+        m.authTask = invalid
+    end if
+    if m.bootLoadingLabel <> invalid then m.bootLoadingLabel.visible = false
+    if m.bootErrorGroup <> invalid then m.bootErrorGroup.visible = true
+    if m.bootRetryButton <> invalid then m.bootRetryButton.SetFocus(true)
+end sub
+
 ' OnAuthTimeout - scene-level 20s timeout for boot auth.
 ' Fires when ApiTask has not responded in 20s (server unreachable).
 sub OnAuthTimeout()
@@ -1416,19 +1467,32 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' fixing the pre-stack bug where the remote went dead after one Back.
             handled = PopScreen()
             if not handled then
-                ' Stack empty: we are on a bootstrap scene (Connect/Login/
-                ' ServerPicker/Home — Home is appended, never pushed). Returning
-                ' false here used to hand the key to RSG's native close, which
-                ' only closes the FOCUSED child scene and leaves the root's black
-                ' boot chrome on screen — a dead screen needing a second Back
-                ' (review roku__casualgamer M2). Honor PopScreen's contract
-                ' instead: false means "the caller must exit the channel", so we
-                ' raise exitChannel (observed by main.brs, which returns and the
-                ' channel exits cleanly — there is no roApp.Exit() in SceneGraph)
-                ' and CONSUME the key. One Back from Home exits; no black frame.
-                ' CHECK31 pins this arm.
-                m.top.exitChannel = true
-                handled = true
+                ' S-roku-08b (phlix-roku-007 completion): stack-empty does NOT
+                ' mean "exit" while the boot window is open. After
+                ' OnLogout/OnSwitchServer the bootstrap scenes are appended,
+                ' never pushed, and an auth check may be in flight - exiting
+                ' there strands the user on wiped credentials. Inside the
+                ' window Back is consumed and answered with the focused retry
+                ' surface (BootBackWindowActive/HandleBackDuringBoot above);
+                ' CHECK 112 pins the ordering, CHECK31 still owns the arm.
+                if BootBackWindowActive() then
+                    HandleBackDuringBoot()
+                    handled = true
+                else
+                    ' Stack empty: we are on a bootstrap scene (Connect/Login/
+                    ' ServerPicker/Home — Home is appended, never pushed). Returning
+                    ' false here used to hand the key to RSG's native close, which
+                    ' only closes the FOCUSED child scene and leaves the root's black
+                    ' boot chrome on screen — a dead screen needing a second Back
+                    ' (review roku__casualgamer M2). Honor PopScreen's contract
+                    ' instead: false means "the caller must exit the channel", so we
+                    ' raise exitChannel (observed by main.brs, which returns and the
+                    ' channel exits cleanly — there is no roApp.Exit() in SceneGraph)
+                    ' and CONSUME the key. One Back from Home exits; no black frame.
+                    ' CHECK31 pins this arm.
+                    m.top.exitChannel = true
+                    handled = true
+                end if
             end if
         end if
     end if

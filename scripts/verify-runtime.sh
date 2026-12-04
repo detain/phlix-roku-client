@@ -17292,4 +17292,144 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 112: back during the post-wipe reconnect window surfaces the boot retry instead of exiting onto wiped credentials (phlix-roku-007 part 2 / S-roku-08b) ==="
+# NUMBERING: next-free after 111 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 111; 'Check 112'/'CHECK112' answered rc=0 hits
+# only against this lane's own insertion — scripts/, tests/, docs/ and
+# components/ of the anchor tree c9e272a carried zero).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-007, the second half of the DD split).
+# Part 1 (S-roku-08/Check 111) re-attached the boot chrome after the wipe; this
+# leg closes the behavior the finding's last clause named: during the reconnect
+# window the screen stack is EMPTY (the bootstrap scenes Connect/Login/
+# ServerPicker/Home are appended, never pushed) and the CHECK31 arm in
+# OnKeyEvent read 'nothing to pop' as 'exit the channel' - so Back while an
+# auth check was in flight (or while the retry surface was showing) killed the
+# app onto the credentials the user had just wiped, with no visible path back.
+# The cure gates the exit arm behind BootBackWindowActive(): a pending boot
+# auth check or the visible boot error surface CONSUMES the press; the pending
+# leg aborts exactly the way OnAuthTimeout does (stop timer, detach task,
+# invalidate) then surfaces the already-localized error group and re-focuses
+# Retry. Home (no task in flight, chrome hidden) still exits - the CHECK31 law
+# for the real Home surface is untouched.
+#
+# WHAT IT PINS:
+#   R0 the back arm: OnKeyEvent keeps `handled = PopScreen()`, and inside the
+#      first `if not handled then` region the guard BootBackWindowActive() is
+#      consulted BEFORE any m.top.exitChannel write, with HandleBackDuringBoot()
+#      as the recovery callee.
+#   R1 the recovery sub: OnAuthTimeout-faithful abort legs (timer stop, task
+#      detach, task invalidate), chrome legs (loading hidden, error group
+#      visible, Retry focused), abort strictly precedes the surface, and the
+#      sub NEVER touches exitChannel and NEVER calls Translate - the boot
+#      label already carries the localized string (ApplyXmlChrome), and a
+#      Translate on the key path would re-enter the locale-catalog headless
+#      door the runner excludes by rule.
+#   R2 the predicate: stack-empty gate, pending arm (authCheckDone false AND
+#      authTask alive) and surface arm (bootErrorGroup.visible); a predicate
+#      must not act (no exitChannel).
+#   R3 docs pair: row 112 in the checks table names S-roku-08b.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+pa = read(os.path.join("components", "PhlixApp.brs"))
+if pa is None:
+    problems.append("  components/PhlixApp.brs - CHECK112 R0: unreadable")
+else:
+    key = re.search(r"function\s+OnKeyEvent\b(.*?)\nend function", pa, re.S)
+    if key is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R0: function OnKeyEvent vanished")
+    else:
+        body = key.group(1)
+        if "handled = PopScreen()" not in body:
+            problems.append("  components/PhlixApp.brs - CHECK112 R0: OnKeyEvent lost `handled = PopScreen()` - the pop-before-exit shape CHECK31 shares")
+        g = re.search(r"if\s+not\s+handled\s+then(.*?)\n\s*end if", body, re.S)
+        if g is None:
+            problems.append("  components/PhlixApp.brs - CHECK112 R0: the 'if not handled then' region vanished - Back has no consumption path")
+        else:
+            guard = g.group(1)
+            if "BootBackWindowActive()" not in guard:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the not-handled region no longer consults BootBackWindowActive() - Back re-opens phlix-roku-007: exit onto wiped credentials mid-reconnect")
+            elif "m.top.exitChannel" in guard and guard.find("BootBackWindowActive()") > guard.find("m.top.exitChannel"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the guard must be consulted BEFORE the exit arm - checking after m.top.exitChannel is set is decorative")
+            if "HandleBackDuringBoot()" not in guard:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the not-handled region lost HandleBackDuringBoot() - the recovery callee vanished")
+
+    rec = re.search(r"sub HandleBackDuringBoot\(\)(.*?)\nend sub", pa, re.S)
+    if rec is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R1: sub HandleBackDuringBoot vanished - the boot-window back handler")
+    else:
+        rbody = rec.group(1)
+        for needle, why in (
+            ('m.authTimer.control = "stop"', "the timer-stop abort leg (OnAuthTimeout's precedent)"),
+            ("m.top.RemoveChild(m.authTask)", "the task detach - the pending request dies with the window"),
+            ("m.authTask = invalid", "the task invalidation - late responses gate on task identity"),
+            ("m.bootLoadingLabel.visible = false", "the spinner hides when the retry surface shows"),
+            ("m.bootErrorGroup.visible = true", "the retry surface - the visible recovery path the finding demanded"),
+            ("SetFocus(true)", "Retry takes focus so the remote can activate it"),
+        ):
+            if needle not in rbody:
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot lost %s - %s" % (needle, why))
+        if "m.bootErrorGroup.visible = true" in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find("m.bootErrorGroup.visible = true") < rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot surfaces the retry chrome before aborting the task - mirror OnAuthTimeout: stop/detach first, surface second")
+        if "exitChannel" in rbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot writes m.top.exitChannel - the recovery path must never exit")
+        if "Translate(" in rbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot calls Translate() - the boot label already carries the localized string; re-translating on the key path is the wrong door")
+
+    pred = re.search(r"function BootBackWindowActive\(\)(.*?)\nend function", pa, re.S)
+    if pred is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R2: function BootBackWindowActive vanished - the boot-window predicate that gates the exit arm")
+    else:
+        pbody = pred.group(1)
+        for needle, why in (
+            ("m.screenStack.Count() <> 0", "the stack-empty gate - with a pushed scene Back pops and the window is not in play"),
+            ("m.authCheckDone = false and m.authTask <> invalid", "the pending arm - an auth check actually in flight"),
+            ("m.bootErrorGroup.visible", "the surface arm - the retry surface is what the user is looking at"),
+        ):
+            if needle not in pbody:
+                problems.append("  components/PhlixApp.brs - CHECK112 R2: BootBackWindowActive lost %s - %s" % (needle, why))
+        if "exitChannel" in pbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R2: BootBackWindowActive touches exitChannel - a predicate must not act")
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*112\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK112 R3: no row 112 in the checks table")
+    elif "S-roku-08b" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK112 R3: row 112 does not name S-roku-08b")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK112: %d boot-window back pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK112: the back-arm guard is consulted before the exit arm, the")
+print("  recovery sub carries the OnAuthTimeout-faithful abort + retry-surface")
+print("  legs with no exit and no Translate, the predicate gates on stack-empty")
+print("  plus the pending/surface arms, and the docs register carries row 112")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
