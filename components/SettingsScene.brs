@@ -18,6 +18,13 @@ sub Init()
     m.settingsItems = [
         { title: Translate("settings_section_account"), type: "header" },
         { title: Translate("settings_item_user_email"), type: "info", description: Translate("settings_desc_user_email") },
+        ' [S-roku-10b phlix-roku-010 part 2] The user-facing entry to the
+        ' self-service profile switcher (finding: the client shipped only the
+        ' ADMIN halves of the profile API while the server has always carried
+        ' GET /profiles + POST /profiles/{id}/switch). Opens ProfilesScene in
+        ' self-service mode under Account; CHECK110 pins row position, both
+        ' catalog keys and the index table.
+        { title: Translate("settings_item_profiles"), type: "action", description: Translate("settings_desc_profiles") },
         { title: Translate("settings_section_server"), type: "header" },
         { title: Translate("settings_item_server_url"), type: "info", description: Translate("settings_desc_server_url") },
         { title: Translate("settings_section_playback"), type: "header" },
@@ -63,6 +70,9 @@ sub Init()
     ' Deliberately NOT a new Storage key - CHECK33's six-key wipe law stays
     ' whole and nothing new leaks into plaintext storage.
     m.userEmail = ""
+    ' [S-roku-10b] Live child handle for the ShowProfiles idempotence guard -
+    ' cleared when the child raises requestClose (OnChildRequestClose).
+    m.profilesScene = invalid
     m.apiTask.request = { op: "getMe" }
     ' M-ROKU-16: a dead no-op field write used to sit here and was the only
     ' shape Check 11's busy-guard census saw in this function. Init runs
@@ -116,21 +126,29 @@ sub OnItemSelected(event as Object)
 
     if item.type = "header" then return
 
-    if index = 1 then
+    ' [S-roku-10b phlix-roku-010 part 2] The magic-int comparison chain is
+    ' gone: inserting the profile row shifted every index behind it, and a
+    ' stale table would have kept compiling, linting and drawing the menu
+    ' fine, then opened the wrong dialog on TV. The index->action mapping
+    ' now lives in ProfileSwitchLaws.SettingsMenuActionForIndex, where the
+    ' headless harness convicts every row (CHECK110); the scene dispatches
+    ' on the returned token and "" means "this row does not act".
+    action = SettingsMenuActionForIndex(index)
+    if action = "account" then
         ShowAccount()
-    else if index = 3 then
+    else if action = "profiles" then
+        ShowProfiles()
+    else if action = "server" then
         ShowServer()
-    else if index = 5 then
+    else if action = "playback" then
         ShowPlayback()
-    else if index = 7 then
+    else if action = "captions" then
         ShowCaptions()
-    else if index = 8 then
+    else if action = "pip" then
         TogglePip()
-    else if index = 10 then
+    else if action = "clearHistory" then
         ShowWatchHistory()
-    else if index = 15 then
-        ShowAbout()
-    else if index = 16 then
+    else if action = "about" then
         ShowAbout()
     end if
 end sub
@@ -184,6 +202,26 @@ sub OnLogoutConfirmed(index as Integer)
         ' ApiClient.logout() alone (3 keys) is not enough.
         m.top.GetParent().GetParent().OnLogout()
     end if
+end sub
+
+' [S-roku-10b phlix-roku-010 part 2] Open the SELF-SERVICE profile switcher.
+' The UserAdminActionsScene.OnProfiles idiom (child scene create + Append +
+' requestClose observe + interface-fn kick), with one addition: the child
+' handle is kept so a double-press cannot stack a second ProfilesScene over a
+' live one - opening a child scene is NOT an API op on this scene's task, so
+' the task busy guard does not cover it. The difference from the admin opener
+' is the mode: LoadSelfService() takes NO userId - ProfilesScene drives the
+' caller-scoped GET /profiles list and the verify-then-switch ceremony
+' itself (re-minted token pair persisted by ApiClient on success). CHECK110
+' pins this wiring.
+sub ShowProfiles()
+    if m.profilesScene <> invalid then return
+
+    scene = CreateObject("roSGNode", "ProfilesScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    m.profilesScene = scene
+    scene.LoadSelfService()
 end sub
 
 sub ShowServer()
@@ -492,6 +530,10 @@ end sub
 sub OnChildRequestClose(event as Object)
     child = event.GetNode()
     if child = invalid or child.GetParent() <> m.top then return
+    ' [S-roku-10b] Retire the ShowProfiles handle with its child so the
+    ' switcher can be opened again after closing (plain state, no unobserve -
+    ' the removal-arm rules above are about observers, not about fields).
+    if child = m.profilesScene then m.profilesScene = invalid
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
     ' [S-roku-04 phlix-roku-004] With the dialog child gone, hand focus back to

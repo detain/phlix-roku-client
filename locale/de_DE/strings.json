@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -52,6 +52,7 @@
     "section_notifications": "Benachrichtigungen",
     "section_about": "Info",
     "item_user_email": "Benutzer-E-Mail",
+    "item_profiles": "Profile",
     "item_server_url": "Server-URL",
     "item_playback_preferences": "Wiedergabeeinstellungen",
     "item_caption_mode": "Untertitelmodus",
@@ -62,6 +63,7 @@
     "item_email_notifications": "E-Mail-Benachrichtigungen",
     "item_version": "Version",
     "desc_user_email": "Konto-E-Mail anzeigen und abmelden",
+    "desc_profiles": "Aktives Profil wechseln",
     "desc_server_url": "Serveradresse anzeigen und wechseln",
     "desc_playback_preferences": "Wiedergabequalität und Autoplay konfigurieren",
     "desc_caption_mode": "Untertitel ein- oder ausschalten",

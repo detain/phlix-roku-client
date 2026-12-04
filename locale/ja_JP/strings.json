@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -52,6 +52,7 @@
     "section_notifications": "通知",
     "section_about": "情報",
     "item_user_email": "ユーザーメール",
+    "item_profiles": "プロフィール",
     "item_server_url": "サーバーURL",
     "item_playback_preferences": "再生設定",
     "item_caption_mode": "字幕モード",
@@ -62,6 +63,7 @@
     "item_email_notifications": "メール通知",
     "item_version": "バージョン",
     "desc_user_email": "アカウントのメールを表示し、ログアウトします",
+    "desc_profiles": "アクティブなプロファイルを切り替えます",
     "desc_server_url": "サーバーアドレスを表示し、切り替えます",
     "desc_playback_preferences": "再生品質と自動再生を設定します",
     "desc_caption_mode": "字幕のオン・オフを切り替えます",

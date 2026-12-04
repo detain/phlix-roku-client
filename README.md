@@ -24,6 +24,7 @@ A native Roku application for the Phlix Media Server platform. Stream your media
 - **Manual quality selection** *(the transient content-swap-while-playing behavior needs an on-device smoke test — see the CHANGELOG)*: press **Up** in the player to open a quality picker listing **Auto** (server-driven ABR, the multi-variant master) plus each rung the active transcode advertises, highest first, read from the server's `variants[]` ladder. Picking a rung swaps to that rung's own signed playlist and resumes at the same position; picking Auto hands playback back to native ABR. The choice is remembered (`Storage` key `preferred_quality`) and re-applied on the next transcode. With no ladder (direct-play or a legacy job) the picker shows Auto only and no-ops gracefully.
 - **Audio & subtitle track selection**: press **Down** in the player to open a **Settings** panel (Audio / Subtitles). The tracks are read from playback info (`audio_tracks` / `subtitle_tracks`); picking a subtitle track applies it to the `Video` node (`currentSubtitleTrack`, with "Off" to disable) and picking an audio track records the preference. The choice is remembered (`Storage` keys `preferred_audio_track` / `preferred_subtitle_track`). Additive: the panel is hidden by default, so the default playback path is unchanged when it is never opened, and it degrades gracefully to an empty-state message when no tracks are present.
 - **Profile Management (admin)**: View a user's profiles and adjust the parental-control rating or clear a forgotten PIN — button-driven, no keyboard. Reached via `Admin → Users → (select user) → Profiles`
+- **Profile switching (self-service)**: the signed-in user switches their own active profile on TV — `Settings → Profiles` opens `ProfilesScene` in self-service mode over `GET /api/v1/profiles` (caller-scoped rows; `is_active` marks the current binding). A non-active row opens the PIN ceremony when the profile carries a PIN (`pin/verify` pre-gate; 409 "no pin" proceeds — the switch route itself never verifies); a successful `POST /api/v1/profiles/{id}/switch` persists the re-minted token pair. Shipped at S-roku-10 / S-roku-10b (finding phlix-roku-010 — the server has always carried both routes; the client had only shipped the admin halves).
 
 ### Not Yet Implemented
 
@@ -689,7 +690,8 @@ at the ends — never wraps):
   already hold the item is judged honestly before the picker opens: each collection is opened
   once (GET /collections/{id} detail fetches, a bounded sequential prefetch — the list endpoint
   carries no items) and a collection whose check failed stays an add candidate [S-roku-37].
-- **Settings** — open the settings screen: account/logout, server URL, playback preferences,
+- **Settings** — open the settings screen: account/logout, profile switching (`Settings → Profiles`,
+  S-roku-10b), server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
   from both sides (Collections ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
   simply ends there.
@@ -748,9 +750,16 @@ at the ends — never wraps):
       not shipped. The shipped subset ("view profiles + adjust the parental-control rating + clear a
       forgotten PIN") is the genuinely useful button-driven slice for a 10-foot remote.
 
-      > **Upstream gap.** There is **no user-facing profile route** — profile management is
-      > admin-gated only (the same gap flagged for the mobile client). A self-service on-TV profile
-      > switcher would need a `/users/me/profiles` route plus a profile-context request header.
+      > **Shipped — self-service profile switching [S-roku-10 / S-roku-10b].** The older note
+      > here — claiming a missing user-facing route — described a CLIENT gap, not a server one:
+      > `ProfilesController` has always carried `GET /api/v1/profiles` (the caller's own rows)
+      > and `POST /api/v1/profiles/{id}/switch` (+ `pin` / `pin/verify` for the ceremony). The
+      > client now drives them — `Settings → Profiles` opens `ProfilesScene` in self-service
+      > mode; the switch is never optimistic (verify first, persist the re-minted token pair on
+      > success, stay on the old profile on failure) and the server limiter owns attempt policy
+      > for wrong PINs. What remains genuinely deferred is the keyboard-boundary slice named
+      > above: create / rename / set-a-PIN / delete need on-screen text entry and a destructive
+      > confirmation the 10-foot UI does not ship yet.
   - **Live TV** — a channels list + channel playback surface:
     `Admin → Live TV (LabelList of channels) → select a channel → live player`. The list is a
     one-shot `GET /api/v1/admin/livetv/channels` (AdminMiddleware-gated; the whole
@@ -862,7 +871,7 @@ phlix-roku/
 │   ├── LibraryAdminActionsScene.brs # Per-library admin actions (Scan / Rescan / Match Metadata / Refresh Status + scan-status line)
 │   ├── UserAdminScene.brs        # Admin users list (LabelList of all users; drills into per-user actions)
 │   ├── UserAdminActionsScene.brs # Per-user admin actions (Approve / Disable / Make-or-Remove Admin / Reset Password / Profiles / Refresh + user detail line)
-│   ├── ProfilesScene.brs         # Per-user profile list (one-shot LabelList; read-only; drills into per-profile actions)
+│   ├── ProfilesScene.brs         # Profile list, DUAL-MODE: admin per-user list (one-shot LabelList; drills into per-profile actions) + self-service switcher (PIN ceremony, Settings entry) [S-roku-10/10b]
 │   ├── ProfileActionsScene.brs   # Per-profile admin actions (7 Rating buttons / Clear PIN / Refresh + profile detail line)
 │   ├── ApiTask.brs               # Generic one-operation API Task — the render-thread network choke (docs/architecture-apitask.md, "The Threading Model": every scene's blocking HTTP runs here)
 │   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)

@@ -6567,8 +6567,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.32.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.32.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.33.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.33.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -13098,7 +13098,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.32.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.33.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13116,8 +13116,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.32.0":
-        r1.append(f"{path} _metadata.version is not 1.32.0")
+    if cat.get("_metadata", {}).get("version") != "1.33.0":
+        r1.append(f"{path} _metadata.version is not 1.33.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13178,7 +13178,7 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.32.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.33.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
 print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint and the S-roku-57 two-key progress-advisory mint;")
@@ -13840,7 +13840,7 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.32.0 and all seven ships hold exactly 513 leaf keys
+#      en_US rides v1.33.0 and all seven ships hold exactly 515 leaf keys
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -14014,8 +14014,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 513:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 513 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key) - the keyset moved")
+    if len(leaves) != 515:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 515 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14027,8 +14027,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.32.0":
-    missing3.append("en_US _metadata.version is not 1.32.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.33.0":
+    missing3.append("en_US _metadata.version is not 1.33.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14048,7 +14048,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 513-key v1.32.0 absence census, and the docs pair")
+print("  sides, the 515-key v1.33.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14104,8 +14104,9 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.32.0 since the S-roku-47 twelve-key marker
-#      switch-ceremony mint (the S-roku-57 two-key progress-advisory mint
+#      ride is v1.33.0 since the S-roku-10b two-key settings profile-entry
+#      mint (the S-roku-47 twelve-key marker switch-ceremony mint rode
+#      v1.32.0; the S-roku-57 two-key progress-advisory mint
 #      rode v1.30.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the
 #      S-roku-14b twenty-nine-key scene status-label sweep mint
 #      rode v1.28.0; the S-roku-14 two-key sleep-countdown/not-available
@@ -14341,8 +14342,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.32.0":
-        r4.append(f"{path}: _metadata.version is not 1.32.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode it; the S-roku-47 twelve-key marker create/list/delete mint rides it")
+    if cat.get("_metadata", {}).get("version") != "1.33.0":
+        r4.append(f"{path}: _metadata.version is not 1.33.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14387,7 +14388,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.32.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.33.0 via v1.32.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -16981,6 +16982,182 @@ print("  CHECK109: no components/ XML rides the [0,680] overscan clip, all 21")
 print("  status-strip carriers (20 roster files + the HomeScene exemplar) hold")
 print("  exactly one 1280x40 band safe-area-flush at y=636, and the era keeps")
 print("  its custody in the checks ledger")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+echo "=== Check 110: the Settings menu carries its user-facing profile entry, the index->action mapping is the pinned law table not a magic-int chain, ShowProfiles opens the self-service scene, and the README ships the truth (phlix-roku-010 part 2 / S-roku-10b) ==="
+# NUMBERING: next-free after 109 (collision-probed this lane: highest header in
+# this script is Check 109; 'Check 110'/'CHECK110' answered rc=1 across
+# scripts/, tests/, docs/, README.md, locale/, source/ and components/ of the
+# anchor tree c9a1d24, measured this lane).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-010, part-2 half of the S-roku-10
+# split). Part 1 shipped the transport (list/switch/pin legs on ApiClient),
+# the ApiTask arms and the ProfilesScene self-service mode - but the mode had
+# NO ENTRY POINT: grep proved nothing outside the admin chain ever called
+# LoadSelfService, so roku users were still locked to their first profile,
+# and the README still claimed the user-facing route did not exist (it
+# described a client gap as an upstream gap - the server's ProfilesController
+# has always carried GET /api/v1/profiles and POST /api/v1/profiles/{id}/
+# switch). S-roku-10b wires the Settings -> Account -> Profiles row, and
+# because inserting that row shifted EVERY index behind it, the old
+# magic-int comparison chain in OnItemSelected became the dangerous surface:
+# a stale table compiles, lints and draws the menu fine, then opens the
+# wrong dialog on TV. The mapping therefore moved into the pure law
+# SettingsMenuActionForIndex (headless-convicted row by row) and this check
+# pins all four limbs: the row, the law call (and the extinction of the bare
+# int arms), the child-scene wiring, and the README/docs truth.
+#
+# WHAT IT PINS:
+#   R0 the profiles row - inside the m.settingsItems builder region (the
+#      CHECK78 R0 delimiter) exactly one entry carries BOTH literal
+#      Translate("settings_item_profiles") and Translate("settings_desc_
+#      profiles") with type "action", and it sits at index 2 (third entry,
+#      right under the Account email row). A moved or half-localised row
+#      reddens by name.
+#   R1 the law - SettingsMenuActionForIndex is defined in
+#      source/lib/ProfileSwitchLaws.brs with the ratified 8-arm table (1
+#      account, 2 profiles, 4 server, 6 playback, 8 captions, 9 pip, 11
+#      clearHistory, 17 about) plus the non-integer guard and the fail-closed
+#      return ""; SettingsScene's OnItemSelected calls it, dispatches on the
+#      token, keeps the header early-return, and holds ZERO bare 'index = <
+#      digit>' comparison arms - the old chain cannot be pasted back next to
+#      the law.
+#   R2 the opener - ShowProfiles guards on m.profilesScene, creates the
+#      ProfilesScene node, Appends it, observes requestClose into
+#      OnChildRequestClose, and drives it through LoadSelfService (the
+#      admin-entry idiom kept byte-faithful: UserAdminActionsScene.OnProfiles
+#      neither SetFocus-es nor busy-guards a scene open, and ProfilesScene
+#      self-focuses in its own Init); AND the convicted README phrase "no
+#      user-facing profile route" is extinct in README.md.
+#   R3 docs pair: this row names S-roku-10b, and the i18n mint bullet recites
+#      the two settings keys (carrier deliberately ships no CHANGELOG
+#      self-pin leg - the Check 107/108/109 precedent; the fold is F-roku's).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+# R0: the profiles row in the builder region, literal keys, index 2.
+ss = read("components/SettingsScene.brs")
+if ss is None:
+    problems.append("  components/SettingsScene.brs - CHECK110 R0: unreadable")
+else:
+    m = re.search(r"m\.settingsItems = \[(.*?)\n    \]", ss, re.S)
+    if m is None:
+        problems.append("  components/SettingsScene.brs - CHECK110 R0: the m.settingsItems builder region vanished (CHECK78 reads the same delimiter - re-derive this leg against the new shape)")
+    else:
+        region = m.group(1)
+        # Comment lines never build a row: strip them before enumerating, or a
+        # prose brace (a /profiles/{id}/switch citation in a WHY note) would
+        # silently shift every index this leg reads. The row itself is still
+        # matched against the RAW region text below, so the literal-key check
+        # cannot be blinded by the strip.
+        clean = "\n".join(ln for ln in region.splitlines() if not ln.strip().startswith("'"))
+        entries = re.findall(r"\{[^{}]*\}", clean)
+        hits = [i for i, e in enumerate(entries) if "settings_item_profiles" in e]
+        if len(hits) != 1:
+            problems.append("  components/SettingsScene.brs - CHECK110 R0: expected exactly one settings_item_profiles row in the builder, found %d - the user-facing entry is the whole point of phlix-roku-010 part 2" % len(hits))
+        else:
+            row = entries[hits[0]]
+            if hits[0] != 2:
+                problems.append('  components/SettingsScene.brs - CHECK110 R0: the profiles row sits at builder index %d, not the ratified index 2 (directly under the Account email row) - the law table pins 1/2/4/6/8/9/11/17 and a moved row silently re-points every arm' % hits[0])
+            if 'Translate("settings_desc_profiles")' not in row or '"action"' not in row:
+                problems.append('  components/SettingsScene.brs - CHECK110 R0: the profiles row lost its literal Translate("settings_desc_profiles") description or its "action" type - the CHECK78 R1 raw-ban still applies to this region')
+
+    # R1: the scene side of the law.
+    if "SettingsMenuActionForIndex(index)" not in ss:
+        problems.append("  components/SettingsScene.brs - CHECK110 R1: OnItemSelected no longer calls SettingsMenuActionForIndex(index) - the pinned index table must be the SOLE mapping")
+    ios = re.search(r"sub OnItemSelected\(.*?\n(?:.*?\n)*?end sub", ss)
+    if ios is None:
+        problems.append("  components/SettingsScene.brs - CHECK110 R1: OnItemSelected vanished - the dispatch surface cannot be pinned")
+    else:
+        body = ios.group(0)
+        if re.search(r"\bindex\s*=\s*\d", body):
+            problems.append("  components/SettingsScene.brs - CHECK110 R1: bare 'index = <digit>' comparison arms are back inside OnItemSelected - the magic-int chain died for a reason (row insertion shifts every arm; the law table owns the mapping now)")
+        if 'if item.type = "header" then return' not in body:
+            problems.append('  components/SettingsScene.brs - CHECK110 R1: the header early-return is gone from OnItemSelected - rows with type "header" must not reach the dispatcher')
+
+    # R2: the opener.
+    sp = re.search(r"sub ShowProfiles\(.*?\nend sub", ss, re.S)
+    if sp is None:
+        problems.append('  components/SettingsScene.brs - CHECK110 R2: ShowProfiles() vanished - Settings has no route into the self-service switcher')
+    else:
+        spb = sp.group(0)
+        for needle, why in (
+            ('if m.profilesScene <> invalid then return', "the double-open guard (a second press must not grow a second scene under the settings page)"),
+            ('CreateObject("roSGNode", "ProfilesScene")', "the child-scene create (the UserAdminActionsScene.OnProfiles idiom)"),
+            ("m.top.Append(scene)", "the Append (a scene created without being appended is an orphan - the CHECK107 family lives for this)"),
+            ('scene.ObserveField("requestClose", "OnChildRequestClose")', "the requestClose observation into OnChildRequestClose"),
+            ("m.profilesScene = scene", "the store the guard and OnChildRequestClose share"),
+            ("scene.LoadSelfService()", "the self-service drive (LoadProfiles would open the ADMIN mode over the row's own request)"),
+        ):
+            if needle not in spb:
+                problems.append("  components/SettingsScene.brs - CHECK110 R2: ShowProfiles lost %s - the wiring half of phlix-roku-010 part 2 is this line" % why)
+
+rd = read("README.md")
+if rd is None:
+    problems.append("  README.md - CHECK110 R2: unreadable")
+elif "no user-facing profile route" in rd:
+    problems.append('  README.md - CHECK110 R2: the convicted phrase "no user-facing profile route" is back - that blockquote described a CLIENT gap as an upstream one; the server always carried the routes and the client now ships the entry')
+
+# R1 law side.
+law = read("source/lib/ProfileSwitchLaws.brs")
+if law is None:
+    problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: unreadable")
+else:
+    lf = re.search(r"function SettingsMenuActionForIndex\(.*?\nend function", law, re.S)
+    if lf is None:
+        problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: SettingsMenuActionForIndex vanished - the menu mapping has no pinned home")
+    else:
+        lb = lf.group(0)
+        table = ((1, "account"), (2, "profiles"), (4, "server"), (6, "playback"), (8, "captions"), (9, "pip"), (11, "clearHistory"), (17, "about"))
+        arms = re.findall(r"if i = (\d+) then return \"([A-Za-z]+)\"", lb)
+        if [(int(a), b) for a, b in arms] != list(table):
+            problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the index table reads %s, not the ratified 1-account/2-profiles/4-server/6-playback/8-captions/9-pip/11-clearHistory/17-about sequence - drift here opens the wrong dialog on TV and the headless sweep is the only other witness" % arms)
+        if 'return ""' not in lb.split("if i = 1")[0]:
+            problems.append('  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the non-integer guard before the arms is gone - the law must fail closed on a boxed type it cannot trust')
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*110\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK110 R3: no row 110 in the checks table")
+    elif "S-roku-10b" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK110 R3: row 110 does not name S-roku-10b")
+
+I18N = read(os.path.join("docs", "i18n.md"))
+if I18N is not None:
+    for needle in ("S-roku-10b", "item_profiles", "desc_profiles"):
+        if needle not in I18N:
+            problems.append("  docs/i18n.md - CHECK110 R3: the %s recital is missing - the mint must be provable from the docs alone" % needle)
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK110: %d profile-entry pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK110: the builder carries the literal-keyed profiles row at index 2,")
+print("  OnItemSelected dispatches ONLY through SettingsMenuActionForIndex with")
+print("  the ratified 8-arm table and zero bare int arms, ShowProfiles wires the")
+print("  guarded self-service open end to end, the README no longer calls the")
+print("  shipped entry an upstream gap, and the docs pair holds the custody")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"

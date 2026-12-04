@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -52,6 +52,7 @@
     "section_notifications": "Notificações",
     "section_about": "Sobre",
     "item_user_email": "E-mail do usuário",
+    "item_profiles": "Perfis",
     "item_server_url": "URL do servidor",
     "item_playback_preferences": "Preferências de reprodução",
     "item_caption_mode": "Modo de legendas",
@@ -62,6 +63,7 @@
     "item_email_notifications": "Notificações por e-mail",
     "item_version": "Versão",
     "desc_user_email": "Ver o e-mail da sua conta e sair",
+    "desc_profiles": "Trocar o perfil ativo",
     "desc_server_url": "Ver e alterar o endereço do servidor",
     "desc_playback_preferences": "Configurar qualidade de reprodução e reprodução automática",
     "desc_caption_mode": "Ativar ou desativar as legendas",

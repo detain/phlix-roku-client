@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -52,6 +52,7 @@
     "section_notifications": "Notifications",
     "section_about": "About",
     "item_user_email": "User Email",
+    "item_profiles": "Profiles",
     "item_server_url": "Server URL",
     "item_playback_preferences": "Playback Preferences",
     "item_caption_mode": "Caption Mode",
@@ -62,6 +63,7 @@
     "item_email_notifications": "Email Notifications",
     "item_version": "Version",
     "desc_user_email": "View your account email and log out",
+    "desc_profiles": "Switch your active profile",
     "desc_server_url": "View and switch the server address",
     "desc_playback_preferences": "Configure playback quality and autoplay",
     "desc_caption_mode": "Toggle captions on or off",

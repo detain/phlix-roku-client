@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -52,6 +52,7 @@
     "section_notifications": "Notificaciones",
     "section_about": "Acerca de",
     "item_user_email": "Correo del usuario",
+    "item_profiles": "Perfiles",
     "item_server_url": "URL del servidor",
     "item_playback_preferences": "Preferencias de reproducción",
     "item_caption_mode": "Modo de subtítulos",
@@ -62,6 +63,7 @@
     "item_email_notifications": "Notificaciones por correo",
     "item_version": "Versión",
     "desc_user_email": "Ver el correo de tu cuenta y cerrar sesión",
+    "desc_profiles": "Cambiar el perfil activo",
     "desc_server_url": "Ver y cambiar la dirección del servidor",
     "desc_playback_preferences": "Configurar la calidad de reproducción y la reproducción automática",
     "desc_caption_mode": "Activar o desactivar los subtítulos",
