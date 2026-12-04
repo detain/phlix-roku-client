@@ -58,7 +58,7 @@ function loadBrs() {
 const ALLOWED = [
     "SyncPlayProtocol", "TranslateWithParams", "ApiEnvelope", "SyncPlayErrors",
     "Utilities", "Utilities2", "CaptionsMode", "SkipButton", "SleepTimer",
-    "ContentIdGuard", "Discovery", "RedirectCustody", "Theme", "Storage",
+    "ContentIdGuard", "Discovery", "RedirectCustody", "Storage",
     "HubRelayOriginLaw", "WireGuard", "AuthManager", "ApiClient",
     "AppContext", "PhlixApp", "SyncPlayManager", "SyncPlayWsTls", "PanelStack",
     "SyncPlayJoinCode", "DetailSceneYear", "TrackSelection",
@@ -119,7 +119,18 @@ const EXCLUDED = {
     Storage: "brs gap: whole suite drives Storage()'s function-object state (Storage.brs:78 'non-iterable' crash x4) — device idiom, brs cannot carry properties on function objects; device runs execute it — now PINNED: S-roku-03 batch 4 puts the whole Storage file in the Rooibos device plan (tests/rooibos/unit-batch4.spec.bs + bsconfig.rooibos.json remap)",
     ApiClient: "brs gap: every test constructs through ApiClient() which attaches state to the function object (Storage.brs:78 crash x7, same class as the Storage suite); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole ApiClient file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
     AppContext: "brs gap: AppContext() function-object state (Storage.brs:78 crash x10, same class); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AppContext file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-    Theme: "not brs-fixable: the suite drives Theme()/theme constants that exist NOWHERE in source/ or components/ (grep-verified) — rooibos-era fiction; the tests never ran anywhere, device included. Delete-or-rebuild is follow-up work (disclosed in W-min91 fixlog)",
+    // [S-roku-19] The Theme suite is retired (delete-path, not re-aim): the
+    // 7-sub file drove `Theme()`/`THEME_*` symbols with zero definitions
+    // anywhere in this repo's source/ or components/ (grep re-verified at
+    // this commit: `grep -rniE '^\s*(function|sub)\s+Theme\b' source components`
+    // = 0 hits; no `THEME_` constant; the only *theme* file in the tree was
+    // the test itself), so the suite never ran on-device (it is deliberately
+    // absent from tests/rooibos/*.spec.bs and the bsconfig.rooibos.json remap
+    // — see tests/rooibos-NOTES.md "Theme 7" paragraph) nor headless. The old
+    // exclusion note ("the tests never ran anywhere, device included. Delete-
+    // or-rebuild is follow-up work") is now discharged by construction: the
+    // fictional file is gone, so there is no suite left to exclude and no
+    // reference to an undefined symbol survives here.
 };
 
 // Per-test brs interpreter gaps: the test or the code it drives uses a
