@@ -221,7 +221,19 @@ function SyncPlayProtocol() as Object
         ' `consumed` is the number of leading bytes the caller should drop (the
         ' caller rebuilds the remainder buffer via RemainderBuffer). Text payloads
         ' are decoded to a String; non-text payloads (close/ping/pong) carry the
-        ' raw roByteArray under `payloadBytes`. Server frames are unmasked; if the
+        ' raw roByteArray under `payloadBytes`.
+        ' [phlix-roku-066 / S-roku-34] TEXT DECODE IS BYTE-LOSSY: the String comes
+        ' from roByteArray.ToAsciiString(), which maps ONE BYTE to ONE CHARACTER —
+        ' a multi-byte UTF-8 sequence (anything outside ASCII: the S-36 chat-text
+        ' leg is the first producer of such frames) degrades character-by-character
+        ' rather than surviving as text. The byte array itself is carried untouched
+        ' under `payloadBytes`, so nothing is lost to a consumer that decodes
+        ' properly. A char-preserving swap to ToUTF8String() was REJECTED in this
+        ' lane, not overlooked: brs 0.45 has no roByteArray component at all, so
+        ' neither the old nor the new conversion is executable headless — the swap
+        ' would be an untested change on the frame path that today answers JSON
+        ' (ASCII wire) traffic correctly on device. Gate it on a device probe (see
+        ' docs/device-verification posture, S-36 follow-up), not on a blind edit. Server frames are unmasked; if the
         ' MASK bit happens to be set we still unmask defensively.
         ' @param buffer Object - the accumulator roByteArray
         ' @return Object - { frames:[...], consumed:Integer }
@@ -374,6 +386,9 @@ function SyncPlayProtocol() as Object
                                     else if isFIN then
                                         frame = { opcode: m.fragOpcode, payloadBytes: m.fragBytes }
                                         if m.fragOpcode = m.OP_TEXT then
+                                            ' Byte-lossy on non-ASCII UTF-8 — see
+                                            ' the ParseFrames header law (066);
+                                            ' bytes survive under payloadBytes.
                                             frame.payload = m.fragBytes.ToAsciiString()
                                         else
                                             frame.payload = ""
@@ -395,6 +410,9 @@ function SyncPlayProtocol() as Object
                                 if m.fragOpcode = invalid then
                                     frame = { opcode: opcode, payloadBytes: payBA }
                                     if opcode = m.OP_TEXT then
+                                        ' Byte-lossy on non-ASCII UTF-8 — see
+                                        ' the ParseFrames header law (066);
+                                        ' bytes survive under payloadBytes.
                                         frame.payload = payBA.ToAsciiString()
                                     else
                                         frame.payload = ""
@@ -613,24 +631,43 @@ function SyncPlayProtocol() as Object
         ' its own fail-closed check (VerifyHandshakeAccept below) — callers run
         ' BOTH before consuming the stream as a session (M-ROKU-14 cured the
         ' era that sent a key and accepted the 101 unverified).
+        ' [phlix-roku-067 / S-roku-34] ANCHORED LAW: the status line is the
+        ' FIRST line, cut at its terminator (CR or LF, whichever comes first);
+        ' shape must be HTTP-version token, space, status-code token "101".
+        ' The era's scan (Instr over the first 64 bytes for "HTTP/1.1 101",
+        ' falling back to an unanchored " 101 ") let any header VALUE carrying
+        ' that text inside the window masquerade as an upgrade response — the
+        ' hash backstop kept it non-exploitable, but the shape was wrong.
         ' ECHO TOLERANCE: when the client OFFERED the bearer subprotocol the
         ' server answers the 101 with exactly one `Sec-WebSocket-Protocol:
         ' bearer` response header line (marker only, never the token — phlix-
-        ' server 424c14d0). This check inspects ONLY the status-line prefix of
-        ' the response, so any extra response headers — the echo included —
+        ' server 424c14d0). This check inspects ONLY the status line, so any
+        ' extra response headers — the echo included —
         ' neither affect it nor desync the byte-based header terminator scan in
         ' the caller. Do not harden this into strict header matching without
         ' re-proving the echo path.
         ' @param responseText String - the upgrade response text
-        ' @return Boolean - true when the response begins "HTTP/1.1 101"
+        ' @return Boolean - true when the first line is a "… 101 …" status line
         HandshakeAccepted: function(responseText as String) as Boolean
             if responseText = invalid or responseText = "" then return false
+            ' Cut the status line: first CR or LF (either terminator shape).
             head = responseText
-            if Len(head) > 64 then head = Left(head, 64)
-            upper = UCase(head)
-            if Instr(1, upper, "HTTP/1.1 101") > 0 then return true
-            if Instr(1, upper, " 101 ") > 0 then return true
-            return false
+            cr = Instr(1, head, Chr(13))
+            lf = Instr(1, head, Chr(10))
+            cutAt = 0
+            if cr > 0 then cutAt = cr
+            if lf > 0 and (cutAt = 0 or lf < cutAt) then cutAt = lf
+            if cutAt > 0 then head = Left(head, cutAt - 1)
+            head = UCase(head.Trim())
+            ' Version token then status-code token; nothing else passes.
+            if Left(head, 5) <> "HTTP/" then return false
+            sp = Instr(1, head, " ")
+            if sp = 0 then return false
+            rest = Mid(head, sp + 1).Trim()
+            sp2 = Instr(1, rest, " ")
+            code = rest
+            if sp2 > 0 then code = Left(rest, sp2 - 1)
+            return code = "101"
         end function
 
         ' Extract the Sec-WebSocket-Accept response header value: first line of
@@ -753,8 +790,16 @@ function SyncPlayProtocol() as Object
 
         ' Decode a SyncPlay frame to a flat assoc (or invalid on parse failure).
         ' Defensively unwraps a legacy {type,data} envelope (pre-SP2 server): if a
-        ' `data` assoc is present its fields are merged up to the top level so
-        ' callers always read flat fields. Mirrors @phlix/syncplay decodeMessage.
+        ' `data` assoc is present its fields are lifted to the top level so
+        ' callers always read flat fields — with the ENVELOPE winning every
+        ' shared key. [phlix-roku-065 / S-roku-34] the era's copy order let the
+        ' inner payload overwrite the stamped outer `type`, so a legacy sender
+        ' contradicting its own envelope was masked; the authority here is
+        ' @phlix/syncplay decodeMessage (framing.ts), whose unwrap returns
+        ' { ...data, ...rest } — the envelope-minus-`data` spread LAST, keys
+        ' authoritative. (Its S39 defineProperty copy law answers the JS
+        ' Object.prototype.__proto__ setter; roAssociativeArray keys are inert
+        ' data, so plain assignment carries the same intent here.)
         ' @param jsonText String - the frame text payload
         ' @return Object - the flat assoc, or invalid
         Decode: function(jsonText as String) as Object
@@ -763,14 +808,15 @@ function SyncPlayProtocol() as Object
             if parsed = invalid then return invalid
             if type(parsed) <> "roAssociativeArray" then return invalid
 
-            ' Legacy envelope: lift {data:{...}} fields to the top level.
+            ' Legacy envelope: lift {data:{...}} fields to the top level, then
+            ' re-assert every envelope key over them (envelope wins conflicts).
             if parsed.DoesExist("data") and type(parsed.data) = "roAssociativeArray" then
                 flat = {}
-                for each k in parsed
-                    if k <> "data" then flat[k] = parsed[k]
-                end for
                 for each k in parsed.data
                     flat[k] = parsed.data[k]
+                end for
+                for each k in parsed
+                    if k <> "data" then flat[k] = parsed[k]
                 end for
                 return flat
             end if
@@ -1002,7 +1048,13 @@ end function
 ' (HubCommandTask) reconnect with ONE law: the table used to live inside
 ' HubCommandTask alone, and the asymmetry (hub ladders, party single-shots)
 ' was the MJ-8 review finding. Rungs mirror the ui's capped ladder.
-' @param attempt Integer - 1-based failure count on the ladder
+' [phlix-roku-064 / S-roku-34] the index is 0-BASED (prose said 1-based while
+' the body indexes delays[attempt] and BOTH callers already convert: SyncPlayTask
+' and HubCommandTask pass SyncPlayBackoffMs(m.attempt - 1)). Rung 0 = first
+' retry = 1000ms; attempts past the table ride the 16000ms ceiling. Pinned by
+' TestSyncPlayProtocolBackoffLadderIsZeroBased so prose and table cannot drift
+' apart again.
+' @param attempt Integer - 0-based rung index (pass failure-count minus 1)
 ' @return Integer - the wait window in milliseconds for that rung
 function SyncPlayBackoffMs(attempt as Integer) as Integer
     delays = [1000, 2000, 4000, 8000, 16000]

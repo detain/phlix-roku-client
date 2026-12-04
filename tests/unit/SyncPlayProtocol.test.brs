@@ -282,6 +282,27 @@ sub TestSyncPlayProtocolHandshakeAcceptedInvalid()
     print "TestSyncPlayProtocolHandshakeAcceptedInvalid passed"
 end sub
 
+sub TestSyncPlayProtocolHandshakeAcceptedRejectsMidStream101()
+    ' [S-roku-34 / phlix-roku-067] the 101 check is status-line ANCHORED. A
+    ' non-101 response carrying " 101 " inside a HEADER VALUE — well within the
+    ' era's 64-byte scan window — must NOT pass. RED against the unanchored
+    ' Instr body; the Sec-WebSocket-Accept backstop never made the shape ok.
+    proto = SyncPlayProtocol()
+    crlf = Chr(13) + Chr(10)
+    forged = "HTTP/1.1 200 OK" + crlf
+    forged = forged + "X-Candidate-Status: 101 Switching Protocols" + crlf
+    forged = forged + crlf
+    assertFalse(proto.HandshakeAccepted(forged))
+    ' Bare-LF line terminators carry the same law.
+    lfOnly = "HTTP/1.1 200 OK" + Chr(10) + "X-Candidate-Status: 101 noise" + Chr(10)
+    assertFalse(proto.HandshakeAccepted(lfOnly))
+    ' A status line with no HTTP-version prefix is not a switch response.
+    assertFalse(proto.HandshakeAccepted("101 SWITCHING PROTOCOLS"))
+    ' The anchored shape still accepts the real thing, header lines and all.
+    assertTrue(proto.HandshakeAccepted("HTTP/1.1 101 Switching Protocols" + crlf + "Upgrade: websocket" + crlf))
+    print "TestSyncPlayProtocolHandshakeAcceptedRejectsMidStream101 passed"
+end sub
+
 sub TestSyncPlayProtocolEncodeDecode()
     ' Test Encode produces JSON with required fields
     proto = SyncPlayProtocol()
@@ -327,6 +348,35 @@ sub TestSyncPlayProtocolDecodeLegacyEnvelope()
     assertTrue(result <> invalid)
     assertEqual(result.foo, "bar")
     print "TestSyncPlayProtocolDecodeLegacyEnvelope passed"
+end sub
+
+sub TestSyncPlayProtocolDecodeEnvelopeTypeWins()
+    ' [S-roku-34 / phlix-roku-065] the legacy {type,data} unwrap is
+    ' envelope-AUTHORITATIVE on every shared key, mirroring @phlix/syncplay
+    ' decodeMessage's `{ ...data, ...rest }` (framing.ts): a legacy sender that
+    ' contradicts its own envelope no longer gets the inner copy silently
+    ' promoted over the stamped outer truth. RED against the inner-wins body.
+    proto = SyncPlayProtocol()
+    result = proto.Decode("{""type"":""syncplay_group_state"",""data"":{""type"":""syncplay_error"",""x"":1}}")
+    assertTrue(result <> invalid)
+    assertEqual(result.type, "syncplay_group_state")
+    ' Non-conflicting inner fields still lift to the top level.
+    assertEqual(result.x, 1)
+    print "TestSyncPlayProtocolDecodeEnvelopeTypeWins passed"
+end sub
+
+sub TestSyncPlayProtocolBackoffLadderIsZeroBased()
+    ' [S-roku-34 / phlix-roku-064] the ladder is indexed 0-BASED: callers hold a
+    ' 1-based failure count and pass `attempt - 1` (SyncPlayTask, HubCommandTask),
+    ' so rung index 0 is the FIRST retry at 1000ms and the table's tail is the
+    ' 16000ms ceiling forever after. Behavior pin for the corrected docblock —
+    ' honest note: this leg passes pre-fix too (the bug was the comment, not the
+    ' math); it exists so the comment can never drift from the table again.
+    assertEqual(SyncPlayBackoffMs(0), 1000)
+    assertEqual(SyncPlayBackoffMs(1), 2000)
+    assertEqual(SyncPlayBackoffMs(4), 16000)
+    assertEqual(SyncPlayBackoffMs(7), 16000)
+    print "TestSyncPlayProtocolBackoffLadderIsZeroBased passed"
 end sub
 
 sub TestSyncPlayProtocolTimeSyncInitialState()
