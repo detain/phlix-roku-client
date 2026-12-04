@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.31.0",
+    "version": "1.32.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -122,6 +122,10 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "マーカー",
+    "no_markers_available": "マーカーがありません",
+    "error_marker_fetch_message": "マーカーを読み込めません",
+    "error_marker_delete_message": "マーカーを削除できません",
     "favorite_add": "お気に入りに追加",
     "favorite_remove": "お気に入りから削除",
     "watched_mark": "視聴済みとしてマーク",
@@ -294,6 +298,15 @@
     "fallback": "同期エラーが発生しました。"
   },
   "player": {
+    "marker": "マーカー",
+    "marker_title": "マーカーを追加",
+    "marker_saved": "マーカーを {time} に追加しました",
+    "marker_failed": "マーカーを追加できません",
+    "marker_type_intro": "イントロ",
+    "marker_type_outro": "エンディング",
+    "marker_type_credits": "クレジット",
+    "marker_type_ad": "広告",
+    "marker_type_chapter": "チャプター",
     "audio_track_count": "音声トラック {count} 件",
     "audio_track_count_one": "音声トラック {count} 件",
     "audio_tracks": "音声トラック",

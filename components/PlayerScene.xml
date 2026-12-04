@@ -23,6 +23,11 @@
     <script type="text/brightscript" uri="pkg:/source/lib/ToastManager.brs" />
     <script type="text/brightscript" uri="pkg:/source/player/PanelStack.brs" />
     <script type="text/brightscript" uri="pkg:/source/player/SleepTimer.brs" />
+    <!-- [S-roku-47 r1] the marker laws ride this scene: the component script
+         list is its scope — without the include every law call is a runtime
+         "not a function" (bsc BS1140 flags exactly that; CollectionPickerLaws
+         precedent in DetailScene.xml). -->
+    <script type="text/brightscript" uri="pkg:/source/lib/MarkerLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/PlayerScene.brs" />
 
@@ -60,10 +65,14 @@
                  three Buttons (focused by the replay-key handlers) vanished on
                  device. LayoutGroup layoutDirection="horizontal" is the repo's
                  real row primitive (ParentalControlsScene idiom). -->
-            <LayoutGroup height="120" width="420" translation="[440,300]" layoutDirection="horizontal" itemSpacings="[20]">
+            <LayoutGroup height="120" width="560" translation="[440,300]" layoutDirection="horizontal" itemSpacings="[20]">
                 <Button height="100" width="100" id="rewindButton" />
                 <Button height="120" width="120" id="playPauseButton" />
                 <Button height="100" width="100" id="forwardButton" />
+                <!-- [S-roku-47 phlix-roku-077] marker create button; the
+                     bottom bar has no room (Sleep already overruns the right
+                     edge), the transport row auto-lays-out and does. -->
+                <Button height="100" width="120" text="Marker" id="markerButton" />
             </LayoutGroup>
 
             <!-- Bottom Bar -->
@@ -271,6 +280,27 @@
                        font="font:MediumSystemFont"
                        color="#AAAAAA"
                        id="sleepTimerStatusLabel" />
+            </Rectangle>
+        </Rectangle>
+
+        <!-- ============================================================= -->
+        <!-- [S-roku-47 phlix-roku-077] Marker type-picker panel. Hidden   -->
+        <!-- by default; opened by the transport-row Marker button. One    -->
+        <!-- row per server MarkerType enum value; selecting stamps the    -->
+        <!-- playhead. Mirrors the sleep panel's additive shape.           -->
+        <!-- ============================================================= -->
+        <Rectangle height="720" width="1280" color="#000000" transparency="0.4" visible="false" id="markerPanel">
+            <Rectangle height="480" width="520" translation="[40,120]" color="#0d0d1a">
+                <Label height="50" width="460" translation="[30,20]"
+                       id="markerPanelHeaderLabel"
+                       text="Add Marker"
+                       font="font:LargeBoldSystemFont"
+                       color="#FFFFFF" />
+                <LabelList height="340" width="460" translation="[30,90]"
+                           id="markerTypeList" />
+                <Button height="60" width="200" translation="[30,400]"
+                        text="Cancel"
+                        id="markerCancelButton" />
             </Rectangle>
         </Rectangle>
 

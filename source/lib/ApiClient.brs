@@ -1118,6 +1118,43 @@ function ApiClient(baseUrl as String) as Object
             return m.request("DELETE", "/media/" + UrlEncode(itemId) + "/rating", invalid)
         end function
 
+        ' ---------------------------------------------------------------------
+        ' Markers (per-user, [S-roku-47] phlix-roku-077). The server write
+        ' pair MediaMarkerController::{createMarker,deleteMarker}; the list
+        ' read is the registered chapterSearchService route GET
+        ' /media/{id}/markers/search?type=X (the controller's own GET deliberately
+        ' stays unregistered to avoid shadowing it). Body keys are the
+        ' server-parsed camelCase names {type,startMs,endMs,label}; the type
+        ' must be one of the server MarkerType enum values or the request
+        ' 400s — MarkerLaws gates that client-side first. Every id segment is
+        ' UrlEncode-wrapped per the RT-093 law above.
+        ' ---------------------------------------------------------------------
+
+        ' POST /media/{id}/markers {type,startMs,endMs,label} -> marker
+        ' {id,type,startMs,endMs,label} at 201 (upsert: same type+startMs for
+        ' the same user replaces the previous row). ; whole json.
+        createMarker: function(itemId as String, markerType as String, startMs as Integer, endMs as Integer, label as String) as Object
+            return m.request("POST", "/media/" + UrlEncode(itemId) + "/markers", { type: markerType, startMs: startMs, endMs: endMs, label: label })
+        end function
+
+        ' GET /media/{id}/markers/search?type=X -> {markers:[{id,type,startMs,
+        ' endMs,label}]} ; whole json (Marker::toArray carries the id — the
+        ' plain /markers GET stays a skip-set/seconds view without ids, so the
+        ' SEARCH route is the only delete-capable listing). Item-scoped across
+        ' users: the server lists the media item's markers; ownership is only
+        ' enforced at delete time (403 on foreign rows).
+        getMarkersByType: function(itemId as String, markerType as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(itemId) + "/markers/search?type=" + UrlEncode(markerType), invalid)
+        end function
+
+        ' DELETE /media/{id}/markers/{markerId} -> {message} ; whole json.
+        ' 403 when the row belongs to another user or is an owner-less legacy
+        ' row (non-admin) — callers surface a generic catalog caption, never
+        ' the wire prose (M-ROKU-03 law).
+        deleteMarker: function(itemId as String, markerId as String) as Object
+            return m.request("DELETE", "/media/" + UrlEncode(itemId) + "/markers/" + UrlEncode(markerId), invalid)
+        end function
+
         ' GET /users/me/favorites?limit&offset -> {items,limit,offset} ; whole
         ' json (F5b consumes the list; F5a just exposes the method).
         getFavorites: function(options = {} as Object) as Object

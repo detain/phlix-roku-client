@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.31.0",
+    "version": "1.32.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -122,6 +122,10 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s) : {detail}"
   },
   "detail": {
+    "markers": "Marqueurs",
+    "no_markers_available": "Aucun marqueur",
+    "error_marker_fetch_message": "Impossible de charger les marqueurs",
+    "error_marker_delete_message": "Impossible de supprimer le marqueur",
     "favorite_add": "Ajouter aux favoris",
     "favorite_remove": "Retirer des favoris",
     "watched_mark": "Marquer comme vu",
@@ -294,6 +298,15 @@
     "fallback": "Une erreur de synchronisation est survenue."
   },
   "player": {
+    "marker": "Marqueur",
+    "marker_title": "Ajouter un marqueur",
+    "marker_saved": "Marqueur ajouté à {time}",
+    "marker_failed": "Impossible d'ajouter le marqueur",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Fin",
+    "marker_type_credits": "Générique",
+    "marker_type_ad": "Public",
+    "marker_type_chapter": "Chapitre",
     "audio_track_count": "{count} pistes audio",
     "audio_track_count_one": "{count} piste audio",
     "audio_tracks": "Pistes audio",

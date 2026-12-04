@@ -434,7 +434,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **40 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **41 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -511,7 +511,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 40 rooibos suites, one *.test.brs per module
+├── unit/                                  # 41 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -535,6 +535,7 @@ tests/
 │   ├── PlayerSceneSessionClassification.test.brs  # createSession failure buckets: answered 401/403 vs transport/5xx (S-roku-56)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── ProfileSwitchLaws.test.brs  # self-service profile switch laws: raw PIN shape mirror, verify verdict table, task guard, adoption gate (S-roku-10)
+│   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
 │   ├── QuickConnectPairing.test.brs  # pair-by-code laws: code/secret shape mirror, poll decision table, backoff, payload gates (S-roku-09)
 │   ├── RedirectCustody.test.brs
 │   ├── RemoteKeys.test.brs
@@ -811,6 +812,7 @@ phlix-roku/
 │   │   ├── CollectionPickerLaws.brs  # DetailScene collection-picker pure laws (wire-truth row/membership/mode/verdict shapes; [S-roku-37])
 │   │   ├── QuickConnectLaws.brs  # Quick Connect pure laws (server-mint code/secret shape mirror, poll decision table, backoff cadence, payload gates; [S-roku-09])
 │   │   ├── ProfileSwitchLaws.brs  # Self-service profile-switch pure laws (GET /profiles + switch/pin/pin-verify wire mirror: raw PIN shape law, verify verdict table, task-thread guard, adoption gate; [S-roku-10])
+│   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
 │   │   ├── SyncPlayManager.brs   # SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot + WS session-state coordinator for the abandoned standalone room; its ONLY caller is the never-instantiated components/SyncPlayScene.brs; retained for room revival (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)

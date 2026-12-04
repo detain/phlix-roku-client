@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.31.0",
+    "version": "1.32.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -122,6 +122,10 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "Marcadores",
+    "no_markers_available": "Nenhum marcador",
+    "error_marker_fetch_message": "Não foi possível carregar os marcadores",
+    "error_marker_delete_message": "Não foi possível excluir o marcador",
     "favorite_add": "Adicionar aos favoritos",
     "favorite_remove": "Remover dos favoritos",
     "watched_mark": "Marcar como assistido",
@@ -294,6 +298,15 @@
     "fallback": "Ocorreu um erro de sincronização."
   },
   "player": {
+    "marker": "Marcador",
+    "marker_title": "Adicionar marcador",
+    "marker_saved": "Marcador adicionado em {time}",
+    "marker_failed": "Não foi possível adicionar o marcador",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Final",
+    "marker_type_credits": "Créditos",
+    "marker_type_ad": "Anúncio",
+    "marker_type_chapter": "Capítulo",
     "audio_track_count": "{count} faixas de áudio",
     "audio_track_count_one": "{count} faixa de áudio",
     "audio_tracks": "Faixas de áudio",

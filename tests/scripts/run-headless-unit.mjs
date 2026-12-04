@@ -112,6 +112,10 @@ const ALLOWED = [
     // functions in source/lib/ProfileSwitchLaws.brs - an indexed module,
     // no component door (the QuickConnectLaws precedent).
     "ProfileSwitchLaws",
+    // S-roku-47: the marker create/list/delete judgement laws are pure
+    // functions in source/lib/MarkerLaws.brs - an indexed module, no
+    // component door (the CollectionPickerLaws r3/r4 precedent).
+    "MarkerLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -310,6 +314,9 @@ const EXTRA_SOURCES = {
 // today, so the claim is armed, not reworded.
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
+    // S-roku-47: every marker law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    MarkerLaws: true,
     PlayerSceneTrickplay: true,
     // S-roku-06: every leg convicts through typed gates; a silently
     // truncated brs leg must redden the battery, not vacuously pass.

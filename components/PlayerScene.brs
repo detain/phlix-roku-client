@@ -101,6 +101,17 @@ sub Init()
     m.sleepButton = m.top.FindNode("sleepButton")
     if m.sleepButton <> invalid then m.sleepButton.ObserveField("buttonSelected", "OnSleepButtonPressed")
 
+    ' [S-roku-47 phlix-roku-077] Marker create surface: same additive shape
+    ' as the sleep trio - a transport-row button opening a type-picker panel
+    ' whose rows stamp the playhead at open time (see ToggleMarkerPanel).
+    m.markerButton = m.top.FindNode("markerButton")
+    if m.markerButton <> invalid then m.markerButton.ObserveField("buttonSelected", "OnMarkerButtonPressed")
+    m.markerPanel = m.top.FindNode("markerPanel")
+    m.markerTypeList = m.top.FindNode("markerTypeList")
+    if m.markerTypeList <> invalid then m.markerTypeList.ObserveField("itemSelected", "OnMarkerTypeSelected")
+    m.markerCancelButton = m.top.FindNode("markerCancelButton")
+    if m.markerCancelButton <> invalid then m.markerCancelButton.ObserveField("buttonSelected", "OnMarkerCancelPressed")
+
     ' ============================================================= '
     ' P3-S4 Picture-in-Picture: PiP snapshot overlay. Additive -      '
     ' default playback path is byte-unchanged when never used.        '
@@ -289,6 +300,9 @@ sub Init()
     m.masterUrl = ""                ' the multi-variant master url (Auto / native ABR)
     m.qualityPanelOpen = false      ' true while the picker overlay is visible
     m.sleepTimerPanelOpen = false   ' true while the sleep-timer panel is visible
+    m.markerPanelOpen = false       ' [S-roku-47] true while the marker panel is visible
+    m.markerPositionSeconds = 0     ' [S-roku-47] playhead captured when the panel opened
+    m.pendingMarkerStartMs = 0      ' [S-roku-47] startMs of the in-flight create (toast text)
     m.pipActive = false            ' true while PiP snapshot overlay is active
     m.qualityIds = []               ' parallel id array for qualityList rows ("auto" + rung ids)
     m.switchingQuality = false      ' one-shot guard: a content swap is in flight (see OnPlayerStateChange)
@@ -820,6 +834,17 @@ sub OnApiResponse(event as Object)
         if m.pendingUpNextItem <> invalid then
             OnUpNextPlaybackInfoResponse(resp)
         end if
+    else if resp.op = "createMarker" then
+        ' [S-roku-47 phlix-roku-077] The create reply rides the transient
+        ' warning channel (SetProgressWarning): success names the stored
+        ' start time (captured at dispatch - the envelope echoes op only,
+        ' and the upsert key IS this value), failure speaks the catalog
+        ' caption, never the server's prose (M-ROKU-03).
+        if resp.ok then
+            SetProgressWarning(TranslateWithParams("player_marker_saved", { time: FormatMarkerTime(m.pendingMarkerStartMs) }))
+        else
+            SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        end if
     end if
     ' Note: getTranscodeStatus is now handled by OnTranscodePollResponse on
     ' m.transcodePollTask (separate node to avoid conjoining poll and start ops).
@@ -1056,11 +1081,12 @@ sub HideControls()
     ShowControls(false)
 end sub
 
-' C20: true when any player sub-surface (sleep/PiP/sync/quality/settings/
-' track-list) is open. Those surfaces own focus while visible; the control
-' overlay reveal/hide must not steal it from them.
+' C20: true when any player sub-surface (sleep/marker/PiP/sync/quality/
+' settings/track-list) is open. Those surfaces own focus while visible; the
+' control overlay reveal/hide must not steal it from them.
 function AnyPlayerPanelOpen() as Boolean
     if m.sleepTimerPanelOpen then return true
+    if m.markerPanelOpen then return true
     if m.pipActive then return true
     if m.syncPanelOpen then return true
     if m.qualityPanelOpen then return true
@@ -1681,6 +1707,17 @@ sub ClosePlayer()
         m.sleepButton.UnObserveField("buttonSelected")
     end if
 
+    ' --- [S-roku-47] marker panel trio: pair every Observe above ---
+    if m.markerButton <> invalid then
+        m.markerButton.UnObserveField("buttonSelected")
+    end if
+    if m.markerTypeList <> invalid then
+        m.markerTypeList.UnObserveField("itemSelected")
+    end if
+    if m.markerCancelButton <> invalid then
+        m.markerCancelButton.UnObserveField("buttonSelected")
+    end if
+
     ' --- P3-S4 PiP cleanup: hide overlay and reset state ---
     if m.pipSnapshotContainer <> invalid then
         m.pipSnapshotContainer.visible = false
@@ -1984,6 +2021,15 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
         ' this intent; the panel early-returns used to skip it).
         if m.controlsOverlay <> invalid and m.controlsOverlay.visible then
             startControlsHideTimer()
+        end if
+
+        ' --- [S-roku-47] Marker panel: back closes it, exactly like sleep. ---
+        if m.markerPanelOpen then
+            if key = "back" then
+                CloseMarkerPanel()
+                handled = true
+            end if
+            return handled
         end if
 
         ' --- P3-S4 Sleep Timer panel handling. ---
@@ -4082,6 +4128,96 @@ sub OnSleepButtonPressed(event as Object)
     ToggleSleepTimerPanel()
 end sub
 
+' ===================================================================== '
+' [S-roku-47 phlix-roku-077] Marker create surface - additive in the    '
+' exact shape of the sleep trio: default playback path is               '
+' byte-unchanged when never opened. Rows carry the server MarkerType    '
+' enum labels through the catalog (MarkerLaws owns every judgement);    '
+' the playhead is captured at OPEN so the value stamped matches the     '
+' second the user saw on screen.                                        '
+' ===================================================================== '
+
+' Handle the Marker button press - opens the type-picker panel.
+sub OnMarkerButtonPressed(event as Object)
+    ToggleMarkerPanel()
+end sub
+
+' Open/close the marker panel.
+sub ToggleMarkerPanel()
+    if m.markerPanelOpen then
+        CloseMarkerPanel()
+        return
+    end if
+
+    ' Capture BEFORE building rows: the content rows stamp this value, so a
+    ' pause/seek while the panel sits open cannot move the stamped time.
+    if m.videoPlayer <> invalid then
+        m.markerPositionSeconds = m.videoPlayer.position
+    else
+        m.markerPositionSeconds = 0
+    end if
+
+    m.markerPanelOpen = true
+    if m.markerPanel <> invalid then
+        m.markerPanel.visible = true
+        m.markerTypeList.content = BuildMarkerTypeContent()
+    end if
+    if m.markerTypeList <> invalid then m.markerTypeList.SetFocus(true)
+end sub
+
+sub CloseMarkerPanel()
+    m.markerPanelOpen = false
+    if m.markerPanel <> invalid then m.markerPanel.visible = false
+    m.top.SetFocus(true)
+end sub
+
+' The five enum rows, in MarkerLaws display order. Titles are catalog
+' prose through Translate(); the custom markerType field is what the
+' selection handler sends - never the visible label.
+function BuildMarkerTypeContent() as Object
+    root = CreateObject("roSGNode", "ContentNode")
+    for each t in MarkerTypeValues()
+        item = root.CreateChild("ContentNode")
+        item.Title = Translate(MarkerTypeLabelKey(t))
+        item.markerType = t
+    end for
+    return root
+end function
+
+' Row selection: build the create request under the pure laws, dispatch
+' through the single ApiTask sink, and close the panel first-hand (the
+' selection always resolves - keeping it open would imply a retry the
+' response arm does not offer).
+sub OnMarkerTypeSelected(event as Object)
+    list = event.getRoSGNode()
+    index = list.itemSelected
+    content = list.content
+    if content = invalid or index < 0 then return
+
+    item = content.getChild(index)
+    if item = invalid then return
+
+    req = BuildMarkerCreateRequest(m.itemId, item.markerType, m.markerPositionSeconds)
+    CloseMarkerPanel()
+    if req = invalid then
+        SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        return
+    end if
+
+    m.pendingMarkerStartMs = req.startMs
+    if m.apiTask = invalid or m.apiTask.state = "run" then
+        SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        return
+    end if
+    m.apiTask.request = req
+    m.apiTask.control = "run"
+end sub
+
+' Handle the Cancel button press on the marker panel.
+sub OnMarkerCancelPressed(event as Object)
+    CloseMarkerPanel()
+end sub
+
 ' Called when the Sleep Timer fires (playback stops).
 sub SleepTimerFire()
     print "SleepTimer fired - stopping playback"
@@ -4735,6 +4871,12 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("common_chapters")
     n = m.top.findNode("sleepButton")
     if n <> invalid then n.text = Translate("player_sleep")
+    n = m.top.findNode("markerButton")
+    if n <> invalid then n.text = Translate("player_marker")
+    n = m.top.findNode("markerPanelHeaderLabel")
+    if n <> invalid then n.text = Translate("player_marker_title")
+    n = m.top.findNode("markerCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
     n = m.top.findNode("syncHeaderLabel")
     if n <> invalid then n.text = Translate("syncplay_title")
     n = m.top.findNode("syncCreateButton")

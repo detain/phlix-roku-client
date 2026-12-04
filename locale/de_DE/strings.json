@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.31.0",
+    "version": "1.32.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -122,6 +122,10 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "Marker",
+    "no_markers_available": "Noch keine Marker",
+    "error_marker_fetch_message": "Marker konnten nicht geladen werden",
+    "error_marker_delete_message": "Marker konnte nicht gelöscht werden",
     "favorite_add": "Zu Favoriten hinzufügen",
     "favorite_remove": "Aus Favoriten entfernen",
     "watched_mark": "Als gesehen markieren",
@@ -294,6 +298,15 @@
     "fallback": "Ein Synchronisierungsfehler ist aufgetreten."
   },
   "player": {
+    "marker": "Marker",
+    "marker_title": "Marke hinzufügen",
+    "marker_saved": "Marke hinzugefügt bei {time}",
+    "marker_failed": "Marke konnte nicht hinzugefügt werden",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Outro",
+    "marker_type_credits": "Abspann",
+    "marker_type_ad": "Werbung",
+    "marker_type_chapter": "Kapitel",
     "audio_track_count": "{count} Audiospuren",
     "audio_track_count_one": "{count} Audiospur",
     "audio_tracks": "Audiospuren",

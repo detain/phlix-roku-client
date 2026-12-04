@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.31.0",
+    "version": "1.32.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -122,6 +122,10 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "Markers",
+    "no_markers_available": "No markers yet",
+    "error_marker_fetch_message": "Could not load markers",
+    "error_marker_delete_message": "Could not delete marker",
     "favorite_add": "Add to Favorites",
     "favorite_remove": "Remove from Favorites",
     "watched_mark": "Mark as Watched",
@@ -294,6 +298,15 @@
     "fallback": "A sync error occurred."
   },
   "player": {
+    "marker": "Marker",
+    "marker_title": "Add Marker",
+    "marker_saved": "Marker added at {time}",
+    "marker_failed": "Could not add marker",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Outro",
+    "marker_type_credits": "Credits",
+    "marker_type_ad": "Ad",
+    "marker_type_chapter": "Chapter",
     "audio_track_count": "{count} audio tracks",
     "audio_track_count_one": "{count} audio track",
     "audio_tracks": "Audio Tracks",

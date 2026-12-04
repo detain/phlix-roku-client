@@ -26,6 +26,8 @@ sub Init()
     m.watchedButton = m.top.FindNode("watchedButton")
     m.likeButton = m.top.FindNode("likeButton")
     m.collectionButton = m.top.FindNode("collectionButton")
+    ' [S-roku-47 phlix-roku-077] marker list/delete surface button.
+    m.markerButton = m.top.FindNode("markerButton")
 
     if m.backButton <> invalid then
         m.backButton.ObserveField("buttonSelected", "OnBackPressed")
@@ -54,6 +56,10 @@ sub Init()
     if m.collectionButton <> invalid then
         m.collectionButton.ObserveField("buttonSelected", "OnCollectionPressed")
     end if
+    ' [S-roku-47 phlix-roku-077] marker button opens the listing panel.
+    if m.markerButton <> invalid then
+        m.markerButton.ObserveField("buttonSelected", "OnMarkersPressed")
+    end if
 
     ' [S-roku-37 phlix-roku-041] Collection picker wiring: selection is
     ' index-keyed into m.pickerCollections (the same law the similar grid
@@ -71,6 +77,30 @@ sub Init()
     m.pickerItemId = ""
     if m.collectionPickerList <> invalid then
         m.collectionPickerList.ObserveField("itemSelected", "OnCollectionRowSelected")
+    end if
+
+    ' [S-roku-47 phlix-roku-077] Markers overlay wiring: rows are the merged
+    ' five-leg listing (one getItemMarkers per server MarkerType value, the
+    ' only id-bearing read route); selection is index-keyed into m.markerRows
+    ' rebuilt on every open — the same law the collection picker obeys, so a
+    ' delete never rides a stale position guess.
+    m.markersPanel = m.top.FindNode("markersPanel")
+    m.markersPanelTitle = m.top.FindNode("markersPanelTitle")
+    m.markersList = m.top.FindNode("markersList")
+    m.markerRows = []
+    m.markerReqQueue = []
+    m.markersFetchPending = false
+    m.markersPanelVisible = false
+    ' [S-roku-47] Ownership stamp of the OPEN panel (the S-roku-37 r3 law):
+    ' the rows were built for THIS item; a row action after a screen switch is
+    ' refused on this stamp, and the stamp dies with every panel exit path.
+    m.markersItemId = ""
+    ' Delete-response context: ApiTask.ApplyEnvelope echoes only op/ok/data/
+    ' error, so the arm remembers which row the dispatch named (set ONLY on a
+    ' true SendMutation return — a swallowed request must not strand a phantom).
+    m.pendingDeleteMarkerId = ""
+    if m.markersList <> invalid then
+        m.markersList.ObserveField("itemSelected", "OnMarkerRowSelected")
     end if
 
     ' [review roku__gameux CR-1] "More Like This" overlay wiring: selection is
@@ -102,7 +132,8 @@ sub Init()
     ' strip button holds focus; "similar" = the "More Like This" overlay grid
     ' holds focus [CR-1; S-roku-01 widened the stop set to every visible
     ' button of both in-canvas rows]; "collectionPicker" = the collection
-    ' picker overlay list holds focus [S-roku-37].
+    ' picker overlay list holds focus [S-roku-37]; "markersPanel" = the markers
+    ' overlay list holds focus [S-roku-47].
     m.actionFocus = "none"
     m.pendingRating = 0
     m.userData = invalid
@@ -139,7 +170,7 @@ sub Init()
     ' surface. m.playPending: a Play press while getItemPlaybackInfo is
     ' outstanding is ignored (was: N concurrent PlayerScene instances, N
     ' stream sessions, self-inflicted 429s). m.mutationPending: at most one
-    ' favorite/rating/watched/like/collection mutation in flight; presses
+    ' favorite/rating/watched/like/collection/marker mutation in flight; presses
     ' during the window are ignored instead of bursting requests and racing
     ' the revert-on-failure flips against a single shared apiTask stream.
     m.playPending = false
@@ -199,6 +230,24 @@ sub LoadItem(itemId as String)
     if m.actionFocus = "collectionPicker" then
         CloseCollectionPicker()
     end if
+    ' [S-roku-47 phlix-roku-077] The markers panel and its in-flight listing
+    ' legs belong to the PREVIOUS item on the same reuse law: tear the overlay
+    ' down through its focus-restore path first, then drop the chain state —
+    ' a strayed answer for the old item meets the fetch-pending guard below
+    ' and is refused, never merged onto the new item's rows.
+    if m.actionFocus = "markersPanel" then
+        CloseMarkersPanel()
+    end if
+    if m.markersFetchPending or m.markersPanelVisible then
+        m.markersPanelVisible = false
+        if m.markersPanel <> invalid then m.markersPanel.visible = false
+        m.markersList.content = invalid
+        m.markerRows = []
+    end if
+    m.markersFetchPending = false
+    m.markerReqQueue = []
+    m.markersItemId = ""
+    m.pendingDeleteMarkerId = ""
 
     m.itemId = itemId
 
@@ -400,6 +449,51 @@ sub OnApiResponse(event as Object)
             end if
             DisplaySimilar(similarItems)
         end if
+    else if resp.op = "getItemMarkers" then
+        ' [S-roku-47 phlix-roku-077] One leg of the five-leg per-type marker
+        ' listing (the only id-bearing read route is /markers/search?type=X,
+        ' one MarkerType per call). A failed leg is tolerated honestly (the
+        ' type may 404/400 on the server while the rest answer); the merged
+        ' result is what the user sees. The stray-answer guard is the law:
+        ' only an in-flight chain may consume this op's envelope.
+        if not m.markersFetchPending then return
+        ' EndMutation FIRST (the S-roku-37 chain-arm law): a leg's envelope
+        ' releases the serialization door even when the answer is a stray
+        ' whose chain already died in LoadItem — returning past the guard
+        ' without releasing would strand mutationPending and wedge every
+        ' later mutation on a reused scene.
+        EndMutation()
+        if not m.markersFetchPending then return
+
+        if resp.ok and resp.data <> invalid then
+            m.markerRows = MergeMarkerRows(m.markerRows, resp.data)
+        end if
+        if m.markerReqQueue.Count() > 0 then
+            if not AdvanceMarkerLeg() then return
+        else
+            m.markersFetchPending = false
+            ShowMarkersPanel()
+        end if
+    else if resp.op = "deleteMarker" then
+        ' [S-roku-47 phlix-roku-077] The close-first law means the panel is
+        ' already hidden when this lands; success drops the named row from the
+        ' cached listing and re-shows ONLY if the user reopened meanwhile.
+        ' Failure keeps every row (no optimistic delete existed to revert) and
+        ' speaks the generic catalog caption — a 403 foreign-row or a 404 gone
+        ' row surface the same honest sentence (M-ROKU-03 law).
+        EndMutation()
+        deletedId = m.pendingDeleteMarkerId
+        m.pendingDeleteMarkerId = ""
+        if resp.ok then
+            kept = []
+            for each row in m.markerRows
+                if MarkerIdText(row.id) <> deletedId then kept.Push(row)
+            end for
+            m.markerRows = kept
+            if m.markersPanelVisible then ShowMarkersPanel()
+        else
+            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_error_marker_delete_message"))
+        end if
     else if resp.op = "getCollections" then
         EndMutation()
         ' R7.11: Store collections list. [S-roku-37 r1] The picker does NOT
@@ -550,12 +644,17 @@ sub RenderItem()
         if m.watchedButton <> invalid then m.watchedButton.visible = false
         if m.likeButton <> invalid then m.likeButton.visible = false
         if m.collectionButton <> invalid then m.collectionButton.visible = false
+        ' [S-roku-47 phlix-roku-077] Markers are the server's per-user write
+        ' surface: anonymous users see neither the read legs nor the delete
+        ' route, so the button rides the exact same visibility gate.
+        if m.markerButton <> invalid then m.markerButton.visible = false
     else
         if m.favoriteButton <> invalid then m.favoriteButton.visible = true
         if m.ratingButton <> invalid then m.ratingButton.visible = true
         if m.watchedButton <> invalid then m.watchedButton.visible = true
         if m.likeButton <> invalid then m.likeButton.visible = true
         if m.collectionButton <> invalid then m.collectionButton.visible = true
+        if m.markerButton <> invalid then m.markerButton.visible = true
 
         m.pendingRating = 0
         if m.userData.DoesExist("rating") and m.userData.rating <> invalid then
@@ -760,6 +859,125 @@ sub NextMembershipProbe()
         m.membershipLoaded = true
         RenderCollection()
         ShowCollectionPicker()
+    end if
+end sub
+
+' ===================================================================== '
+' [S-roku-47 phlix-roku-077] The markers panel: a per-type listing of    '
+' the item's user markers with a delete leg. The listing is a five-leg   '
+' chain (GET /media/{id}/markers/search?type=X per server MarkerType     '
+' value — the only id-bearing marker read; plain /markers answers in     '
+' seconds without ids). Legs ride the SAME serialized apiTask one at a   '
+' time through SendMutation (the shared mutationPending serialization    '
+' law — listing and favorite/rating/collection writes never interleave   '
+' on one task node); MergeMarkerRows owns every merge/sort/dedupe         '
+' judgement. Selection dispatches DELETE /media/{id}/markers/{markerId}; '
+' the server list is item-scoped across users, so a foreign row answers  '
+' 403 — surfaced as the same generic catalog caption as any other delete '
+' failure, never the wire prose. Heading and captions ride Translate     '
+' only: no static XML chrome (the S-roku-37 picker precedent).          '
+' ===================================================================== '
+
+' Button handler: build the five listing legs and start the chain. Every
+' refusal is silent-by-design (a stale press during another mutation or a
+' re-entrant open while the chain runs), matching the picker gate posture.
+sub OnMarkersPressed()
+    if m.itemId = "" or m.userData = invalid then return
+    if m.markersFetchPending or m.mutationPending then return
+
+    reqs = BuildMarkerListRequests(m.itemId)
+    if reqs = invalid or reqs.Count() = 0 then return
+    m.markerRows = []
+    m.markerReqQueue = reqs
+    ' Stamp ownership at open: the rows answer about THIS item only.
+    m.markersItemId = m.itemId
+    m.markersFetchPending = true
+    if not AdvanceMarkerLeg() then
+        m.markersFetchPending = false
+        m.markerReqQueue = []
+    end if
+end sub
+
+' Pop and dispatch the next listing leg through the serialized mutation
+' door. False = the door was refused (never expected mid-chain: the chain
+' holds it leg-to-leg) — the caller unwinds the fetch honestly.
+function AdvanceMarkerLeg() as Boolean
+    if m.markerReqQueue.Count() = 0 then return false
+    leg = m.markerReqQueue[0]
+    m.markerReqQueue.Delete(0)
+    return SendMutation(leg)
+end function
+
+' Render the merged rows (MergeMarkerRows output is already usable-only
+' and sorted, so content rows and m.markerRows positions stay 1:1 — the
+' selection handler resolves by index without a re-filter guess).
+sub ShowMarkersPanel()
+    if m.markersPanel = invalid or m.markersList = invalid then return
+
+    if m.markerRows.Count() = 0 then
+        ' Honest empty: the item has no user markers the wire could show.
+        m.markersItemId = ""
+        ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_markers_available"))
+        return
+    end if
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each row in m.markerRows
+        node = content.CreateChild("ContentNode")
+        line = MarkerRowTimeText(row) + " · " + Translate(MarkerTypeLabelKey(row.type))
+        label = MarkerRowLabel(row)
+        if label <> "" then line = line + " · " + label
+        node.Title = line
+        node.accessibleLabel = line
+    end for
+
+    if m.markersPanelTitle <> invalid then m.markersPanelTitle.text = Translate("detail_markers")
+    m.markersList.content = content
+    m.markersPanel.visible = true
+    m.markersList.SetFocus(true)
+    m.markersPanelVisible = true
+    m.actionFocus = "markersPanel"
+end sub
+
+' Leave the panel: hide the overlay, drop rows/stamp (the S-roku-37 r3
+' law — only an open panel may claim rows), and hand focus back through
+' the strip button only while it can legally hold it.
+sub CloseMarkersPanel()
+    if m.markersPanel <> invalid then m.markersPanel.visible = false
+    m.markersPanelVisible = false
+    m.markerRows = []
+    m.markersItemId = ""
+    if m.markerButton <> invalid and m.markerButton.visible then
+        m.markerButton.SetFocus(true)
+        m.actionFocus = "marker"
+    else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
+end sub
+
+' Row selection = delete request under the pure laws. The overlay closes
+' FIRST (the picker's result-lands-on-the-page law), the id text rides the
+' delete leg, and the response arm owns the row removal.
+sub OnMarkerRowSelected(event as Object)
+    index = event.getData()
+    if index = invalid then return
+    if m.markersItemId <> m.itemId then
+        ' Deep-link reuse switched the item while the panel was open: these
+        ' rows were never about the current item — refuse, never mis-delete.
+        CloseMarkersPanel()
+        return
+    end if
+    if index < 0 or index >= m.markerRows.Count() then return
+    row = m.markerRows[index]
+    req = BuildMarkerDeleteRequest(m.itemId, row.id)
+    CloseMarkersPanel()
+    if req = invalid then
+        ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_error_marker_delete_message"))
+        return
+    end if
+    if SendMutation(req) then
+        m.pendingDeleteMarkerId = req.markerId
     end if
 end sub
 
@@ -1214,7 +1432,13 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' not the scene — the panel is a mode of this page, and leaving
             ' detail because a user backed out of "More Like This" is the
             ' two-backs-for-one-exit trap the grid would otherwise create.
-            if m.actionFocus = "similar" then
+            ' [S-roku-47 phlix-roku-077] Back inside the markers panel exits
+            ' the MODE, not the scene — same two-backs-for-one-exit law the
+            ' overlay arms above enforce, first in the ladder.
+            if m.actionFocus = "markersPanel" then
+                CloseMarkersPanel()
+                handled = true
+            else if m.actionFocus = "similar" then
                 CloseSimilarPanel()
                 handled = true
             else if m.actionFocus = "collectionPicker" then
@@ -1287,6 +1511,8 @@ function StripRowBottom() as Object
     if m.watchedButton <> invalid and m.watchedButton.visible then row.Push("watched")
     if m.likeButton <> invalid and m.likeButton.visible then row.Push("like")
     if m.collectionButton <> invalid and m.collectionButton.visible then row.Push("collection")
+    ' [S-roku-47 phlix-roku-077] marker opens the listing panel (row-2 stop).
+    if m.markerButton <> invalid and m.markerButton.visible then row.Push("marker")
     return row
 end function
 
@@ -1297,6 +1523,7 @@ function StripButton(name as String) as Object
     if name = "watched" then return m.watchedButton
     if name = "like" then return m.likeButton
     if name = "collection" then return m.collectionButton
+    if name = "marker" then return m.markerButton ' [S-roku-47]
     return invalid
 end function
 
@@ -1334,6 +1561,9 @@ function OnActionDown() as Boolean
     ' LabelList consumes it once the scene handler declines) — never a strip
     ' move. Up is declined the same way below; Back is the mode's exit.
     if m.actionFocus = "collectionPicker" then return false
+    ' [S-roku-47] The markers list consumes Down as scrolling, exactly like
+    ' the picker above — never a strip move.
+    if m.actionFocus = "markersPanel" then return false
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
@@ -1367,6 +1597,7 @@ function OnActionUp() as Boolean
         return true
     end if
     if m.actionFocus = "collectionPicker" then return false ' [S-roku-37] list scroll, not a strip move
+    if m.actionFocus = "markersPanel" then return false ' [S-roku-47] same list-scroll law
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
@@ -1398,6 +1629,10 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
     ' covers while m.actionFocus still names "collectionPicker" — exactly
     ' the desync the S-roku-01 walls exist to prevent.
     if current = "collectionPicker" then return true
+    ' [S-roku-47] The markers overlay walls left/right the same way: the
+    ' LabelList has no horizontal use for them and default navigation must
+    ' not park focus on a node the state machine does not track.
+    if current = "markersPanel" then return true
 
     if current = "rating" then
         if goLeft then
@@ -1561,4 +1796,9 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = PlayButtonLabel()
     n = m.top.findNode("loadingLabel")
     if n <> invalid then n.text = Translate("common_loading")
+    ' [S-roku-47 phlix-roku-077] CHECK25 pairing for the "Markers" XML
+    ' literal: the row-2 strip button joins the same override net the other
+    ' action buttons ride.
+    n = m.top.findNode("markerButton")
+    if n <> invalid then n.text = Translate("detail_markers")
 end sub

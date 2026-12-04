@@ -80,6 +80,13 @@ function CacheShouldSkip(op as String) as Boolean
     if op = "switchProfile" return true
     if op = "verifyProfilePin" return true
     if op = "setProfilePin" return true
+    ' [S-roku-47 phlix-roku-077] The marker write pair is mutation, never a
+    ' cacheable read: a cached create would replay a save toast over a request
+    ' that never hit the server, and the list read must reflect the freshest
+    ' post-write state every time the panel opens.
+    if op = "createMarker" return true
+    if op = "deleteMarker" return true
+    if op = "getItemMarkers" return true
     return false
 end function
 
@@ -418,7 +425,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -735,6 +742,25 @@ sub ExecRequest()
             if result.ok then
                 CacheInvalidateItem(api, req.itemId)
             end if
+        else if req.op = "createMarker" then
+            ' [S-roku-47] Marker create at the playhead; the upsert reply is
+            ' the stored row. Invalidate the item cache so any playback-info
+            ' re-read (which carries the marker seconds) sees fresh state.
+            ApplyEnvelope(result, api.createMarker(req.itemId, req.markerType, req.startMs, req.endMs, req.label))
+            if result.ok then
+                CacheInvalidateItem(api, req.itemId)
+            end if
+        else if req.op = "deleteMarker" then
+            ' [S-roku-47] Marker delete; markerId already shape-gated by
+            ' MarkerLaws before dispatch and rides the itemId field gate here.
+            ApplyEnvelope(result, api.deleteMarker(req.itemId, req.markerId))
+            if result.ok then
+                CacheInvalidateItem(api, req.itemId)
+            end if
+        else if req.op = "getItemMarkers" then
+            ' [S-roku-47] One leg of the per-type marker listing (the scene
+            ' fans the five server MarkerType values and merges).
+            ApplyEnvelope(result, api.getMarkersByType(req.itemId, req.markerType))
         else if req.op = "getFavorites" then
             ' R5.9: Cache at request level.
             opts = req.options
