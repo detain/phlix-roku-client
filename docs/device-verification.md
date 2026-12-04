@@ -72,7 +72,7 @@ the first frame of `PhlixApp.Init`.
 
 **Status:** Fixed in R0.2. Every storage call site now goes through `GetStorage()`
 (`source/lib/Storage.brs`), and the misuse is statically gated: `make verify-runtime`
-CHECK 1 fails on any direct `Storage.factory`-style use. `docs/BLOCKED_R0.1.md` records
+CHECK1 fails on any direct `Storage.factory`-style use. `docs/BLOCKED_R0.1.md` records
 the grep verification.
 
 **How to confirm it's cleared:** The channel renders the home screen without this error appearing in the telnet console.
@@ -89,7 +89,9 @@ the grep verification.
 
 **Status:** Fixed in R0.4. All 34 call sites were migrated to `m.top.requestClose = true`. The `requestClose` field was added to all relevant component XMLs and the 8 primary parent scenes (HomeScene, FavoritesScene, MusicScene, AdminScene, CollectionsScene, DetailScene, LibraryAdminScene, LiveTvScene) are wired with `ObserveField("requestClose", "OnChildRequestClose")`.
 
-**How to confirm it's cleared:** Navigate into any pushed screen (Library, Detail, etc.) and press Back. The channel navigates back cleanly with no `&hF4` error in the telnet console. Earlier revisions of this doc warned that "~13 parent scenes are not wired" — that caveat described the dead bubble-up contract (every parent handler re-raised `requestClose` and the chain died at HomeScene), which was cured 2026-10-28/29 (C03 + C03-r2): all parent handlers now remove the requesting child locally, and `scripts/verify-runtime.sh` CHECK27 pins both halves of the contract. The authoritative description is the "Back/Close contract" note under Known Limitations in `docs/navigation.md` — if Back is ever silently ignored on some branch again, that is a regression of that contract, not the `&hF4` error.
+**How to confirm it's cleared:** Navigate into any pushed screen (Library, Detail, etc.) and press Back. The channel navigates back cleanly with no `&hF4` error in the telnet console.
+
+**Historical caveat:** Earlier revisions of this doc warned that "~13 parent scenes are not wired" — that caveat described the dead bubble-up contract (every parent handler re-raised `requestClose` and the chain died at HomeScene), which was cured 2026-10-28/29 (C03 + C03-r2): all parent handlers now remove the requesting child locally, and `scripts/verify-runtime.sh` CHECK27 pins both halves of the contract. The authoritative description is the "Back/Close contract" note under Known Limitations in `docs/navigation.md` — if Back is ever silently ignored on some branch again, that is a regression of that contract, not the `&hF4` error.
 
 ---
 
@@ -115,7 +117,7 @@ previous render-thread block.
    network activity reaches the telnet console.
 2. Wait for home screen. Authenticated session should resolve within a few
    seconds; confirm no render-thread blocking.
-3. **Timeout test** (requires a unreachable server or firewall):
+3. **Timeout test** (requires an unreachable server or firewall):
    - After 20 s the error group must appear with "Can't reach the server".
    - Press the **Retry** button. A new auth check should fire.
    - After 3 retries the message should escalate to "Unable to connect after
@@ -190,7 +192,7 @@ writes and explicit flush calls at sync points. Auth tokens (`auth_token`,
 | Splash Screen FHD | `splash_screen_fhd` | **1,920 × 1,080 px** | 1080p TVs |
 | Splash Screen SD | `splash_screen_sd` | **720 × 480 px** | Legacy SD TVs |
 
-Source: Roku Channel Store channel art requirements (290×218 HD focus icon, 540×405 FHD focus icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD). The 246×140 SD focus icon is **retired** (MN-21: the manifest declares no `*_sd` icon, and `mm_icon_focus_sd` is a CHECK87-banned legacy key) — it was counted as a required slot in the audit-era list below, which wrongly displaced the genuinely required `mm_icon_focus_fhd`.
+Source: Roku Channel Store channel art requirements (290×218 HD focus icon, 540×405 FHD focus icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD). The 246×140 SD focus icon is **retired** — the manifest declares no `*_sd` icon, and `mm_icon_focus_sd` is a CHECK87-banned legacy key (MN-21). The audit-era list below counted it as a required slot, wrongly displacing the genuinely required `mm_icon_focus_fhd`.
 
 ### Asset State (measured at this commit — the original R6.2 audit table is superseded)
 
@@ -200,8 +202,8 @@ see `docs/image_generation_info.md`). An earlier version of this section asserte
 "every manifest-referenced asset now exists" while counting six required slots — that
 count carried the retired 246×140 SD focus icon as required and omitted
 `mm_icon_focus_fhd` (540×405), a REQUIRED manifest attribute per the live Roku
-channel-manifest docs; the claim was false for exactly that omission. S-roku-11 closed
-the gap (key declared + asset generated), and with that correction the claim is true —
+channel-manifest docs. The claim was false for exactly that omission. S-roku-11 closed
+the gap (key declared + asset generated); with that correction the claim is true —
 re-measured 2026-12-03, every manifest-declared asset now exists at the exact Roku-spec
 dimensions as 8-bit RGB PNGs:
 
@@ -209,7 +211,7 @@ dimensions as 8-bit RGB PNGs:
 |------|------|------------|--------------|--------|
 | `images/icon-focus-hd.png` | 51,879 B | 290×218 | `mm_icon_focus_hd` | Correct spec |
 | `images/icon-focus-fhd.png` | 148,730 B | 540×405 | `mm_icon_focus_fhd` | Correct spec — shipped by S-roku-11 (2026-12-03) |
-| `images/icon-focus-sd.png` | 32,586 B | 246×140 | — (retired legacy key `mm_icon_focus_sd`; the manifest no longer declares it, see certification.md 1.5) | Correct dimensions, retired asset — kept for reference only, not cert-relevant (earlier audits called it Missing — it exists; the audits' real miss was the FHD focus icon, not this one) |
+| `images/icon-focus-sd.png` | 32,586 B | 246×140 | — (retired legacy key `mm_icon_focus_sd`; see certification.md 1.5) | Retired asset — reference only, not cert-relevant (earlier audits miscalled it Missing; the real miss was the FHD focus icon) |
 | `images/icon-side-hd.png` | 20,433 B | 176×110 | `mm_icon_side_hd` | Correct spec |
 | `images/splash-hd.png` | 682,827 B | 1,280×720 | `splash_screen_hd` | Correct spec |
 | `images/splash-fhd.png` | 1,441,342 B | 1,920×1,080 | `splash_screen_fhd` | Correct spec |
@@ -218,14 +220,14 @@ dimensions as 8-bit RGB PNGs:
 
 **Still open:** the shipped art is machine-generated, not designer-commissioned brand
 work. It satisfies every structural contract (dimensions, bit depth, size floors,
-manifest wiring) and passes `make verify-runtime` Check 16, but no static check can
+manifest wiring) and passes `make verify-runtime` CHECK16, but no static check can
 judge Roku store art review on brand quality, and on-device visual confirmation
 remains BLOCKED (no hardware — `docs/BLOCKED_R0.1.md`). Treat store art review as a
 certification risk until a device pass and the store submission say otherwise.
 
 ### Static Verification
 
-`make verify-runtime` Check 16 validates that every PNG in `images/` is large enough to plausibly contain real art at its pixel dimensions (bytes ≥ width × height × 0.5). This is what caught the original placeholders; the landed generated art satisfies it.
+`make verify-runtime` CHECK16 validates that every PNG in `images/` is large enough to plausibly contain real art at its pixel dimensions (bytes ≥ width × height × 0.5). This is what caught the original placeholders; the landed generated art satisfies it.
 
 ### Remaining Art Work (the six required assets now exist — see measured table above; the count itself was corrected by S-roku-11)
 
@@ -240,14 +242,14 @@ Phlix brand art and have it survive Roku store review. The six spec slots:
 5. **Splash Screen FHD (1,920×1,080)** — same design at 1080p
 6. **Splash Screen SD (720×480)** — same design at 480p
 
-**Important:** Check 16 is a size floor, not a design judge — an asset can pass it and
+**Important:** CHECK16 is a size floor, not a design judge — an asset can pass it and
 still fail Roku's art review on brand quality. Re-generating ("it looks better") is not
 a substitute for real design work before store submission.
 
 ### Post-Commissioning Checklist
 
 - [x] All 6 PNG files exist in `images/` with correct dimensions (measured, this commit)
-- [x] All files pass `make verify-runtime` Check 16 (size validation)
+- [x] All files pass `make verify-runtime` CHECK16 (size validation)
 - [x] `make validate-manifest` confirms all declared assets are present
 - [x] `npx bsc --project bsconfig.json` is clean
 - [ ] Channel is sideloaded and visually verified on a real Roku device (BLOCKED — no hardware)
@@ -366,17 +368,25 @@ Source: [Roku Closed Caption Documentation](https://developer.roku.com/dev/docs/
 
 | Defect | Status | Notes |
 |--------|--------|-------|
-| §5.1 `Storage` factory (`&hEC`) | STATIC CLEARED | `make verify-runtime` CHECK 1 confirms no direct Storage.factory calls; device test BLOCKED (R0.1 — no hardware) |
-| §5.2 `m.top.Close()` (`&hF4`) | STATIC CLEARED | `make verify-runtime` CHECK 2 confirms no m.top.Close() calls; 34 call sites migrated to m.top.requestClose; device smoke test BLOCKED (R0.1 — no hardware) |
-| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK 1, 2, 6) confirm code fixes in place; docs already existed from prior session |
-| §5.3 Back at root (cert item 6) | CURE PINED, DEVICE NOT REACHED | exitChannel arm implemented; `make verify-runtime` CHECK31 pins it; no device available for testing (this row previously cited an error code `&h06` the defect never produced — removed as fabricated) |
+| §5.1 `Storage` factory (`&hEC`) | STATIC CLEARED | `make verify-runtime` CHECK1 confirms no direct Storage.factory calls; device test BLOCKED (R0.1 — no hardware) |
+| §5.2 `m.top.Close()` (`&hF4`) | STATIC CLEARED | `make verify-runtime` CHECK2 confirms no m.top.Close() calls; 34 call sites migrated to m.top.requestClose; device smoke test BLOCKED (R0.1 — no hardware) |
+| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK1, CHECK2, CHECK6) confirm code fixes in place; docs already existed from prior session |
+| §5.3 Back at root (cert item 6) | CURE PINED, DEVICE NOT REACHED | exitChannel arm implemented; `make verify-runtime` CHECK31 pins it; device test BLOCKED (R0.1 — no hardware) — see note 1 below |
 | R1.1 Boot auth async | NOT REACHED | No device available for testing |
 | R1.2 Login async | NOT REACHED | No device available for testing |
 | R1.6 Storage caching | NOT REACHED | No device available for testing |
-| R6.2 Channel art | STRUCTURAL PASS, BRAND REVIEW OPEN | All six manifest assets exist at exact spec dimensions as 8-bit RGB generated art (see §R6.2 measured table); store-quality review + device visual verification still pending — the old "all images are placeholders (1-bit, tiny, or wrong dimensions)" claim was superseded by `47cfdb6`→`326eb0d` |
-| R6.3 Cold-launch deep linking | IMPLEMENTED | main.brs reads args.contentId/args.mediaType, validates contentId, routes based on mediaType; unauthenticated and not-found cases handled; ECP test commands documented in device-verification.md |
-| R6.4 Warm deep linking via roInput | IMPLEMENTED | main.brs creates roInput and handles roInputEvent in main message loop; shared validation/routing with R6.3 (ExtractDeepLinkParams); supports_input_launch=1 added to manifest; mid-playback deep links stop playback cleanly per R4.4 before navigating; ECP `input` commands documented in device-verification.md |
-| R6.5 Global caption mode | IMPLEMENTED | PlayerScene.Show() reads roDeviceInfo.GetCaptionsMode() and applies to m.videoPlayer.globalCaptionMode; OnCaptionModeChanged observer handles Roku menu changes during playback; OpenCaptionModeList() offers all four standard modes (On, Off, Instant replay, When mute); channel toggle syncs back via roDeviceInfo.SetCaptionsMode(); documented in device-verification.md |
-| R6.6 Subtitle track selection | IMPLEMENTED | currentSubtitleTrack field applied per track selection; node's subtitleTracks array used as authoritative source; server-side id matched to node's TrackName; implemented in `components/PlayerScene.brs` (`OnSubtitleTrackSelected`) — there is no R6.6 section in this doc, only in `docs/certification.md` (row 4.3) |
+| R6.2 Channel art | STRUCTURAL PASS, BRAND REVIEW OPEN | All six manifest assets exist at exact spec dimensions as 8-bit RGB generated art — see §R6.2 measured table and note 2 below |
+| R6.3 Cold-launch deep linking | IMPLEMENTED | main.brs reads args.contentId/args.mediaType, validates contentId, routes by type; unauthenticated and not-found cases handled; see note 3 below |
+| R6.4 Warm deep linking via roInput | IMPLEMENTED | roInput/roInputEvent warm path in the main loop; see note 3 below |
+| R6.5 Global caption mode | IMPLEMENTED | caption read/observe/toggle shipped; see note 4 below |
+| R6.6 Subtitle track selection | IMPLEMENTED | applied per selection in `components/PlayerScene.brs`; see note 5 below |
+
+Notes on the rows above:
+
+1. §5.3: this row previously cited an error code `&h06` the defect never produced — removed as fabricated.
+2. R6.2: the old "all images are placeholders (1-bit, tiny, or wrong dimensions)" claim was superseded by `47cfdb6`→`326eb0d`; the §R6.2 measured table is authoritative. Store-quality review and device visual confirmation remain pending.
+3. R6.3/R6.4: `main.brs` validates and routes deep-link params; warm launches share the validation via `roInput`/`roInputEvent` (`ExtractDeepLinkParams`). `supports_input_launch=1` is declared in the manifest; mid-playback links stop current playback cleanly per R4.4 before navigating. ECP test commands: §R6.3 above.
+4. R6.5: `PlayerScene.Show()` seeds `globalCaptionMode` from `roDeviceInfo.GetCaptionsMode()`; `OnCaptionModeChanged` follows system-menu changes during playback; `OpenCaptionModeList()` offers all four standard modes and syncs back via `roDeviceInfo.SetCaptionsMode()`.
+5. R6.6: the node's `subtitleTracks` array is authoritative and server-side ids match its `TrackName`. There is no R6.6 section in this doc — the cert row lives in `docs/certification.md` (row 4.3).
 
 *This document was created because `ROKU_HOST` is unset — no physical hardware was available for sideload verification.*
