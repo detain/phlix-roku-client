@@ -224,6 +224,21 @@ sub Init()
     m.lastRemoteSeekSec = invalid     ' MJ-10: duplicate-seek suppression memory
     m.userSeekInteractMs = 0&         ' last LOCAL seek press (NowMs base - Check 89)
     m.syncGroupIds = []             ' parallel array of group ids for syncGroupList rows
+    ' S-roku-36b [phlix-roku-040]: SPEC §3 inbound render state. The roster
+    ' feeds member names (chat/typing display + the host-transfer target
+    ' cycle); typing entries self-expire (SPEC §4.3: the wire carries NO
+    ' cleanup floor); syncQueue keeps the latest opaque snapshot;
+    ' syncNudgeApplyMs is the directed-nudge cooldown memory; the transfer
+    ' pair is the crown-relay UI state; syncPbsMismatchNotified mirrors the
+    ' S-roku-28 once-per-join notice discipline on the playback_sync gate.
+    m.syncRoster = {}               ' member id -> display name (group_state.members)
+    m.syncTyping = {}               ' member id -> expiry L& (NowMs base)
+    m.syncTypingTimer = invalid     ' self-expiry sweep timer
+    m.syncQueue = []                ' latest queue broadcast snapshot (opaque)
+    m.syncNudgeApplyMs = invalid    ' last DIRECTED nudge apply (cooldown gate)
+    m.syncTransferTargetId = ""     ' pending host-transfer pick
+    m.syncTransferIdx = 0           ' roster cycle cursor
+    m.syncPbsMismatchNotified = false
 
     m.syncPanel = m.top.FindNode("syncPanel")
     m.syncGroupList = m.top.FindNode("syncGroupList")
@@ -2064,6 +2079,35 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                     CloseSyncPanel()
                 end if
                 handled = true
+            else if m.syncIsHost and m.syncGroupId <> "" and m.syncTask <> invalid then
+                ' S-roku-36b [phlix-roku-040]: crown handoff while the panel is
+                ' open. "list" (=) cycles the transfer target through the
+                ' roster, "info" confirms it; the host_transfer wire arm landed
+                ' in part 1 (SyncPlayTask.HandleCommand) and the part-1 body
+                ' declared this scene trigger as its sibling duty. A member who
+                ' owns nothing to hand over never enters this branch.
+                if key = "list" then
+                    target = CycleSyncTransferTarget()
+                    if target <> "" and m.syncStatusLabel <> invalid then
+                        SetSyncStatus(TranslateWithParams("player_sync_transfer_offer", { member: SyncRosterName(target) }))
+                    end if
+                    handled = true
+                else if key = "info" then
+                    if m.syncTransferTargetId <> "" then
+                        name = SyncRosterName(m.syncTransferTargetId)
+                        if name <> "" then
+                            SendSyncHostTransfer(m.syncTransferTargetId)
+                            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                                NotifyPartyEvent(TranslateWithParams("player_sync_transfer_sent", { member: name }), 5.0!)
+                            end if
+                        end if
+                        m.syncTransferTargetId = ""
+                        m.syncTransferIdx = 0
+                    else if m.syncStatusLabel <> invalid then
+                        SetSyncStatus(Translate("player_sync_transfer_hint"))
+                    end if
+                    handled = true
+                end if
             end if
             return handled
         end if
@@ -2482,6 +2526,10 @@ sub CloseSyncPanel()
     ' the next open behind ToggleSyncPanel's own reset focus).
     ShowSyncListMode()
     m.top.SetFocus(true)
+    ' S-roku-36b: the crown relay is per-open UI state - a folded panel
+    ' drops any half-picked transfer target.
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
 
     ' Stop the SyncPlayTask when the panel is closed. The user may re-open
     ' the panel and reconnect (OnSyncGroupSelected / OnSyncCreatePressed will
@@ -2819,6 +2867,16 @@ sub StopSyncTaskNow()
         m.syncSeekRetryTimer = invalid
     end if
     m.pendingRemoteSeekSec = invalid
+    ' S-roku-36b: the typing sweep dies with the task, and every SPEC §3
+    ' inbound render state is per-connection - cleared here too (the
+    ' open/error/closed arms mirror this reset).
+    if m.syncTypingTimer <> invalid then
+        m.syncTypingTimer.control = "stop"
+        m.syncTypingTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.syncTypingTimer)
+        m.syncTypingTimer = invalid
+    end if
+    ResetSyncInboundState()
     if m.syncTask <> invalid then
         ' F13 pairing: the ObserveFields from ConnectSyncTask end here too
         ' (event + MN-20's connectionState).
@@ -2919,6 +2977,8 @@ sub HandleSyncEvent(ev as Object)
         ' adoptable again once the task re-reads group_state on it.
         m.syncAnchorApplied = false
         m.syncAnchorMismatchNotified = false
+        ' S-roku-36b: fresh connection, fresh SPEC §3 render state.
+        ResetSyncInboundState()
 
     else if kind = "group_state" then
         group = invalid
@@ -2946,6 +3006,11 @@ sub HandleSyncEvent(ev as Object)
             role = Translate("syncplay_role_guest")
             if m.syncIsHost then role = Translate("syncplay_role_host")
             SetSyncStatus(TranslateWithParams("player_sync_status_group", { group: gname, members: count, role: role }))
+            ' S-roku-36b: normalise the roster from this frame - SPEC §4.1
+            ' ships members as a dict keyed by member id; the TS reference
+            ' layer mirrors it AND tolerates the array spelling (S416), so we
+            ' accept both.
+            SyncParseRoster(group)
         end if
 
         ' MJ-9: SPEC §4 declares group.playback_position "what a joiner adopts
@@ -3061,6 +3126,8 @@ sub HandleSyncEvent(ev as Object)
         NotifyPartyEvent(msg, 6.0!)
         m.syncFollowing = false
         m.syncIsHost = false
+        ' S-roku-36b: a wired error ends the directed-nudge/roster story too.
+        ResetSyncInboundState()
 
     else if kind = "closed" then
         SetSyncStatus(Translate("player_sync_status_disconnected"))
@@ -3074,6 +3141,20 @@ sub HandleSyncEvent(ev as Object)
         ' MJ-7: an intentional leave/close reaches this terminal event only AFTER
         ' the task flushed the leave + close frames - stop the thread now.
         if m.syncUserStopped then StopSyncTaskNow()
+        ' S-roku-36b: a dead connection cannot render stale transients.
+        ResetSyncInboundState()
+
+    else if kind = "chat" then
+        HandleSyncChat(ev)
+
+    else if kind = "typing" then
+        HandleSyncTyping(ev)
+
+    else if kind = "queue" then
+        HandleSyncQueue(ev)
+
+    else if kind = "playback_sync" then
+        HandleSyncPlaybackSync(ev)
     end if
 end sub
 
@@ -3304,6 +3385,22 @@ function SyncStringifyId(v as Object) as String
     return ""
 end function
 
+' S-roku-36b: same id-stringify law as SyncStringifyId, but reachable under brs.
+' Measured brs gap (fix2's documented family): brs enforces a function's DECLARED
+' return type against the STATIC type of the returned expression, so SyncStringifyId's
+' `return v` arm (parameter declared Object) aborts headless with "Attempting to
+' return value of type Object" whenever a boxed string flows through it; firmware
+' coerces and runs it. toStr() is the identity on strings and declares String, so
+' the numeric arm delegates to SyncStringifyId - identical values on both engines,
+' and brs also demands statically-String AA indexes. §3 legs normalize here.
+function SyncIdOf(v as Object) as String
+    if v <> invalid then
+        tv = type(v)
+        if tv = "String" or tv = "roString" then return v.toStr()
+    end if
+    return SyncStringifyId(v)
+end function
+
 ' Truthy guard for a possibly-bool/numeric JSON flag (never an Integer<>String
 ' compare). Accepts Boolean true, a non-zero number, or the string "true"/"1".
 function SyncIsTruthy(container as Object, key as String) as Boolean
@@ -3317,6 +3414,297 @@ function SyncIsTruthy(container as Object, key as String) as Boolean
     if tp = "String" or tp = "roString" then return (v = "true" or v = "1")
     return false
 end function
+
+' ---------------------------------------------------------------------
+' S-roku-36b [phlix-roku-040 part 2/3]: consume the SPEC §3 broadcasts the
+' SyncPlayTask began forwarding in 9e8b6c9 (chat/typing/queue/playback_sync)
+' and the host-transfer trigger UI for the part-1 wire arm. The task layer
+' normalised the frames; the scene renders and acts. NOTICE DISCIPLINE (era
+' law, ApplyRemotePlayback seek arm): every Translate-bearing sink sits behind
+' the node-presence guard so the off-device harness never evaluates the
+' argument - brs carries no function-object state for LoadLocaleStrings.
+' ---------------------------------------------------------------------
+
+' Per-(re)join transient render state; the open/error/closed arms and
+' StopSyncTaskNow call this so no stale member name or nudge memory survives
+' a connection.
+sub ResetSyncInboundState()
+    m.syncRoster = {}
+    m.syncTyping = {}
+    m.syncQueue = []
+    m.syncNudgeApplyMs = invalid
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
+    m.syncPbsMismatchNotified = false
+end sub
+
+' SPEC §4.1: group.members is a DICT keyed by member id whose entries carry
+' {id, name, is_host, joined_at}; the TS reference layer mirrors it AND
+' tolerates the array spelling (S416 law) - normalise BOTH to id->name, then
+' enforce the §4.3 cleanup the wire omits: typing indicators and a dangling
+' transfer target for departed members die with the roster, not a frame.
+sub SyncParseRoster(group as Object)
+    if group = invalid then return
+    roster = {}
+    if group.DoesExist("members") then
+        members = group.members
+        tm = type(members)
+        if tm = "roAssociativeArray" then
+            for each mid in members
+                entry = members[mid]
+                if type(entry) = "roAssociativeArray" then
+                    name = ""
+                    if entry.DoesExist("name") and (type(entry.name) = "String" or type(entry.name) = "roString") then name = entry.name
+                    roster[SyncIdOf(mid)] = name
+                end if
+            end for
+        else if tm = "roArray" then
+            for each entry in members
+                if type(entry) = "roAssociativeArray" then
+                    id = ""
+                    if entry.DoesExist("id") then id = SyncIdOf(entry.id)
+                    if id <> "" then
+                        name = ""
+                        if entry.DoesExist("name") and (type(entry.name) = "String" or type(entry.name) = "roString") then name = entry.name
+                        roster[id] = name
+                    end if
+                end if
+            end for
+        end if
+    end if
+    m.syncRoster = roster
+
+    staleTyping = []
+    for each tid in m.syncTyping
+        if not roster.DoesExist(tid) then staleTyping.Push(tid)
+    end for
+    for each tid in staleTyping
+        m.syncTyping.Delete(tid)
+    end for
+
+    if m.syncTransferTargetId <> "" and not roster.DoesExist(m.syncTransferTargetId) then
+        m.syncTransferTargetId = ""
+        m.syncTransferIdx = 0
+    end if
+end sub
+
+function SyncRosterName(id as String) as String
+    if id = "" or m.syncRoster = invalid then return ""
+    if m.syncRoster.DoesExist(id) then
+        v = m.syncRoster[id]
+        if type(v) = "String" or type(v) = "roString" then return v
+    end if
+    return ""
+end function
+
+' SPEC §4.2 chat: the fan-out INCLUDES the sender, so every frame renders -
+' the echo is the receipt that the line landed server-side.
+sub HandleSyncChat(ev as Object)
+    if ev = invalid then return
+    msg = ""
+    if ev.DoesExist("message") and (type(ev.message) = "String" or type(ev.message) = "roString") then msg = ev.message
+    if msg = "" then return
+    who = ""
+    if ev.DoesExist("member_name") and (type(ev.member_name) = "String" or type(ev.member_name) = "roString") then who = ev.member_name
+    if who = "" and ev.DoesExist("member_id") and ev.member_id <> invalid then who = SyncRosterName(SyncIdOf(ev.member_id))
+    if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+        NotifyPartyEvent(TranslateWithParams("player_party_chat", { member: who, message: msg }), 6.0!)
+    end if
+end sub
+
+' SPEC §4.3 typing: the broadcast EXCLUDES the sender and the wire carries NO
+' cleanup floor - every consumer must expire stale indicators itself. Each
+' true stamps a 4 s expiry and re-shows the banner (a live typer refreshes it,
+' a silent one lets both die); false deletes the entry outright.
+sub HandleSyncTyping(ev as Object)
+    if ev = invalid then return
+    mid = ""
+    if ev.DoesExist("member_id") and ev.member_id <> invalid then mid = SyncIdOf(ev.member_id)
+    if mid = "" then return
+    if SyncIsTruthy(ev, "is_typing") then
+        m.syncTyping[mid] = NowMs() + 4000&
+        ArmSyncTypingPrune()
+        if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+            NotifyPartyEvent(TranslateWithParams("player_party_typing", { member: SyncRosterName(mid) }), 4.0!)
+        end if
+    else
+        if m.syncTyping.DoesExist(mid) then m.syncTyping.Delete(mid)
+    end if
+end sub
+
+' Keep m.syncTyping bounded even if a member vanishes without a false frame
+' (roster departure covers known drops; this covers every other). One-shot,
+' re-armed while anyone is still live.
+sub ArmSyncTypingPrune()
+    if m.syncTypingTimer = invalid then
+        m.syncTypingTimer = CreateObject("roSGNode", "Timer")
+        m.top.AppendChild(m.syncTypingTimer)
+        m.syncTypingTimer.ObserveField("fire", "OnSyncTypingPruneFired")
+    end if
+    m.syncTypingTimer.control = "stop"
+    m.syncTypingTimer.duration = 4
+    m.syncTypingTimer.repeat = false
+    m.syncTypingTimer.control = "start"
+end sub
+
+sub OnSyncTypingPruneFired(event as Object)
+    nowL& = NowMs()
+    stale = []
+    for each tid in m.syncTyping
+        e = m.syncTyping[tid]
+        if not IsBoxedNumber(e) or e <= nowL& then stale.Push(tid)
+    end for
+    for each tid in stale
+        m.syncTyping.Delete(tid)
+    end for
+    if m.syncTyping.Count() > 0 then ArmSyncTypingPrune()
+end sub
+
+' SPEC §4.2 queue: items are opaque client-side (media_id plus optional
+' media_info the hub relay may narrow). Store the latest snapshot for the
+' sibling surfaces; the disclosure here is the change itself.
+sub HandleSyncQueue(ev as Object)
+    if ev <> invalid and ev.DoesExist("queue") and type(ev.queue) = "roArray" then
+        m.syncQueue = ev.queue
+    else
+        m.syncQueue = []
+    end if
+    if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+        NotifyPartyEvent(Translate("player_party_queue_updated"), 4.0!)
+    end if
+end sub
+
+' SPEC §4.3 playback_sync: the GROUP echo is broadcast (sender included) and
+' stamped with the HOST id; a NUDGE is unicast to the drifting member and
+' carries THAT MEMBER'S OWN id - so the echo-suppression that
+' ApplyRemotePlayback runs on member_id must NOT gate nudges. Roku exposes no
+' playback-rate control; the spec's rate-first law leaves the rate-less
+' fallback unruled (R-SP-W2-04), so the honest consumer path is the task-
+' precomputed adjusted_ms through the era's full seek law: deadband, MJ-10
+' duplicate memory + defer-while-interacting, applyingRemote wrap, S-roku-27
+' sentinel - plus the frame's own tolerance/cooldown declarations.
+sub HandleSyncPlaybackSync(ev as Object)
+    if ev = invalid then return
+    if not m.syncFollowing then return
+    if m.videoPlayer = invalid then return
+
+    nudge = invalid
+    if ev.DoesExist("nudge") and type(ev.nudge) = "roAssociativeArray" then nudge = ev.nudge
+
+    mid = ""
+    if ev.DoesExist("member_id") and ev.member_id <> invalid then mid = SyncIdOf(ev.member_id)
+    ' Our own report flowed back unstamped-by-others and we ARE its
+    ' reference frame; a directed nudge (own id by SPEC design) proceeds.
+    if nudge = invalid and mid <> "" and mid = m.yourId then return
+
+    ' S-roku-28 discipline: a definite different-title frame suppresses the
+    ' correction ONCE per (re)join - visible, not silent.
+    gmedia = ""
+    if ev.DoesExist("current_media_id") then
+        tm = type(ev.current_media_id)
+        if tm = "String" or tm = "roString" then gmedia = ev.current_media_id
+    end if
+    lmedia = ""
+    if m.itemId <> invalid then
+        tl = type(m.itemId)
+        if tl = "String" or tl = "roString" then lmedia = m.itemId
+    end if
+    if gmedia <> "" and lmedia <> "" and gmedia <> lmedia then
+        if not m.syncPbsMismatchNotified then
+            m.syncPbsMismatchNotified = true
+            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                NotifyPartyEvent(Translate("player_party_media_mismatch"), 4.0!)
+            end if
+        end if
+        return
+    end if
+
+    seconds# = 0.0
+    hasAdj = false
+    if ev.DoesExist("adjusted_ms") and IsBoxedNumber(ev.adjusted_ms) then
+        seconds# = ev.adjusted_ms / 1000.0
+        if seconds# < 0 then seconds# = 0.0
+        hasAdj = true
+    end if
+
+    doSeek = false
+    if hasAdj then
+        doSeek = seconds# <> m.lastRemoteSeekSec and Abs(seconds# - m.videoPlayer.position) >= 0.75
+        if doSeek and nudge <> invalid then
+            ' A nudge inside its own declared tolerance is not a correction.
+            drift# = 0.0
+            tol# = 2000.0
+            if nudge.DoesExist("drift_ms") and IsBoxedNumber(nudge.drift_ms) then drift# = nudge.drift_ms
+            if nudge.DoesExist("tolerance_ms") and IsBoxedNumber(nudge.tolerance_ms) then tol# = nudge.tolerance_ms
+            if drift# <= tol# then doSeek = false
+        end if
+        if doSeek and nudge <> invalid then
+            ' Server-declared nudge cooldown (default 1000 ms): a frame that
+            ' lands inside the window never re-seeks.
+            cd& = 1000
+            if nudge.DoesExist("cooldown_ms") and IsBoxedNumber(nudge.cooldown_ms) then cd& = Int(nudge.cooldown_ms)
+            if m.syncNudgeApplyMs <> invalid and (NowMs() - m.syncNudgeApplyMs) < cd& then doSeek = false
+        end if
+    end if
+
+    playing = SyncIsTruthy(ev, "is_playing")
+    m.applyingRemote = true
+    if playing <> m.isPlaying then
+        if playing then
+            m.videoPlayer.control = "play"
+            m.isPlaying = true
+        else
+            m.videoPlayer.control = "pause"
+            m.isPlaying = false
+        end if
+    end if
+    if doSeek then
+        if NowMs() - m.userSeekInteractMs < 1500& then
+            ' MJ-10: the local thumb is mid-burst; defer and retry instead of
+            ' fighting it frame-for-frame.
+            m.pendingRemoteSeekSec = seconds#
+            ArmSyncSeekRetry()
+        else
+            m.videoPlayer.seek = seconds#
+            ' S-roku-27 r1: applied follower seeks stamp the baseline
+            ' sentinel (OnSyncSeekRetryFired carries the law).
+            m.lastReportedPosition = invalid
+            m.lastRemoteSeekSec = seconds#
+            if nudge <> invalid then m.syncNudgeApplyMs = NowMs()
+            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)
+            end if
+        end if
+    end if
+    m.applyingRemote = false
+end sub
+
+' Crown relay: "list" cycles the transfer target through the roster minus
+' ourselves; returns the fresh pick ("" when there is nobody to hand to).
+function CycleSyncTransferTarget() as String
+    ids = []
+    if m.syncRoster <> invalid then
+        for each rid in m.syncRoster
+            if rid <> m.yourId then ids.Push(rid)
+        end for
+    end if
+    n = ids.Count()
+    if n = 0 then
+        m.syncTransferTargetId = ""
+        m.syncTransferIdx = 0
+        return ""
+    end if
+    m.syncTransferIdx = (m.syncTransferIdx + 1) mod n
+    m.syncTransferTargetId = ids[m.syncTransferIdx]
+    return m.syncTransferTargetId
+end function
+
+' The command shape is exactly what SyncPlayTask.HandleCommand forwards to
+' the wire (HostTransferPayload stringifies the ids; part 1 law).
+sub SendSyncHostTransfer(targetId as String)
+    if m.syncTask = invalid or m.syncGroupId = "" or targetId = "" then return
+    m.syncTask.command = { kind: "host_transfer", group_id: m.syncGroupId, current_host_id: m.yourId, new_host_id: targetId }
+end sub
 
 ' ===================================================================== '
 ' G4 Quality picker (multi-variant ABR). Additive: nothing here runs     '

@@ -135,6 +135,10 @@ const ALLOWED = [
     // chat/typing/queue/playback_sync arms, the §7 invention-drop decision,
     // and the host_transfer wire custody, driven through the component door.
     "SyncPlayTaskInboundLaws",
+    // S-roku-36b: [phlix-roku-040] SPEC §3 inbound CONSUMPTION legs - the
+    // roster/typing-expiry/queue/nudge-seek laws and the crown relay, driven
+    // through the PlayerScene door.
+    "PlayerSceneSyncPlayInbound",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -340,6 +344,9 @@ const EXTRA_SOURCES = {
     // components/SyncPlayTask.brs and the symbol index auto-resolves the
     // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
     SyncPlayTaskInboundLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-36b door: PlayerScene consumption legs. Sixth PlayerScene entry -
+    // one component per suite (brs refuses duplicate global fns across components).
+    PlayerSceneSyncPlayInbound: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -379,6 +386,8 @@ const TRAILER_REQUIRED_SUITES = {
     // extras-path silence class (S-roku-37 r4) must redden the battery here,
     // not vacuously pass: each of the thirteen legs prints its trailer.
     SyncPlayTaskInboundLaws: true,
+    // S-roku-36b: every consumption leg prints its own trailer (era law).
+    PlayerSceneSyncPlayInbound: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.
