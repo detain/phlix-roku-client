@@ -284,7 +284,8 @@ const TRAILER_REQUIRED_SUITES = {
     PlayerSceneSessionClassification: true,
     // S-roku-10: every verdict-table and shape-guard leg pins a conviction
     // that the scene/task read paths depend on; the suite header claims
-    // trailer conviction for all eleven legs, so the claim is armed here.
+    // trailer conviction for all twelve legs (the twelfth joined with the
+    // S-roku-10 fix1 render-latch table), so the claim is armed here.
     ProfileSwitchLaws: true,
 };
 

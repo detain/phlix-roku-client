@@ -158,12 +158,17 @@ sub RenderProfileRows(resp as Object)
 
     if m.profileList <> invalid then m.profileList.content = content
 
-    if m.profiles.Count() = 0 then
-        SetStatus(Translate("profiles_empty"))
-    else if m.holdStatus then
-        ' The switch-success copy survives exactly this one re-list refresh.
+    ' [S-roku-10 fix1] The render latch decision is law (ProfileSwitchLaws):
+    ' EVERY completed render - empty included - consumes an armed latch, so
+    ' a failed re-list can never replay stale switch copy later. "hold"
+    ' keeps the switch-success copy for exactly this one refresh.
+    action = ProfileSwitchRenderStatusAction({ hold: m.holdStatus }, m.profiles.Count())
+    if action.consume then
         m.holdStatus = false
-    else
+    end if
+    if action.speak = "empty" then
+        SetStatus(Translate("profiles_empty"))
+    else if action.speak = "clear" then
         SetStatus("")
     end if
 end sub

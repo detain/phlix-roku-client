@@ -210,3 +210,43 @@ sub TestProfileSwitchStringAdmissionLeaf()
     assertFalse(IsProfileSwitchString(3), "numbers refuse")
     print "TestProfileSwitchStringAdmissionLeaf passed"
 end sub
+
+sub TestProfileSwitchRenderLatchTable()
+    ' [S-roku-10 fix1] MINOR-2 conviction: the empty refresh CONSUMES the
+    ' armed latch - the carrier code replayed stale switch copy later.
+    ' The latch travels as an AA member (the measured harness truth: a
+    ' boxed boolean crossing a call boundary reads falsy under brs; the
+    ' member read behind IsTruthyFlag is the proven path) and the arm
+    ' question goes through IsTruthyFlag - the repo's one canonical
+    ' truthiness door, so the fail-closed matrix matches the active-row
+    ' pins: absent / invalid / 0 false, boolean true and numeric 1 true.
+    a = ProfileSwitchRenderStatusAction({ hold: true }, 0)
+    assertTrue(a.consume, "empty render consumes the armed latch")
+    assertEqual(a.speak, "empty", "no rows speaks empty")
+    b = ProfileSwitchRenderStatusAction({ hold: true }, 2)
+    assertTrue(b.consume, "rows render consumes the armed latch")
+    assertEqual(b.speak, "hold", "armed copy survives exactly one refresh")
+    c = ProfileSwitchRenderStatusAction({ hold: false }, 2)
+    assertFalse(c.consume, "disarmed nothing to consume")
+    assertEqual(c.speak, "clear", "plain rows render clears the line")
+    d = ProfileSwitchRenderStatusAction({ hold: false }, 0)
+    assertFalse(d.consume, "empty without latch")
+    assertEqual(d.speak, "empty", "empty still speaks empty")
+    e = ProfileSwitchRenderStatusAction({}, 2)
+    assertFalse(e.consume, "absent hold is disarmed")
+    assertEqual(e.speak, "clear", "...and never holds")
+    f = ProfileSwitchRenderStatusAction({ hold: invalid }, 2)
+    assertFalse(f.consume, "an invalid hold is disarmed")
+    g = ProfileSwitchRenderStatusAction({ hold: 0 }, 2)
+    assertFalse(g.consume, "numeric zero is disarmed")
+    h = ProfileSwitchRenderStatusAction({ hold: 1 }, 2)
+    assertTrue(h.consume, "numeric one arms - the same door, the same law")
+    assertEqual(h.speak, "hold", "...and survives exactly one refresh")
+    i = ProfileSwitchRenderStatusAction(invalid, 2)
+    assertFalse(i.consume, "a non-assoc state is disarmed")
+    assertEqual(i.speak, "clear", "...and clears the line")
+    j = ProfileSwitchRenderStatusAction({ hold: true }, invalid)
+    assertTrue(j.consume, "malformed rowCount still consumes")
+    assertEqual(j.speak, "empty", "malformed rowCount fails visible")
+    print "TestProfileSwitchRenderLatchTable passed"
+end sub

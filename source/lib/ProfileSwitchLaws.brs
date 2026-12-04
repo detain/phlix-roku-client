@@ -201,3 +201,41 @@ function ProfileSwitchRequestRefused(req as Object) as Boolean
     end if
     return false
 end function
+
+' ---------------------------------------------------------------------
+' The renderer latch table ([S-roku-10 fix1] review MINOR-2). The scene
+' arms m.holdStatus when a switch succeeds, so the switch copy survives
+' exactly ONE re-list refresh; the r1 verdict caught that an EMPTY
+' refresh left the latch armed - a later rows render then consumed it
+' silently and the stale copy stayed on screen. Law: EVERY completed
+' render consumes an armed latch, and the same call says what the
+' status line must do: "empty" (the re-list came back with no rows),
+' "hold" (rows present, the armed copy stays), "clear" (rows present,
+' nothing armed, the line goes blank). A rowCount of unknown type
+' reads as 0, so a malformed refresh fails VISIBLE - it speaks
+' "empty", never a silent hold.
+' ---------------------------------------------------------------------
+function ProfileSwitchRenderStatusAction(state as Object, rowCount as Object) as Object
+    ' The latch travels INSIDE an assoc - the fix1 harness probe measured
+    ' that a boxed boolean crossing this function's call boundary reads
+    ' falsy under brs under BOTH truthiness and equality, while the same
+    ' boxed boolean built as an AA member behaves (the proven
+    ' IsTruthyFlag / ProfileRowIsActive path). So the scene hands
+    ' {hold: m.holdStatus} and the law asks IsTruthyFlag - the repo's
+    ' single canonical truthiness door, fail-closed exactly the way the
+    ' active-row law already pins it (absent / invalid / 0 false;
+    ' boolean true and numeric 1 true). "hold" absent is simply disarmed.
+    held = IsTruthyFlag(state, "hold")
+    n = 0
+    t = type(rowCount)
+    if t = "roInt" or t = "roInteger" or t = "Integer" or t = "roLong" or t = "Long" then
+        n = Int(rowCount)
+    end if
+    speak = "clear"
+    if n <= 0 then
+        speak = "empty"
+    else if held then
+        speak = "hold"
+    end if
+    return { consume: held, speak: speak }
+end function
