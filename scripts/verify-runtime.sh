@@ -16855,4 +16855,134 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 109: the bottom status strip family sits safe-area-flush at y=636; the overscan-clip [0,680] shape is extinct across components/ (phlix-roku-023) ==="
+# NUMBERING: next-free after 108 (re-derived at composition: highest header in
+# this script is Check 108; 'Check 109'/'CHECK109' answered rc=1 across
+# scripts/, tests/, docs/, README.md, CHANGELOG.md, locale/, source/ and
+# components/ of the anchor tree 9d5ea1e, measured this lane).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-023, raised-by: TV). Exactly 20
+# component XMLs placed the 1280x40 bottom status strip at [0,680]; with the
+# 40px band that runs 680..720, the strip rides the 1080p overscan line
+# (about 90% of the 720 canvas, ~648) and 8px of it hangs off-canvas.
+# HomeScene had already been moved deliberately to [0,636] (its MN-9
+# comment, :112-119, documents the reasoning as 'safe-area-flush'); the cure
+# was never propagated. S-roku-24 propagates it: the 20-file roster moves
+# 680 -> 636 uniformly.
+#
+# WHAT IT PINS:
+#   R1 negative census - no components/*.xml line carries translation="[0,680]"
+#      outright (the acceptance census, convicted by file:line; the step body
+#      itself demands 'zero components left at [0,680]').
+#   R2 family pin - each of the 21 status-strip carriers (the 20 named roster
+#      files + the HomeScene exemplar whose [0,636] is the ratified safe line)
+#      holds EXACTLY one Rectangle height="40" width="1280" bottom strip and
+#      it reads translation y=636 - drift in either direction (silent revert,
+#      a second strip, a renumbered y) reddens by name. The sibling-era strips
+#      at [0,640] (Audiobook, Collection, PhotoAlbum, Photos, Season, Series)
+#      and [0,650] (Library) are NOT this check's turf: other rosters own
+#      them, and this law convicts only the 680 shape and the 21-file family.
+#   R3 docs pair: this row - the carrier deliberately ships NO CHANGELOG
+#      self-pin leg (the Check 107/108 precedent: AGENT-RULES section 4
+#      routes step CHANGELOG entries through
+#      reviews/exec/changelog-bank/phlix-roku-client/, folded by F-roku, and
+#      a "Check 109" pin on the not-yet-folded in-tree CHANGELOG would
+#      fabricate reds on every lane running this script).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+CLIPPED = 'translation="[0,680]"'
+STRIP = re.compile(r'<Rectangle[^>]*height="40"[^>]*width="1280"[^>]*translation="\[0,(\d+)\]"')
+
+ROSTER = [
+    "components/AdminScene.xml",
+    "components/CollectionsScene.xml",
+    "components/DashboardScene.xml",
+    "components/FavoritesScene.xml",
+    "components/GuideScene.xml",
+    "components/LibraryAdminActionsScene.xml",
+    "components/LibraryAdminScene.xml",
+    "components/LiveTvScene.xml",
+    "components/MusicAlbumScene.xml",
+    "components/MusicScene.xml",
+    "components/ParentalControlsScene.xml",
+    "components/ProfileActionsScene.xml",
+    "components/ProfilesScene.xml",
+    "components/RecordingsScene.xml",
+    "components/SearchScene.xml",
+    "components/SeriesRulesScene.xml",
+    "components/ServerPickerScene.xml",
+    "components/SettingsScene.xml",
+    "components/UserAdminActionsScene.xml",
+    "components/UserAdminScene.xml",
+    "components/HomeScene.xml",
+]
+
+# R1: negative census over EVERY shipped components/*.xml.
+xml_files = []
+for dirpath, dirnames, filenames in os.walk("components"):
+    dirnames.sort()
+    for fn in sorted(filenames):
+        if fn.endswith(".xml"):
+            xml_files.append(os.path.join(dirpath, fn))
+for path in xml_files:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK109 R1: unreadable" % path)
+        continue
+    for ln, line in enumerate(src.splitlines(), 1):
+        if CLIPPED in line:
+            problems.append('  %s:%d - CHECK109 R1: status strip still rides the overscan clip at [0,680] - the 40px band runs 680..720, 8px off-canvas below the ~648 safe line; the family sits safe-area-flush at [0,636]' % (path, ln))
+
+# R2: the 21-file family pin - exactly one bottom strip per carrier, at 636.
+for path in ROSTER:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK109 R2: carrier unreadable" % path)
+        continue
+    ys = STRIP.findall(src)
+    if len(ys) != 1:
+        problems.append('  %s - CHECK109 R2: expected exactly one height="40" width="1280" bottom strip, found %d - the strip roster may neither lose a carrier nor grow a silent second band' % (path, len(ys)))
+    elif ys[0] != "636":
+        problems.append('  %s - CHECK109 R2: strip sits at y=%s, not the ratified safe-area-flush line y=636 - HomeScene\'s MN-9 reasoning is the family law' % (path, ys[0]))
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*109\s*\|.*$", DOCS)
+    if not row:
+        problems.append("  docs/static-checks.md - CHECK109 R3: no row 109 in the checks table")
+    elif "phlix-roku-023" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK109 R3: row 109 does not name phlix-roku-023")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK109: %d status-strip family pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK109: no components/ XML rides the [0,680] overscan clip, all 21")
+print("  status-strip carriers (20 roster files + the HomeScene exemplar) hold")
+print("  exactly one 1280x40 band safe-area-flush at y=636, and the era keeps")
+print("  its custody in the checks ledger")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
