@@ -25,9 +25,15 @@
 '
 ' Registry per-channel limit: 16 KB.  We warn at 12 KB to leave headroom.
 '
-' R1.6: State is stored as properties on the Storage/GetStorage functions themselves
-' (BrightScript has no module-level variables; function properties are the only
-' way to share mutable state across source-file calls).
+' R1.6: The singleton instance is stashed on the global associative array
+' (BrightScript has no module-level variables; GetGlobalAA() is the shared
+' mutable-state carrier, with the same per-thread isolation the previous
+' function-object property had).  The factory no longer probes itself via a
+' function-object property: reading an unset property off a FUNCTION object
+' aborts the interpreter thread ("Attempting to retrieve property from
+' non-iterable value"), while the global AA reads missing keys as invalid —
+' that abort was the headless-CI killer behind the wholesale exclusion of the
+' auth/session suites (finding phlix-roku-019, step S-roku-17).
 ' ===========================================
 
 ' Returns true if the given key should be flushed immediately (not batched).
@@ -76,17 +82,66 @@ sub ResetCachedStorage(fullReset = false as Boolean)
     end if
 end sub
 
+' The persistent carrier behind Storage(): a real roRegistrySection on a Roku
+' device.  The headless BrightScript interpreter used by
+' tests/scripts/run-headless-unit.mjs has no registry component — CreateObject
+' returns invalid there (same absent-component class as its missing
+' roByteArray) — so headless runs fall back to a volatile in-memory stand-in
+' exposing the identical Read/Write/Delete/DeleteAll/Flush surface.  The
+' fallback announces itself loudly once per creation so a green headless run
+' can never be mistaken for persisted-to-NVRAM.
+' @return Object - registry-section component (device) or stand-in (headless)
+function _phlixStorageRegistry() as Object
+    registry = CreateObject("roRegistrySection", "phlix")
+    if registry <> invalid then
+        return registry
+    end if
+
+    print "[Storage] headless interpreter: roRegistrySection unavailable; volatile in-memory stand-in in use (writes do not survive the process)"
+    return {
+        values: {},
+
+        Read: function(key as String) as String
+            value = m.values[key]
+            if value = invalid then return ""
+            return value
+        end function,
+
+        Write: function(key as String, value as String) as Boolean
+            m.values[key] = value
+            return true
+        end function,
+
+        Delete: function(key as String) as Boolean
+            if m.values.DoesExist(key) then
+                m.values.Delete(key)
+                return true
+            end if
+            return false
+        end function,
+
+        DeleteAll: sub()
+            m.values.Clear()
+        end sub,
+
+        Flush: sub()
+        end sub
+    }
+end function
+
 ' Factory function — returns the SINGLETON Storage instance on all subsequent
-' calls.  State is stored on the function object itself (BrightScript has no
-' module-level variable support) so all callers share the same _cache / _dirty.
+' calls.  The instance is stashed on the global associative array (BrightScript
+' has no module-level variable support) so all callers share the same
+' _cache / _dirty.
 ' @return Object - storage object with get/set/delete/clear/flush/invalidate/sizeEstimate
 function Storage() as Object
-    if Storage._singleton <> invalid then
-        return Storage._singleton
+    globals = GetGlobalAA()
+    if globals.phlixStorageSingleton <> invalid then
+        return globals.phlixStorageSingleton
     end if
 
     obj = {
-        registry: CreateObject("roRegistrySection", "phlix"),
+        registry: _phlixStorageRegistry(),
 
         ' In-memory cache of registry values read via get().
         ' Key: registry key name (String). Value: last read String.
@@ -194,6 +249,6 @@ function Storage() as Object
         end function
     }
 
-    Storage._singleton = obj
+    globals.phlixStorageSingleton = obj
     return obj
 end function
