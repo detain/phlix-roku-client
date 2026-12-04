@@ -45,7 +45,9 @@ The password is the one you set while enabling developer mode — README
 "Installation §1" carries the full device-side sequence (Home×3, Up×2,
 Right/Left/Right, Left, Right; enable the Development Application Installer,
 accept the license, set the password). `docs/device-verification.md` §1 is the
-same flow; telnet debug output on port 8085 is what streams the verdicts back.
+same flow; telnet debug output on port 8085 is what streams the verdicts back
+(Roku moved the debug console 8080→8085; the port-8080 cite in
+`docs/device-verification.md` predates that move — the rooibos CLI dials 8085).
 
 ## Running the suite on a device
 
@@ -73,7 +75,7 @@ make _arm_rooibos_integration   # INTEGRATION plan, offline convictions only
 old vacuous green out of existence): (1) `scripts/rooibos-plan-preflight.mjs` —
 every annotation source declares ≥1 suite/@it and every `@it("Name")` binds to
 a real `sub Name`; (2) `npx bsc --project bsconfig.rooibos.json` — the SAME
-compiler invocation the device CLI uses (the `scripts/rooibos-needs-transpile`
+compiler invocation the device CLI uses (the `scripts/rooibos-needs-transpile.js`
 plugin exists because cached pure-.brs text silently dropped the
 `Rooibos_init` launch-hook edit); (3) staged-output greps — the compiled
 `getTestSuiteClassMap` carries the Phlix suite keys, the staged launch hook is
@@ -84,10 +86,14 @@ device leg itself** — sideload acceptance and on-device execution stay the
 
 ## What is pinned where
 
-* The suite inventory (Test Structure) in README.md is pinned set-equal to
-  `tests/` by Check 62 (`scripts/verify-runtime.sh`), including the vendored
-  fixtures row; `tests/fixtures/error-codes.json` is read on-device by the
-  SyncPlayErrors registry suite.
+* The suite inventory (Test Structure) in README.md is pinned by Check 62
+  (`scripts/verify-runtime.sh`) as set-equality of the `*.test.brs` basenames
+  plus the stated suite-count prose — Check 62 does not inspect the fixtures
+  rows. The vendored fixtures rows have their own pins:
+  `tests/fixtures/error-codes.json` (contracts registry snapshot, read
+  on-device by the SyncPlayErrors suite) by Check 99's byte-pin, and
+  `tests/fixtures/server-route-manifest.json` by the route gate
+  (`tests/scripts/verify-route-manifest.mjs`).
 * The live annotation plan (suite/case counts) is the ledger
   `tests/rooibos-NOTES.md`, guarded by the preflight's fail-loud censuses.
 * Device-only idioms stay honest: suites excluded from the headless gate carry
