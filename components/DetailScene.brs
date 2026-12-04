@@ -454,14 +454,16 @@ sub OnApiResponse(event as Object)
         ' listing (the only id-bearing read route is /markers/search?type=X,
         ' one MarkerType per call). A failed leg is tolerated honestly (the
         ' type may 404/400 on the server while the rest answer); the merged
-        ' result is what the user sees. The stray-answer guard is the law:
-        ' only an in-flight chain may consume this op's envelope.
-        if not m.markersFetchPending then return
-        ' EndMutation FIRST (the S-roku-37 chain-arm law): a leg's envelope
-        ' releases the serialization door even when the answer is a stray
-        ' whose chain already died in LoadItem — returning past the guard
-        ' without releasing would strand mutationPending and wedge every
-        ' later mutation on a reused scene.
+        ' result is what the user sees.
+        ' [S-roku-47 r1 MAJOR cure] NO stray-answer guard may sit ABOVE this
+        ' release: SendMutation closes the serialization door and EndMutation
+        ' is its only clear, so a mid-chain LoadItem teardown (which drops
+        ' markersFetchPending without answering the leg) would let the leg's
+        ' envelope return at a pre-release guard and strand the door shut for
+        ' the life of the reused scene — silently wedging every mutation-gated
+        ' action after it. EndMutation FIRST (the S-roku-37 chain-arm law the
+        ' getCollections/getCollection arms and the deleteMarker arm obey); the
+        ' guard AFTER the release still suppresses stray-chain consumption.
         EndMutation()
         if not m.markersFetchPending then return
 
@@ -899,8 +901,11 @@ sub OnMarkersPressed()
 end sub
 
 ' Pop and dispatch the next listing leg through the serialized mutation
-' door. False = the door was refused (never expected mid-chain: the chain
-' holds it leg-to-leg) — the caller unwinds the fetch honestly.
+' door. A false return is reachable ONLY on the opening press (an in-flight
+' mutation race past OnMarkersPressed's own gate — that caller unwinds the
+' fetch); mid-chain the response arm releases the door before advancing, so
+' a refusal there is unreachable, which is what makes the arm's non-unwinding
+' return path honest rather than a stall hazard.
 function AdvanceMarkerLeg() as Boolean
     if m.markerReqQueue.Count() = 0 then return false
     leg = m.markerReqQueue[0]

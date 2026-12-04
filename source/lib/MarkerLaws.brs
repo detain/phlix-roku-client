@@ -53,23 +53,6 @@ function MarkerIsText(value as Object) as Boolean
     return t = "roString" or t = "String"
 end function
 
-' Integer-VALUE identity gate (the ONLY boxed compare in the module, and it
-' is an equality test against an Integer literal, never <, >, +, or <>).
-' Widened to the full device + brs integer/float type-name set.
-function MarkerIsWholeNumber(value as Object) as Boolean
-    t = type(value)
-    if t = "roInteger" or t = "Integer" or t = "roInt" or t = "LongInt" or t = "roLongInt" then
-        return true
-    end if
-    if t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "UFInteger" or t = "roUFInt" or t = "LongUInt" then
-        ' Fractional boxes are NOT whole ids: judge through the text form
-        ' only (str() on device / string coercion under brs); a value like
-        ' 42.5 fails the id alphabet downstream, which is the honest outcome.
-        return true
-    end if
-    return false
-end function
-
 ' Catalog key carrying the display label for a type; "" outside the enum —
 ' an empty answer is the invalid signal the scenes respect, never an
 ' English fallback word.
@@ -162,10 +145,10 @@ function MarkerRowLabel(row as Object) as String
     return s
 end function
 
-' Panel-row title text WITHOUT prose: "<time> · <type-label-key>" lets the
-' scene compose Translate(typeLabelKey) + separator + time purely from
-' catalog values (the scene owns the join, this owns the parts contract).
-' "" for an unusable row.
+' The TIME PART of a panel row title (mm:ss / h:mm:ss through FormatMarkerTime;
+' "" for an unusable row). The SCENE owns the full title join - type prose and
+' label ride Translate() of catalog values - this law owns only this part's
+' shape, so an unusable row can never smuggle a half-rendered title.
 function MarkerRowTimeText(row as Object) as String
     if not MarkerRowUsable(row) then return ""
     return FormatMarkerTime(MarkerRowStartMs(row))

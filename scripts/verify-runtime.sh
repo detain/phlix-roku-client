@@ -6568,7 +6568,7 @@ for L in LOCALES:
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
     if cat.get("_metadata", {}).get("version") != "1.32.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.32.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the thirteen marker create/list/delete keys (v1.32.0, 514 leaves), disclosed)")
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.32.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -13840,7 +13840,7 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.32.0 and all seven ships hold exactly 514 leaf keys
+#      en_US rides v1.32.0 and all seven ships hold exactly 513 leaf keys
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -14014,8 +14014,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 514:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 514 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys) - the keyset moved")
+    if len(leaves) != 513:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 513 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14048,7 +14048,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 514-key v1.32.0 absence census, and the docs pair")
+print("  sides, the 513-key v1.32.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14104,7 +14104,7 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.32.0 since the S-roku-47 thirteen-key marker
+#      ride is v1.32.0 since the S-roku-47 twelve-key marker
 #      switch-ceremony mint (the S-roku-57 two-key progress-advisory mint
 #      rode v1.30.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the
 #      S-roku-14b twenty-nine-key scene status-label sweep mint
@@ -14342,7 +14342,7 @@ for loc in LOCALES:
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
     if cat.get("_metadata", {}).get("version") != "1.32.0":
-        r4.append(f"{path}: _metadata.version is not 1.32.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode it; the S-roku-47 thirteen-key marker create/list/delete mint rides it")
+        r4.append(f"{path}: _metadata.version is not 1.32.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode it; the S-roku-47 twelve-key marker create/list/delete mint rides it")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
