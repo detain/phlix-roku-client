@@ -21,10 +21,20 @@
 ' - Progress synchronization
 '
 ' @example
+' The calls below are TASK-THREAD code — they belong inside an ApiTask
+' op branch (the render-thread scene never dot-calls an ApiClient or a
+' scene function across threads; that shape crashes the task loop, see
+' M-ROKU-55 and the S-02 field-observer cure). A scene dispatches by
+' arming the ApiTask `request` field and observing the alwaysNotify
+' `response` field, then reads resp.data (docs/api-envelope.md):
 ' ```brightscript
+' ' --- task-thread branch (components/ApiTask.brs) ---
 ' api = ApiClient("http://192.168.1.100:8096")
-' user = api.login("username", "password")
-' libraries = api.getLibraries()
+' user = api.login("username", "password")        ' blocking: task thread
+' libraries = api.getLibraries()                  ' blocking: task thread
+' ' --- scene side: observe, never call the above directly ---
+' ' task.request = { op: "getLibraries" }; task.control = "run"
+' ' OnApiResponse reads event.getData().data
 ' ```
 '
 ' @module ApiClient

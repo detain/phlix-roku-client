@@ -409,11 +409,34 @@ end function
 ### Request Format
 
 ```brightscript
-' All HTTP moves through ApiClient.request() — never on the render thread:
-' scenes arm an ApiTask operation field and the task calls through. Paths
-' ride the canonical /api/v1 contract; ApiClient prefixes baseUrl with
-' "/api/v1" itself, so call sites pass the contract path. Real examples
-' from the shipped task layer:
+' THE TASK-THREAD LAW (M-ROKU-55): ApiClient.request() blocks inside
+' sendRaw(), so it runs ONLY on a task thread — never on the render
+' thread, and never from main-thread code reaching into a scene. A
+' scene does not build an ApiClient and does not call one: the render
+' thread dispatches through the declared field interface — arm the
+' request payload field, observe the alwaysNotify response field, bump
+' control — the same interface/observer channel the warm deep-link
+' cure (S-02) established for the cross-thread direction. Paths ride
+' the canonical /api/v1 contract; ApiClient prefixes "/api/v1" itself,
+' so callers pass the contract path. The paste-safe scene shape:
+
+task = CreateObject("roSGNode", "ApiTask")
+task.ObserveField("response", "OnApiResponse")
+m.top.Append(task)
+task.request = { op: "getLibraries" }
+task.control = "run"
+
+sub OnApiResponse(event as Object)
+    resp = event.getData()   ' { op, ok, data, error } — the transport
+    if resp.ok then          ' envelope is unwrapped ONCE at the
+        process(resp.data)   ' ApiTask choke (docs/api-envelope.md)
+    else
+        showError(resp.error)
+    end if
+end sub
+
+' Task-thread code (inside an ApiTask op branch) — NOT scene code;
+' the shipped branches call the transport this way:
 response = api.request("GET", "/libraries", invalid)
 response = api.request("GET", "/me/continue-watching", invalid)
 response = api.request("GET", "/users/me/next-up", invalid)
