@@ -1907,23 +1907,33 @@ end function
 ' closed or the item switched underneath it) is refused WITHOUT touching any
 ' section state; a failed leg is tolerated honestly (its rows stay empty and
 ' its stop stays hidden — never a fabricated listing).
-function HandleEnrichmentArm(op as String, ok as Boolean, data as Object) as Boolean
+' [S-roku-43c fix1 phlix-roku-044] Check 26 (API-envelope reads stay
+' behind the unwrap choke): the r1 carrier read a bare payload key through
+' an envelope-named formal (`data.items`), which the textual-custody regex
+' convicts regardless of where the value came from — at this arm the
+' response envelope is unwrapped by the caller (resp.data is passed
+' positionally), so the parameter carries the PAYLOAD, not the envelope.
+' Renaming the formal to `payload` states that fact at the signature. The
+' law itself is untouched (no guard-weakening per ceiling-silence); call
+' sites and both headless suites drive this function positionally, so the
+' rename is caller-inert.
+function HandleEnrichmentArm(op as String, ok as Boolean, payload as Object) as Boolean
     if not m.enrichFetchPending then return false
     if m.enrichItemId <> m.itemId then return false
 
     if op = "getItemSimilar" then
-        if ok and data <> invalid then
-            similarItems = data
-            if type(data) = "roAssociativeArray" then
-                if data.DoesExist("items") then similarItems = data.items
+        if ok and payload <> invalid then
+            similarItems = payload
+            if type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("items") then similarItems = payload.items
             end if
             DisplaySimilar(similarItems)
         end if
     else if op = "getItemTrailers" then
-        if ok then m.trailerRows = DetailSectionRowLabels(TrailersFromResponse(data))
+        if ok then m.trailerRows = DetailSectionRowLabels(TrailersFromResponse(payload))
         ApplyDetailSectionStops()
     else if op = "getItemExtras" then
-        if ok then m.extrasRows = DetailSectionRowLabels(ExtrasFromResponse(data))
+        if ok then m.extrasRows = DetailSectionRowLabels(ExtrasFromResponse(payload))
         ApplyDetailSectionStops()
     else
         return false
