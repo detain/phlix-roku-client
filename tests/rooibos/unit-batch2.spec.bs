@@ -441,6 +441,60 @@ class PhlixRooibosUtilities2Suite extends rooibos.BaseTestSuite
     sub t_TestSettingsRowActionMapping()
         TestSettingsRowActionMapping()
     end sub
+
+    ' Batch drift re-arm [S-roku-03b]: the [S-roku-26] absolutize/
+    ' resolveStreamFormat legs and the [S-roku-53] URL-encode builder legs
+    ' joined Utilities2.test.brs after the batch landed; preflight's whole-file
+    ' rule pulls them into the device plan here.
+    @it("TestAbsolutizeStreamUrlPassesAbsoluteThrough")
+    sub t_TestAbsolutizeStreamUrlPassesAbsoluteThrough()
+        TestAbsolutizeStreamUrlPassesAbsoluteThrough()
+    end sub
+
+    @it("TestAbsolutizeStreamUrlJoinsRootRelative")
+    sub t_TestAbsolutizeStreamUrlJoinsRootRelative()
+        TestAbsolutizeStreamUrlJoinsRootRelative()
+    end sub
+
+    @it("TestAbsolutizeStreamUrlRefusesUnjoinableShapes")
+    sub t_TestAbsolutizeStreamUrlRefusesUnjoinableShapes()
+        TestAbsolutizeStreamUrlRefusesUnjoinableShapes()
+    end sub
+
+    @it("TestResolveStreamFormatDottedUrlOwnsTheAnswer")
+    sub t_TestResolveStreamFormatDottedUrlOwnsTheAnswer()
+        TestResolveStreamFormatDottedUrlOwnsTheAnswer()
+    end sub
+
+    @it("TestResolveStreamFormatDotlessServerStreamUsesDeclaredContainer")
+    sub t_TestResolveStreamFormatDotlessServerStreamUsesDeclaredContainer()
+        TestResolveStreamFormatDotlessServerStreamUsesDeclaredContainer()
+    end sub
+
+    @it("TestResolveStreamFormatUnknownDeclaredContainerClaimsNothing")
+    sub t_TestResolveStreamFormatUnknownDeclaredContainerClaimsNothing()
+        TestResolveStreamFormatUnknownDeclaredContainerClaimsNothing()
+    end sub
+
+    @it("TestResolveStreamFormatForeignShapesClaimNothing")
+    sub t_TestResolveStreamFormatForeignShapesClaimNothing()
+        TestResolveStreamFormatForeignShapesClaimNothing()
+    end sub
+
+    @it("TestUrlEncodeBuilderFullMatrix")
+    sub t_TestUrlEncodeBuilderFullMatrix()
+        TestUrlEncodeBuilderFullMatrix()
+    end sub
+
+    @it("TestUrlEncodeBuilderControlBytes")
+    sub t_TestUrlEncodeBuilderControlBytes()
+        TestUrlEncodeBuilderControlBytes()
+    end sub
+
+    @it("TestUrlEncodeBuilderLongExact")
+    sub t_TestUrlEncodeBuilderLongExact()
+        TestUrlEncodeBuilderLongExact()
+    end sub
 end class
 
 @suite

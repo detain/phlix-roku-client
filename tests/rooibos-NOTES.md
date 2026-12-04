@@ -17,7 +17,7 @@ plan to 22 suites / 306 @it cases across every device-safe flat file.
 
 | Suite (adapter class) | Flat file | Cases |
 |---|---|---|
-| PhlixRooibosUtilitiesSuite | tests/unit/Utilities.test.brs | 11 |
+| PhlixRooibosUtilitiesSuite | tests/unit/Utilities.test.brs | 16 (11 at landing; +1 bare-locale-index leg TestBuildBareLocaleIndexParity [ROK-S25 origin, adapter via S-roku-14c]; +4 [S-roku-53] SSDP first-line status legs re-armed 2026-12-04 [S-roku-03b drift re-arm]) |
 | PhlixRooibosWireGuardSuite | tests/unit/WireGuard.test.brs | 8 |
 | PhlixRooibosTranslateWithParamsSuite | tests/unit/TranslateWithParams.test.brs | 11 |
 | PhlixRooibosSyncPlayProtocolSuite | tests/unit/SyncPlayProtocol.test.brs | 29 |
@@ -34,7 +34,7 @@ exclusions are the same brs-gap family and the file is device-safe (only
 
 | Suite (adapter class) | Flat file | Cases | Spec file |
 |---|---|---|---|
-| PhlixRooibosUtilities2Suite | tests/unit/Utilities2.test.brs | 77 | unit-batch2.spec.bs |
+| PhlixRooibosUtilities2Suite | tests/unit/Utilities2.test.brs | 87 (77 at landing; +7 [S-roku-26] absolutize/resolveStreamFormat legs + 3 [S-roku-53] URL-encode-builder legs re-armed 2026-12-04 [S-roku-03b drift re-arm]) | unit-batch2.spec.bs |
 | PhlixRooibosSkipButtonSuite | tests/unit/SkipButton.test.brs | 22 | unit-batch2.spec.bs (left the plan 2026-12-03 [S-roku-14] — re-aimed onto the component door, see deferred ledger) |
 | PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 22 (21 at landing; +1 expiry-pin leg TestSleepTimerTickExpiryFiresAndRestores [S-roku-14 r1]) | unit-batch2.spec.bs |
 | PhlixRooibosSyncPlayErrorsSuite | tests/unit/SyncPlayErrors.test.brs | 19 | unit-batch2.spec.bs |
@@ -66,6 +66,20 @@ roRegistry, task wiring) hits only comments/mocks. `Storage.test.brs` needed a
 local-variable rename (`storage` → `fixture`, 4 spots): a local named like the
 `Storage()` global is a BS1104 compiler ERROR once the file joins the program,
 and renaming the local is behavior-neutral in both venues.
+
+## Batch drift re-arm (S-roku-03b, 2026-12-04)
+
+Preflight's whole-file rule (contract item 4) is what keeps late `^sub`
+additions to a remapped flat from silently leaving the device plan. After the
+parts landed, three later lanes grew the flats: [S-roku-14c] brought the
+bare-locale-index leg to Utilities, [S-roku-26] brought the absolutize/
+resolveStreamFormat legs and [S-roku-53] the SSDP first-line status family and
+the URL-encode-builder matrix. Preflight failed loud on the drift (as
+designed); the 14 missing `@it`/`t_` adapters are now landed in
+unit-batch.spec.bs / unit-batch2.spec.bs — all device-safe (pure string/AA
+logic, zero `pkg:/` reads, zero scene state). Live plan after the [S-roku-14]
+SkipButton retirement, the boundary legs and this re-arm: 21 suites / 300 @it
+cases (16 + 8 + 11 + 29 / 87 + 22 + 19 + 18 / 62 / 28).
 
 ## Offline conviction chain (`make device-test-arm`)
 
