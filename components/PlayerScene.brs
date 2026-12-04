@@ -260,6 +260,22 @@ sub Init()
     ' R7.2: The prefetched up-next item (used when state="finished" fires).
     m.upNextItem = invalid
 
+    ' S-roku-06 [phlix-roku-006/028/029/050] Up Next chain state: the card/
+    ' countdown intent (wanted+shown latches), the deferred launch/chain legs,
+    ' the re-issued completion intent, the shared 1s retry driver node, the
+    ' resume position threaded from the next-up row, and the handoff-shell
+    ' markers (depth-bound chain retirement; the close fires from the retry
+    ' driver's tick, never inside OnChildRequestClose — CHECK27 R2 law).
+    m.upNextCardWanted = false
+    m.upNextCardShown = false
+    m.upNextLaunchWanted = false
+    m.upNextChainLeg = ""
+    m.sessionCompleteWanted = false
+    m.upNextRetryTimer = invalid
+    m.upNextResumeSeconds = 0.0
+    m.isUpNextHandoffShell = false
+    m.upNextShellOwedRetire = false
+
     ' ============================================================= '
     ' G4 Quality picker (multi-variant ABR) - additive, inert until the '
     ' user opens the panel (the Up key). "Auto" = the multi-variant       '
@@ -332,6 +348,17 @@ sub Show(itemId as String, args as Object)
     m.sessionCompleteReported = false
     ' [RT-089] and its end-fallback one-shot latch.
     m.endOfPlaybackFallbackFired = false
+    ' S-roku-06: a (re-)Showed scene re-arms the up-next chain fresh — clear
+    ' every intent flag and stop any live retry driver so a stale handoff
+    ' from a previous item cannot fire into the new one.
+    m.upNextCardWanted = false
+    m.upNextCardShown = false
+    m.upNextLaunchWanted = false
+    m.upNextChainLeg = ""
+    m.sessionCompleteWanted = false
+    m.upNextResumeSeconds = 0.0
+    m.upNextShellOwedRetire = false
+    StopUpNextRetryTimer()
     m.lastReportedPosition = 0
     m.transcodeAttempted = false
     ' S-roku-26: a new item cancels any hook deferred from the previous one.
@@ -917,15 +944,28 @@ sub OnPositionUpdate(event as Object)
             m.lastReportedPosition = position
         end if
 
-        ' R7.2: Prefetch next item during last 60 seconds of playback.
-        ' Respects Task-busy guard (m.apiTask.state <> "run") per R1.4.
-        ' If we already have m.upNextItem from a prefetch, ShowUpNextCard() will
-        ' use it (guard in ShowUpNextCard prevents re-fetch while task is busy).
+        ' R7.2 [cured S-roku-06 / phlix-roku-028]: the last-60s window is a
+        ' FETCH window ONLY. The pre-fix code routed this leg through
+        ' ShowUpNextCard(), which started the 10s countdown at T-60 — auto-
+        ' advance fired ~50 seconds early. The card now presents at T-10
+        ' (arm below); this leg only warms m.upNextItem, and its flag is
+        ' consumed solely when the request actually arms (the re-trip keeps
+        ' trying every position tick until the shared task is free).
         if not m.upNextPrefetched and m.apiTask.state <> "run" and m.upNextItem = invalid then
             if duration - position <= 60 then
                 m.upNextPrefetched = true
-                ShowUpNextCard()
+                m.apiTask.request = { op: "getNextUp" }
+                m.apiTask.control = "run"
             end if
+        end if
+
+        ' S-roku-06 [phlix-roku-028]: the card WITH its fresh 10s countdown
+        ' presents in the final ten seconds. A prefetched item presents
+        ' immediately; a still-owed fetch queues through ShowUpNextCard and
+        ' the retry driver completes it. upNextCardShown makes the whole
+        ' trio of show-arms (T-10 / state finished / end fallback) one-shot.
+        if m.upNextCardShown <> true and duration - position <= 10 then
+            ShowUpNextCard()
         end if
 
         ' R4.4 [cured RT-089, review roku__crossfe C1]: Fallback for devices
@@ -1096,6 +1136,12 @@ sub StopPlayback()
         ' below contradicted that premise — on a nil player it faults the
         ' sub right after the stop write (or, where the firmware tolerates
         ' the member miss, reports a bogus position to ReportProgress).
+        ' [S-roku-06 adjacent cure, disclosed]: the era's own CHECK98 R1
+        ' shape law orders the stop write BEFORE the final-position read
+        '(guard < control < read < end if); a later edit had re-flattened
+        ' the read above the write and the upstream leg missed it. Control
+        ' writes are async on SceneGraph, so the read value is unchanged.
+        m.videoPlayer.control = "stop"
         position = m.videoPlayer.position
         if position > 0 then
             ' Finalize write #1: the trailing report (buffered when the API
@@ -1103,7 +1149,6 @@ sub StopPlayback()
             ' same connection, still ahead of any completion on the other).
             ReportProgress(position)
         end if
-        m.videoPlayer.control = "stop"
     end if
 
     ' Finalize write #2 - LAST one issued, per the ordering law above.
@@ -1161,16 +1206,25 @@ end sub
 ' Sends POST /api/v1/sessions/{id}/complete via m.apiTask to remove the item
 ' from Continue Watching. Guarded by m.sessionCompleteReported to prevent double-
 ' sends when called from multiple paths (e.g., both "finished" state and back
-' button). Uses skip-if-busy policy since completion is non-critical — if the
-' task is occupied (e.g., transcode start), the completion will be retried when
-' the user exits another way. The response is handled in OnApiResponse.
+' button). Skip-if-busy [cured S-roku-06 / phlix-roku-006]: the pre-fix bare
+' return BURNED the completion whenever the shared task was mid-flight on the
+' up-next chain — the finished exit then had no path left to re-issue it, and
+' the ghost Continue-Watching row lived forever (the docblock's "retried when
+' the user exits another way" was theater once the card owned the screen). The
+' skip now registers m.sessionCompleteWanted with the Up Next retry driver,
+' which re-issues the moment the task frees; ClosePlayer and OnUpNextCancel
+' drain a final chance before the scene's requestClose tears the task down.
 sub CompleteSession()
     if m.sessionCompleteReported then return
     if m.sessionCompleteReported = invalid then return  ' defensive: not yet inited
 
-    ' Skip-if-busy: if apiTask is handling another request, skip this call.
-    ' Completion will be re-triggered on the next exit path.
-    if m.apiTask.state = "run" then return
+    ' Skip-if-busy: if apiTask is handling another request, defer — do NOT
+    ' consume the one-shot flag; the driver re-calls this sub when free.
+    if m.apiTask.state = "run" then
+        m.sessionCompleteWanted = true
+        StartUpNextRetryTimer()
+        return
+    end if
 
     m.sessionCompleteReported = true
     m.apiTask.request = { op: "completeSession" }
@@ -1551,6 +1605,19 @@ sub ClosePlayer()
     stopTranscodePollTimer()
     ' S-roku-26: the deferred startTranscode hook leaves the same way it came.
     stopTranscodeStartRetryTimer()
+
+    ' S-roku-06 [phlix-roku-006/050]: the exit path owns the LAST chance for
+    ' deferred Up Next intents. Stop the driver first (no tick may fire into
+    ' a half-torn scene), drop the display/launch intents that die with the
+    ' decision to exit, then give an owed session completion one final arm
+    ' while the task node is still parented. (A task removed with the scene
+    ' mid-flight loses its response — the pre-fix arming always shared that
+    ' exposure; attempting is strictly better than silently burning.)
+    StopUpNextRetryTimer()
+    m.upNextCardWanted = false
+    m.upNextLaunchWanted = false
+    m.upNextChainLeg = ""
+    if m.sessionCompleteWanted then DrainUpNextQueue()
 
     ' Unobserve and clear the dedicated transcode poll task.
     if m.transcodePollTask <> invalid then
@@ -4161,17 +4228,169 @@ end sub
 ' R7.2 Next episode autoplay - Up Next card with 10s countdown.       '
 ' ===================================================================== '
 
-' R7.2: Show "Up Next" overlay with next item from API, 10s countdown,
-' and Play Now/Cancel buttons. Called when playback finishes naturally.
+' R7.2 [cured S-roku-06 / phlix-roku-006/028]: present the Up Next card and
+' start the 10s countdown FROM NOW. The pre-fix body cleared m.upNextItem
+' BEFORE its busy guard and the T-60 prefetch routed through here — a busy
+' response handler silently consumed the card, and a landed item restarted
+' the countdown at fetch time. This body NEVER clears stored state.
 sub ShowUpNextCard()
-    ' Reset state
-    m.upNextItem = invalid
-    m.upNextCountdown = 10
+    m.upNextCardWanted = true
+    ' Once the countdown is live the arm trio (T-10 / finished / end
+    ' fallback) is done: a re-entry must not restart a running countdown.
+    if m.upNextCardShown then return
 
-    ' Fetch next up item from API via m.apiTask (one-shot)
-    ' The response is handled by OnUpNextResponse
-    if m.apiTask.state = "run" then return
+    if m.upNextItem <> invalid then
+        m.upNextCardShown = true
+        PresentUpNextCard()
+        return
+    end if
+
+    IssueUpNextFetch()
+end sub
+
+' S-roku-06: arm the getNextUp fetch. A busy shared task defers through the
+' retry driver (DrainUpNextQueue re-enters while the card is wanted, no item
+' is in hand and no request is outstanding). A definitive empty answer keeps
+' m.upNextPrefetched set — there IS no next episode, no retry storm.
+sub IssueUpNextFetch()
+    if m.apiTask = invalid then return
+    if m.upNextItem <> invalid then
+        if not m.upNextCardShown then
+            m.upNextCardShown = true
+            PresentUpNextCard()
+        end if
+        return
+    end if
+    if m.apiTask.state = "run" then
+        StartUpNextRetryTimer()
+        return
+    end if
+    if m.upNextPrefetched then return  ' request already outstanding
+    m.upNextPrefetched = true
     m.apiTask.request = { op: "getNextUp" }
+    m.apiTask.control = "run"
+end sub
+
+' S-roku-06 [phlix-roku-050]: the countdown timer's retirement ritual in one
+' body (drifted inline copies existed pre-fix).
+sub StopUpNextCountdownTimer()
+    if m.upNextTimer <> invalid then
+        m.upNextTimer.control = "stop"
+        m.upNextTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.upNextTimer)
+        m.upNextTimer = invalid
+    end if
+end sub
+
+' S-roku-06: ONE shared 1s repeat driver retires every deferred Up Next
+' intent through the estate single-flight law (CHECK11): each tick arms AT
+' MOST ONE request, priority owed session completion > mid-launch chain hop >
+' queued launch > owed fetch. Start is idempotent; the drain stops it when
+' the slate is clean. The driver also carries the CHECK27-R2-legal handoff-
+' shell retirement (the close fires from THIS tick, never from inside
+' OnChildRequestClose).
+sub StartUpNextRetryTimer()
+    if m.upNextRetryTimer <> invalid then return
+    t = CreateObject("roSGNode", "Timer")
+    if t = invalid then return  ' intent flags persist; a later caller retries
+    t.duration = 1
+    t.repeat = true
+    t.ObserveField("fire", "OnUpNextRetryTimerFire")
+    m.top.Append(t)
+    m.upNextRetryTimer = t
+    t.control = "start"
+end sub
+
+sub StopUpNextRetryTimer()
+    if m.upNextRetryTimer <> invalid then
+        m.upNextRetryTimer.control = "stop"
+        m.upNextRetryTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.upNextRetryTimer)
+        m.upNextRetryTimer = invalid
+    end if
+end sub
+
+sub OnUpNextRetryTimerFire()
+    if m.upNextShellOwedRetire then
+        ' CHECK27-legal shell retirement: the nested player this shell
+        ' launched for the up-next chain has closed; the shell is finished
+        ' backdrop — retire it now so the chain collapses to the real owner
+        ' (Detail/Home/Music) with correct focus, one back press instead of
+        ' an invisible dead player per auto-advance.
+        m.upNextShellOwedRetire = false
+        m.top.requestClose = true
+        return
+    end if
+    DrainUpNextQueue()
+end sub
+
+' S-roku-06: single-arm queue drain. Every branch that CONSUMES the tick
+' returns; the busy top-guard simply waits for the next tick. When nothing
+' remains wanted, the driver puts itself out of its misery.
+sub DrainUpNextQueue()
+    if m.apiTask = invalid then return
+    if m.apiTask.state = "run" then return
+
+    if m.sessionCompleteWanted then
+        m.sessionCompleteWanted = false
+        CompleteSession()
+        ' Either armed (tick consumed) or re-queued behind a busy task; the
+        ' response path owns custody from here either way.
+        return
+    end if
+
+    if m.upNextChainLeg = "chain2" and m.pendingUpNextItem <> invalid then
+        m.upNextChainLeg = ""
+        m.apiTask.request = { op: "getItemPlaybackInfo", itemId: UpNextRowId(m.pendingUpNextItem) }
+        m.apiTask.control = "run"
+        return
+    end if
+
+    if m.upNextLaunchWanted and m.upNextItem <> invalid then
+        ArmUpNextLaunch()
+        return
+    end if
+
+    if m.upNextCardWanted and m.upNextItem = invalid and not m.upNextPrefetched then
+        IssueUpNextFetch()
+        return
+    end if
+
+    StopUpNextRetryTimer()
+end sub
+
+' S-roku-06: up-next row id resolution (the /users/me/next-up wrapper rows
+' carry media_item_id; legacy shapes carry id). Guard-free BY DESIGN — the
+' single IsSafeContentId judgment lives at the OnUpNextPlayNow gate (CHECK102
+' R1 pins exactly one call site in this component).
+function UpNextRowId(row as Object) as Object
+    if row = invalid then return ""
+    if row.DoesExist("id") then return row.id
+    if row.DoesExist("media_item_id") then return row.media_item_id
+    return ""
+end function
+
+' S-roku-06 [phlix-roku-050]: the SOLE arming site — tears the card UI down
+' only when the launch actually arms (pre-fix, teardown ran BEFORE every
+' guard so a failed arm dismissed the card with nothing launching). The id
+' shape was judged by the sole gate (OnUpNextPlayNow) before custody was
+' queued; re-judging here would grow the CHECK102 call-site census.
+sub ArmUpNextLaunch()
+    m.upNextLaunchWanted = false
+    StopUpNextCountdownTimer()
+    if m.upNextCard <> invalid then
+        m.upNextCard.visible = false
+    end if
+    if m.apiTask = invalid then return
+    if m.apiTask.state = "run" then
+        ' Slipped busy between the guard and the arm: keep the intent.
+        m.upNextLaunchWanted = true
+        StartUpNextRetryTimer()
+        return
+    end if
+    mediaItemId = UpNextRowId(m.upNextItem)
+    m.pendingUpNextItem = m.upNextItem
+    m.apiTask.request = { op: "getItem", itemId: mediaItemId }
     m.apiTask.control = "run"
 end sub
 
@@ -4182,7 +4401,11 @@ sub OnUpNextResponse(event as Object)
     if resp.op <> "getNextUp" then return
 
     if not resp.ok or resp.data = invalid then
-        ' No up next item available — silently skip
+        ' No up next item available. [cured S-roku-06] A transport failure is
+        ' transient: release the fetch latch so the retry driver re-arms while
+        ' the card is wanted. (A malformed/empty payload falls through to the
+        ' definitive-none path below — no retry storm on "there is no next".)
+        OnUpNextNoItem(true)
         return
     end if
 
@@ -4201,6 +4424,42 @@ sub OnUpNextResponse(event as Object)
 
     m.upNextItem = item
 
+    ' S-roku-06 [phlix-roku-029]: thread the row's resume position through to
+    ' the launch. Next-up rows carry position_ticks from the server's Watch-
+    ' History (a fresh episode is 0); the pre-fix launch hardcoded
+    ' resumeSeconds: 0 and every auto-advanced episode restarted from the
+    ' top. RT-092's boxed-shape law applies before arithmetic — the HomeScene
+    ' resume read (position_ticks / 10000000.0) is the estate idiom.
+    m.upNextResumeSeconds = 0.0
+    if item.DoesExist("position_ticks") and IsBoxedNumber(item.position_ticks) then
+        ticks = item.position_ticks / 10000000.0
+        if ticks > 0 then m.upNextResumeSeconds = ticks
+    end if
+
+    ' [cured S-roku-06 / phlix-roku-028] The card presents only once the
+    ' DISPLAY window has opened (the T-10 / finished / end-fallback arms set
+    ' upNextCardWanted via ShowUpNextCard). A T-60 prefetch lands here and
+    ' just STORES — the countdown belongs to the presentation, not the fetch.
+    if m.upNextCardWanted and not m.upNextCardShown then
+        m.upNextCardShown = true
+        PresentUpNextCard()
+    end if
+end sub
+
+' R7.2: Handle a transport-failure getNextUp answer. [cured S-roku-06] A
+' transient failure releases the fetch latch so the retry driver re-arms
+' while the card is wanted; a definitive empty answer (parsed, zero items)
+' keeps m.upNextPrefetched set — there is no next episode, no retry storm.
+sub OnUpNextNoItem(retry as Boolean)
+    if retry then
+        m.upNextPrefetched = false
+        if m.upNextCardWanted and not m.upNextCardShown then StartUpNextRetryTimer()
+    end if
+end sub
+
+' S-roku-06 (split from OnUpNextResponse): show the card and start the fresh
+' 10s countdown from THIS moment.
+sub PresentUpNextCard()
     ' Find the upNextCard overlay node and populate it
     m.upNextCard = m.top.FindNode("upNextCard")
     m.upNextCardTitle = m.top.FindNode("upNextCardTitle")
@@ -4230,7 +4489,9 @@ sub OnUpNextResponse(event as Object)
         m.upNextCancelButton.ObserveField("buttonSelected", "OnUpNextCancel")
     end if
 
-    ' Start the countdown timer
+    ' Start the countdown timer — from NOW, at ten (S-roku-06 / 028: the
+    ' pre-fix site started it at fetch time, ~T-60).
+    m.upNextCountdown = 10
     StartUpNextTimer()
 end sub
 
@@ -4263,70 +4524,66 @@ sub OnUpNextTimerFire()
         return
     end if
 
+    if m.upNextCountdown <= 0 then
+        ' Auto-advance reached zero. [cured S-roku-06 / phlix-roku-050 —
+        ' supersedes the RT-093 timer-retry arm, whose frozen "In -1 s"
+        ' countdown was the retry it papered over:] hand to OnUpNextPlayNow,
+        ' which now guards BEFORE touching the UI and, when the shared task
+        ' is busy, registers the launch intent with the retry driver instead
+        ' of racing the task or dropping the launch. The card keeps showing
+        ' "In 0 s" (label clamped below) until the driver arms for real; the
+        ' Play-Now double-press fence makes each re-entry this second a
+        ' no-op while an intent is in flight.
+        OnUpNextPlayNow()
+        return
+    end if
     m.upNextCountdown = m.upNextCountdown - 1
 
-    ' Update countdown label
+    ' Update countdown label (S-roku-06: clamp at zero — pre-fix, the busy
+    ' retry path re-raced the decrement and rendered negative seconds).
     if m.upNextCardCountdown <> invalid then
-        m.upNextCardCountdown.text = TranslateWithParams("player_playing_in", { seconds: m.upNextCountdown.toStr() })
+        secondsLeft = m.upNextCountdown
+        if secondsLeft < 0 then secondsLeft = 0
+        m.upNextCardCountdown.text = TranslateWithParams("player_playing_in", { seconds: secondsLeft.toStr() })
     end if
 
-    if m.upNextCountdown <= 0 then
-        ' Countdown reached 0 — auto-play.
-        ' [RT-093 W16L5, second effect disclosed] RT-091's busy law was
-        ' never applied here; this path has no human to re-press, so a
-        ' busy shared task must RETRY, not race or drop: re-arm the repo's
-        ' own 1s one-shot with card and countdown intact and the next tick
-        ' re-enters this same decision. The manual button path guards at
-        ' the arming site in OnUpNextPlayNow (double press = first arm owns).
-        if m.apiTask <> invalid and m.apiTask.state = "run" then
-            StartUpNextTimer()
-            return
-        end if
-        OnUpNextPlayNow()
-    else
-        ' Reschedule for the next second
-        StartUpNextTimer()
-    end if
+    ' Reschedule for the next second
+    StartUpNextTimer()
 end sub
 
-' R7.2: Play the next item in m.upNextItem, dismiss the card.
+' R7.2 [cured S-roku-06 / phlix-roku-050]: Play Now / auto-advance entry.
+' Guards run FIRST now — the pre-fix body tore the UI down (timer stop + card
+' hide) before every guard, so a failed arm (invalid item, refused id, busy
+' task) left the user with a dismissed card and nothing launching. A busy
+' shared task now QUEUES the launch intent for the retry driver; the card
+' stays up and the countdown keeps its zero-clamped cadence until ArmUpNext-
+' Launch (the sole teardown site) really arms.
 sub OnUpNextPlayNow()
-    ' Stop the countdown timer
-    if m.upNextTimer <> invalid then
-        m.upNextTimer.control = "stop"
-        m.upNextTimer.UnObserveField("fire")
-        m.top.RemoveChild(m.upNextTimer)
-        m.upNextTimer = invalid
-    end if
-
-    ' Dismiss the card
-    if m.upNextCard <> invalid then
-        m.upNextCard.visible = false
-    end if
-
     if m.upNextItem = invalid then return
 
     ' Fetch playback info and start the next item
-    mediaItemId = ""
-    if m.upNextItem.DoesExist("id") then
-        mediaItemId = m.upNextItem.id
-    else if m.upNextItem.DoesExist("media_item_id") then
-        mediaItemId = m.upNextItem.media_item_id
-    end if
+    mediaItemId = UpNextRowId(m.upNextItem)
 
     ' [RT-093 W16L5] Shape law replaces the old `= ""` probe BEFORE the
     ' custody arming (full note: HomeScene's OnUpNextItemSelected gate);
-    ' the auto-fire busy-RETRY lives in OnUpNextTimerFire — this drop arm
-    ' only fences the manual double press, where the first arm owns the
-    ' launch (RT-091 double-arm law).
+    ' CHECK102 R1: this is the ONE IsSafeContentId call site in this
+    ' component by law — the queue/drain legs inherit this judgment.
     if not IsSafeContentId(mediaItemId) then return
 
-    if m.apiTask <> invalid and m.apiTask.state = "run" then return
+    ' Double-press fence (RT-091 first-arm-owns law, now honest: an intent
+    ' already in flight — queued behind a busy task or armed and awaiting
+    ' responses — owns the launch; pre-fix, a press landing between the
+    ' timer-stop and the busy return would silently re-teardown).
+    if m.upNextLaunchWanted or m.pendingUpNextItem <> invalid then return
+
+    if m.apiTask <> invalid and m.apiTask.state = "run" then
+        m.upNextLaunchWanted = true
+        StartUpNextRetryTimer()
+        return
+    end if
 
     ' Fire getItem -> getItemPlaybackInfo -> PlayerScene.Show (same pattern as HomeScene resume)
-    m.pendingUpNextItem = m.upNextItem
-    m.apiTask.request = { op: "getItem", itemId: mediaItemId }
-    m.apiTask.control = "run"
+    ArmUpNextLaunch()
 end sub
 
 ' R7.2: Handle getItem response for the up-next item.
@@ -4334,26 +4591,36 @@ sub OnUpNextItemResponse(resp as Object)
     if m.pendingUpNextItem = invalid then return
 
     if not resp.ok or resp.data = invalid then
+        ' Launch-chain failure [S-roku-06]: drop custody and every queued
+        ' intent — the card was already dismissed at arm time; the user is
+        ' left on the finished player and exits as before.
         m.pendingUpNextItem = invalid
+        m.upNextChainLeg = ""
+        m.upNextLaunchWanted = false
         return
     end if
 
     item = resp.data
-    mediaItemId = ""
-    if m.pendingUpNextItem.DoesExist("id") then
-        mediaItemId = m.pendingUpNextItem.id
-    else if m.pendingUpNextItem.DoesExist("media_item_id") then
-        mediaItemId = m.pendingUpNextItem.media_item_id
-    end if
+    mediaItemId = UpNextRowId(m.pendingUpNextItem)
 
     if mediaItemId = "" then
         m.pendingUpNextItem = invalid
+        m.upNextChainLeg = ""
+        m.upNextLaunchWanted = false
         return
     end if
 
-    ' Fetch playback info
+    ' Fetch playback info [cured S-roku-06 / phlix-roku-006]: the pre-fix
+    ' busy return BURNED the chain — Play Now had dismissed the card and a
+    ' busy shared task meant nothing ever launched. The hop now rides the
+    ' retry driver (DrainUpNextQueue re-arms getItemPlaybackInfo the moment
+    ' the task frees; pendingUpNextItem keeps custody meanwhile).
     m.upNextItem = item
-    if m.apiTask.state = "run" then return
+    if m.apiTask.state = "run" then
+        m.upNextChainLeg = "chain2"
+        StartUpNextRetryTimer()
+        return
+    end if
     m.apiTask.request = { op: "getItemPlaybackInfo", itemId: mediaItemId }
     m.apiTask.control = "run"
 end sub
@@ -4362,21 +4629,28 @@ end sub
 sub OnChildRequestClose(event as Object)
     child = event.GetNode()
     if child <> invalid then
-        ' Stop any timers and clean up the child scene
-        if m.upNextTimer <> invalid then
-            m.upNextTimer.control = "stop"
-            m.upNextTimer.UnObserveField("fire")
-            m.top.RemoveChild(m.upNextTimer)
-            m.upNextTimer = invalid
-        end if
-        
+        ' Stop any timers and clean up the child scene (S-roku-06: one body).
+        StopUpNextCountdownTimer()
+
         ' Dismiss the up-next card
         if m.upNextCard <> invalid then
             m.upNextCard.visible = false
         end if
-        
-        ' Remove the child scene
+
+        ' Remove the child scene — the observing-parent removal law, unchanged.
         m.top.RemoveChild(child)
+
+        ' S-roku-06 [phlix-roku-029]: bounded depth, honest stack. This scene
+        ' is a handoff SHELL when it launched a nested up-next player; once
+        ' that chain closes the shell is finished backdrop — register the
+        ' retirement so the retry driver fires requestClose from ITS tick
+        ' (CHECK27 R2 forbids the close write inside this handler). The chain
+        ' then collapses back to the real owner with correct focus in one
+        ' beat instead of stacking invisible dead players forever.
+        if m.isUpNextHandoffShell then
+            m.upNextShellOwedRetire = true
+            StartUpNextRetryTimer()
+        end if
     end if
 end sub
 
@@ -4390,42 +4664,55 @@ sub OnUpNextPlaybackInfoResponse(resp as Object)
     end if
 
     scene = CreateObject("roSGNode", "PlayerScene")
+    if scene = invalid then
+        m.pendingUpNextItem = invalid
+        return
+    end if
     m.top.Append(scene)
     scene.ObserveField("requestClose", "OnChildRequestClose")
 
-    mediaItemId = ""
-    if m.pendingUpNextItem.DoesExist("id") then
-        mediaItemId = m.pendingUpNextItem.id
-    else if m.pendingUpNextItem.DoesExist("media_item_id") then
-        mediaItemId = m.pendingUpNextItem.media_item_id
-    end if
+    mediaItemId = UpNextRowId(m.pendingUpNextItem)
 
+    ' S-roku-06 [phlix-roku-029]: the resume position threaded from the
+    ' next-up row — pre-fix a literal 0! restarted every auto-advanced
+    ' episode from the top despite the row carrying its position_ticks.
     scene.Show(mediaItemId, {
         item: m.upNextItem
         playbackInfo: resp.data
-        resumeSeconds: 0!
+        resumeSeconds: m.upNextResumeSeconds
     })
+
+    ' S-roku-06: this scene's watch ends HERE — the nested scene carries
+    ' playback (and its own up-next chain) from now on. Mark the shell so
+    ' it retires itself when the chain closes: bounded nesting depth, one
+    ' correct back-press, no stack of invisible finished players.
+    m.isUpNextHandoffShell = true
 
     m.pendingUpNextItem = invalid
 end sub
 
-' R7.2: Dismiss the Up Next card and return to the previous screen.
+' R7.2 [cured S-roku-06 / phlix-roku-050]: Cancel retires the card AND every
+' queued launch intent — the pre-fix body cleared only the display, so a
+' launch queued moments earlier still fired after the user said no. The owed
+' session completion gets a final drain BEFORE the scene's requestClose tears
+' the task node down (Cancel bypasses ClosePlayer; without this the
+' completion could burn silently on the last surviving intent).
 sub OnUpNextCancel()
-    ' Stop the countdown timer
-    if m.upNextTimer <> invalid then
-        m.upNextTimer.control = "stop"
-        m.upNextTimer.UnObserveField("fire")
-        m.top.RemoveChild(m.upNextTimer)
-        m.upNextTimer = invalid
-    end if
+    StopUpNextCountdownTimer()
 
     ' Dismiss the card
     if m.upNextCard <> invalid then
         m.upNextCard.visible = false
     end if
 
-    ' Reset the item
+    ' Reset the item and every deferred intent (S-roku-06).
     m.upNextItem = invalid
+    m.upNextCardWanted = false
+    m.upNextCardShown = false
+    m.upNextLaunchWanted = false
+    m.upNextChainLeg = ""
+    StopUpNextRetryTimer()
+    if m.sessionCompleteWanted then DrainUpNextQueue()
 
     ' R7.2: Return to the origin scene (not home screen) by closing this player.
     m.top.requestClose = true
