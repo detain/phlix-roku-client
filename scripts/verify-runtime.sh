@@ -8270,7 +8270,7 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 #       create_group/leave): no value carries a convicted name;
 #   R2  the create command defaults deviceName + "'s Group" and the old "'s
 #       Room" spelling is extinct across components/ + source/;
-#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 14
+#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 17
 #       identifier mirrors — silent growth or rename reddens;
 #   R4  README + docs/i18n.md never spell "watch party", and the Create Group
 #       step says you start a new group.
