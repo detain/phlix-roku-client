@@ -4,7 +4,7 @@
 # later collides with a root file/dir would be treated as up-to-date and
 # silently skip its recipe, which is the fail-open class this repo legislated
 # against elsewhere. CHECK97 R2 reddens a new target without a .PHONY entry.
-.PHONY: all package package-signed install launch stop clean test test-unit test-integration lint lint-fix bslint validate validate-manifest validate-xml validate-routes check check-strict verify-runtime verify-package docs-api device-test-arm _run_rooibos _run_rooibos_unit _run_rooibos_integration _update-manifest
+.PHONY: all package package-signed install launch stop clean test test-unit test-integration lint lint-fix bslint validate validate-manifest validate-xml validate-routes check check-strict verify-runtime verify-package docs-api device-test-arm _run_rooibos _run_rooibos_unit _arm_rooibos_integration _run_rooibos_integration _update-manifest
 
 # Roku IP address (set via environment or edit here)
 ROKU_IP ?= 192.168.1.100
@@ -272,7 +272,9 @@ _run_rooibos_unit: device-test-arm
 	@# (yargs silently ignores unknowns), and the on-disk vendored framework
 	@# must stay negated from bsconfig.rooibos.json so the plugin's
 	@# addFrameworkFiles copies do not collide. The annotated plan IS the unit
-	@# group until an integration arm is armed (S-roku-20).
+	@# group; integration rides its OWN project (S-roku-20 armed
+	@# bsconfig.rooibos.integration.json) so this unit leg stays
+	@# live-server-free by venue.
 	@if [ -x node_modules/.bin/rooibos ]; then \
 		node_modules/.bin/rooibos --project bsconfig.rooibos.json; \
 	elif command -v rooibos >/dev/null 2>&1; then \
@@ -283,32 +285,78 @@ _run_rooibos_unit: device-test-arm
 
 # Run integration tests (device-only).
 # These suites open real sockets from the Roku to a live Phlix server, so they
-# require ROKU_HOST/ROKU_TEST_HOST (or the rokuunit CLI) — there is no
-# device-free arm here and the recipe says so loudly instead of pretending.
+# require ROKU_HOST/ROKU_TEST_HOST — there is no device-free arm here and the
+# recipe says so loudly instead of pretending. The legacy `elif rokuunit`
+# branch was removed by S-roku-20 (phlix-roku-093): rokuunit is not vendored,
+# `--group integration` was a dead argument, and its runner counted the old
+# print-Skipping-and-return theater as passes — the exact inflation class this
+# leg now legislates against (the suite itself fails loud when the server/
+# session setup is absent; see tests/integration/ApiIntegration.test.brs).
 test-integration:
 	@echo "Running integration tests..."
 	@if [ -n "$$ROKU_HOST" ] || [ -n "$$ROKU_TEST_HOST" ]; then \
-		echo "Roku host detected ($$ROKU_HOST$$ROKU_TEST_HOST), attempting to run integration tests..."; \
+		echo "Roku host detected ($$ROKU_HOST$$ROKU_TEST_HOST), arming and running the integration device plan..."; \
 		$(MAKE) _run_rooibos_integration; \
-	elif command -v rokuunit >/dev/null 2>&1; then \
-		echo "Running integration tests with rokuunit..."; \
-		rokuunit --group integration; \
 	else \
 		echo "ERROR: integration tests need a Roku device/emulator."; \
-		echo "Set ROKU_HOST (or install rokuunit) — the headless brs gate covers unit suites only."; \
+		echo "Set ROKU_HOST or ROKU_TEST_HOST (plus ROKU_PASSWORD) — the headless brs gate covers unit suites only."; \
+		echo "Could not verify: the executed run needs a device + live server (phlix-roku-093)."; \
 		echo "Integration test files:"; \
 		if [ -d $(TESTS_DIR)/integration ]; then find $(TESTS_DIR)/integration -name "*.test.brs" -exec basename {} \; | head -5; else echo "  No integration tests found"; fi; \
 		exit 1; \
 	fi
 
-# Honest refusal: the integration device arm is NOT armed. Rooibos 5.17 has
-# no --group flag (the old argument was dead), and no integration suite
-# carries an @suite/@it annotation yet — dispatching it would rebuild the
-# legacy vacuous-pass class this step exists to kill (phlix-roku-003).
+# Armed integration device leg (S-roku-20): the SAME three-layer offline
+# conviction shape as device-test-arm — integration preflight census (its own
+# script; the unit preflight cannot see this venue without breaking contract
+# 2), bsc build of the SEPARATE project bsconfig.rooibos.integration.json,
+# then staged class-map/launch-hook/location/constructor greps — followed by
+# the rooibos sideload. The UNIT plan (bsconfig.rooibos.json) is deliberately
+# untouched: integration suites need a live server and a signed-in device,
+# and make device-test-arm must never acquire that dependency. The executed
+# device leg itself needs ROKU_HOST/ROKU_PASSWORD + a live server — the
+# 'Could not verify' class by venue law (tests/rooibos-NOTES.md).
+_arm_rooibos_integration:
+	@echo "Arming the Rooibos INTEGRATION device plan (offline convictions only)..."
+	@node scripts/rooibos-integration-preflight.mjs
+	@rm -rf build/rooibos-integration-staging
+	@npx bsc --project bsconfig.rooibos.integration.json
+	@if ! grep -q '"PhlixRooibos' build/rooibos-integration-staging/source/rooibos/RuntimeConfig.brs; then \
+		echo "FAIL: staged integration getTestSuiteClassMap is empty of Phlix suites — the device plan would pass vacuously (phlix-roku-093)."; \
+		exit 1; \
+	fi
+	@if ! grep -q 'Rooibos_init("RooibosScene")' build/rooibos-integration-staging/source/main.brs; then \
+		echo "FAIL: staged integration source/main.brs lacks the Rooibos_init launch hook — the sideloaded build would boot the app, not the tests."; \
+		exit 1; \
+	fi
+	@if find build/rooibos-integration-staging -name '*.spec.brs' ! -path '*/source/*' | grep -q .; then \
+		echo "FAIL: a compiled integration spec staged outside source/ — pkg:/tests never registers on the device main thread, so its suite classes would fault the class map (S-roku-03c registration law)."; \
+		find build/rooibos-integration-staging -name '*.spec.brs' ! -path '*/source/*'; \
+		exit 1; \
+	fi
+	@for cls in $$(grep -oE '"PhlixRooibos[A-Za-z0-9_]*"' build/rooibos-integration-staging/source/rooibos/RuntimeConfig.brs | tr -d '"' | sort -u); do \
+		if ! grep -qs "^function $$cls(" build/rooibos-integration-staging/source/phlix_tests/rooibos/*.spec.brs; then \
+			echo "FAIL: integration suite class $$cls is mapped in the staged device plan but not defined in any staged source/ spec — the device class-map evaluation would fault (S-roku-03c constructor law)."; \
+			exit 1; \
+		fi; \
+	done
+	@echo "OK: integration device plan armed offline (suites mapped, launch hook staged, every class-map suite constructor registered on the main thread)."
+	@echo "NOTE: Could not verify — the executed run needs a device + live server + signed-in app registry (phlix-roku-093)."
+
 _run_rooibos_integration:
-	@echo "ERROR: Rooibos integration device arm not yet armed — no integration annotations exist (suite ledger: tests/rooibos-NOTES.md; conversion continues in S-roku-03b..d; integration group: S-roku-20)."
-	@echo "The unit device plan is armed: make device-test-arm / make test-unit."
-	@exit 1
+	@if [ -z "$$ROKU_HOST" ] && [ -z "$$ROKU_TEST_HOST" ]; then \
+		echo "ERROR: the Rooibos integration device leg needs ROKU_HOST or ROKU_TEST_HOST (plus ROKU_PASSWORD)."; \
+		echo "Offline proof of the plan: make _arm_rooibos_integration — device-free unit gate: make test-unit."; \
+		exit 1; \
+	fi
+	@$(MAKE) _arm_rooibos_integration
+	@if [ -x node_modules/.bin/rooibos ]; then \
+		node_modules/.bin/rooibos --project bsconfig.rooibos.integration.json; \
+	elif command -v rooibos >/dev/null 2>&1; then \
+		rooibos --project bsconfig.rooibos.integration.json; \
+	else \
+		npx --yes -p rooibos-roku rooibos --project bsconfig.rooibos.integration.json; \
+	fi
 
 # ===========================================
 # Linting

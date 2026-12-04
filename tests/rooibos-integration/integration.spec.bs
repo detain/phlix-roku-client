@@ -1,0 +1,59 @@
+' ===========================================================================
+' Phlix Rooibos device-plan adapter, INTEGRATION plan (S-roku-20, part 1/1).
+'
+' Same delegation contract as the unit batches (see the header of
+' tests/rooibos/unit-batch.spec.bs): each @it method calls the SAME flat
+' sub; assert failures flow through the __brsHdr* protocol in
+' tests/rooibos/assert-shim.brs (remapped into source/ by
+' bsconfig.rooibos.integration.json — the S-roku-03c main-thread
+' registration law: only source/** registers on the device).
+'
+' WHY A SEPARATE PROJECT: the unit device plan (bsconfig.rooibos.json) is
+' deliberately free of server dependencies — make device-test-arm and the
+' unit sideload must never need a live Phlix server. The integration flats
+' open REAL sockets, so they ride their own project
+' (bsconfig.rooibos.integration.json, armed by make _run_rooibos_integration)
+' and never join the unit class map (phlix-roku-093 venue split).
+'
+' The suite itself never fakes a pass: without a registry-configured server/
+' session each leg fails loud with a SETUP-REQUIRED assert (skip-not-PASS law,
+' tests/rooibos-NOTES.md + the S-roku-20 ledger entry).
+' Files: ApiIntegration
+' ===========================================================================
+
+import "pkg:/source/rooibos/BaseTestSuite.bs"
+import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
+import "pkg:/source/phlix_tests/integration/ApiIntegration.test.brs"
+
+@suite
+class PhlixRooibosApiIntegrationSuite extends rooibos.BaseTestSuite
+    sub new()
+        super()
+        this.name = "ApiIntegration"
+    end sub
+
+    protected override function beforeEach()
+        __brsHdrReset()
+    end function
+
+    protected override function afterEach()
+        fails = __brsHdrCount()
+        if fails > 0
+            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
+        end if
+    end function
+
+    @describe("flat integration")
+    sub flatIntegration()
+    end sub
+
+    @it("TestApiConnection")
+    sub t_TestApiConnection()
+        TestApiConnection()
+    end sub
+
+    @it("TestLibraryRetrieval")
+    sub t_TestLibraryRetrieval()
+        TestLibraryRetrieval()
+    end sub
+end class
