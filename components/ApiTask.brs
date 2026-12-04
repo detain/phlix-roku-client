@@ -696,6 +696,25 @@ sub ExecRequest()
                     CacheStore(api, "GET", cachePath, resp)
                 end if
             end if
+        else if req.op = "getMostWatched" then
+            ' [S-roku-44] Home rail: the GLOBAL trending list. Forwarded to
+            ' the typed ApiClient leg (the path lives there, manifest route
+            ' GET /api/v1/media/most-watched) — the same forwarding idiom as
+            ' getItemSimilar/getMarkersByType, so this file's request-site
+            ' census is untouched. Uncached on purpose: trending rotates and
+            ' the rail is a boot-time fetch, not a per-detail read.
+            opts = req.options
+            if opts = invalid then opts = {}
+            ApplyEnvelope(result, api.getMostWatched(opts))
+        else if req.op = "getRecentlyAdded" then
+            ' [S-roku-44] Home rail: the all-libraries date-added feed
+            ' (GET /media?sort=date_added&order=desc — sort family proven at
+            ' phlix-server WebPortalRouter.php:1174; omitted libraryId is the
+            ' documented all-libraries query). Forwarded to the typed
+            ' ApiClient leg; uncached boot fetch, see the sibling arm.
+            opts = req.options
+            if opts = invalid then opts = {}
+            ApplyEnvelope(result, api.getRecentlyAdded(opts))
         else if req.op = "search" then
             opts = req.options
             if opts = invalid then opts = {}

@@ -393,7 +393,9 @@
     "continue_watching": "Reprendre la lecture",
     "select_library": "Sélectionnez une bibliothèque",
     "rail_failed": "Échec du chargement du contenu d'accueil — appuyez sur OK pour réessayer",
-    "start_failed": "Impossible de démarrer la lecture — réessayez"
+    "start_failed": "Impossible de démarrer la lecture — réessayez",
+    "most_watched": "Les plus vus",
+    "recently_added": "Ajoutés récemment"
   },
   "dashboard": {
     "failed_row": "Échec du chargement — appuyez sur OK pour réessayer",

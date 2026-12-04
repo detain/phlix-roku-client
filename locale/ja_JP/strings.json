@@ -393,7 +393,9 @@
     "continue_watching": "続きを見る",
     "select_library": "ライブラリを選択してください",
     "rail_failed": "ホームコンテンツを読み込めませんでした — OKで再試行",
-    "start_failed": "再生を開始できませんでした — もう一度お試しください"
+    "start_failed": "再生を開始できませんでした — もう一度お試しください",
+    "most_watched": "よく再生された",
+    "recently_added": "最近追加された"
   },
   "dashboard": {
     "failed_row": "読み込めませんでした — OKで再試行",

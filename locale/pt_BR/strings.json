@@ -393,7 +393,9 @@
     "continue_watching": "Continuar assistindo",
     "select_library": "Selecione uma biblioteca",
     "rail_failed": "Não foi possível carregar o conteúdo inicial — pressione OK para tentar novamente",
-    "start_failed": "Não foi possível iniciar a reprodução — tente novamente"
+    "start_failed": "Não foi possível iniciar a reprodução — tente novamente",
+    "most_watched": "Mais assistidos",
+    "recently_added": "Adicionados recentemente"
   },
   "dashboard": {
     "failed_row": "Falha ao carregar — pressione OK para tentar novamente",

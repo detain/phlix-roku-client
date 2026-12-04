@@ -198,3 +198,49 @@ sub TestRestoreSessionWipesOnVerdictsOnly()
     client.setSession("")
     print "TestRestoreSessionWipesOnVerdictsOnly passed"
 end sub
+
+' [S-roku-44] Home rail path builders: the typed legs the ApiTask forwarding
+' branches call. The contract pinned is the URL itself (server routes:
+' manifest GET /api/v1/media/most-watched; GET /media sort family admits
+' sort=date_added&order=desc per the server router docs) — the request()
+' stub records what would hit the wire, whole-envelope unwrap belongs to the
+' envelope suite already.
+sub TestApiClientMostWatchedPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    client.stubEnv = { ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 }, error: invalid }
+
+    res = client.getMostWatched({})
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/most-watched?limit=20")
+    assertTrue(res.ok)
+
+    res = client.getMostWatched({ limit: 50 })
+    assertEqual(client.capturedPath, "/media/most-watched?limit=50")
+    print "TestApiClientMostWatchedPath passed"
+end sub
+
+sub TestApiClientRecentlyAddedPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    client.stubEnv = { ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 }, error: invalid }
+
+    ' The all-libraries feed: NO libraryId leg (absent = documented
+    ' all-libraries query), date_added sort descending, same default limit.
+    res = client.getRecentlyAdded({})
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media?limit=20&sort=date_added&order=desc")
+    assertTrue(res.ok)
+
+    res = client.getRecentlyAdded({ limit: 8 })
+    assertEqual(client.capturedPath, "/media?limit=8&sort=date_added&order=desc")
+    print "TestApiClientRecentlyAddedPath passed"
+end sub

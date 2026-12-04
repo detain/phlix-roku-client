@@ -1090,6 +1090,49 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' Home rails [S-roku-44]. Both answer the SAME list envelope as
+        ' GET /media — {items,total,limit,offset} with items shaped by the
+        ' server's MediaItemShaper (top-level poster_url, proven by the
+        ' SearchScene/LibraryScene readers) — so the Home scene consumes
+        ' them with the same idiom as its favorites/search grids.
+        ' ---------------------------------------------------------------------
+
+        ' GET /media/most-watched?limit=N -> {items,total,limit,offset}.
+        ' Server-side this is the GLOBAL trending aggregate (the admin Top
+        ' Media family's public twin); the limit leg rides the server's own
+        ' queryPageSize clamp, so an oversized limit is trimmed by the
+        ' server, never exhausted by the client. Returns the WHOLE object.
+        getMostWatched: function(options = {} as Object) as Object
+            limit = 20
+            if options.DoesExist("limit") then limit = options.limit
+
+            params = []
+            params.push("limit=" + str(limit).trim())
+
+            query = "?" + JoinStrings(params, "&")
+            return m.request("GET", "/media/most-watched" + query, invalid)
+        end function
+
+        ' GET /media?limit=N&sort=date_added&order=desc -> {items,...}.
+        ' The "Recently Added" rail: the server's getMedia sort family
+        ' (phlix-server WebPortalRouter.php:1174 — sort admits
+        ' name|year|rating|date_added|runtime) queried WITHOUT libraryId,
+        ' which the router documents as an all-libraries query. Returns the
+        ' WHOLE object (mirror getFavorites; the scene reads .items).
+        getRecentlyAdded: function(options = {} as Object) as Object
+            limit = 20
+            if options.DoesExist("limit") then limit = options.limit
+
+            params = []
+            params.push("limit=" + str(limit).trim())
+            params.push("sort=date_added")
+            params.push("order=desc")
+
+            query = "?" + JoinStrings(params, "&")
+            return m.request("GET", "/media" + query, invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' Favorites + ratings (per-user, account-level). [RT-093 W16L5,
         ' review roku__exploiter #2] the pre-93 era said "goes straight into
         ' the path (no UrlEncode, consistent with getItem)" — the

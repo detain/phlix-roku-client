@@ -834,7 +834,7 @@ phlix-roku-client/
 │   │   └── promises.brs            # rooibos_promises implementation (framework support)
 ├── components/                   # SceneGraph nodes — each .brs pairs with its .xml (the exception is ToastScene: xml-only, no script)
 │   ├── PhlixApp.brs              # Root app controller (boot loop, scene coordination, toast queue/dismiss)
-│   ├── HomeScene.brs             # Home screen (continue-watching / next-up rails, retry recovery chrome)
+│   ├── HomeScene.brs             # Home screen (continue-watching / next-up / most-watched / recently-added rails, retry recovery chrome)
 │   ├── LibraryScene.brs          # One library's poster grid
 │   ├── SeriesScene.brs           # One series: seasons grid (flat episodes for single-season shows)
 │   ├── SeasonScene.brs           # One season's episodes grid

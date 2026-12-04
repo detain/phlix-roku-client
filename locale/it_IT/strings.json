@@ -393,7 +393,9 @@
     "continue_watching": "Continua a guardare",
     "select_library": "Seleziona una biblioteca",
     "rail_failed": "Impossibile caricare i contenuti della home — premi OK per riprovare",
-    "start_failed": "Impossibile avviare la riproduzione — riprova"
+    "start_failed": "Impossibile avviare la riproduzione — riprova",
+    "most_watched": "I più visti",
+    "recently_added": "Aggiunti di recente"
   },
   "dashboard": {
     "failed_row": "Impossibile caricare — premi OK per riprovare",

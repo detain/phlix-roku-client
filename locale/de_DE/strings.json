@@ -393,7 +393,9 @@
     "continue_watching": "Weiter schauen",
     "select_library": "Mediathek auswählen",
     "rail_failed": "Startinhalte konnten nicht geladen werden — OK zum Wiederholen",
-    "start_failed": "Wiedergabe konnte nicht gestartet werden — erneut versuchen"
+    "start_failed": "Wiedergabe konnte nicht gestartet werden — erneut versuchen",
+    "most_watched": "Meistgesehen",
+    "recently_added": "Neu hinzugefügt"
   },
   "dashboard": {
     "failed_row": "Konnte nicht geladen werden — OK zum Wiederholen",

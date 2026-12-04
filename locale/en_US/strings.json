@@ -393,7 +393,9 @@
     "continue_watching": "Continue Watching",
     "select_library": "Select a library",
     "rail_failed": "Couldn't load home content — press OK to retry",
-    "start_failed": "Couldn't start playback — try again"
+    "start_failed": "Couldn't start playback — try again",
+    "most_watched": "Most Watched",
+    "recently_added": "Recently Added"
   },
   "dashboard": {
     "failed_row": "Couldn't load — press OK to retry",

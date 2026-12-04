@@ -149,3 +149,153 @@ sub TestHomeUpNextMalformedIdNeverArms()
     assertEqual(g.apiTask.control, "")
     print "TestHomeUpNextMalformedIdNeverArms passed"
 end sub
+
+' [S-roku-44] ---- Home slot-rail machinery (pure-logic pins) ----
+
+sub TestHomeSlotRailCycleSkipsEmptyRails()
+    ' The carousel walks the slot order and lands on the next rail that
+    ' actually has items; empty (invisible) rails are skipped, unknown focus
+    ' zones never cycle, and a single-rail home has nowhere to go.
+    g = GetGlobalAA()
+    g.continueItems = []
+    g.upNextItems = []
+    g.mostWatchedItems = [{ id: "a" }]
+    g.recentlyAddedItems = [{ id: "b" }, { id: "c" }]
+    assertEqual(NextSlotRail("continue", true), "mostwatched")
+    assertEqual(NextSlotRail("continue", false), "recentlyadded")
+    assertEqual(NextSlotRail("recentlyadded", true), "mostwatched")
+    assertEqual(NextSlotRail("mostwatched", false), "recentlyadded")
+    assertEqual(NextSlotRail("library", true), "")
+
+    g.mostWatchedItems = []
+    g.recentlyAddedItems = []
+    g.continueItems = [{ id: "x" }]
+    assertEqual(NextSlotRail("continue", true), "")
+    assertEqual(NextSlotRail("continue", false), "")
+    print "TestHomeSlotRailCycleSkipsEmptyRails passed"
+end sub
+
+sub TestHomeShowSlotRailRetractsSiblings()
+    ' Shared-slot law extended: claiming the row retracts EVERY sibling
+    ' pair (the two XML rails plus the other code-built rail), reveals the
+    ' pressed one, focuses it, and re-homes m.currentRail.
+    g = GetGlobalAA()
+    mk = function()
+        node = { visible: true }
+        node.SetFocus = sub(f as Object)
+            m.focused = true
+        end sub
+        return node
+    end function
+    g.continueGrid = mk()
+    g.continueLabel = { visible: true }
+    g.upNextGrid = mk()
+    g.upNextLabel = { visible: true }
+    g.mostWatchedGrid = mk()
+    g.mostWatchedLabel = { visible: false }
+    g.recentlyAddedGrid = mk()
+    g.recentlyAddedGrid.visible = false
+    g.recentlyAddedLabel = { visible: false }
+
+    ShowSlotRail("mostwatched")
+    assertTrue(g.mostWatchedGrid.visible)
+    assertTrue(g.mostWatchedLabel.visible)
+    assertTrue(g.mostWatchedGrid.focused = true)
+    assertEqual(g.currentRail, "mostwatched")
+    assertEqual(g.continueGrid.visible, false)
+    assertEqual(g.continueLabel.visible, false)
+    assertEqual(g.upNextGrid.visible, false)
+    assertEqual(g.recentlyAddedGrid.visible, false)
+    print "TestHomeShowSlotRailRetractsSiblings passed"
+end sub
+
+sub TestHomeRailTileFieldsLiftNameOnce()
+    ' RT-092 law mirror for the new rails: one TextOrEmpty lift feeds all
+    ' three name fields (boxed/non-string renders "", never a raw crash),
+    ' and the Type stamp keys each rail's own selection lookup.
+    tile = RailTileFields({ name: "Dune" }, "mostwatched")
+    assertEqual(tile.Title, "Dune")
+    assertEqual(tile.accessibleLabel, "Dune")
+    assertEqual(tile.ShortDescriptionLine1, "Dune")
+    assertEqual(tile.Type, "mostwatched")
+
+    tile2 = RailTileFields({ name: 42 }, "recentlyadded")
+    assertEqual(tile2.Title, "")
+    assertEqual(tile2.Type, "recentlyadded")
+    print "TestHomeRailTileFieldsLiftNameOnce passed"
+end sub
+
+sub TestHomeDetailLaunchIdShapeGuard()
+    ' ContentIdGuard family for the rail selection chains: only a shape-
+    ' legal top-level id launches Detail; path-shaped/boxed/absent ids are
+    ' refused to the empty string (the callers print and bail).
+    assertEqual(DetailLaunchId({ id: "abc123_-45" }), "abc123_-45")
+    assertEqual(DetailLaunchId({ id: "abc/../../evil" }), "")
+    assertEqual(DetailLaunchId({ id: 42 }), "")
+    assertEqual(DetailLaunchId({ id: invalid }), "")
+    assertEqual(DetailLaunchId({}), "")
+    assertEqual(DetailLaunchId(invalid), "")
+    print "TestHomeDetailLaunchIdShapeGuard passed"
+end sub
+
+sub TestHomeRailLoadersNeverRefireWhileRunning()
+    ' [S-roku-21] busy-guard law extended to the two new rails: with the
+    ' rail task already running, a second boot kick or Retry press must not
+    ' arm a second outstanding control="run"; an idle task arms exactly the
+    ' typed op the ApiTask dispatcher forwards.
+    g = GetGlobalAA()
+    g.mostWatchedTask = { state: "run", control: "", request: invalid }
+    LoadMostWatchedAsync()
+    assertEqual(g.mostWatchedTask.request, invalid)
+    assertEqual(g.mostWatchedTask.control, "")
+    g.mostWatchedTask = { state: "", control: "", request: invalid }
+    LoadMostWatchedAsync()
+    assertEqual(g.mostWatchedTask.request.op, "getMostWatched")
+    assertEqual(g.mostWatchedTask.control, "run")
+
+    g.recentlyAddedTask = { state: "run", control: "", request: invalid }
+    LoadRecentlyAddedAsync()
+    assertEqual(g.recentlyAddedTask.request, invalid)
+    g.recentlyAddedTask = { state: "", control: "", request: invalid }
+    LoadRecentlyAddedAsync()
+    assertEqual(g.recentlyAddedTask.request.op, "getRecentlyAdded")
+    assertEqual(g.recentlyAddedTask.control, "run")
+    print "TestHomeRailLoadersNeverRefireWhileRunning passed"
+end sub
+
+' [S-roku-44] The custody choke itself is pure-visible-state (no locale
+' cache, no node fill), so it runs headless; the response-driven fills ride
+' the device legs (roSGNode AddChild / LoadLocaleStrings._loaded function-
+' object state are the two DOCUMENTED brs gaps named in
+' run-headless-unit.mjs EXCLUDED_TESTS — same family as
+' TestConcurrentStreamLimitTextSelectionLaw). Pinning the predicates here is
+' what guards the CHECK32 exclusion law on the new rails.
+sub TestHomeSlotCustodyPredicatesStayExclusive()
+    g = GetGlobalAA()
+    g.continueGrid = { visible: true }
+    g.upNextGrid = { visible: false }
+    g.mostWatchedGrid = { visible: false }
+    g.recentlyAddedGrid = { visible: false }
+    assertTrue(ContinueRailVisible())
+    assertTrue(SlotRailIsVisible("continue"))
+    assertEqual(SlotRailIsVisible("upnext"), false)
+    assertEqual(SlotRailIsVisible("mostwatched"), false)
+    assertEqual(SlotRailIsVisible("recentlyadded"), false)
+    ' an un-built rail node (invalid grid) is never "visible"
+    g.recentlyAddedGrid = invalid
+    assertEqual(SlotRailIsVisible("recentlyadded"), false)
+
+    g.currentRail = "mostwatched"
+    assertTrue(IsSlotRailFocus())
+    g.currentRail = "recentlyadded"
+    assertTrue(IsSlotRailFocus())
+    g.currentRail = "continue"
+    assertTrue(IsSlotRailFocus())
+    g.currentRail = "upnext"
+    assertTrue(IsSlotRailFocus())
+    g.currentRail = "library"
+    assertEqual(IsSlotRailFocus(), false)
+    g.currentRail = "search"
+    assertEqual(IsSlotRailFocus(), false)
+    print "TestHomeSlotCustodyPredicatesStayExclusive passed"
+end sub

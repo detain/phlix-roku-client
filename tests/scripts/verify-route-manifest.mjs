@@ -343,10 +343,18 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * tuple-exact against the vendored 418-route manifest. The rotation was
  * owed at the carrier commit and travels in fix2: a locked-file site left
  * unrotated reads as full coverage while the pin lies.
+ * S-roku-44: 102→104 / ApiClient 94→96 — the two typed Home-rail reads this
+ * step adds (getMostWatched GET /media/most-watched?limit=, getRecentlyAdded
+ * GET /media?limit=&sort=date_added&order=desc — m.request limbs in
+ * source/lib/ApiClient.brs) are the only new request sites; ApiTask stays 8
+ * (its two op branches forward to the typed methods, same non-site law as
+ * S-roku-46), and the gate's own green measures the 93-distinct set ALL
+ * tuple-exact against the vendored 418-route manifest (both tuples ship in
+ * it: GET /api/v1/media/most-watched and the GET /api/v1/media sort family).
  */
 const CHECK_COUNTS = {
-  totalSites: 102,
-  perFile: { 'source/lib/ApiClient.brs': 94, 'components/ApiTask.brs': 8 },
+  totalSites: 104,
+  perFile: { 'source/lib/ApiClient.brs': 96, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {
