@@ -49,6 +49,10 @@ function makeTaskInboundProto() as Object
             ' aborts such calls silently (measured TimeSyncDoubleReturns
             ' family). Return a constant in the Long range the task arm
             ' stores unchanged into adjusted_ms.
+            ' fix1: record the args so legs pin that adjusted_ms derives ONLY
+            ' from the normalized server_time_ms (LW-050).
+            m.sentBox.adjPos = positionMs
+            m.sentBox.adjSrv = serverTimeMs
             return 4243&
         end function
         BuildTextFrame: function(json as String) as Object
@@ -197,7 +201,11 @@ sub TestPlaybackSyncArmRosterFields()
         if ev.current_media_id <> "" then taskInboundFail("sync null media")
         if ev.position_ms <> 4200 then taskInboundFail("sync position_ms")
         if ev.is_playing <> true then taskInboundFail("sync is_playing")
-        if ev.server_time_ms <> 99000 then taskInboundFail("sync server_time_ms")
+        ' [S-roku-36 fix1] moved golden (disclosed): 99000 s is an untrusted
+        ' magnitude under the LW-050 windows, so the stamp now falls back to
+        ' the honest clock estimate — assert the fallback window, not the
+        ' raw passthrough (zero-golden default).
+        if ev.server_time_ms < 1700000000000 then taskInboundFail("sync server_time_ms")
         if ev.adjusted_ms <> 4243& then taskInboundFail("sync adjusted_ms")
         if ev.nudge <> invalid then taskInboundFail("sync echo carries nudge")
     end if
@@ -236,6 +244,58 @@ sub TestPlaybackSyncNudgeWithoutRateSurvives()
         if ev.nudge.DoesExist("suggested_rate") then taskInboundFail("absent rate invented")
     end if
     if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncNudgeWithoutRateSurvives passed"
+end sub
+' [S-roku-36 fix1] 2026-12-05 — LW-050 server_time normalization pins. The
+' :8097 server stamps time() SECONDS on server-written server_time; the
+' protocol's ProtoServerTimeMs mirrors phlix-syncplay/src/client.ts
+' 1893-1916 (>=1e12 keep ms; [1e9,4e9) x1000; else honest NowMs estimate)
+' so adjusted_ms can never teleport by a 1.76e12 ms drift.
+sub TestPlaybackSyncSecondsStampNormalized()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""current_media_id"":""m9"",""position"":4200,""is_playing"":true,""server_time"":1764000000}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid then
+        taskInboundFail("sync seconds event missing")
+    else
+        if ev.kind <> "playback_sync" then taskInboundFail("sync seconds kind")
+        if ev.server_time_ms <> 1764000000000 then taskInboundFail("seconds stamp not normalized")
+        if proto.sentBox.adjSrv <> 1764000000000 then taskInboundFail("adjusted derived from raw stamp")
+        if proto.sentBox.adjPos <> 4200 then taskInboundFail("adjusted position arg")
+        if ev.adjusted_ms <> 4243 then taskInboundFail("sync adjusted_ms")
+        if ev.nudge <> invalid then taskInboundFail("seconds echo nudge")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncSecondsStampNormalized passed"
+end sub
+sub TestPlaybackSyncEpochZeroFallsBackNoTeleport()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""position"":100,""is_playing"":false,""server_time"":0}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid then
+        taskInboundFail("sync epoch-zero event missing")
+    else
+        if ev.server_time_ms < 1700000000000 then taskInboundFail("epoch zero teleported")
+        if proto.sentBox.adjSrv < 1700000000000 then taskInboundFail("epoch zero adjusted from raw")
+        if ev.adjusted_ms <> 4243 then taskInboundFail("epoch zero adjusted_ms")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncEpochZeroFallsBackNoTeleport passed"
+end sub
+sub TestPlaybackSyncMonotonicGarbageFallsBack()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    frame = "{""type"":""syncplay_playback_sync"",""member_id"":""h1"",""position"":100,""is_playing"":false,""server_time"":900000000000}"
+    ev = BuildSceneEvent(frame, invalid)
+    if ev = invalid then
+        taskInboundFail("sync garbage event missing")
+    else
+        ' 9e11 is neither a ms stamp nor inside the seconds window — the
+        ' deliberate LW-050 bound defeats the 9e14 ms teleport; fall back.
+        if ev.server_time_ms = 900000000000 then taskInboundFail("garbage passthrough")
+        if ev.server_time_ms < 1700000000000 then taskInboundFail("garbage not clock-fallback")
+        if proto.sentBox.adjSrv < 1700000000000 then taskInboundFail("garbage adjusted from raw")
+    end if
+    if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncMonotonicGarbageFallsBack passed"
 end sub
 
 sub TestNonProtocolMemberInventionsDropped()
@@ -310,6 +370,9 @@ sub RunTests()
     TestPlaybackSyncArmRosterFields()
     TestPlaybackSyncNudgeCustody()
     TestPlaybackSyncNudgeWithoutRateSurvives()
+    TestPlaybackSyncSecondsStampNormalized()
+    TestPlaybackSyncEpochZeroFallsBackNoTeleport()
+    TestPlaybackSyncMonotonicGarbageFallsBack()
     TestNonProtocolMemberInventionsDropped()
     TestPositionReportNotProtocol()
     TestHostTransferEchoNotProtocol()

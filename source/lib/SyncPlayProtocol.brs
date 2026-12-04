@@ -907,7 +907,12 @@ function SyncPlayProtocol() as Object
                     current_media_id: m.ProtoId(msg, "current_media_id")
                     position_ms: m.ProtoNum(msg, "position", 0&)
                     is_playing: m.ProtoFlag(msg, "is_playing")
-                    server_time_ms: m.ProtoNum(msg, "server_time", NowMs())
+                    ' [S-roku-36 fix1] normalized per LW-050 so the _ms label
+                    ' is truthful and the task-side adjusted_ms derives ONLY
+                    ' from trustworthy ms (one point covers the echo and the
+                    ' S446 nudge unicast; the play/pause/seek ?? time() shape
+                    ' stays sibling-era/out of scope, fallback-path exposure).
+                    server_time_ms: m.ProtoServerTimeMs(msg, "server_time")
                     nudge: invalid
                 }
                 if msg.DoesExist("nudge") and type(msg.nudge) = "roAssociativeArray" then
@@ -989,6 +994,36 @@ function SyncPlayProtocol() as Object
             ' SPEC §3 typing read law: legacy producers sent "1" as a string.
             if (type(v) = "String" or type(v) = "roString") and v = "1" then return true
             return false
+        end function
+
+        ' [S-roku-36 fix1] 2026-12-05 - LW-050 server-stamp normalization,
+        ' mirroring @phlix/syncplay src/client.ts saneServerStamp (1893-1916).
+        ' SPEC §4: the :8097 server stamps time() UNIX SECONDS on every
+        ' server-written server_time (SyncPlayManager handlePlaybackSync
+        ' broadcasts it unconditionally; the S446 nudge unicast shares the
+        ' field), while position itself is milliseconds. Consuming the raw
+        ' value under a _ms label teleports adjusted_ms by ~1.76e12 per
+        ' frame. Trust windows (finite-only in practice: ParseJSON carries
+        ' no infinities; NaN fails every comparison and falls back):
+        ' v >= 1e12 already ms-scale -> keep; 1e9 <= v < 4e9 epoch-seconds
+        ' -> *1000; anything else (epoch-zero, negatives, the 9e11
+        ' monotonic-garbage band the bound deliberately defeats) -> honest
+        ' local NowMs() estimate. @return LongInteger - normalized ms.
+        ProtoServerTimeMs: function(msg as Object, key as String) as LongInteger
+            stamp = NowMs()
+            if msg.DoesExist(key) then
+                v = msg[key]
+                tp = type(v)
+                if tp = "Integer" or tp = "roInt" or tp = "LongInteger" or tp = "roLongInteger" or tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
+                    w = v * 1.0
+                    if w >= 1000000000000# then
+                        stamp = Int(w) + 0&
+                    else if w >= 1000000000# and w < 4000000000# then
+                        stamp = Int(w * 1000#) + 0&
+                    end if
+                end if
+            end if
+            return stamp
         end function
 
         ' -----------------------------------------------------------------
