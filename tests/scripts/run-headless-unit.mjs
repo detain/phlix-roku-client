@@ -680,7 +680,7 @@ const EXCLUSION_CHECKS = {
         const body = functionBody(load("LoadLocaleStrings"), "LoadLocaleStrings");
         if (!body) throw new Error("exclusion check: LoadLocaleStrings definition not found");
         if (!/LoadLocaleStrings\._loaded/.test(body)) {
-            throw new Error("exclusion stale: LoadLocaleStrings no longer carries _loaded on the function object — re-run the 17 Translate-family legs and re-admit the green ones");
+            throw new Error("exclusion stale: LoadLocaleStrings no longer carries _loaded on the function object — re-run the 20 Translate-family legs and re-admit the green ones");
         }
     },
     // The invalid-to-typed-String-formal family (brs refuses invalid for
