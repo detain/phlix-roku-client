@@ -1008,18 +1008,74 @@ function SyncPlayProtocol() as Object
         ' v >= 1e12 already ms-scale -> keep; 1e9 <= v < 4e9 epoch-seconds
         ' -> *1000; anything else (epoch-zero, negatives, the 9e11
         ' monotonic-garbage band the bound deliberately defeats) -> honest
-        ' local NowMs() estimate. @return LongInteger - normalized ms.
-        ProtoServerTimeMs: function(msg as Object, key as String) as LongInteger
+        ' local NowMs() estimate. @return 64-bit-wide numeric ms:
+        ' LongInteger-kind for integral input on firmware; a fractional
+        ' pass-through stays IEEE-64 until coerced at 64-bit boundaries.
+        ' [S-roku-36 fix2] 2026-12-05 - device width law (r2 MAJOR). The
+        ' fix1 landing routed the accepted windows through Int() before the
+        ' + 0& conversion. Roku Int() returns Integer = SIGNED 32-BIT: an
+        ' epoch-ms magnitude (1.764e12) does not fit, so on firmware the
+        ' low-32 wrap delivers -1231558656 and every adjusted_ms rides the
+        ' poisoned stamp again - the exact r1 symptom. The harness cannot
+        ' convict the WRAP in-test: brs Int() stores Math.trunc WITHOUT the
+        ' wrap (gap note in tests/unit/SyncPlayTaskInboundLaws.test.brs
+        ' header; the width-law result-KIND pins convict any Int()
+        ' re-entry harness-side on the fractional pass-through legs, while
+        ' an integral-input Int() hop stays harness-invisible and convict
+        ' only on firmware via the wrap-value pins). Device-safe shape: widen in the INTEGER
+        ' domain - `v + 0&` and the repo's own NowMs() AsSeconds() * 1000&
+        ' LongInteger-literal idiom - window tests run on the value itself
+        ' (NaN fails every comparison and falls back). NO Int()/Fix()/CInt()/Round() hop anywhere
+        ' near epoch magnitudes: each returns a 32-bit Integer. For an
+        ' integral Integer/LongInteger stamp (every real :8097 shape -
+        ' time() seconds, epoch ms) firmware returns the LongInteger-kind
+        ' full ms magnitude; the harness widens its overflow products and
+        ' oversized bare literals to Double instead (IEEE-64 both ways,
+        ' never wrap). A fractional float-kind stamp (defensive only: the
+        ' library mirror client.ts serverTimeToMs does plain number math,
+        ' no floor) stays a full-magnitude Double/Float pass-through on
+        ' both sides and is coerced 64-bit-wide at the
+        ' GetAdjustedPositionMs LongInteger parameter boundary - never
+         ' through an Int32 hop. The @return declaration is Dynamic
+        ' because bsc's numeric type chart resolves fractional-member
+        ' widening (Double `+ 0&`) to the Double family, which a
+        ' LongInteger-declared return statically rejects (measured; the
+        ' declaration performs no coercion in either runtime - brs
+        ' measured NO boxing of the returned numbers).
+        ProtoServerTimeMs: function(msg as Object, key as String) as Dynamic
             stamp = NowMs()
             if msg.DoesExist(key) then
                 v = msg[key]
                 tp = type(v)
-                if tp = "Integer" or tp = "roInt" or tp = "LongInteger" or tp = "roLongInteger" or tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
-                    w = v * 1.0
-                    if w >= 1000000000000# then
-                        stamp = Int(w) + 0&
-                    else if w >= 1000000000# and w < 4000000000# then
-                        stamp = Int(w * 1000#) + 0&
+                if tp = "Integer" or tp = "roInt" then
+                    ' Live integer shape is the server time() seconds echo
+                    ' (epoch seconds fit Int32 until year 2038; firmware
+                    ' Integer cannot hold >=1e12 - that IS the wrap class).
+                    ' The 1000& literal widens the product 64-bit-safe.
+                    if v >= 1000000000 and v < 4000000000 then stamp = v * 1000&
+                else if tp = "LongInteger" or tp = "roLongInteger" then
+                    ' Live ms echo arrives LongInteger-kind on :8097 -
+                    ' zero-hop widen-through with the 0& literal.
+                    if v >= 1000000000000# then
+                        stamp = v + 0&
+                    else if v >= 1000000000# and v < 4000000000# then
+                        stamp = v * 1000&
+                    end if
+                else if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
+                    ' Defensive fractional pass-through (client.ts
+                    ' serverTimeToMs does plain number math, no floor):
+                    ' the fresh msg[key] read lands UNNARROWED in u so bsc
+                    ' keeps the widening arithmetic Dynamic-clean (an
+                    ' Object-declared return instead BOXES the number as
+                    ' roDouble and breaks every consumer comparison -
+                    ' both measured on fix2 candidates). IEEE-64 all the
+                    ' way; coercion happens only at the 64-bit
+                    ' GetAdjustedPositionMs LongInteger parameters.
+                    u = msg[key]
+                    if u >= 1000000000000# then
+                        stamp = u + 0&
+                    else if u >= 1000000000# and u < 4000000000# then
+                        stamp = u * 1000&
                     end if
                 end if
             end if

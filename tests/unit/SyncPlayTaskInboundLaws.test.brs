@@ -16,6 +16,25 @@
 ' brs silent-abort gap — the TimeSyncDoubleReturns family; zero EXCLUDED
 ' growth) and captures the Encode/BuildTextFrame custody of command writes.
 '
+' brs gap [S-roku-36 fix2 / r2 MAJOR]: the harness's Int() stores
+' Math.trunc of ANY magnitude WITHOUT the device's signed-32-bit wrap
+' (brs Int32 plain-number path; the firmware RBI law ignores the high 32
+' bits) — so an epoch-magnitude value can ride an Integer kind in-test
+' and still deliver -1231558656 on real firmware. The harness diverges
+' in two more epoch-width ways: bare literals above 2^31 parse Double
+' (never LongInteger) and Integer x LongInteger products that overflow
+' Int32 promote to Double, where firmware yields LongInteger both times.
+' So the TestServerTimeMsWidthLaw* legs never pin ONE kind on an
+' integral-input result — set membership + full-magnitude value +
+' wrap-constant pins carry the firmware law (this suite is headless-only,
+' no Rooibos device-plan binding, and an integral Int() hop stays
+' harness-invisible: its laxness is exactly the r2 finding). What the
+' harness DOES convict with teeth is any Int()/Fix()/CInt()/Round() hop
+' re-entering ProtoServerTimeMs on the fractional pass-through: the hop
+' collapses Double magnitude to whole LongInteger kind and the kind +
+' floor pins go red. Future lanes: never trust Int() for values above
+' 2^31 — widen with 0&/1000& LongInteger literals instead.
+'
 ' @copyright 2026 Joe Huss <detain@interserver.net>
 ' @license   MIT
 ' ============================================================================
@@ -297,6 +316,69 @@ sub TestPlaybackSyncMonotonicGarbageFallsBack()
     end if
     if GetGlobalAA().hdr_fails = 0 then print "TestPlaybackSyncMonotonicGarbageFallsBack passed"
 end sub
+' [S-roku-36 fix2] 2026-12-05 - device width-law pins (r2 MAJOR). Roku
+' Int()/Fix()/CInt()/Round() all return a SIGNED 32-BIT Integer; the
+' epoch-ms magnitudes this function must produce (1.764e12) do not fit,
+' so any such hop inside ProtoServerTimeMs low-32-wraps the stamp to
+' -1231558656 on firmware. The fractional legs convict ANY Int()-hop
+' shape harness-side via result KIND collapse (Double -> whole
+' LongInteger); the integral legs pin firmware law value/magnitude,
+' which the harness keeps green even for the exact convicted shape
+' because its Int() is the lax trunc one - the wrap itself convicts
+' only on firmware. See the brs gap note in the header.
+sub TestServerTimeMsWidthLawIntegerKinds()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    real = proto.real
+    ' Live :8097 shape - Integer-kind epoch SECONDS echo (time() fits
+    ' Int32): firmware returns LongInteger at full epoch-ms magnitude via
+    ' the 1000& widening (repo NowMs() * 1000& precedent); the harness
+    ' promotes its Int32-overflow product to Double. Kind is set
+    ' membership, magnitude is exact BOTH ways - and never through an
+    ' Int32 hop, which would land on -1231558656 on firmware (the value
+    ' pins carry that firmware law; harness-side conviction lives in the
+    ' fractional leg's KIND collapse).
+    secStamp = real.ProtoServerTimeMs({ server_time: 1764000000 }, "server_time")
+    secKind = type(secStamp)
+    if secKind <> "LongInteger" and secKind <> "Double" then taskInboundFail("seconds stamp kind " + secKind)
+    if secStamp <> 1764000000000 then taskInboundFail("seconds stamp value")
+    if not (secStamp > 2147483647) then taskInboundFail("seconds stamp below 2^31")
+    if secStamp = -1231558656 then taskInboundFail("seconds stamp equals device Int32 wrap")
+    ' Live ms-scale echo - LongInteger-kind input (built at runtime: bare
+    ' >2^31 literals parse Double in brs, firmware has no such literals
+    ' from ParseJSON): round-trips LongInteger-wide in BOTH worlds.
+    msIn = 1764000 * 1000000&
+    msStamp = real.ProtoServerTimeMs({ server_time: msIn }, "server_time")
+    if type(msStamp) <> "LongInteger" then taskInboundFail("ms stamp kind " + type(msStamp))
+    if msStamp <> 1764000000000 then taskInboundFail("ms stamp value")
+    if not (msStamp > 2147483647) then taskInboundFail("ms stamp below 2^31")
+    if msStamp = -1231558656 then taskInboundFail("ms stamp equals device Int32 wrap")
+    if GetGlobalAA().hdr_fails = 0 then print "TestServerTimeMsWidthLawIntegerKinds passed"
+end sub
+sub TestServerTimeMsWidthLawFractionalNoHop()
+    proto = makeTaskInboundProto()
+    seedTaskInboundGlobals(proto, false)
+    real = proto.real
+    ' Defensive fractional Double (client.ts serverTimeToMs keeps full
+    ' precision - plain number math, no floor). The cured shape returns
+    ' Double-kind pass-through on BOTH branches; an Int()/Fix()/CInt()/
+    ' Round() hop collapses it to whole LongInteger-kind, so the KIND
+    ' pins convict the moment Int() re-enters (firmware same law - plus
+    ' the wrap there poisons the magnitude too). Bounds keep ms space
+    ' honest either way.
+    dblStamp = real.ProtoServerTimeMs({ server_time: 1764000000.1# }, "server_time")
+    if type(dblStamp) <> "Double" then taskInboundFail("fractional stamp kind " + type(dblStamp) + " (Int() hop?)")
+    if not (dblStamp > 1764000000000# and dblStamp < 1764000001000#) then taskInboundFail("fractional stamp magnitude")
+    ' ms-window fractional pair: convicts an Int() hop re-entering the
+    ' >= 1e12 branch specifically (the second convicted line) - there
+    ' the fraction itself survives the + 0& pass-through, so the floor
+    ' pin is an extra belt behind the kind pin.
+    dblMs = real.ProtoServerTimeMs({ server_time: 1764000000000.1# }, "server_time")
+    if type(dblMs) <> "Double" then taskInboundFail("ms fractional stamp kind " + type(dblMs) + " (Int() hop?)")
+    if dblMs = 1764000000000# then taskInboundFail("ms fractional stamp fraction floored (Int() hop?)")
+    if not (dblMs > 1764000000000# and dblMs < 1764000001000#) then taskInboundFail("ms fractional stamp magnitude")
+    if GetGlobalAA().hdr_fails = 0 then print "TestServerTimeMsWidthLawFractionalNoHop passed"
+end sub
 
 sub TestNonProtocolMemberInventionsDropped()
     proto = makeTaskInboundProto()
@@ -373,6 +455,8 @@ sub RunTests()
     TestPlaybackSyncSecondsStampNormalized()
     TestPlaybackSyncEpochZeroFallsBackNoTeleport()
     TestPlaybackSyncMonotonicGarbageFallsBack()
+    TestServerTimeMsWidthLawIntegerKinds()
+    TestServerTimeMsWidthLawFractionalNoHop()
     TestNonProtocolMemberInventionsDropped()
     TestPositionReportNotProtocol()
     TestHostTransferEchoNotProtocol()
