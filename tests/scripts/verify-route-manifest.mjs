@@ -327,10 +327,26 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * set ALL tuple-exact against the vendored 418-route manifest (the three
  * pairing tuples ship in it — status was already a manifest member at the
  * prereq read).
+ * S-roku-10: 95→99 / ApiClient 87→91 — the four typed profile sites this
+ * step adds (GET /profiles, POST /profiles/{id}/switch, POST
+ * /profiles/{id}/pin, POST /profiles/{id}/pin/verify — all UrlEncode-built
+ * m.request limbs) are the only new request sites; ApiTask stays 8 (op arms
+ * are not sites, same law), and the four tuples ship in the vendored
+ * 418-route manifest (the gate's red at d5f844bb measured 89 distinct with
+ * this step's delta on top of the 85-set).
+ * S-roku-47: 99→102 / ApiClient 91→94 — the three typed marker sites this
+ * chain adds INSIDE THE STEP'S OWN LOCKED FILE (POST /media/{id}/markers,
+ * GET /media/{id}/markers/search?type=X, DELETE /media/{id}/markers/{id}
+ * — UrlEncode-built m.request limbs in source/lib/ApiClient.brs) are the
+ * only new request sites; ApiTask stays 8 (op arms are not sites, same
+ * law), and the gate's own green measures the 92-distinct set ALL
+ * tuple-exact against the vendored 418-route manifest. The rotation was
+ * owed at the carrier commit and travels in fix2: a locked-file site left
+ * unrotated reads as full coverage while the pin lies.
  */
 const CHECK_COUNTS = {
-  totalSites: 95,
-  perFile: { 'source/lib/ApiClient.brs': 87, 'components/ApiTask.brs': 8 },
+  totalSites: 102,
+  perFile: { 'source/lib/ApiClient.brs': 94, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {
