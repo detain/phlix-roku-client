@@ -15968,8 +15968,14 @@ ARMS = [
      r'"/media/" \+ UrlEncode\(req\.itemId\)', 1),
     ("components/ApiTask.brs", "task-cache-inval-keys",
      r'"GET:/media/" \+ UrlEncode\(itemId\)', 2),
+    # [S-roku-43] media-paths-encoded 14 -> 16, measured red at the lane tree:
+    # the restored detail-enrichment reads getItemTrailers + getItemExtras each
+    # add one UrlEncode-built /media/{id} limb (phlix-roku-044 surface parity,
+    # routes served per manifest@413765b6 — GET /api/v1/media/{id}/trailers +
+    # /extras). RT-093 law: ids ride UrlEncode; the R3 raw-concat refusal below
+    # stays empty-baseline clean with these two additions.
     ("source/lib/ApiClient.brs", "media-paths-encoded",
-     r'"/media/" \+ UrlEncode\(', 14),
+     r'"/media/" \+ UrlEncode\(', 16),
     ("source/lib/ApiClient.brs", "history-path-encoded",
      r'"/users/me/history/" \+ UrlEncode\(', 1),
     ("source/lib/ApiClient.brs", "collection-paths-encoded",

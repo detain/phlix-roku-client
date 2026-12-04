@@ -351,10 +351,24 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * S-roku-46), and the gate's own green measures the 93-distinct set ALL
  * tuple-exact against the vendored 418-route manifest (both tuples ship in
  * it: GET /api/v1/media/most-watched and the GET /api/v1/media sort family).
+ * S-roku-43: 104→106 / ApiClient 96→98 — the two RESTORED detail-enrichment
+ * reads this step adds (getItemTrailers GET /media/{id}/trailers,
+ * getItemExtras GET /media/{id}/extras — UrlEncode-built m.request limbs in
+ * source/lib/ApiClient.brs, the CR-1 over-removal tail) are the only new
+ * request sites; ApiTask stays 8 (part 1 ships no op-branch; when the
+ * S-roku-43c chain adds them, op arms are not sites, same law as S-roku-46).
+ * The rotation was measured from this gate's own red at the S-roku-43 tree
+ * (got exactly {ApiClient:98, ApiTask:8}, total 106), and the gate's own
+ * green re-run measures the 95-distinct set ALL tuple-exact against the
+ * vendored 418-route manifest (both tuples ship in it: GET
+ * /api/v1/media/{id}/trailers and /extras at serverSha 413765b6; the two
+ * restorations are precisely the tuples the CR-1 row above retired from the
+ * builder set — ratings stays unbuilt, its route is manifest-served but has
+ * no consumer).
  */
 const CHECK_COUNTS = {
-  totalSites: 104,
-  perFile: { 'source/lib/ApiClient.brs': 96, 'components/ApiTask.brs': 8 },
+  totalSites: 106,
+  perFile: { 'source/lib/ApiClient.brs': 98, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

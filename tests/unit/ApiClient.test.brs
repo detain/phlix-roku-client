@@ -244,3 +244,91 @@ sub TestApiClientRecentlyAddedPath()
     assertEqual(client.capturedPath, "/media?limit=8&sort=date_added&order=desc")
     print "TestApiClientRecentlyAddedPath passed"
 end sub
+
+' [S-roku-43] The RESTORED detail-enrichment reads (phlix-roku-044 parity):
+' getItemTrailers / getItemExtras. The contract pinned is the URL itself
+' (server routes: vendored manifest GET /api/v1/media/{id}/trailers and
+' GET /api/v1/media/{id}/extras; server Router.php:947-951 ExtrasController
+' family) plus the WHOLE-ENVELOPE PASS-THROUGH law — the wrapper returns
+' exactly what request returned, no unwrap, no reshape. Request/response
+' fixtures mirror the REAL server DTOs (Trailer::toArray / Extra::toArray
+' rows): trailers ship {trailers:[...],count}; extras ship the merged
+' Trailer+Extra set as {extras:[...],count} with Extra rows carrying a
+' "type" the Trailer rows lack. UrlEncode custody is pinned by a key-id
+' leg (RT-093 path-segment law — the same limb shape as getTrickplay).
+sub TestApiClientItemTrailersPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    ' Server-truth response (ExtrasController::getTrailers): local row is a
+    ' file:// url with quality/duration ints; TMDB row is a provider link
+    ' with file_path "".
+    trailerData = {
+        trailers: [
+            { id: "t-1", media_item_id: "m-1", title: "Teaser", source: "local", url: "file:///media/teaser.mp4", duration: 95, quality: 1080, is_local: true, file_path: "/media/teaser.mp4" }
+            { id: "t-2", media_item_id: "m-1", title: "Official Trailer", source: "tmdb", url: "https://example.invalid/watch?v=1", duration: 130, quality: 720, is_local: false, file_path: "" }
+        ]
+        count: 2
+    }
+    client.stubEnv = { ok: true, status: 200, error: invalid, data: trailerData }
+
+    res = client.getItemTrailers("m-1")
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/m-1/trailers")
+    assertTrue(res.ok)
+
+    ' Whole-envelope pass-through: the caller reads resp.data.trailers after
+    ' the ApiTask choke; the wrapper adds/removes nothing.
+    assertEqual(res.data.count, 2)
+    assertEqual(res.data.trailers.Count(), 2)
+    assertEqual(res.data.trailers[0].title, "Teaser")
+    assertEqual(res.data.trailers[0].url, "file:///media/teaser.mp4")
+    assertEqual(res.data.trailers[0].is_local, true)
+    assertEqual(res.data.trailers[1].source, "tmdb")
+    assertEqual(res.data.trailers[1].file_path, "")
+
+    ' UrlEncode custody on the id limb (space and slash encode to %20/%2F).
+    res = client.getItemTrailers("a b/c")
+    assertEqual(client.capturedPath, "/media/a%20b%2Fc/trailers")
+    print "TestApiClientItemTrailersPath passed"
+end sub
+
+sub TestApiClientItemExtrasPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    ' Server-truth response (ExtrasController::getExtras via
+    ' TrailerResolver::getAllExtras): the merged set — a Trailer row (no
+    ' "type" key) and an Extra row (type present), count = 2.
+    client.stubEnv = { ok: true, status: 200, error: invalid, data: {
+        extras: [
+            { id: "t-9", media_item_id: "m-1", title: "Teaser Cut", source: "local", url: "file:///media/teaser-cut.mp4", duration: 88, quality: 720, is_local: true, file_path: "/media/teaser-cut.mp4" }
+            { id: "x-1", media_item_id: "m-1", title: "Deleted Scene", source: "tmdb", url: "https://example.invalid/extra", duration: 210, quality: 720, is_local: false, file_path: "", type: "deleted_scene" }
+        ]
+        count: 2
+    } }
+
+    res = client.getItemExtras("m-1")
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/m-1/extras")
+    assertTrue(res.ok)
+
+    ' Pass-through pin: rows keep their shipped keys; the merged set's
+    ' Trailer row has NO type key, the Extra row does.
+    assertEqual(res.data.count, 2)
+    assertFalse(res.data.extras[0].DoesExist("type"))
+    assertEqual(res.data.extras[0].is_local, true)
+    assertEqual(res.data.extras[1].type, "deleted_scene")
+    assertTrue(res.data.extras[1].DoesExist("url"))
+
+    ' UrlEncode custody on the id limb.
+    res = client.getItemExtras("m/1")
+    assertEqual(client.capturedPath, "/media/m%2F1/extras")
+    print "TestApiClientItemExtrasPath passed"
+end sub

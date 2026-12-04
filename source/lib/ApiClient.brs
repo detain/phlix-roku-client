@@ -1907,36 +1907,88 @@ function ApiClient(baseUrl as String) as Object
 
         ' ---------------------------------------------------------------------
         ' Detail enrichment (R7.4). Fetch additional data after main item loads:
-        ' similar items, cast info, and external ratings.
+        ' similar items, trailers, and extras; cast/crew ride the detail
+        ' payload (see the getItemCast note below).
         ' ---------------------------------------------------------------------
 
         ' GET /media/{id}/similar -> {items:[{id,title,posterUrl,year,score,reason}]}
         ' ; the live enrichment wire (CR-1: its only consumer is the DetailScene
-        ' "More Like This" overlay). The getItemRatings / getItemTrailers /
-        ' getItemExtras siblings were removed in the same cure: their fetch code
-        ' parsed shapes the server never sent (the real trailers/extras DTO is
-        ' {trailers:[{title,url,source,...}]}, not {items:[{name,thumbnail_url}]}),
-        ' the ratings fetch had no UI consumer, and neither trailers nor extras
-        ' is playable on Roku (TMDB YouTube links / local file paths — no HTTP
-        ' serving route). Fetching live-but-unusable data to render nothing was
-        ' the dead chrome review CR-1 convicted; deleting the inert builders is
-        ' its tail, mirroring the S280 getItemCast verdict below.
+        ' "More Like This" overlay). Sibling status after [S-roku-43]: the CR-1
+        ' cure (4316872) deleted the getItemTrailers / getItemExtras /
+        ' getItemRatings builders for a mix of true and false reasons; this
+        ' block now recites the truth. TRUE then and now: the old docblocks
+        ' promised shapes the server never sent (trailers/extras as
+        ' {items:[{name,url,thumbnail_url}]}, ratings as {ratings:{...}}), the
+        ' DetailScene display side fabricated rows from those shapes, and the
+        ' ratings read had no UI consumer — fetching live data to render
+        ' nothing was dead chrome. FALSE, corrected: the routes ARE registered
+        ' (vendored tests/fixtures/server-route-manifest.json @ serverSha
+        ' 413765b6, 418 routes: GET /api/v1/media/{id}/trailers, /extras,
+        ' /extras/other, /ratings; server Router.php:947-951 extras() family),
+        ' and the real DTOs are quoted on the restored builders below. Trailer/
+        ' extras PLAYBACK remains url-scheme-bound (local rows ship file://
+        ' paths, TMDB rows provider links — neither is a Roku Video source
+        ' here), so these reads serve the listing/surface parity other clients
+        ' ship (phlix-ui MediaDetail.vue lists /trailers; console surfaces cast
+        ' from the detail payload); the DetailScene display halves belong to
+        ' the S-roku-43c chain, not to this file.
         getItemSimilar: function(mediaItemId as String) as Object
             return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/similar", invalid)
         end function
+
+        ' [S-roku-43] RESTORED (CR-1 over-removal tail; finding phlix-roku-044
+        ' parity). GET /media/{id}/trailers -> {trailers:[Trailer::toArray...],
+        ' count}. Server: ExtrasController::getTrailers (Router.php:947-951
+        ' registers the getExtras/getTrailers/getOtherExtras family). Row keys
+        ' as shipped: id, media_item_id, title, source ("local"|"tmdb"), url
+        ' (local rows are file:// paths — TrailerResolver.php:202 — TMDB rows
+        ' provider links), duration (int seconds, 0 = unknown), quality (int
+        ' 480/720/1080/2160, 0 = unknown), is_local, file_path ("" for TMDB
+        ' rows). Whole-envelope pass-through: callers read resp.data.trailers
+        ' after the ApiTask choke (envelope law).
+        getItemTrailers: function(mediaItemId as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/trailers", invalid)
+        end function
+
+        ' [S-roku-43] RESTORED (same cure as getItemTrailers above).
+        ' GET /media/{id}/extras -> {extras:[...], count}: the server-merged
+        ' Trailer+Extra set (ExtrasController::getExtras via
+        ' TrailerResolver::getAllExtras — array_merge ordered by type priority
+        ' then title). Row keys as shipped: the Trailer::toArray set above,
+        ' plus "type" on Extra rows ("featurette"|"behind_the_scenes"|
+        ' "interview"|"clip"|"deleted_scene"|"trailer"). /extras/other
+        ' (Extra-only rows) stays unbuilt until a consumer needs the split.
+        getItemExtras: function(mediaItemId as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/extras", invalid)
+        end function
+
+        ' getItemRatings stays REMOVED: GET /media/{id}/ratings actually ships
+        ' a PLAIN ARRAY of {id, mediaItemId (camelCase on the wire), source,
+        ' type, score, votes} (MediaRatingsController::getRatings) — not the
+        ' {ratings:{...}} the deleted docblock promised — and the Roku still
+        ' has no external-ratings display. setRating/clearRating (the
+        ' PUT/DELETE /media/{id}/rating pair above) remain live: the writes
+        ' have a consumer, the read does not.
 
         ' ---------------------------------------------------------------------
         ' R7.4: Detail enrichment.
         ' ---------------------------------------------------------------------
 
-        ' S280 REMOVED: getItemCast (GET /media/{id}/cast). The route is on
-        ' NEITHER registry — the server's HTTP layer emits no `cast` key at any
-        ' endpoint and the hub proxy re-anchors to the same server 404. Every
-        ' detail-screen cast fetch has therefore 404'd since the feature was
-        ' written; the invalid-guarded handler rendered nothing. The whole
-        ' inert chain (op branch + scene handler + DisplayCast/DisplayCrew)
-        ' goes with it — same verdict s280ui/S285 reached for placeholders that
-        ' can never succeed. If the server ever registers a credits route
+        ' S280 REMOVED, [S-roku-43] DOC-CURRENCY: getItemCast (GET /media/
+        ' {id}/cast) stays gone — a credits ROUTE is still unregistered (the
+        ' vendored manifest carries only /cast/devices* casting-session routes,
+        ' never a per-item credits leg). The old rationale overclaimed: "the
+        ' server's HTTP layer emits no `cast` key at any endpoint" is false-
+        ' to-disk. GET /media/{id} (server MediaItemController::get ->
+        ' MediaItemShaper::shapeDetail; server MediaItemShaper.php:370-371,
+        ' :422-424) ships cast:[{name,role,profile_url}], crew:[{name,job,
+        ' profile_url}] and trailer_url/trailer_key/trailer_site right on the
+        ' detail payload the scene already holds. What S280 lawfully deleted
+        ' was the separate 404-fetch and its DisplayCast/DisplayCrew chrome;
+        ' the DATA never needed a fetch. Restoring cast/crew/trailer display
+        ' on the detail screen therefore rides the existing getItem response
+        ' (S-roku-43c chain reads the named keys client-side) — no ApiClient
+        ' builder is owed for cast, and if a credits route ever ships
         ' (W19 routes-or-removal audit), re-add from git history against the
         ' manifest entry, never from the old URL.
         ' Audiobooks (R7.6). All /audiobooks/* JSON routes are Bearer-gated and
