@@ -846,6 +846,101 @@ sub OnLoginSuccess()
     ShowHome()
 end sub
 
+' [S-roku-08 phlix-roku-007] Root-scene teardown shared by OnLogout and
+' OnSwitchServer. The wipe loop used to live inline in both handlers and
+' detached EVERY child of m.top - including the static boot chrome Init
+' resolved from the component XML (bootLoadingLabel / bootErrorGroup) and the
+' root-attached toast Timer. Nothing ever re-appended the chrome, so the
+' reconnect path after a logout (OnConnected -> StartAuthCheck ->
+' ShowBootLoading/ShowBootError) wrote .visible/.text onto detached nodes:
+' black screen against a slow or dead server, an unfocusable Retry, and Back
+' exiting the channel onto wiped credentials with no visible recovery
+' surface. The toast timer died the same quiet death - EnsureToastTimer
+' early-returns whenever m.toastTimer is non-invalid, so once the stale
+' detached reference survived the wipe no auto-dismiss and no retry probe
+' fired again for the rest of the run (m.toastRetryArmed could even stay
+' stuck true, silencing the bounded probe window outright).
+' The cure follows the M-ROKU-25 precedent already living in this file
+' (unhook + detach + invalidate, let the next mount rebuild): the runtime
+' legs that hold root children or observers lose their hooks BEFORE the
+' wipe, the chrome is re-appended AFTER it, and HideBootUI normalizes
+' visibility so the chrome rides the fresh tree quietly until the next boot
+' surface needs it. The bootRetryButton observer is deliberately NOT
+' re-wired here - the hook rides the node across detach/re-attach and Init
+' remains its single owner (M-ROKU-16; CHECK111 R2 pins one wiring site).
+'
+' Order law: callers run this BEFORE appending their teardown ApiTask and
+' BEFORE the Show* transition, so the M-ROKU-03 / CurrentToastSurface
+' last-child sequence stays chrome -> task -> scene.
+sub WipeRuntimeChildren()
+    ' Boot auth leg: unhook first so a late response or timeout can never
+    ' route onto the torn-down tree (same guard order as StartAuthCheck's
+    ' stale cleanup and StopHubCommandConsumer above us).
+    if m.authTask <> invalid then
+        m.authTask.UnobserveField("response")
+        m.top.RemoveChild(m.authTask)
+        m.authTask = invalid
+    end if
+    if m.authTimer <> invalid then
+        m.authTimer.control = "stop"
+        m.authTimer.UnobserveField("fire")
+        m.top.RemoveChild(m.authTimer)
+        m.authTimer = invalid
+    end if
+    ' Deep-link fetch leg: pre-fix, a fetch in flight across a logout was
+    ' orphaned by the wipe but its reference stayed live, so its response
+    ' could still PushScreen DetailScene over the fresh login surface.
+    ' Unhook + detach + invalidate makes the late callback a no-op through
+    ' the identity guard in OnDeepLinkItemResponse instead.
+    if m.deepLinkFetchTask <> invalid then
+        m.deepLinkFetchTask.UnobserveField("response")
+        m.top.RemoveChild(m.deepLinkFetchTask)
+        m.deepLinkFetchTask = invalid
+    end if
+    ' Toast legs: the Timer is a root child and the active toast is a dialog
+    ' mounted under whichever surface owned it (the dialog field parents
+    ' it); both must lose their hooks and references here so the next
+    ' ArmToastDismiss/ArmToastRetry rebuilds against the fresh tree. Reset
+    ' the retry-window state with the timer, and clear the queue: ambient
+    ' notices enqueued by the session that just ended must not pop over the
+    ' login surface once the rebuilt timer works again.
+    if m.toastTimer <> invalid then
+        m.toastTimer.control = "stop"
+        m.toastTimer.UnobserveField("fire")
+        m.top.RemoveChild(m.toastTimer)
+        m.toastTimer = invalid
+    end if
+    m.toastTimerPurpose = ""
+    m.toastRetryArmed = false
+    m.toastRetryTicks = 0
+    if m.toastQueue <> invalid then m.toastQueue.Clear()
+    if m.activeToast <> invalid then
+        m.activeToast.UnobserveField("wasClosed")
+        toastParent = m.activeToast.GetParent()
+        if toastParent <> invalid then toastParent.RemoveChild(m.activeToast)
+        m.activeToast = invalid
+    end if
+
+    ' Full root wipe - the ONLY occurrence in this file (CHECK111 R1 pins
+    ' it). Every scene/task a logged-in user can reach is torn down here by
+    ' design; only the hooked legs above needed the targeted pre-detach.
+    while m.top.GetChildCount() > 0
+        m.top.RemoveChild(m.top.GetChild(0))
+    end while
+
+    ' Re-attach the boot chrome captured in Init: the nodes ride back into
+    ' the tree with their localized text and the retry observer intact, so
+    ' the next StartAuthCheck -> ShowBootLoading paints a VISIBLE surface
+    ' and a focusable Retry instead of writing into detached nodes.
+    if m.bootLoadingLabel <> invalid then
+        m.top.AppendChild(m.bootLoadingLabel)
+    end if
+    if m.bootErrorGroup <> invalid then
+        m.top.AppendChild(m.bootErrorGroup)
+    end if
+    HideBootUI()
+end sub
+
 sub OnLogout()
     ' R1.3: Clear local state FIRST so logout works even if server unreachable.
     ' M-ROKU-03: capture the teardown credentials BEFORE the wipe. The logout
@@ -894,12 +989,13 @@ sub OnLogout()
     ' before credentials are cleared.
     StopHubCommandConsumer()
 
-    ' Clear the screen stack (stale references to removed nodes) and remove all
-    ' children so the next Show* call starts from a clean scene tree.
+    ' Clear the screen stack (stale references to removed nodes) and tear the
+    ' runtime children down through the shared helper, which re-attaches the
+    ' boot chrome after the wipe so the reconnect path that lands on this
+    ' surface (ShowLogin -> ... -> OnConnected -> StartAuthCheck) paints on an
+    ' attached tree ([S-roku-08] phlix-roku-007).
     m.screenStack.Clear()
-    while m.top.GetChildCount() > 0
-        m.top.RemoveChild(m.top.GetChild(0))
-    end while
+    WipeRuntimeChildren()
 
     ' Fire server-side session teardown off the render thread (fire-and-forget)
     ' BEFORE showing the login surface. M-ROKU-03 order law: the scene
@@ -946,9 +1042,7 @@ sub OnSwitchServer()
     StopHubCommandConsumer()
 
     m.screenStack.Clear()
-    while m.top.GetChildCount() > 0
-        m.top.RemoveChild(m.top.GetChild(0))
-    end while
+    WipeRuntimeChildren()
 
     ' Best-effort sign-out from the OLD server — the whole reason someone
     ' presses Switch may be that it is unreachable, so this rides the same

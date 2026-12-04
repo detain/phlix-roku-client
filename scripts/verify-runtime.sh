@@ -17162,4 +17162,134 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+echo "=== Check 111: the logout/switch-server wipe re-attaches the boot chrome and rebuilds the toast-timer state through ONE shared helper, with the retry-button observer kept single-owner (phlix-roku-007 / S-roku-08) ==="
+# NUMBERING: next-free after 110 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 110; 'Check 111'/'CHECK111' answered rc=1 across
+# scripts/, tests/, docs/ and components/ of the anchor tree at clone time).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-007, the HIGH boot-chrome class).
+# OnLogout and OnSwitchServer each carried an inline wipe-everything loop that
+# detached EVERY child of m.top - including the static boot chrome Init
+# resolved from the component XML (bootLoadingLabel/bootErrorGroup) and the
+# root-attached toast Timer - and nothing re-appended them. The reconnect path
+# after a logout (OnConnected -> StartAuthCheck -> ShowBootLoading/
+# ShowBootError) therefore wrote .visible/.text onto DETACHED nodes: a black
+# screen against a slow or dead server, an unfocusable Retry button, Back
+# exiting the channel onto already-wiped credentials with no visible recovery
+# surface, and (m.toastTimer's EnsureToastTimer early-return) a silently dead
+# toast coordinator for the rest of the run. The cure is the M-ROKU-25
+# precedent generalized: unhook + detach + invalidate the runtime legs, wipe,
+# re-append the chrome, normalize visibility - behind ONE helper both handlers
+# call, so the class cannot re-grow by pasting a raw loop into a third handler.
+#
+# WHAT IT PINS:
+#   R0 both handlers delegate: OnLogout and OnSwitchServer each call
+#      WipeRuntimeChildren() (the wipe must not be re-inlined), and the raw
+#      wipe idiom `m.top.RemoveChild(m.top.GetChild(0))` exists EXACTLY once
+#      in the file - inside the helper body.
+#   R1 the helper's re-attach pair and the timer rebuild precondition: both
+#      chrome refs are AppendChild'd back onto m.top, HideBootUI runs last,
+#      and the stale toast timer is set to invalid (the ONLY state in which
+#      EnsureToastTimer rebuilds) - plus the auth/deep-link refs are
+#      invalidated the same way.
+#   R2 the M-ROKU-16 single-owner law survives the cure: a LIVE (comment-
+#      blind - the Init docblock QUOTES the convicted historical form)
+#      ObserveField("buttonSelected") call appears EXACTLY once in the file
+#      (Init) - re-attaching
+#      chrome must NOT re-wire the observer, or duplicate OnBootRetryButton
+#      handlers return by the new door.
+#   R3 docs pair: row 111 in the checks table names S-roku-08. (No CHANGELOG
+#      self-pin leg - the Check 107/108/109/110 carrier precedent; the fold is
+#      F-roku's.)
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+pa = read(os.path.join("components", "PhlixApp.brs"))
+if pa is None:
+    problems.append("  components/PhlixApp.brs - CHECK111 R0: unreadable")
+else:
+    helper = re.search(r"sub WipeRuntimeChildren\(\)(.*?)\nend sub", pa, re.S)
+    if helper is None:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: WipeRuntimeChildren vanished - the shared logout/switch teardown is the ONE home of the root wipe")
+        body = ""
+    else:
+        body = helper.group(1)
+
+    # R0: both handlers call the helper (never each other's business), and the
+    # raw wipe idiom is extinct outside it.
+    for handler in ("OnLogout", "OnSwitchServer"):
+        h = re.search(r"sub %s\(\)(.*?)\nend sub" % handler, pa, re.S)
+        if h is None:
+            problems.append("  components/PhlixApp.brs - CHECK111 R0: sub %s vanished" % handler)
+        elif "WipeRuntimeChildren()" not in h.group(1):
+            problems.append("  components/PhlixApp.brs - CHECK111 R0: %s no longer delegates to WipeRuntimeChildren - a re-inlined wipe re-opens phlix-roku-007 (chrome detached with no re-attach)" % handler)
+    wipes = re.findall(r"m\.top\.RemoveChild\(m\.top\.GetChild\(0\)\)", pa)
+    if len(wipes) != 1:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: the raw wipe idiom appears %d time(s), expected exactly 1 (inside WipeRuntimeChildren) - wipe-everything must stay single-homed" % len(wipes))
+    elif body and "m.top.RemoveChild(m.top.GetChild(0))" not in body:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: the one surviving wipe loop is NOT inside WipeRuntimeChildren")
+
+    # R1: the re-attach pair, the visibility normalizer, the rebuild preconditions.
+    if body:
+        for needle, why in (
+            ("m.top.AppendChild(m.bootLoadingLabel)", "the loading-label chrome re-attach - the black-screen half of the finding"),
+            ("m.top.AppendChild(m.bootErrorGroup)", "the error-group chrome re-attach - carries the Retry button (finding: unfocusable/exit-without-recovery)"),
+            ("HideBootUI()", "visibility normalization after re-attach, so stale error state never rides into the next boot"),
+            ("m.toastTimer = invalid", "the stale-timer invalidation - EnsureToastTimer's early-return on a non-invalid reference was the silent-toast half"),
+            ("m.authTimer = invalid", "the auth-timer invalidation (late OnAuthTimeout after a logout)"),
+            ("m.authTask = invalid", "the auth-task invalidation (the M-ROKU-25 idiom, generalized)"),
+            ("m.deepLinkFetchTask = invalid", "the deep-link fetch invalidation (a post-logout response must not route DetailScene over the login surface)"),
+            ("m.toastRetryArmed = false", "the retry-window flag reset (a stuck-armed flag silences the probe after re-login)"),
+        ):
+            if needle not in body:
+                problems.append("  components/PhlixApp.brs - CHECK111 R1: WipeRuntimeChildren lost %s - %s" % (needle, why))
+        if not (body.rfind("AppendChild(m.bootLoadingLabel)") > body.rfind("m.top.RemoveChild(m.top.GetChild(0))") > 0):
+            problems.append("  components/PhlixApp.brs - CHECK111 R1: the chrome re-attach must come AFTER the wipe loop - re-appending before detaching defeats the teardown")
+
+    # R2: single-owner button wiring (M-ROKU-16 law preserved by the cure).
+    # Comment-blind: the Init docblock QUOTES the convicted form (the
+    # historical ShowBootError bug), so only non-comment lines count.
+    code = "\n".join(ln for ln in pa.splitlines() if not ln.lstrip().startswith("'"))
+    wires = re.findall(r'ObserveField\(\s*"buttonSelected"', code)
+    if len(wires) != 1:
+        problems.append('  components/PhlixApp.brs - CHECK111 R2: live ObserveField("buttonSelected") wiring appears %d time(s), expected exactly 1 (Init) - the re-attached button rides its original observer; a re-wire re-opens the duplicate-handler bug' % len(wires))
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*111\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK111 R3: no row 111 in the checks table")
+    elif "S-roku-08" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK111 R3: row 111 does not name S-roku-08")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK111: %d boot-chrome-wipe pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK111: both wipe handlers delegate to WipeRuntimeChildren, the")
+print("  raw loop is single-homed inside it, the chrome re-attach + HideBootUI")
+print("  + rebuild-precondition legs all hold, the retry-button observer")
+print("  stays Init-only, and the docs register carries row 111")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
