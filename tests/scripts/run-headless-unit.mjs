@@ -30,8 +30,14 @@
  *     conviction through EXTRA_SOURCES below instead of relocating product
  *     code into source/ for test reach.
  *
+ *   - Coverage is asserted, not just printed (S-roku-18): full-battery runs
+ *     check executed/suite totals against a measured floor, cap the excluded
+ *     count, floor the EXCLUSION_CHECKS gate size, and the test extractor
+ *     matches both `sub Test...` and `function Test...` declaration forms.
+ *
  * Usage:  node tests/scripts/run-headless-unit.mjs [--suite Name] [--list]
- * Exit:   0 all allow-listed suites fully green; 1 any FAIL/CRASH; 2 usage.
+ * Exit:   0 all allow-listed suites fully green AND coverage floor held;
+ *         1 any FAIL/CRASH or coverage-floor breach; 2 usage.
  */
 import fs from "fs";
 import os from "os";
@@ -649,9 +655,125 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion stale: GetServerUrl no longer answers the empty unset arm — re-admit the state-dependency legs");
         }
     },
+    // [S-roku-18 / phlix-roku-048] Full-census gate expansion. Before this
+    // commit the gate covered only the SyncPlayProtocol framing/timesync
+    // family (16 legs), the three ApiClient legs, the two SyncPlayManager
+    // legs and AppContext's TestGetServerUrl — 22 of the 50 measured
+    // EXCLUDED legs had executable pins; the remaining 28 carried a reason
+    // comment but NO executable pin, so a product
+    // cure could silently strand them excluded (the finding's "exclusion
+    // growth stays green" half, gate-side). Every EXCLUDED_TESTS leg now
+    // lives under at least one check below; each check cites the product
+    // shape its legs' exclusion reasons measured. Direction law unchanged:
+    // a stale pin ABORTS the run to force re-admission — it never itself
+    // adds or removes an exclusion.
+    //
+    // The Translate -> LoadLocaleStrings function-object-state family —
+    // the single largest exclusion cluster (measured: 20 legs across
+    // TranslateWithParams x3, Utilities x2, WireGuard x2, Utilities2 x5,
+    // CaptionsMode x4, SleepTimer x1, SyncPlayErrors x3). While ANY of
+    // them stands excluded, the loader must still carry its state on the
+    // function object; the GetGlobalAA carrier cure that freed Storage
+    // (S-roku-17) and ChannelInfo (S-roku-17b) would re-admit every leg
+    // here headless — this pin fires the moment that cure lands.
+    "Utilities::LoadLocaleStringsFunctionObjectState": (load) => {
+        const body = functionBody(load("LoadLocaleStrings"), "LoadLocaleStrings");
+        if (!body) throw new Error("exclusion check: LoadLocaleStrings definition not found");
+        if (!/LoadLocaleStrings\._loaded/.test(body)) {
+            throw new Error("exclusion stale: LoadLocaleStrings no longer carries _loaded on the function object — re-run the 17 Translate-family legs and re-admit the green ones");
+        }
+    },
+    // The invalid-to-typed-String-formal family (brs refuses invalid for
+    // an 'as String' formal; the device coerces it to ""). NormalizeServerUrl
+    // and UrlEncode (Utilities2), ClassifyUrlFailure, ExtractServerOrigin
+    // and ParseSsdpResponse (Discovery). A widened 'as Dynamic' formal with
+    // an in-body guard makes the leg runnable headless again — the pin
+    // aborts the run to force that re-measure. (SyncPlayProtocol's two
+    // members of this family, HandshakeAccepted and Decode, were already
+    // pinned above since S-roku-16.)
+    "Utilities2::NormalizeServerUrlTypedFormal": (load) => {
+        if (!/function\s+NormalizeServerUrl\s*\([^)]*as\s+String/i.test(load("NormalizeServerUrl"))) {
+            throw new Error("exclusion stale: NormalizeServerUrl no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Utilities2::UrlEncodeTypedFormal": (load) => {
+        if (!/function\s+UrlEncode\s*\([^)]*as\s+String/i.test(load("UrlEncode"))) {
+            throw new Error("exclusion stale: UrlEncode no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Discovery::ClassifyUrlFailureTypedFormal": (load) => {
+        if (!/function\s+ClassifyUrlFailure\s*\([^)]*as\s+String/i.test(load("ClassifyUrlFailure"))) {
+            throw new Error("exclusion stale: ClassifyUrlFailure no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Discovery::ExtractServerOriginTypedFormal": (load) => {
+        if (!/function\s+ExtractServerOrigin\s*\([^)]*as\s+String/i.test(load("ExtractServerOrigin"))) {
+            throw new Error("exclusion stale: ExtractServerOrigin no longer declares a typed 'as String' formal — re-run the foreign-scheme leg and re-admit");
+        }
+    },
+    "Discovery::ParseSsdpResponseTypedFormal": (load) => {
+        if (!/function\s+ParseSsdpResponse\s*\([^)]*as\s+String/i.test(load("ParseSsdpResponse"))) {
+            throw new Error("exclusion stale: ParseSsdpResponse no longer declares a typed 'as String' formal — re-run the garbage-input leg and re-admit");
+        }
+    },
+    // Chr(0)-collapse family (brs: Len(Chr(0))=0 measured). The legs cite
+    // product guards that key on a real NUL; the pins keep those guards
+    // honest so a shape change forces re-measurement of the legs.
+    "RedirectCustody::ResolveRedirectTargetNulGuard": (load) => {
+        const body = functionBody(load("ResolveRedirectTarget"), "ResolveRedirectTarget");
+        if (!body) throw new Error("exclusion check: ResolveRedirectTarget definition not found");
+        if (!/Chr\(0\)/.test(body)) {
+            throw new Error("exclusion stale: ResolveRedirectTarget no longer carries the Chr(0) injection guard the leg's crash reason cites — re-run the shapes leg");
+        }
+    },
+    "ContentIdGuard::IsSafeContentIdCharWalk": (load) => {
+        const body = functionBody(load("IsSafeContentId"), "IsSafeContentId");
+        if (!body) throw new Error("exclusion check: IsSafeContentId definition not found");
+        if (!/Asc\(Mid\(/.test(body) || !/return false/.test(body)) {
+            throw new Error("exclusion stale: IsSafeContentId no longer rejects through the per-character Asc/Mid whitelist walk its NUL leg cites — re-measure the leg");
+        }
+    },
+    // The second AppContext clean-registry artifact: the leg's empty answer
+    // is inherited, so the delegation to GetServerUrl is the shape to pin.
+    "AppContext::MediaBaseUrlDelegatesToServerUrl": (load) => {
+        const body = functionBody(load("GetMediaBaseUrl"), "GetMediaBaseUrl");
+        if (!body) throw new Error("exclusion check: GetMediaBaseUrl definition not found");
+        if (!/GetServerUrl\s*\(\s*\)/.test(body)) {
+            throw new Error("exclusion stale: GetMediaBaseUrl no longer delegates to GetServerUrl — re-run the clean-registry leg and re-admit");
+        }
+    },
 };
 
-const testRe = /^\s*sub\s+(Test[A-Za-z0-9_]*)/im;
+// [S-roku-18 / phlix-roku-048] The extractor used to match `sub Test...`
+// ONLY, so a leg written as `function Test...` was invisible: never executed,
+// never counted, green by absence. Match both declaration keywords (BrightScript
+// treats them identically for a no-return sub). Measured at this commit: zero
+// function-form legs exist in tests/unit today (grep -cE '^\s*function\s+Test'
+// across the suites = 0), so this fix moves no counts — it closes the class.
+const testRe = /^\s*(?:sub|function)\s+(Test[A-Za-z0-9_]*)/im;
+
+// --- coverage floor (phlix-roku-048 cure) ------------------------------------
+// The harness used to PRINT its totals and assert NONE of them: a suite
+// dropped from ALLOWED (with or without its file), a deleted `sub Test...`,
+// or an EXCLUDED_TESTS entry added without re-measuring all shifted the
+// census silently and the run stayed green. The floor below asserts the
+// executed census directly, in FULL-BATTERY mode only (`--suite X` targeted
+// runs deliberately skip it — their totals are a subset by construction).
+// Values are MEASURED at this commit (baseline run before the floor existed:
+// 'HEADLESS-UNIT total=486 failed=0 excluded=50', 41 suite lines, 0 FAIL,
+// post-S-16/17/17b/19 settled exclusion set). Direction is deliberately
+// asymmetric: executed/suites/checks are MINIMUMS (coverage may only grow
+// without touching them), excluded is a MAXIMUM (exclusions may only shrink
+// for free). A breach always means coverage silently moved — re-bless the
+// floor IN THE SAME commit that legitimately changes the census (measured
+// red first), never as a standalone edit; the same rotation law the
+// route-manifest pins follow.
+const COVERAGE_FLOOR = {
+    suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
+    executed: 486,      // legs executed (test disappearance -> red)
+    excludedMax: 50,    // legs excluded (silent exclusion growth -> red)
+    checks: 24,         // EXCLUSION_CHECKS entries (gate deletion -> red)
+};
 
 function extractTests(src) {
     const names = [];
@@ -716,7 +838,7 @@ async function main() {
         }
     }
 
-    let total = 0, failed = 0, excluded = 0;
+    let total = 0, failed = 0, excluded = 0, suitesRun = 0;
     const unitDir = path.join(REPO, "tests", "unit");
     const suites = (only ? [only] : ALLOWED).map((s) => {
         const file = path.join(unitDir, s + ".test.brs");
@@ -726,6 +848,7 @@ async function main() {
 
     for (const { s, file } of suites) {
         if (EXCLUDED[s]) { console.log("EXCLUDED " + s + " — " + EXCLUDED[s]); continue; }
+        suitesRun += 1;
         const src = fs.readFileSync(file, "utf8");
         const tests = extractTests(src);
         const seeds = [...referencedNames(src)].filter((n) => index.has(n));
@@ -772,7 +895,24 @@ async function main() {
                                       : "SUITE " + s + ": " + suiteFails + "/" + tests.length + note);
     }
     fs.rmSync(tmp, { recursive: true, force: true });
-    console.log("HEADLESS-UNIT total=" + total + " failed=" + failed + " excluded=" + excluded);
+    const checks = Object.keys(EXCLUSION_CHECKS).length;
+    console.log("HEADLESS-UNIT total=" + total + " failed=" + failed + " excluded=" + excluded + " suites=" + suitesRun + " exclusion-checks=" + checks);
+    // [S-roku-18 / phlix-roku-048] Coverage floor — asserted in full-battery
+    // mode only (see COVERAGE_FLOOR). A breach means coverage moved silently;
+    // the fix is to restore the lost coverage or re-bless the floor IN the
+    // commit that legitimately changed the census, never here alone.
+    if (only === null) {
+        const breaches = [];
+        if (suitesRun < COVERAGE_FLOOR.suites) breaches.push("suites " + suitesRun + " < floor " + COVERAGE_FLOOR.suites);
+        if (total < COVERAGE_FLOOR.executed) breaches.push("executed " + total + " < floor " + COVERAGE_FLOOR.executed);
+        if (excluded > COVERAGE_FLOOR.excludedMax) breaches.push("excluded " + excluded + " > ceiling " + COVERAGE_FLOOR.excludedMax);
+        if (checks < COVERAGE_FLOOR.checks) breaches.push("exclusion-checks " + checks + " < floor " + COVERAGE_FLOOR.checks);
+        if (breaches.length) {
+            console.error("HEADLESS-UNIT COVERAGE FLOOR BREACHED: " + breaches.join("; "));
+            console.error("Coverage silently moved (suite/test disappearance, exclusion growth, or a deleted gate). See COVERAGE_FLOOR above; re-bless only from a measured census in the same commit that legitimately changed it.");
+            return 1;
+        }
+    }
     return failed === 0 ? 0 : 1;
 }
 
