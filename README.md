@@ -455,16 +455,36 @@ ROKU_HOST=192.168.1.100 make test-unit
 
 ### Running Tests on Device
 
-1. Deploy to device: `make install`
-2. Run `make test-unit` (headless host runner, or rokuunit when `ROKU_HOST` is set); `make test-integration` is device-only
+The full runbook — credential semantics, `.env`, and what each Makefile arm
+actually dispatches — lives in [`docs/testing.md`](docs/testing.md). Short
+form (post-S-roku-03/S-roku-20 landing truth; the old "or rokuunit when
+`ROKU_HOST` is set" line named a framework this repo never wired):
+
+1. Export `ROKU_HOST` (device address) and `ROKU_PASSWORD` (the developer-mode
+   password from Installation step 1) in the shell — the rooibos CLI reads
+   exactly those two env names (or a repo-root `.env`; real env wins).
+   `ROKU_TEST_HOST` only arms the Makefile branch, never the CLI's host
+   resolution, so set `ROKU_HOST` for any leg that must actually run.
+2. Run `make test-unit`. With a host configured it first proves the device
+   plan OFFLINE (`make device-test-arm`), then rooibos builds and sideloads
+   its OWN test package (`make install` is not a prerequisite) and streams the
+   verdict over the device's telnet debug console. Without a host it is the
+   device-free headless brs gate above.
 
 ### Integration Tests
 
-Integration tests in `tests/integration/` test API client against a live server.
+Integration tests in `tests/integration/` test API client against a live
+server. They ride their own rooibos project (`bsconfig.rooibos.integration.json`,
+S-roku-20) and are never executed by the headless gate:
 
 ```bash
-# Run integration tests (requires running Phlix server)
-# Deploy tests to device and run via developer portal
+# Needs ROKU_HOST + ROKU_PASSWORD, a reachable Phlix server and a signed-in
+# device (phlix-roku-093 — the old print-and-return skip theater is extinct;
+# the leg fails loud instead):
+ROKU_HOST=192.168.1.100 ROKU_PASSWORD=devicepassword make test-integration
+
+# Offline proof of the integration plan (no device is contacted):
+make _arm_rooibos_integration
 ```
 
 ### Route Manifest Gate
@@ -535,6 +555,7 @@ tests/
 ├── integration/
 │   └── ApiIntegration.test.brs            # API client against a live server
 ├── fixtures/
+│   ├── error-codes.json                   # vendored phlix-contracts error registry snapshot (SyncPlayErrors suite reads it on-device)
 │   └── server-route-manifest.json         # vendored phlix-server route manifest (route gate)
 └── scripts/
     ├── run-headless-unit.mjs              # the device-free CI unit gate (make test / make test-unit)
