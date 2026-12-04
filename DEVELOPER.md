@@ -131,7 +131,9 @@ The `source/lib/` directory contains pure BrightScript modules:
 ```brightscript
 ' Good: Descriptive name, typed parameters, typed return
 function GetUserById(id as String) as Object
-    return m.request("GET", "/Users/" + id, {})
+    profiles = m.top.userProfiles       ' in-memory assocarray, not a transport call
+    if profiles = invalid then return invalid
+    return profiles[id]
 end function
 
 ' Good: Void function for side effects
@@ -215,9 +217,9 @@ end sub
 
 ' Return error indicators
 function getData() as Object
-    data = m.request("GET", "/data", {})
+    data = m.top.cachedData            ' in-memory field read, not a transport call
     if data = invalid then
-        print "Failed to fetch data"
+        print "Failed to read data"
         return {}
     end if
     return data
