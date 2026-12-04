@@ -8305,6 +8305,7 @@ IDENTIFIER_KEYS = {
     "player.party_host_paused", "player.party_host_position",
     "player.party_host_resumed", "player.party_media_mismatch", "player.party_member_joined",
     "player.party_you_are_host",
+    "player.party_chat", "player.party_queue_updated", "player.party_typing",  # S-roku-36b co-watch vocabulary (chat caption, queue-change notice, typing indicator) - 7-family parity shipped WITH the keys; recital rotated per this set's own law
 }
 CONVICTED = re.compile(r"(?i)\broom\b|\bpart(y|ies)\b|\bsession\b|sync server|\bSyncPlay\b")
 DOC_PARTY = re.compile(r"(?i)watch[- ]part")
@@ -13840,7 +13841,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.34.0 and all seven ships hold exactly 530 leaf keys
+#      en_US rides v1.34.0 and all seven ships hold exactly 536 leaf keys (530
+#      until the S-roku-36b six-key co-watch consumption mint, disclosed)
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -14014,8 +14016,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 530:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 530 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed) - the keyset moved")
+    if len(leaves) != 536:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 536 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14048,7 +14050,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 530-key v1.34.0 absence census, and the docs pair")
+print("  sides, the 536-key v1.34.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
