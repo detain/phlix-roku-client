@@ -5,6 +5,22 @@
 ' ===========================================
 ' SyncPlayProtocol Unit Tests
 ' ===========================================
+' [S-roku-16] Framing coverage law (phlix-roku-018 / phlix-roku-049): the
+' ParseFrames family at the end of this file EXECUTES the frame-parser custody
+' laws headless — the parser itself is brs-legal (it only integer-indexes its
+' buffer, and brs native RoArray carries that). The roByteArray-dependent
+' outbound builders (BuildClientFrame/BuildTextFrame/BuildCloseFrame/
+' BuildPongFrame/NewWebSocketKey/RemainderBuffer) and the 'not'-operator
+' helper (XorByte) stay per-test EXCLUDED with measured file:line evidence in
+' tests/scripts/run-headless-unit.mjs (EXCLUDED_TESTS, pinned by
+' EXCLUSION_CHECKS); payload-bearing ParseFrames legs need the product-
+' internal payBA (:301) and continuation assembly needs m.fragBytes.Append
+' (:340), so they are device-only too. Arming the harness trailer sentinel for
+' this suite additionally exposed five pre-existing VACUOUS legs (the timesync
+' family: TimeSyncInitialState/Max1/Reset/AddPong x2) — brs aborts on the
+' product's 'as Double' typed returns the device coerces; they now sit on the
+' measured EXCLUDED_TESTS list with signature pins. The full family runs
+' on-box through the Rooibos device plan (tests/rooibos/unit-batch.spec.bs).
 
 sub TestSyncPlayProtocolInit()
     ' Test initialization
@@ -111,13 +127,21 @@ sub TestSyncPlayProtocolBuildHandshakeRequest()
     ' :8097 law since phlix-server 424c14d0: the path is the BARE "/syncplay"
     ' (no ?token= query) - the credential rides the extraHeaders carrier, pinned
     ' in TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer below.
+    ' [S-roku-16] RE-ADMITTED headless: the old exclusion blamed a roByteArray
+    ' .Push path inside BuildHandshakeRequest, but the builder is pure string
+    ' ops (SyncPlayProtocol.brs:534-550, measured); the only real blocker was
+    ' the TEST-side proto.NewWebSocketKey() call, whose key generator IS
+    ' roByteArray-bound (:488/:491). A literal RFC6455 sample key makes this
+    ' leg drive the shipped builder for real; key generation itself stays
+    ' excluded (TestSyncPlayProtocolNewWebSocketKey*).
     proto = SyncPlayProtocol()
-    key = proto.NewWebSocketKey()
-    req = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", key)
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
+    req = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64)
     assertTrue(req <> invalid)
     assertTrue(req.Instr(0, "GET /syncplay HTTP/1.1") >= 0)
     assertTrue(req.Instr(0, "Upgrade: websocket") >= 0)
     assertTrue(req.Instr(0, "Connection: Upgrade") >= 0)
+    assertTrue(req.Instr(0, "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==") >= 0)
     ' No credential carrier without extraHeaders, and never a URL query token.
     assertTrue(req.Instr(0, "Sec-WebSocket-Protocol") < 0)
     assertTrue(req.Instr(0, "token=") < 0)
@@ -142,10 +166,13 @@ end sub
 sub TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer()
     ' The :8097 dial puts the offer on a header line, before the terminating
     ' blank line (SyncPlayTask.WaitForConnect passes exactly this shape).
+    ' [S-roku-16] RE-ADMITTED headless with the same literal sample key as
+    ' TestSyncPlayProtocolBuildHandshakeRequest (builder is pure string ops;
+    ' only the key generator was roByteArray-bound).
     proto = SyncPlayProtocol()
-    key = proto.NewWebSocketKey()
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
     offer = proto.BearerSubprotocolOffer("jwt.value_here")
-    req = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", key, { "Sec-WebSocket-Protocol": offer })
+    req = proto.BuildHandshakeRequest("localhost", 8097, "/syncplay", keyB64, { "Sec-WebSocket-Protocol": offer })
     assertTrue(req.Instr(0, "GET /syncplay HTTP/1.1") >= 0)
     assertTrue(req.Instr(0, "Sec-WebSocket-Protocol: bearer, jwt.value_here" + Chr(13) + Chr(10)) >= 0)
     ' The credential must never appear in the request-line query.
@@ -198,7 +225,9 @@ sub TestSyncPlayProtocolEncodeDecode()
     json = proto.Encode("syncplay_test", { foo: "bar" })
     assertTrue(json <> invalid)
     assertTrue(json.Instr(0, "syncplay_test") >= 0)
-    print "TestSyncPlayProtocolEncode passed"
+    ' [S-roku-16] trailer name fixed (was "TestSyncPlayProtocolEncode passed",
+    ' which cannot satisfy the harness completion sentinel for this sub).
+    print "TestSyncPlayProtocolEncodeDecode passed"
 end sub
 
 sub TestSyncPlayProtocolEncodeWithInvalidPayload()
@@ -311,4 +340,263 @@ sub TestSyncPlayProtocolRemainderBufferWithInvalid()
     assertTrue(remainder <> invalid)
     assertEqual(remainder.Count(), 0)
     print "TestSyncPlayProtocolRemainderBufferWithInvalid passed"
+end sub
+
+' ===========================================
+' ParseFrames framing family [S-roku-16]
+' ===========================================
+' Every vector and expectation below was MEASURED on brs 0.45 against the
+' shipped product before it was written into this file (scratch probe under
+' /tmp/opencode, harness PRELUDE + real SyncPlayProtocol.brs). All legs drive
+' zero-payload frames so the product-internal roByteArray (payBA at
+' SyncPlayProtocol.brs:301) is never method-touched; payload-bearing and
+' continuation-assembly legs are device-only (see the file header).
+
+sub TestSyncPlayProtocolParseFramesEmptyClose()
+    ' FIN=1 CLOSE with empty payload: one delivered frame, 2 bytes consumed.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([136, 0])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 2)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 8)
+    assertEqual(r.frames[0].payload, "")
+    print "TestSyncPlayProtocolParseFramesEmptyClose passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesEmptyAndInvalidBuffers()
+    ' Nothing to parse: empty buffer and an invalid buffer both answer
+    ' zero frames / zero consumed / no rejection (caller keeps the buffer).
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([])
+    assertEqual(r.frames.Count(), 0)
+    assertEqual(r.consumed, 0)
+    r2 = proto.ParseFrames(invalid)
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertFalse(r2.rejectedOversize)
+    print "TestSyncPlayProtocolParseFramesEmptyAndInvalidBuffers passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesFragmentedControlRejected()
+    ' CROWN LEG (S-roku-05 / phlix-roku-005): CLOSE (opcode 8) with FIN clear
+    ' is a connection error - rejected like the oversize class so the caller
+    ' re-dials, and the fragment slot must NEVER open for a control opcode.
+    ' The pre-cure poison parked opcode 8 in m.fragOpcode and starved ingest.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([8, 0])
+    assertEqual(r.frames.Count(), 0)
+    assertEqual(r.consumed, 2)
+    assertTrue(r.rejectedOversize)
+    assertTrue(proto.fragOpcode = invalid)
+    print "TestSyncPlayProtocolParseFramesFragmentedControlRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesFragmentedPingPongRejected()
+    ' Same law for PING (9) and PONG (10) with FIN clear.
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([9, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 2)
+    assertTrue(r1.rejectedOversize)
+    assertTrue(p1.fragOpcode = invalid)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([10, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 2)
+    assertTrue(r2.rejectedOversize)
+    assertTrue(p2.fragOpcode = invalid)
+    print "TestSyncPlayProtocolParseFramesFragmentedPingPongRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesMultipleFrames()
+    ' Two back-to-back empty controls: both delivered, both consumed.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([136, 0, 138, 0])
+    assertEqual(r.frames.Count(), 2)
+    assertEqual(r.consumed, 4)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 8)
+    assertEqual(r.frames[1].opcode, 10)
+    print "TestSyncPlayProtocolParseFramesMultipleFrames passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesMidStreamRejectHalts()
+    ' A healthy CLOSE followed by a fragmented PING: the good frame IS
+    ' delivered (framing before the error stands), the poisoned one halts
+    ' the parse loop - consumed covers the whole buffer by measured shape and
+    ' rejectedOversize is true so the caller re-dials.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([136, 0, 8, 0])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 4)
+    assertTrue(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 8)
+    print "TestSyncPlayProtocolParseFramesMidStreamRejectHalts passed"
+end sub
+
+sub TestSyncPlayProtocolParseFrames126NonMinimalRejected()
+    ' Extended-16 length carrying a value that fits the 7-bit form (100 < 126)
+    ' breaks RFC6455 5.2 minimality: rejected, nothing consumed, nothing
+    ' delivered.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([137, 254, 0, 100])
+    assertEqual(r.frames.Count(), 0)
+    assertEqual(r.consumed, 0)
+    assertTrue(r.rejectedOversize)
+    print "TestSyncPlayProtocolParseFrames126NonMinimalRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFrames127RejectedForms()
+    ' Extended-64 hostilities, each on a fresh parser: a nonzero high word
+    ' (bytes 3-6), the sign bit set in byte 7, and an in-range-encoding size
+    ' over MaxFrameBytes - all rejected with nothing consumed or delivered.
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([137, 255, 0, 0, 1, 0, 0, 0, 0, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertTrue(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([137, 255, 0, 0, 0, 0, 130, 0, 0, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertTrue(r2.rejectedOversize)
+    p3 = SyncPlayProtocol()
+    r3 = p3.ParseFrames([137, 255, 0, 0, 0, 0, 1, 0, 0, 0])
+    assertEqual(r3.frames.Count(), 0)
+    assertEqual(r3.consumed, 0)
+    assertTrue(r3.rejectedOversize)
+    print "TestSyncPlayProtocolParseFrames127RejectedForms passed"
+end sub
+
+sub TestSyncPlayProtocolParseFrames127ZeroLengthAccepted()
+    ' The parser's 126-form enforces minimality, but the 127-form ships no
+    ' such floor (device parity: a 127-encoded zero-length PING is delivered,
+    ' 10 bytes consumed, not rejected). Pinned as-is for wire-shape drift.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([137, 127, 0, 0, 0, 0, 0, 0, 0, 0])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 10)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 9)
+    print "TestSyncPlayProtocolParseFrames127ZeroLengthAccepted passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesWaitsForMoreBytes()
+    ' Partial headers are waits, not errors: a lone first byte, a truncated
+    ' 126 header, a masked 127 header missing its mask bytes - each consumes
+    ' nothing and rejects nothing; a whole frame ahead of a partial tail
+    ' still delivers its good prefix.
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([137])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertFalse(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([137, 254, 5])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    p3 = SyncPlayProtocol()
+    r3 = p3.ParseFrames([137, 130])
+    assertEqual(r3.frames.Count(), 0)
+    assertEqual(r3.consumed, 0)
+    p4 = SyncPlayProtocol()
+    r4 = p4.ParseFrames([138, 0, 137])
+    assertEqual(r4.frames.Count(), 1)
+    assertEqual(r4.consumed, 2)
+    assertEqual(r4.frames[0].opcode, 10)
+    print "TestSyncPlayProtocolParseFramesWaitsForMoreBytes passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesMaskedEmptyControl()
+    ' A masked empty CLOSE (server-to-client frames are never masked on the
+    ' wire, but the parser must still account the 4 mask bytes): delivered,
+    ' 6 consumed, no payload bytes touched (zero-length mask loop).
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([136, 128, 1, 2, 3, 4])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 6)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 8)
+    print "TestSyncPlayProtocolParseFramesMaskedEmptyControl passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesMasked127Control()
+    ' Masked extended-64 empty PING: 14 bytes consumed (2+10+mask), frame
+    ' delivered - pins the 127-form arithmetic through the masked path.
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([137, 255, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 14)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 9)
+    print "TestSyncPlayProtocolParseFramesMasked127Control passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesOrphanContinuations()
+    ' Continuation frames with no open fragment slot are dropped: FIN=1
+    ' (128) and FIN=0 (0) header shapes alike - nothing delivered, header
+    ' consumed, no rejection (an orphan is not a protocol error to the
+    ' parser; the old poison made it one, the cure ignores it).
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([128, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 2)
+    assertFalse(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([0, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 2)
+    assertFalse(r2.rejectedOversize)
+    assertTrue(p2.fragOpcode = invalid)
+    print "TestSyncPlayProtocolParseFramesOrphanContinuations passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesFragmentCustody()
+    ' Open a fragment slot with an empty FIN=0 BINARY header (opcode 2 -
+    ' legal opener, fragBytes untouched headless since no payload exists),
+    ' then prove: fresh unfragmented data arriving mid-fragment is DROPPED
+    ' (no double-delivery), and a FIN=1 control passes THROUGH while the
+    ' open fragment slot stays intact (RFC6455 5.4 interleaving).
+    proto = SyncPlayProtocol()
+    r1 = proto.ParseFrames([2, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 2)
+    assertEqual(proto.fragOpcode, 2)
+    r2 = proto.ParseFrames([130, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 2)
+    assertEqual(proto.fragOpcode, 2)
+    r3 = proto.ParseFrames([136, 0])
+    assertEqual(r3.frames.Count(), 1)
+    assertEqual(r3.frames[0].opcode, 8)
+    assertEqual(proto.fragOpcode, 2)
+    print "TestSyncPlayProtocolParseFramesFragmentCustody passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison()
+    ' Reserved non-control opcode 3 with FIN clear opens NOTHING: dropped
+    ' like an orphan, slot stays invalid (the slot-open door is OP_TEXT or
+    ' OP_BINARY only).
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([3, 0])
+    assertEqual(r.frames.Count(), 0)
+    assertEqual(r.consumed, 2)
+    assertFalse(r.rejectedOversize)
+    assertTrue(proto.fragOpcode = invalid)
+    print "TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesEmptyBinaryFrame()
+    ' FIN=1 empty BINARY (opcode 2): delivered with payload "" - pins the
+    ' non-text payload arm of the data-frame path (the OP_TEXT FIN=1 arm
+    ' needs ToAsciiString on the device and stays device-only).
+    proto = SyncPlayProtocol()
+    r = proto.ParseFrames([130, 0])
+    assertEqual(r.frames.Count(), 1)
+    assertEqual(r.consumed, 2)
+    assertFalse(r.rejectedOversize)
+    assertEqual(r.frames[0].opcode, 2)
+    assertEqual(r.frames[0].payload, "")
+    print "TestSyncPlayProtocolParseFramesEmptyBinaryFrame passed"
 end sub

@@ -139,19 +139,39 @@ const EXCLUDED = {
 // EXCLUSION_CHECKS below re-verifies the ones with a checkable shape.
 const EXCLUDED_TESTS = {
     SyncPlayProtocol: {
-        TestSyncPlayProtocolNewWebSocketKey: "brs gap: CreateObject(\"roByteArray\") returns invalid — product SyncPlayProtocol.brs:295 .Push crashes (measured)",
-        TestSyncPlayProtocolNewWebSocketKeyUniqueness: "brs gap: roByteArray invalid — same product :295 .Push path",
-        TestSyncPlayProtocolBuildClientFrameEmpty: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildCloseFrame: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildPongFrame: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildHandshakeRequest: "brs gap: roByteArray invalid in BuildHandshakeRequest .Push path",
-        TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer: "brs gap: roByteArray invalid in BuildHandshakeRequest .Push path",
-        TestSyncPlayProtocolBuildTextFrame: "brs gap: roByteArray invalid — FromAsciiString at SyncPlayProtocol.brs:151",
-        TestSyncPlayProtocolRemainderBuffer: "brs gap: TEST-side CreateObject(\"roByteArray\") .Push at test:297",
-        TestSyncPlayProtocolRemainderBufferWithInvalid: "brs gap: TEST-side roByteArray .Count at test:312 after invalid CreateObject",
-        TestSyncPlayProtocolXorByte: "brs gap: 'not' on integers unsupported (brs 'not' is logical-only, device is bitwise); device-correct product body verified via functionBody check (no roByteArray inside)",
-        TestSyncPlayProtocolHandshakeAcceptedInvalid: "brs gap: brs refuses invalid for an 'as String' formal (device coerces); product guards invalid separately — typed-param strictness differs",
-        TestSyncPlayProtocolDecodeInvalidInput: "brs gap: same invalid-to-typed-String-param strictness as HandshakeAcceptedInvalid",
+        // [S-roku-16] Whole block re-measured on brs 0.45 against the shipped
+        // product (line anchors are this commit's). Two legs LEAVING this list:
+        // TestSyncPlayProtocolBuildHandshakeRequest and ...WithBearerOffer were
+        // excluded for a "BuildHandshakeRequest .Push path" that does not exist
+        // (the builder is pure string ops, SyncPlayProtocol.brs:534-550); the
+        // real blocker was the test-side NewWebSocketKey() call, now replaced
+        // by a literal sample key — both legs execute. TestSyncPlayProtocol-
+        // BuildHandshakeRequest* keys are re-admitted, the rest stay:
+        TestSyncPlayProtocolNewWebSocketKey: "brs gap: brs 0.45 has NO roByteArray component at all (grep node_modules/brs/lib = zero); product-internal CreateObject(\"roByteArray\") at SyncPlayProtocol.brs:488 returns invalid and the first ba.Push :491 throws 'Push' is not a function (measured). Generator itself must stay on-device",
+        TestSyncPlayProtocolNewWebSocketKeyUniqueness: "brs gap: same :488/:491 roByteArray-invalid .Push crash through the same generator (measured)",
+        TestSyncPlayProtocolBuildClientFrameEmpty: "brs gap: product-internal frame = CreateObject(\"roByteArray\") at SyncPlayProtocol.brs:126 is invalid; first frame.Push :133 throws 'Push' is not a function (measured) — every outbound builder leg rides this one crash",
+        TestSyncPlayProtocolBuildCloseFrame: "brs gap: empty = CreateObject(\"roByteArray\") at :184 → delegates to BuildClientFrame → :133 .Push throws (measured)",
+        TestSyncPlayProtocolBuildPongFrame: "brs gap: delegates payloadBA onto BuildClientFrame at :189-190 → :133 .Push throws (measured)",
+        TestSyncPlayProtocolBuildTextFrame: "brs gap: ba = CreateObject(\"roByteArray\") at :177 is invalid; ba.FromAsciiString :178 throws 'FromAsciiString' is not a function (measured)",
+        TestSyncPlayProtocolRemainderBuffer: "brs gap: DOUBLE — the test-side buf = CreateObject(\"roByteArray\") at test:296 dies at buf.Push test:297, AND the product path is equally unrunnable here (out invalid at :407 → out.Push :412, measured), so re-admission with a native array would still crash; device runs execute it (Rooibos plan)",
+        TestSyncPlayProtocolRemainderBufferWithInvalid: "brs gap: product returns the invalid out object headless (:407-408 — on device the same guard answers an EMPTY roByteArray the test can Count); remainder.Count() test:312 then throws 'Count' is not a function on invalid (measured shape divergence)",
+        TestSyncPlayProtocolXorByte: "brs gap: 'not' on integers unsupported (brs 'not' is logical-only, device is bitwise); product XorByte body SyncPlayProtocol.brs:202-203 throws 'Attempting to NOT non-boolean value' (measured); pinned by EXCLUSION_CHECKS (no roByteArray inside, 'not' still present)",
+        TestSyncPlayProtocolHandshakeAcceptedInvalid: "brs gap: brs refuses invalid for the 'as String' formal at SyncPlayProtocol.brs:567 (measured signature-mismatch throw); the device coerces invalid to '' and the product guard answers — pinned by EXCLUSION_CHECKS; device runs execute it",
+        TestSyncPlayProtocolDecodeInvalidInput: "brs gap: same invalid-to-typed-String-formal strictness at SyncPlayProtocol.brs:701 (measured throw on the invalid arm; the ''-arm is legal headless but the leg is atomic); pinned by EXCLUSION_CHECKS",
+        // [S-roku-16] DISCOVERED BY ARMING TRAILER_REQUIRED_SUITES: these five
+        // legs executed 'green' all along but NEVER reached their trailers —
+        // brs aborts (loudly to stderr, silently to the HDR-OK dispatcher) on
+        // the product's `as Double` typed returns when the value flowing in is
+        // a Float (brs keeps the two distinct; the device coerces). The abort
+        // point is the first GetOffset/Max1 call in each sub. Prior to the
+        // trailer door these were VACUOUS passes; exclusion converts them into
+        // honest headless-absences while the Rooibos device plan keeps running
+        // them for real on-box.
+        TestSyncPlayProtocolTimeSyncInitialState: "brs gap: GetOffset/GetLatency declare 'as Double' (SyncPlayProtocol.brs:816/:821) and brs aborts the Float return at :817 'Attempting to return value of type Float, but function declares Double' (measured); device coerces; device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolMax1: "brs gap: Max1 as Double formal/return at :810 aborts at :811 on the same Float-vs-Double enforcement (measured); device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolReset: "brs gap: Reset asserts post-reset state through GetOffset → :817 Float-vs-Double abort (measured); device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolAddPongRejectsNegativeRtt: "brs gap: the rejection arms run, the follow-up GetOffset conviction aborts at :817 (measured); the leg is atomic — device runs it whole",
+        TestSyncPlayProtocolAddPongRejectsExcessiveRtt: "brs gap: same :817 GetOffset abort after the ceiling-rejection arms (measured); device runs it whole",
     },
     TranslateWithParams: {
         TestTranslateWithParamsEqualsTranslateOnDegradedParams: "brs gap: Translate() -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1462) — brs cannot carry properties on function objects",
@@ -311,6 +331,12 @@ const TRAILER_REQUIRED_SUITES = {
     // trailer conviction for all twelve legs (the twelfth joined with the
     // S-roku-10 fix1 render-latch table), so the claim is armed here.
     ProfileSwitchLaws: true,
+    // [S-roku-16] armed with the framing family: every SyncPlayProtocol leg
+    // (executed ones included the two re-admitted handshake builders and the
+    // sixteen ParseFrames vectors) prints its name-bearing completion trailer
+    // — the one stale trailer this file carried (EncodeDecode) was fixed in
+    // the same commit, so the sentinel convicts every leg.
+    SyncPlayProtocol: true,
 };
 
 // --- symbol index -----------------------------------------------------------
@@ -468,6 +494,60 @@ const EXCLUSION_CHECKS = {
         }
         if (/roByteArray/i.test(body)) {
             throw new Error("exclusion mislabeled: XorByte body contains a roByteArray use, not a 'not' gap");
+        }
+    },
+    // [S-roku-16] The framing exclusions carry their own product-shape pins:
+    // while a leg sits excluded for an internal roByteArray use, that use must
+    // still exist in the shipped body; if a future cure removes it, the
+    // exclusion goes stale and the run aborts — forcing re-admission, the
+    // same law the XorByte gate above enforces.
+    "SyncPlayProtocol::BuildClientFrame": (load) => {
+        const body = functionBody(load("BuildClientFrame"), "BuildClientFrame");
+        if (!body) throw new Error("exclusion check: BuildClientFrame definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: BuildClientFrame no longer builds an internal roByteArray — re-admit the outbound-builder legs");
+        }
+    },
+    "SyncPlayProtocol::BuildTextFrame": (load) => {
+        const body = functionBody(load("BuildTextFrame"), "BuildTextFrame");
+        if (!body) throw new Error("exclusion check: BuildTextFrame definition not found");
+        if (!/roByteArray/i.test(body) || !/FromAsciiString/i.test(body)) {
+            throw new Error("exclusion stale: BuildTextFrame no longer uses the roByteArray FromAsciiString path — re-admit the test");
+        }
+    },
+    "SyncPlayProtocol::NewWebSocketKey": (load) => {
+        const body = functionBody(load("NewWebSocketKey"), "NewWebSocketKey");
+        if (!body) throw new Error("exclusion check: NewWebSocketKey definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: NewWebSocketKey no longer builds an internal roByteArray — re-admit the key-generation legs");
+        }
+    },
+    "SyncPlayProtocol::RemainderBuffer": (load) => {
+        const body = functionBody(load("RemainderBuffer"), "RemainderBuffer");
+        if (!body) throw new Error("exclusion check: RemainderBuffer definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: RemainderBuffer no longer builds an internal roByteArray — re-admit the remainder legs");
+        }
+    },
+    "SyncPlayProtocol::HandshakeAccepted": (load) => {
+        const src = load("HandshakeAccepted");
+        if (!/HandshakeAccepted:\s*function\s*\([^)]*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: HandshakeAccepted no longer takes a typed 'as String' formal — re-admit the invalid-input leg");
+        }
+    },
+    "SyncPlayProtocol::Decode": (load) => {
+        const src = load("Decode");
+        if (!/Decode:\s*function\s*\([^)]*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: Decode no longer takes a typed 'as String' formal — re-admit the invalid-input leg");
+        }
+    },
+    // [S-roku-16] Float-vs-Double typed-return family (the five timesync legs):
+    // while the exclusion stands, the product must still DECLARE the Double
+    // returns that brs cannot carry; a cure that widens them re-admits the legs.
+    "SyncPlayProtocol::TimeSyncDoubleReturns": (load) => {
+        const src = load("GetOffset");
+        if (!/GetOffset:\s*function\s*\(\s*\)\s*as\s+Double/i.test(src) || !/Max1:\s*function\s*\([^)]*as\s+Double\)\s*as\s+Double/i.test(src)) {
+            throw new Error("exclusion stale: the GetOffset/Max1 'as Double' shapes changed — re-admit the timesync legs");
         }
     },
 };
