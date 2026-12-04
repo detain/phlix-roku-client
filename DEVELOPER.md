@@ -35,8 +35,10 @@ This document provides detailed information for developers working on the Phlix 
 
 1. **User Input** → Remote button press
 2. **Scene Component** → handles the key event and dispatches the work as an
-   `ApiTask` operation field — a scene never calls `ApiClient` directly from
-   the render thread (M-ROKU-55)
+   `ApiTask` operation field — a scene never calls `ApiClient`'s transport
+   methods directly from the render thread (M-ROKU-55; the law binds the
+   blocking request path, so pure parse helpers such as the in-thread
+   `GetApiClient().parseVariants(...)` remain legitimate)
 3. **`ApiTask`** → its task-thread leg performs the HTTP round trip through
    `ApiClient`, off the render thread
 4. **Response** → the `response` field re-enters the scene's observer, which
@@ -325,9 +327,11 @@ m.top.addChild(node)
 ' tests/unit/ApiClient.test.brs
 '
 ' The assert helpers this file calls are NOT defined in it. They are provided
-' once, for every suite, by tests/rooibos/assert-shim.brs, which the device-free
-' CI gate (tests/scripts/run-headless-unit.mjs) loads as an assertion prelude
-' ahead of each program. This example used to re-define assertEqual/assertTrue
+' once, for every suite: tests/rooibos/assert-shim.brs supplies them for the
+' Rooibos device plan (imported ahead of each suite by the
+' tests/rooibos/unit-batch*.spec.bs specs, remapped via bsconfig.rooibos.json),
+' while the device-free CI gate mirrors the same prelude inline - the PRELUDE
+' constant in tests/scripts/run-headless-unit.mjs. This example used to re-define
 ' in-file and label that "provided by test framework" - a stale pre-rooibos
 ' fiction, retired here. Suites are plain Test* legs (the harness matches both
 ' sub Test* and function Test*). Run them with make test-unit, which dispatches

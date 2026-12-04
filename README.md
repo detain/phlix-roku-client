@@ -452,9 +452,13 @@ ROKU_HOST=192.168.1.100 make test-unit
 # maps — the `Theme` suite, driving theme constants that exist nowhere in the
 # tree, so its tests never ran anywhere, device included — was retired at
 # S-roku-19: the file and both map entries are gone (delete-path, not a
-# re-aim), leaving only real device-venue gaps as exclusions. Integration
-# suites still require a device: `make test-integration` says so and fails
-# loudly.
+# re-aim), so no fictional SUITE remains. Three fictional legs still ride the
+# maps — the deviceProfile and buildWsParts legs (symbols that never existed
+# anywhere in source/ or components/) and the wipe-verdicts contract-legitimacy
+# gap — held as EXCLUDED 'test artifact' rows with delete-or-re-aim pins and
+# EXCLUSION_CHECKS teeth until that follow-up lands; the remaining exclusions
+# are real device-venue gaps. Integration suites still require a device:
+# `make test-integration` says so and fails loudly.
 ```
 
 ### Running Tests on Device
