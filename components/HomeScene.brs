@@ -455,6 +455,26 @@ function ContinueRailVisible() as Boolean
     return m.continueGrid <> invalid and m.continueGrid.visible
 end function
 
+' [S-roku-44 fix1 review r1 MAJOR] The shared-slot exclusion must be
+' symmetric: the pre-existing continue/upNext reveal paths only ever knew
+' about each other, so a late continue could stack ON TOP of a new global
+' rail that had claimed the slot (same translation, two visible grids), and
+' a late upNext only yielded to continue. This is the retract-half of the
+' M6 law for every slot member: hide every OTHER rail's pair. No focus is
+' touched (the W-min93 first-load focus custody stays where it was - only
+' continue's guarded first-load arm ever calls SetFocus), so calling this
+' from a response handler cannot yank focus from the user.
+sub HideSlotRailSiblings(name as String)
+    for each other in SlotRailOrder()
+        if other <> name then
+            ogrid = SlotRailGrid(other)
+            olabel = SlotRailLabelNode(other)
+            if ogrid <> invalid then ogrid.visible = false
+            if olabel <> invalid then olabel.visible = false
+        end if
+    end for
+end sub
+
 ' --- [S-roku-44] shared-slot rail machinery -------------------------------
 ' The slot members in priority order, highest first: Continue Watching wins
 ' the row, Up Next surfaces only when it is absent, and the two global rails
@@ -610,12 +630,21 @@ sub OnMostWatchedResponse(resp as Object)
     ' Slot custody: never stack on a visible owner (Continue, else Up Next)
     ' and never yank a rail the user cycled to. Loaded-but-hidden is honest:
     ' the carousel still counts this rail as populated and will surface it.
-    if ContinueRailVisible() then return
-    if SlotRailIsVisible("upnext") then return
-    if SlotRailIsVisible("mostwatched") then return
-    if SlotRailIsVisible("recentlyadded") then return
-    if m.mostWatchedLabel <> invalid then m.mostWatchedLabel.visible = true
-    if m.mostWatchedGrid <> invalid then m.mostWatchedGrid.visible = true
+    ' [S-roku-44 fix1 review r1 MINOR] A custody bail is a HEALTHY exit:
+    ' the old early-returns skipped HideHomeRailFailureIfHealthy(), so a
+    ' boot-failed rail that retried successfully behind a visible owner
+    ' stranded the strip on "Loading..." (the M-ROKU-21f class the continue
+    ' handler's every-healthy-exit Hide avoids). Compute custody, reveal
+    ' only when the slot is free, and always hand the strip back healthy.
+    claims = true
+    if ContinueRailVisible() then claims = false
+    if SlotRailIsVisible("upnext") then claims = false
+    if SlotRailIsVisible("mostwatched") then claims = false
+    if SlotRailIsVisible("recentlyadded") then claims = false
+    if claims then
+        if m.mostWatchedLabel <> invalid then m.mostWatchedLabel.visible = true
+        if m.mostWatchedGrid <> invalid then m.mostWatchedGrid.visible = true
+    end if
     HideHomeRailFailureIfHealthy()
 end sub
 
@@ -649,11 +678,17 @@ sub OnRecentlyAddedResponse(resp as Object)
     if m.recentlyAddedGrid <> invalid then m.recentlyAddedGrid.content = content
 
     ' Lowest slot priority: any visible rail wins the row over this one.
+    ' [S-roku-44 fix1 review r1 MINOR] Bail-then-Hide like the sibling
+    ' handler above: healthy-but-displaced still retracts the failure
+    ' chrome once every read is healthy again.
+    claims = true
     for each other in SlotRailOrder()
-        if other <> "recentlyadded" and SlotRailIsVisible(other) then return
+        if other <> "recentlyadded" and SlotRailIsVisible(other) then claims = false
     end for
-    if m.recentlyAddedLabel <> invalid then m.recentlyAddedLabel.visible = true
-    if m.recentlyAddedGrid <> invalid then m.recentlyAddedGrid.visible = true
+    if claims then
+        if m.recentlyAddedLabel <> invalid then m.recentlyAddedLabel.visible = true
+        if m.recentlyAddedGrid <> invalid then m.recentlyAddedGrid.visible = true
+    end if
     HideHomeRailFailureIfHealthy()
 end sub
 
@@ -777,6 +812,11 @@ sub OnContinueWatchingResponse(resp as Object)
     ' the up/down chain arms still navigate from there) [review M6].
     if m.upNextLabel <> invalid then m.upNextLabel.visible = false
     if m.upNextGrid <> invalid then m.upNextGrid.visible = false
+    ' [S-roku-44 fix1 review r1 MAJOR] Highest priority means retract ALL
+    ' other slot members, not just Up Next: a most-watched/recently-added
+    ' rail that answered first and claimed the free slot must step aside
+    ' here exactly like upNext does (the pair retracts are idempotent).
+    HideSlotRailSiblings("continue")
 
     m.continueLabel.visible = true
     m.continueGrid.visible = true
@@ -840,6 +880,10 @@ sub OnUpNextResponse(resp as Object)
     ' the rail slot - rendering here would stack on a visible rail
     ' [review roku__casualgamer M6].
     if ContinueRailVisible() then return
+    ' [S-roku-44 fix1 review r1 MAJOR] Second priority: yield to continue
+    ' above (unchanged law), then displace the two global rails if either
+    ' had taken the free slot - exclusion holds in both directions now.
+    HideSlotRailSiblings("upnext")
     if m.upNextLabel <> invalid then m.upNextLabel.visible = true
     if m.upNextGrid <> invalid then m.upNextGrid.visible = true
 end sub

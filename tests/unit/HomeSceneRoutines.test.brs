@@ -299,3 +299,63 @@ sub TestHomeSlotCustodyPredicatesStayExclusive()
     assertEqual(IsSlotRailFocus(), false)
     print "TestHomeSlotCustodyPredicatesStayExclusive passed"
 end sub
+
+' [S-roku-44 fix1 review r1 MAJOR] The shared-slot exclusion now holds in
+' the old->new direction too: the pre-existing continue/upNext reveal paths
+' retract EVERY other slot member through HideSlotRailSiblings (the fix that
+' stops a late continue from stacking over a visible global rail). This pins
+' the retract-all semantics, the invalid-node safety, and that the named
+' rail's own pair survives. (Handler wiring: continue keeps its pinned
+' upNext-pair literals, so the double retract is idempotent by construction.)
+sub TestHomeHideSlotRailSiblingsCoversFullOrder()
+    g = GetGlobalAA()
+    g.continueGrid = { visible: true }
+    g.continueLabel = { visible: true }
+    g.upNextGrid = { visible: true }
+    g.upNextLabel = { visible: true }
+    g.mostWatchedGrid = { visible: true }
+    g.mostWatchedLabel = { visible: true }
+    g.recentlyAddedGrid = { visible: true }
+    g.recentlyAddedLabel = { visible: true }
+
+    ' continue claims: all three sibling pairs retract, own pair stands.
+    HideSlotRailSiblings("continue")
+    assertTrue(g.continueGrid.visible)
+    assertTrue(g.continueLabel.visible)
+    assertEqual(g.upNextGrid.visible, false)
+    assertEqual(g.upNextLabel.visible, false)
+    assertEqual(g.mostWatchedGrid.visible, false)
+    assertEqual(g.mostWatchedLabel.visible, false)
+    assertEqual(g.recentlyAddedGrid.visible, false)
+    assertEqual(g.recentlyAddedLabel.visible, false)
+
+    ' upnext claims next: continue's pair retracts too (second priority
+    ' outranks only continue, and the new globals step aside).
+    g.upNextGrid.visible = true
+    g.upNextLabel.visible = true
+    g.continueGrid.visible = true
+    g.continueLabel.visible = true
+    HideSlotRailSiblings("upnext")
+    assertEqual(g.continueGrid.visible, false)
+    assertEqual(g.continueLabel.visible, false)
+    ' the named rail's own pair is untouched by the retract
+    assertTrue(g.upNextGrid.visible)
+    assertTrue(g.upNextLabel.visible)
+    assertEqual(g.mostWatchedGrid.visible, false)
+    assertEqual(g.recentlyAddedGrid.visible, false)
+
+    ' Never-built rails (invalid nodes) retract safely, and the named
+    ' rail's own pair still survives an all-siblings retract.
+    g.mostWatchedGrid = invalid
+    g.mostWatchedLabel = invalid
+    g.recentlyAddedGrid.visible = true
+    g.recentlyAddedLabel.visible = true
+    g.upNextGrid.visible = true
+    g.continueGrid.visible = true
+    HideSlotRailSiblings("recentlyadded")
+    assertEqual(g.continueGrid.visible, false)
+    assertEqual(g.upNextGrid.visible, false)
+    assertTrue(g.recentlyAddedGrid.visible)
+    assertTrue(g.recentlyAddedLabel.visible)
+    print "TestHomeHideSlotRailSiblingsCoversFullOrder passed"
+end sub
