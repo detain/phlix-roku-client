@@ -17309,23 +17309,33 @@ echo "=== Check 112: back during the post-wipe reconnect window surfaces the boo
 # app onto the credentials the user had just wiped, with no visible path back.
 # The cure gates the exit arm behind BootBackWindowActive(): a pending boot
 # auth check or the visible boot error surface CONSUMES the press; the pending
-# leg aborts exactly the way OnAuthTimeout does (stop timer, detach task,
-# invalidate) then surfaces the already-localized error group and re-focuses
-# Retry. Home (no task in flight, chrome hidden) still exits - the CHECK31 law
-# for the real Home surface is untouched.
+# leg aborts with the FULL OnAuthTimeout contract plus the detach-parity law
+# [W-min94 M-ROKU-25]: raise m.authCheckDone, stop the watchdog, unhook the
+# task's response observer BEFORE detaching it, invalidate - then surface the
+# already-localized error group and re-focus Retry. RemoveChild alone is not
+# an abort: the response observer rides the node object, and OnAuthResponse/
+# OnHubAuthResponse run their flag-raise + watchdog-stop bookkeeping BEFORE
+# the task-identity gate, so a detach-only ghost answer silently sabotages
+# the user's own Retry (burns the flag, kills the fresh watchdog) and wedges
+# boot on the spinner - the r1 MAJOR. Home (no task in flight, chrome hidden)
+# still exits - the CHECK31 law for the real Home surface is untouched.
 #
 # WHAT IT PINS:
 #   R0 the back arm: OnKeyEvent keeps `handled = PopScreen()`, and inside the
 #      first `if not handled then` region the guard BootBackWindowActive() is
 #      consulted BEFORE any m.top.exitChannel write, with HandleBackDuringBoot()
-#      as the recovery callee.
-#   R1 the recovery sub: OnAuthTimeout-faithful abort legs (timer stop, task
-#      detach, task invalidate), chrome legs (loading hidden, error group
-#      visible, Retry focused), abort strictly precedes the surface, and the
-#      sub NEVER touches exitChannel and NEVER calls Translate - the boot
-#      label already carries the localized string (ApplyXmlChrome), and a
-#      Translate on the key path would re-enter the locale-catalog headless
-#      door the runner excludes by rule.
+#      as the recovery callee; the consult sits as the EXACT bare statement
+#      `if BootBackWindowActive() then` - a constant-prefix tautology
+#      (`true`/`false` and/or) is convicted, so the pin cannot be satisfied by
+#      a guard dead-by-construction (r1 Issue 3).
+#   R1 the recovery sub: the full abort contract - flag raise, timer stop,
+#      observer unhook BEFORE the detach, task invalidate - then the chrome
+#      legs (loading hidden, error group visible, Retry focused), abort
+#      strictly precedes the surface, and the sub NEVER touches exitChannel
+#      and NEVER calls Translate - the boot label already carries the
+#      localized string (ApplyXmlChrome), and a Translate on the key path
+#      would re-enter the locale-catalog headless door the runner excludes
+#      by rule.
 #   R2 the predicate: stack-empty gate, pending arm (authCheckDone false AND
 #      authTask alive) and surface arm (bootErrorGroup.visible); a predicate
 #      must not act (no exitChannel).
@@ -17370,6 +17380,10 @@ else:
                 problems.append("  components/PhlixApp.brs - CHECK112 R0: the guard must be consulted BEFORE the exit arm - checking after m.top.exitChannel is set is decorative")
             if "HandleBackDuringBoot()" not in guard:
                 problems.append("  components/PhlixApp.brs - CHECK112 R0: the not-handled region lost HandleBackDuringBoot() - the recovery callee vanished")
+            if re.search(r"\n\s*if\s+BootBackWindowActive\(\)\s+then\s*\n", guard) is None:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the boot-window consult must sit as the exact bare statement `if BootBackWindowActive() then` - anything else (wrapped, negated, embedded) turns the position pin decorative (r1 Issue 3)")
+            if re.search(r"(?:true|false)\s+(?:and|or)\s+BootBackWindowActive", guard):
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the guard is consulted under a constant-prefix tautology (true/false and/or BootBackWindowActive) - text-position pins are satisfied by dead-by-construction guards, this one is not (r1 Issue 3)")
 
     rec = re.search(r"sub HandleBackDuringBoot\(\)(.*?)\nend sub", pa, re.S)
     if rec is None:
@@ -17377,9 +17391,11 @@ else:
     else:
         rbody = rec.group(1)
         for needle, why in (
+            ("m.authCheckDone = true", "the flag-raise abort leg - full OnAuthTimeout parity: the raise is what turns EVERY residual delivery at the response handlers' first gate, before their bookkeeping can touch the user's Retry"),
             ('m.authTimer.control = "stop"', "the timer-stop abort leg (OnAuthTimeout's precedent)"),
+            ('m.authTask.UnObserveField("response")', "the response-observer unhook before the detach - [W-min94 M-ROKU-25]: the observer rides the node object, RemoveChild alone leaves late deliveries live, and OnAuthResponse/OnHubAuthResponse run flag-raise + watchdog-stop BEFORE their identity gate (r1 MAJOR)"),
             ("m.top.RemoveChild(m.authTask)", "the task detach - the pending request dies with the window"),
-            ("m.authTask = invalid", "the task invalidation - late responses gate on task identity"),
+            ("m.authTask = invalid", "the task invalidation - completes the abort after the raise and the unhook"),
             ("m.bootLoadingLabel.visible = false", "the spinner hides when the retry surface shows"),
             ("m.bootErrorGroup.visible = true", "the retry surface - the visible recovery path the finding demanded"),
             ("SetFocus(true)", "Retry takes focus so the remote can activate it"),
@@ -17389,6 +17405,12 @@ else:
         if "m.bootErrorGroup.visible = true" in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
             if rbody.find("m.bootErrorGroup.visible = true") < rbody.find("m.top.RemoveChild(m.authTask)"):
                 problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot surfaces the retry chrome before aborting the task - mirror OnAuthTimeout: stop/detach first, surface second")
+        if 'm.authTask.UnObserveField("response")' in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find('m.authTask.UnObserveField("response")') > rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: the response observer must be unhooked BEFORE the detach - StartAuthCheck, StartHubAuthCheck and WipeRuntimeChildren all unhook-then-remove; the reverse order leaves a window where the node is off the tree and its observer is still live")
+        if "m.authCheckDone = true" in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find("m.authCheckDone = true") > rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: m.authCheckDone must be raised at the top of the abort arm (OnAuthTimeout raises first) - the raise is what neutralizes any delivery that slips in before the unhook lands")
         if "exitChannel" in rbody:
             problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot writes m.top.exitChannel - the recovery path must never exit")
         if "Translate(" in rbody:
@@ -17425,7 +17447,8 @@ if problems:
     sys.exit(1)
 
 print("  CHECK112: the back-arm guard is consulted before the exit arm, the")
-print("  recovery sub carries the OnAuthTimeout-faithful abort + retry-surface")
+print("  recovery sub carries the full abort contract (flag-raise, timer stop,")
+print("  unhook-before-detach, invalidate) + retry-surface")
 print("  legs with no exit and no Translate, the predicate gates on stack-empty")
 print("  plus the pending/surface arms, and the docs register carries row 112")
 PYEOF

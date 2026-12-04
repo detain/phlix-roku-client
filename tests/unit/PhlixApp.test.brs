@@ -540,7 +540,21 @@ sub SetupBootBackFakeTree()
     ' task + watchdog attached, spinner up, error group down.
     g.screenStack = CreateObject("roArray", 16, true)
     g.authCheckDone = false
-    g.authTask = { marker: "authTask" }
+    ' The in-flight T1 check carries a LIVE response observer. The registry
+    ' models what the headless shim cannot: on device the observer rides the
+    ' node object ([W-min94 M-ROKU-25]), so RemoveChild alone never kills
+    ' delivery - only UnObserveField does. TestBootBackAbortThenRetry-
+    ' StaleResponseCannotWedge delivers exactly as the runtime does: only
+    ' while the registry says the observer is still live.
+    g.bootBackObservers = { authTask: true }
+    g.authTask = {
+        marker: "authTask",
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push("authTask:" + field)
+            gg.bootBackObservers["authTask"] = false
+        end sub
+    }
     g.authTimer = { marker: "authTimer", control: "start" }
     g.fakeChildren.Push(g.authTask)
     g.fakeChildren.Push(g.authTimer)
@@ -597,9 +611,15 @@ sub TestBootBackDuringPendingAuthCheckSurfacesRetry()
     assertTrue(handled)
     ' The law: in-window Back NEVER exits.
     assertEqual(g.top.exitChannel, false)
-    ' Pending leg aborted with OnAuthTimeout parity: watchdog stopped,
-    ' task detached once through m.top and released.
+    ' Pending leg aborted with the FULL OnAuthTimeout contract plus the
+    ' detach-parity law: the flag is raised, the watchdog stops, the
+    ' response observer is unhooked BEFORE the detach, and the task is
+    ' released exactly once through m.top.
+    assertEqual(g.authCheckDone, true)
     assertEqual(g.authTimer.control, "stop")
+    assertEqual(g.bootBackUnhook.Count(), 1)
+    assertEqual(g.bootBackUnhook[0], "authTask:response")
+    assertEqual(g.bootBackObservers["authTask"], false)
     assertEqual(g.wipeRemoved.Count(), 1)
     assertEqual(g.wipeRemoved[0], "authTask")
     assertEqual(g.authTask, invalid)
@@ -609,11 +629,11 @@ sub TestBootBackDuringPendingAuthCheckSurfacesRetry()
     assertTrue(g.bootErrorGroup.visible)
     assertEqual(g.bootErrorLabel.text, "Can't reach the server")
     assertEqual(g.retryFocusCalls, 1)
-    ' An abort is a stop, not a fresh attempt - Retry still arms a check.
-    assertEqual(g.authCheckDone, false)
-    ' A late response from the detached task can only reach
-    ' OnAuthResponse's identity gate: no routing, no second detach, the
-    ' retry surface the user is looking at survives untouched.
+    ' A late answer from the detached task is doubly dead: the raised flag
+    ' turns it at OnAuthResponse's FIRST gate - before the flag-raise and
+    ' watchdog-stop bookkeeping that runs ahead of the task-identity gate -
+    ' and the observer unhook alone would already have failed identity.
+    ' Routing, a second detach and the retry surface all stay untouched.
     g.staleTask = { marker: "authTask" }
     ev = {
         GetNode: function() as Dynamic
@@ -628,6 +648,8 @@ sub TestBootBackDuringPendingAuthCheckSurfacesRetry()
     assertEqual(g.screenStack.Count(), 0)
     assertEqual(g.top.exitChannel, false)
     assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.authCheckDone, true)
+    assertEqual(g.authTimer.control, "stop")
     print "TestBootBackDuringPendingAuthCheckSurfacesRetry passed"
 end sub
 
@@ -815,4 +837,67 @@ sub TestPhlixAppStopHubCommandConsumerStopsBeforeDetach()
     assertEqual(rec.control, "stop")
     assertEqual(g.hubCommandTask, invalid)
     print "TestPhlixAppStopHubCommandConsumerStopsBeforeDetach passed"
+end sub
+
+' r1 Issue 1 (MAJOR) teeth: the user's own Retry after a Back-abort must not
+' be sabotaged by the ghost of the answer they cancelled. The old abort
+' detached the task WITHOUT unhooting its response observer and WITHOUT
+' raising the flag, so a late T1 delivery ran OnAuthResponse's bookkeeping
+' (raise authCheckDone, stop the watchdog) ahead of the identity gate: the
+' fresh T2 watchdog died with the flag burned, T2's own answer then turned
+' at the flag gate, and boot wedged on the spinner with the window closed -
+' Back exits lawfully onto the stuck state, exactly what this file exists to
+' prevent. Delivery here is observer-driven through the registry: a
+' detach-only abort leaves T1's observer live and the call runs.
+sub TestBootBackAbortThenRetryStaleResponseCannotWedge()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertEqual(g.top.exitChannel, false)
+    ' The Retry press, modeled with OnBootRetryButton's bookkeeping minus
+    ' the CreateObject doors the headless runner excludes: a fresh task T2
+    ' with its observer live, a fresh running watchdog, the spinner back up,
+    ' the error group withdrawn, the flag lowered.
+    g.retryTask = {
+        marker: "retryTask",
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push("retryTask:" + field)
+            gg.bootBackObservers["retryTask"] = false
+        end sub
+    }
+    g.bootBackObservers["retryTask"] = true
+    g.authTask = g.retryTask
+    g.authTimer = { marker: "retryTimer", control: "start" }
+    g.authCheckDone = false
+    ShowBootLoading()
+    assertEqual(g.bootErrorGroup.visible, false)
+    ' Deliver T1's late answer the way the runtime can: only if its response
+    ' observer survived the abort. RemoveChild alone never kills delivery;
+    ' the cure's UnObserveField does, and its flag-raise would dead-arm the
+    ' handler's first gate as a second belt.
+    assertEqual(g.bootBackObservers["authTask"], false)
+    if g.bootBackObservers["authTask"] then
+        staleEv = {
+            GetNode: function() as Dynamic
+                return { marker: "authTask" }
+            end function,
+            GetData: function() as Dynamic
+                return { ok: true, data: { user: {} } }
+            end function
+        }
+        OnAuthResponse(staleEv)
+    end if
+    ' The law: T2's attempt survives untouched. The watchdog still runs, the
+    ' flag still belongs to T2, the fresh spinner is still up, and nothing
+    ' routed, detached or exited.
+    assertEqual(g.authTimer.control, "start")
+    assertEqual(g.authCheckDone, false)
+    assertTrue(g.bootLoadingLabel.visible)
+    assertEqual(g.screenStack.Count(), 0)
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "authTask")
+    assertEqual(g.top.exitChannel, false)
+    print "TestBootBackAbortThenRetryStaleResponseCannotWedge passed"
 end sub

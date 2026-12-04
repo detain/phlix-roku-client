@@ -317,19 +317,29 @@ function BootBackWindowActive() as Boolean
 end function
 
 ' S-roku-08b: consume a Back press fired inside the boot window. The
-' pending leg aborts the in-flight auth check exactly as OnAuthTimeout
-' does - stop the watchdog, detach and release the task - so a late
-' response can only ever reach OnAuthResponse's task-identity gate, never
-' a route. Then the error chrome is surfaced visible and FOCUSED on the
-' Retry button (ShowBootError's legs at :258). The label keeps the message
-' already written on it (ApplyXmlChrome/ShowBootError localize on write,
-' so a re-surface is honest in every locale without touching the catalog)
-' and authCheckDone is NOT lowered: an abort is a stop, not a fresh
-' attempt - the user's Retry press restarts the check through
-' OnBootRetryButton. CHECK 112 pins this sub's shape.
+' pending leg runs the FULL abort contract - raise m.authCheckDone first
+' (OnAuthTimeout's precedent), stop the watchdog, unhook the task's response
+' observer BEFORE detaching it ([W-min94 M-ROKU-25] parity with
+' StartAuthCheck/StartHubAuthCheck/WipeRuntimeChildren), then release it.
+' The unhook and the raise are both load-bearing, not belt-and-suspenders:
+' the response observer rides the NODE object, so RemoveChild alone leaves a
+' late answer's delivery live, and OnAuthResponse/OnHubAuthResponse raise the
+' flag and stop the watchdog BEFORE their task-identity gate - a detach-only
+' ghost would silently sabotage the user's own Retry (burn the flag, kill
+' the fresh watchdog) and wedge boot on the spinner with the window closed.
+' With the raise, any delivery that slips in ahead of the unhook turns at the
+' handlers' first gate instead. Then the error chrome is surfaced visible and
+' FOCUSED on the Retry button (ShowBootError's legs at :258). The label keeps
+' the message already written on it (ApplyXmlChrome/ShowBootError localize on
+' write, so a re-surface is honest in every locale without touching the
+' catalog), and the raised flag is the honest state: the window stays open on
+' the visible surface, and the user's Retry press re-lowers it through
+' OnBootRetryButton to arm a fresh check. CHECK 112 pins this sub's shape.
 sub HandleBackDuringBoot()
     if m.authCheckDone = false and m.authTask <> invalid then
+        m.authCheckDone = true
         if m.authTimer <> invalid then m.authTimer.control = "stop"
+        m.authTask.UnObserveField("response")
         m.top.RemoveChild(m.authTask)
         m.authTask = invalid
     end if
