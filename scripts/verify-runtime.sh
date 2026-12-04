@@ -8404,7 +8404,7 @@ if problems:
 print("  CHECK57: the co-watch feature speaks with one name — no convicted room/party/")
 print("           session/'sync server'/SyncPlay spelling survives in the scoped en_US")
 print("           values, the created group defaults to \"<device>'s Group\", the")
-print("           room/party key census is frozen at the 6 dead-scene carve-outs + 14")
+print("           room/party key census is frozen at the 6 dead-scene carve-outs + 17")
 print("           Check-23 identifier mirrors, and README + docs/i18n.md name the")
 print("           feature Watch Together only")
 PYEOF
