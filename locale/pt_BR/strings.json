@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -530,7 +530,11 @@
   },
   "seriesrules": {
     "title": "Regras da série",
-    "no_rules": "Nenhuma regra de série"
+    "no_rules": "Nenhuma regra de série",
+    "actions_title": "Regra da série",
+    "delete": "Excluir esta regra",
+    "deleted": "Regra da série excluída",
+    "delete_failed": "Não foi possível excluir a regra da série"
   },
   "library": {
     "failed": "Não foi possível carregar a biblioteca — pressione OK para tentar novamente",
@@ -657,7 +661,12 @@
     "unavailable": "TV ao vivo indisponível",
     "no_channels": "Nenhum canal",
     "start_failed": "Não foi possível iniciar o canal",
-    "tuning": "Sintonizando…"
+    "tuning": "Sintonizando…",
+    "actions_title": "Canal",
+    "record_now": "Gravar agora",
+    "record_now_scheduled": "Gravação agendada",
+    "record_now_no_program": "Nada sendo exibido agora",
+    "record_now_failed": "Não foi possível agendar a gravação"
   },
   "guide": {
     "no_programs": "Nenhum programa",

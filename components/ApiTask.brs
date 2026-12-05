@@ -1086,6 +1086,13 @@ sub ExecRequest()
             ApplyEnvelope(result, api.getRecordings())
         else if req.op = "getSeriesRules" then
             ApplyEnvelope(result, api.getSeriesRules())
+        ' [S-roku-39c phlix-roku-043] Windowed guide read for record-now.
+        ' Deliberately NOT cached: "is something airing this second" must be
+        ' answered from the server at select-time, never from a stale TTL
+        ' window - a cached hit could schedule a recording against a program
+        ' that already ended. Plain envelope passthrough, family idiom.
+        else if req.op = "getGuideWindow" then
+            ApplyEnvelope(result, api.getGuideWindow(req.channelId, req.from, req.to))
         ' [S-roku-39 phlix-roku-043/-073] Live-tv write surfaces: the shape
         ' law above already convicted inadmissible bodies/ids; the mutations
         ' ride the single sink and the standard envelope unwrap. POST/DELETE

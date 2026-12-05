@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -530,7 +530,11 @@
   },
   "seriesrules": {
     "title": "Serienregeln",
-    "no_rules": "Keine Serienregeln"
+    "no_rules": "Keine Serienregeln",
+    "actions_title": "Serienregel",
+    "delete": "Diese Regel löschen",
+    "deleted": "Serienregel gelöscht",
+    "delete_failed": "Serienregel konnte nicht gelöscht werden"
   },
   "library": {
     "failed": "Bibliothek konnte nicht geladen werden — OK zum Wiederholen drücken",
@@ -657,7 +661,12 @@
     "unavailable": "Live-TV nicht verfügbar",
     "no_channels": "Keine Kanäle",
     "start_failed": "Kanal konnte nicht gestartet werden",
-    "tuning": "Sendersuche…"
+    "tuning": "Sendersuche…",
+    "actions_title": "Sender",
+    "record_now": "Jetzt aufnehmen",
+    "record_now_scheduled": "Aufnahme geplant",
+    "record_now_no_program": "Es läuft gerade nichts",
+    "record_now_failed": "Aufnahme konnte nicht geplant werden"
   },
   "guide": {
     "no_programs": "Keine Sendungen",

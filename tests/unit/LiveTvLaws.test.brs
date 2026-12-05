@@ -199,3 +199,91 @@ sub TestLiveTvWriteInvalidReason()
     assertEqual(LiveTvWriteInvalidReason(), "invalid_livetv_write_request", "stable refusal token")
     print "TestLiveTvWriteInvalidReason passed"
 end sub
+
+sub TestLiveTvGuideWindowLaw()
+    ' [S-roku-39c] The window is a QUERY radius, not a duration: from < now
+    ' (a program that already started must be inside the search) and to >
+    ' now. Boxed numerics admit (Integer rides from roDateTime.Seconds,
+    ' Float/LongInteger admit through the same IsBoxedNumber gate the write
+    ' law uses); invalid, non-numbers and a zero/negative epoch refuse.
+    window = LiveTvGuideWindow(1000000)
+    assertTrue(window <> invalid, "a real epoch admits")
+    assertEqual(window.from, 956800, "lookback is 12h before now")
+    assertEqual(window.to, 1021600, "lookahead is 6h after now")
+    assertTrue(window.from < 1000000, "the window reaches into the past")
+    assertTrue(window.to > 1000000, "the window reaches into the future")
+    assertEqual(LiveTvGuideWindow(30000).from, 0, "a pre-epoch lookback clamps to 0")
+    assertEqual(LiveTvGuideWindow(0), invalid, "zero epoch refuses")
+    assertEqual(LiveTvGuideWindow(-5), invalid, "negative epoch refuses")
+    assertEqual(LiveTvGuideWindow(invalid), invalid, "invalid refuses")
+    assertEqual(LiveTvGuideWindow("1000000"), invalid, "a boxed-string time refuses")
+    print "TestLiveTvGuideWindowLaw passed"
+end sub
+
+sub TestLiveTvAiringProgramLaw()
+    ' [S-roku-39c] THE duration-policy leg: exactly one program is airing
+    ' when start <= now < end on the QUERIED channel. End-exclusive (now ==
+    ' end has ended); start-inclusive (now == start just began). Foreign
+    ' channels, boxed-string windows, missing fields and non-AA entries
+    ' skip; first match in payload order wins; empty/absent payloads answer
+    ' invalid - the scene then says nothing is airing and the POST never
+    ' fires, because inventing a window is not this TV's prerogative.
+    programs = [
+        { channel_id: "other", start_time: 100, end_time: 5000 },
+        { channel_id: "c1", start_time: 100, end_time: 500 },
+        { channel_id: "c1", start_time: 500, end_time: 900 }
+    ]
+    airing = LiveTvAiringProgram(programs, 450, "c1")
+    assertTrue(airing <> invalid, "a program inside its window airs")
+    assertEqual(airing.end_time, 500, "the first matching row wins")
+    assertEqual(LiveTvAiringProgram(programs, 100, "c1").start_time, 100, "now == start is airing (just began)")
+    assertEqual(LiveTvAiringProgram(programs, 500, "other").start_time, 100, "the queried channel's row airs on its own channel")
+    assertEqual(LiveTvAiringProgram(programs, 500, "c1").start_time, 500, "the row ending at 500 lost to the row starting at 500")
+    assertEqual(LiveTvAiringProgram([programs[2]], 450, "c1"), invalid, "before that row starts, nothing airs")
+    assertEqual(LiveTvAiringProgram(programs, 900, "c1"), invalid, "end-exclusive: now == the last end has ended")
+    assertEqual(LiveTvAiringProgram({ channel_id: "c1", start_time: 100, end_time: 500 }, 450, "c1"), invalid, "a non-array payload refuses")
+    assertEqual(LiveTvAiringProgram(["c1", invalid, { start_time: 100, end_time: 500 }, { channel_id: "c1", start_time: "100", end_time: 500 }], 450, "c1"), invalid, "junk rows skip: boxed-string windows and fieldless rows never air")
+    assertEqual(LiveTvAiringProgram([], 450, "c1"), invalid, "no rows, nothing airing")
+    assertEqual(LiveTvAiringProgram(programs, invalid, "c1"), invalid, "invalid now refuses")
+    assertEqual(LiveTvAiringProgram(programs, 450, ""), invalid, "no channel to match refuses")
+    assertEqual(LiveTvAiringProgram(programs, 450, "  "), invalid, "a whitespace channel is no channel")
+    assertEqual(LiveTvAiringProgram([{ channel_id: " c1 ", start_time: 100, end_time: 500 }], 450, "c1").start_time, 100, "a padded row channel trim-matches the queried channel")
+    assertEqual(LiveTvAiringProgram(programs, 450, " c1 ").start_time, 100, "a padded query channel trim-matches too")
+    print "TestLiveTvAiringProgramLaw passed"
+end sub
+
+sub TestLiveTvAiringProgramRoundTripsTheBodyLaw()
+    ' [S-roku-39c] The airing row must survive the schedule-body builder:
+    ' what the EPG names as airing is exactly what POSTs, window included.
+    ' A row with no channel_id cannot air and cannot build - both laws
+    ' agree from the same defensive stringify.
+    programs = [{ channel_id: "c1", start_time: 100, end_time: 500, title: "News", program_id: "p1" }]
+    airing = LiveTvAiringProgram(programs, 450, "c1")
+    assertTrue(airing <> invalid, "the row airs")
+    body = LiveTvRecordingBody(airing)
+    assertTrue(body <> invalid, "the airing row builds a schedulable body")
+    assertEqual(body.channel_id, "c1", "the queried channel rides the body")
+    assertEqual(body.start_time, 100, "the EPG window rides, unchanged")
+    assertEqual(body.end_time, 500, "the EPG window rides, unchanged")
+    assertEqual(body.title, "News", "the title rides")
+    assertEqual(body.program_id, "p1", "the program id rides")
+    assertFalse(LiveTvWriteRequestRefused({ op: "createLiveTvRecording", body: body }), "the task shape law admits what the airing law built")
+    print "TestLiveTvAiringProgramRoundTripsTheBodyLaw passed"
+end sub
+
+sub TestSeriesRuleDeleteIdTextLaw()
+    ' [S-roku-39c] THE wire-shape leg for rule deletes: a rule has NO
+    ' top-level `id` field (the SeriesRulesScene LANDMINE) - its
+    ' identifier is rule_id, and SeriesRuleManager::deleteRule keys
+    ' WHERE rule_id = ? on the UUID. Same defensive stringify posture as
+    ' RecordingDeleteIdText: numbers render, whitespace and wrong types
+    ' collapse to "" so the scene gate refuses before any concat.
+    assertEqual(SeriesRuleDeleteIdText({ rule_id: "rule-uuid-1" }), "rule-uuid-1", "rule_id rides")
+    assertEqual(SeriesRuleDeleteIdText({ rule_id: 42 }), "42", "numeric stringify (a future int-keyed route stays safe)")
+    assertEqual(SeriesRuleDeleteIdText({ rule_id: "   " }), "", "whitespace collapses - the concat never sees it")
+    assertEqual(SeriesRuleDeleteIdText({}), "", "missing rule_id refuses")
+    assertEqual(SeriesRuleDeleteIdText({ rule_id: invalid }), "", "explicit invalid refuses")
+    assertEqual(SeriesRuleDeleteIdText({ rule_id: { a: 1 } }), "", "containers refuse")
+    assertEqual(SeriesRuleDeleteIdText(invalid), "", "no row, no id")
+    print "TestSeriesRuleDeleteIdTextLaw passed"
+end sub

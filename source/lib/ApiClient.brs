@@ -1793,6 +1793,21 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/admin/livetv/series-rules", invalid)
         end function
 
+        ' [S-roku-39c phlix-roku-043] Windowed guide query for the record-now
+        ' chain. GET /admin/livetv/guide accepts channel_id/from/to (Unix
+        ' seconds; AdminLiveTvController::listGuide defaults from=time(),
+        ' to=+7d), so the PARAMLESS getGuide above starts its window at now
+        ' and can never contain the program that is ALREADY airing (its
+        ' start_time is in the past). Record-now therefore needs a
+        ' query-bearing fetch: the radius comes from the LiveTvGuideWindow
+        ' law (a SEARCH window, never a recording duration) and the query
+        ' string is concatenated into the path - the photo-album/dashboard
+        ' precedent (?library_id=UrlEncode / ?limit=str().trim()).
+        getGuideWindow: function(channelId as String, fromTime as Object, toTime as Object) as Object
+            query = "/admin/livetv/guide?channel_id=" + UrlEncode(channelId) + "&from=" + str(Int(fromTime)).trim() + "&to=" + str(Int(toTime)).trim()
+            return m.request("GET", query, invalid)
+        end function
+
         ' -----------------------------------------------------------------
         ' [S-roku-39 phlix-roku-043/-073] Live TV WRITE surfaces, manifest
         ' pairs verified in tests/fixtures/server-route-manifest.json:

@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -530,7 +530,11 @@
   },
   "seriesrules": {
     "title": "Règles de série",
-    "no_rules": "Aucune règle de série"
+    "no_rules": "Aucune règle de série",
+    "actions_title": "Règle de série",
+    "delete": "Supprimer cette règle",
+    "deleted": "Règle de série supprimée",
+    "delete_failed": "Impossible de supprimer la règle de série"
   },
   "library": {
     "failed": "Impossible de charger la bibliothèque — appuyez sur OK pour réessayer",
@@ -657,7 +661,12 @@
     "unavailable": "Télé en direct indisponible",
     "no_channels": "Aucune chaîne",
     "start_failed": "Impossible de démarrer la chaîne",
-    "tuning": "Réglage…"
+    "tuning": "Réglage…",
+    "actions_title": "Chaîne",
+    "record_now": "Enregistrer maintenant",
+    "record_now_scheduled": "Enregistrement programmé",
+    "record_now_no_program": "Aucun programme diffusé actuellement",
+    "record_now_failed": "Impossible de programmer l'enregistrement"
   },
   "guide": {
     "no_programs": "Aucun programme",

@@ -14,6 +14,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/LiveTvLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/SeriesRulesScene.brs" />
     <children>
         <Rectangle height="100" width="1280" color="#1a1a2e">

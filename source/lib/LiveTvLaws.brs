@@ -225,3 +225,77 @@ function LiveTvSeriesRuleBody(program as Object) as Object
     end if
     return body
 end function
+
+' ---------------------------------------------------------------------------
+' [S-roku-39c phlix-roku-043 / phlix-roku-073] "Record now" + rule-delete
+' laws. S-roku-39 deferred the LiveTvScene record-now arm because the server
+' createRecording REQUIRES an explicit window (channel_id + start_time +
+' end_time, 400 without them) and Recorder::scheduleRecording blind-inserts
+' the STATUS_SCHEDULED row - the server derives NO duration, so a TV-side
+' "record now" that invented a length would be policy invention on the
+' client. The honest shape: record the program the EPG says is airing at
+' this very second, and let THAT ROW's own start/end window ride the POST.
+' If nothing is airing, honestly say so - zero wire, zero invented length.
+' ---------------------------------------------------------------------------
+
+' Guide-window SEARCH radius around "now" (Unix seconds) for the airing
+' lookup. These bounds are the QUERY window sent to GET /livetv/guide -
+' they are NOT a recording duration and never reach any POST body. The
+' lookback (12h) covers a program that started but has not ended; the
+' lookahead (6h) gives the server's channel-scoped query a sane horizon.
+' now must be a boxed number > 0 (roDateTime.Seconds rides Integer; a
+' boxed LongInteger/Float admits too); a from that would go negative
+' clamps to 0 (the server accepts it; only 12h-after-epoch "now" does).
+function LiveTvGuideWindow(nowSeconds as Object) as Object
+    if not IsBoxedNumber(nowSeconds) then return invalid
+    now = Int(nowSeconds)
+    if now <= 0 then return invalid
+    fromTime = now - 43200
+    if fromTime < 0 then fromTime = 0
+    return { from: fromTime, to: now + 21600 }
+end function
+
+' Pick the program AIRING at nowSeconds from a guide payload: a boxed-
+' numeric row window with start_time <= now < end_time (end-exclusive -
+' a program whose end equals "now" has ended) on the requested channel.
+' The row must carry the SAME channel_id the scene queried - the server
+' filters by channel, but this law never trusts that filter blindly on
+' data that becomes a scheduled recording's window. Rows missing the
+' fields, boxed-string windows, foreign channels and non-AA entries all
+' skip. First match in payload order wins (deterministic). invalid =
+' nothing airing - the scene reports honestly and the POST never fires.
+function LiveTvAiringProgram(programs as Object, nowSeconds as Object, channelId as String) as Object
+    if type(programs) <> "roArray" then return invalid
+    if not IsBoxedNumber(nowSeconds) then return invalid
+    if channelId = "" then return invalid
+    wantChannel = channelId.trim()
+    if wantChannel = "" then return invalid
+    now = Int(nowSeconds)
+    for each program in programs
+        if type(program) = "roAssociativeArray" then
+            rowChannel = LiveTvFieldText(program, "channel_id")
+            if rowChannel <> "" and rowChannel.trim() = wantChannel then
+                if program.DoesExist("start_time") and program.DoesExist("end_time") then
+                    if IsBoxedNumber(program.start_time) and IsBoxedNumber(program.end_time) then
+                        startTime = Int(program.start_time)
+                        endTime = Int(program.end_time)
+                        if startTime <= now and now < endTime then return program
+                    end if
+                end if
+            end if
+        end if
+    end for
+    return invalid
+end function
+
+' The id a DELETE /livetv/series-rules/{id} must carry: the rule_id UUID
+' (SeriesRuleManager::deleteRule keys WHERE rule_id = ?), NEVER a `rule.id`
+' - the LANDMINE a series rule has no top-level id field at all. Same
+' defensive stringify as RecordingDeleteIdText: whitespace-only or
+' boxed-wrong reads collapse to "" and the scene gate refuses pre-wire.
+function SeriesRuleDeleteIdText(rule as Object) as String
+    text = LiveTvFieldText(rule, "rule_id")
+    if text = "" then return ""
+    if text.trim() = "" then return ""
+    return text
+end function

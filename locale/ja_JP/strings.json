@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -530,7 +530,11 @@
   },
   "seriesrules": {
     "title": "シールール",
-    "no_rules": "シリーズルールがありません"
+    "no_rules": "シリーズルールがありません",
+    "actions_title": "シールール",
+    "delete": "このルールを削除",
+    "deleted": "シールールを削除しました",
+    "delete_failed": "シールールを削除できませんでした"
   },
   "library": {
     "failed": "ライブラリを表示できません — OKを押して再試行",
@@ -657,7 +661,12 @@
     "unavailable": "ライブTVは利用できません",
     "no_channels": "チャンネルがありません",
     "start_failed": "チャンネルを開始できません",
-    "tuning": "受信しています…"
+    "tuning": "受信しています…",
+    "actions_title": "チャンネル",
+    "record_now": "今すぐ録画",
+    "record_now_scheduled": "録画を予約しました",
+    "record_now_no_program": "現在放送中の番組はありません",
+    "record_now_failed": "録画を予約できませんでした"
   },
   "guide": {
     "no_programs": "番組がありません",

@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -530,7 +530,11 @@
   },
   "seriesrules": {
     "title": "Series Rules",
-    "no_rules": "No series rules"
+    "no_rules": "No series rules",
+    "actions_title": "Series Rule",
+    "delete": "Delete this rule",
+    "deleted": "Series rule deleted",
+    "delete_failed": "Could not delete series rule"
   },
   "library": {
     "failed": "Couldn't load the library — press OK to retry",
@@ -657,7 +661,12 @@
     "unavailable": "Live TV unavailable",
     "no_channels": "No channels",
     "start_failed": "Couldn't start channel",
-    "tuning": "Tuning…"
+    "tuning": "Tuning…",
+    "actions_title": "Channel",
+    "record_now": "Record now",
+    "record_now_scheduled": "Recording scheduled",
+    "record_now_no_program": "Nothing is airing right now",
+    "record_now_failed": "Could not schedule recording"
   },
   "guide": {
     "no_programs": "No programs",
