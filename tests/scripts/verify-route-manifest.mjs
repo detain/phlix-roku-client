@@ -383,9 +383,10 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * m.request limbs in source/lib/ApiClient.brs); ApiTask stays 8 (the two
  * subtitle op arms forward to the typed methods, same non-site law as
  * S-roku-46). The remaining +8 delta is ABSORBED PRE-EXISTING DRIFT,
- * disclosed per the gate's own reason mandate: the S-roku-39/39c live-tv
- * families (client-4 methods @600ddb2c + record-now/series-rule legs
- * @c7183860) landed eight request legs without rotating this pin, and a
+ * disclosed per the gate's own reason mandate: three earlier lanes landed
+ * eight request legs without rotating this pin - +3 S-roku-41 (e6f6971,
+ * settings/theme picker), +4 S-roku-39 (600ddb2, live-tv client-4), +1
+ * S-roku-39c (c7183860, record-now leg) - and a
  * pristine checkout of the baseline c718386 fails this gate with got
  * {ApiClient:111, total:119} against the same pin (measured in-lane,
  * clean clone, exit=1). Re-pinned from this gate's own red at the S-roku-42
