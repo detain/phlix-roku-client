@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "Extras",
     "row_trailers": "Trailers e promos",
     "row_crew": "Equipe",
-    "no_collections_available": "Nenhuma coleção disponível.",
     "collection_no_id": "A coleção não tem ID"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "Playlists",
     "empty": "Nenhuma playlist",
     "new": "Nova playlist",
+    "manage": "Gerenciar playlists",
     "rename": "Renomear playlist",
     "delete": "Excluir playlist",
     "create": "Criar",

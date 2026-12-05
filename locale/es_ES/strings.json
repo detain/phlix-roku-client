@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "Extras",
     "row_trailers": "Tráilers y promos",
     "row_crew": "Equipo",
-    "no_collections_available": "No hay colecciones disponibles.",
     "collection_no_id": "La colección no tiene ID"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "Listas de reproducción",
     "empty": "No hay listas de reproducción",
     "new": "Nueva lista de reproducción",
+    "manage": "Gestionar listas de reproducción",
     "rename": "Renombrar lista de reproducción",
     "delete": "Eliminar lista de reproducción",
     "create": "Crear",

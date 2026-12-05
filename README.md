@@ -432,7 +432,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **48 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **49 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -527,6 +527,7 @@ tests/
 │   ├── ContentIdGuard.test.brs
 │   ├── DetailEnrichmentLaws.test.brs  # detail-enrichment pure laws (three-leg chain order, trailers/extras envelope + title-filter truth, cast/crew render, row labels; [S-roku-43c])
 │   ├── DetailSceneCollectionPicker.test.brs  # collection picker membership/row/index laws (S-roku-37)
+│   ├── DetailScenePlaylistManage.test.brs  # playlist-manage escape laws (sentinel row, zero-collections manager route, child identity; S-roku-40b)
 │   ├── DetailSceneExtrasChain.test.brs  # DetailScene door-serialization chain laws (chain-open through the shared mutation door, refusal unwind, drain order, publish guards; [S-roku-43c])
 │   ├── DetailSceneYear.test.brs
 │   ├── Discovery.test.brs

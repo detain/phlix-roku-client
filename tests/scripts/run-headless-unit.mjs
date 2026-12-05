@@ -105,6 +105,10 @@ const ALLOWED = [
     // pure functions in components/DetailScene.brs; second DetailScene door
     // entry, per-test interpreter runs (the PlayerScene pair precedent).
     "DetailSceneCollectionPicker",
+    // S-roku-40b: the playlist-manage escape laws (sentinel index/selection,
+    // zero-collections escape, manager open gate, child identity) are pure
+    // functions in components/DetailScene.brs; third DetailScene door entry.
+    "DetailScenePlaylistManage",
     // S-roku-12: the trickplay/BIF scrub read's dispatch shape and response
     // application are component scope (RequestTrickplay/OnTrickplayResponse
     // in PlayerScene.brs); fourth PlayerScene door entry, per-test runs.
@@ -363,6 +367,9 @@ const EXTRA_SOURCES = {
     // S-roku-40 door: the playlist scene pure laws (request builders +
     // write-action gate) live as top-level fns in the scene component.
     PlaylistSceneRoutines: ["components/PlaylistScene.brs"],
+    // S-roku-40b door: the five manage-escape laws are component-scope top-level
+    // fns in the scene (the part-1 PlaylistSceneRoutines door precedent).
+    DetailScenePlaylistManage: ["components/DetailScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -387,6 +394,9 @@ const EXTRA_SOURCES = {
 // today, so the claim is armed, not reworded.
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
+    // S-roku-40b: every manage-escape law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    DetailScenePlaylistManage: true,
     // S-roku-43c: every chain/label leg prints its trailer; a silently
     // truncated brs leg must redden the battery, not vacuously pass.
     DetailEnrichmentLaws: true,

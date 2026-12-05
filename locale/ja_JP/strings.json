@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "エクストラ",
     "row_trailers": "予告編＆プロモ",
     "row_crew": "スタッフ",
-    "no_collections_available": "利用可能なコレクションがありません。",
     "collection_no_id": "コレクションにIDがありません"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "プレイリスト",
     "empty": "プレイリストがありません",
     "new": "新しいプレイリスト",
+    "manage": "プレイリストを管理",
     "rename": "プレイリストの名前を変更",
     "delete": "プレイリストを削除",
     "create": "作成",

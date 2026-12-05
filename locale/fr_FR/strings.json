@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "Bonus",
     "row_trailers": "Bandes-annonces et promos",
     "row_crew": "Équipe",
-    "no_collections_available": "Aucune collection disponible.",
     "collection_no_id": "La collection n’a pas d’ID"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "Listes de lecture",
     "empty": "Aucune liste de lecture",
     "new": "Nouvelle liste de lecture",
+    "manage": "Gérer les listes de lecture",
     "rename": "Renommer la liste de lecture",
     "delete": "Supprimer la liste de lecture",
     "create": "Créer",

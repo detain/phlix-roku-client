@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "Extra",
     "row_trailers": "Trailer e promo",
     "row_crew": "Crew",
-    "no_collections_available": "Nessuna collezione disponibile.",
     "collection_no_id": "La collezione non ha un ID"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "Playlist",
     "empty": "Nessuna playlist",
     "new": "Nuova playlist",
+    "manage": "Gestisci playlist",
     "rename": "Rinomina playlist",
     "delete": "Elimina playlist",
     "create": "Crea",

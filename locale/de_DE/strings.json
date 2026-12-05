@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.36.0",
+    "version": "1.37.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -153,7 +153,6 @@
     "row_extras": "Extras",
     "row_trailers": "Trailer & Promo",
     "row_crew": "Crew",
-    "no_collections_available": "Keine Sammlungen verfügbar.",
     "collection_no_id": "Die Sammlung hat keine ID"
   },
   "utilities": {
@@ -482,6 +481,7 @@
     "header": "Wiedergabelisten",
     "empty": "Keine Wiedergabelisten",
     "new": "Neue Wiedergabeliste",
+    "manage": "Wiedergabelisten verwalten",
     "rename": "Wiedergabeliste umbenennen",
     "delete": "Wiedergabeliste löschen",
     "create": "Erstellen",

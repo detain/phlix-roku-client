@@ -214,6 +214,12 @@ sub Init()
     m.probeQueue = []
     m.probeCurrent = ""
     m.lastMutation = invalid
+    ' [S-roku-40b phlix-roku-037] Trailing "Manage playlists" sentinel row
+    ' index while the picker is open (-1 = no row: the picker is closed, or
+    ' remove mode forbids it). The sentinel lives OUTSIDE
+    ' m.pickerCollections — the id law can never name it — so selection
+    ' resolves against this stamp before any row lookup runs.
+    m.pickerManageIndex = -1
 
     ' [W-min93 M-ROKU-22/23, review roku__exploiter m1/m2] In-flight guards —
     ' the ParentalControlsScene m.pendingOp serialization idiom at the detail
@@ -1118,11 +1124,25 @@ sub ShowCollectionPicker()
     if rows.count() = 0 then
         ' Two honest empties: nothing to choose from, vs. collections on
         ' screen whose ids cannot ride the mutation wire.
-        if m.collections.count() = 0 then
-            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_collections_available"))
+        ' [S-roku-40b phlix-roku-037] The FIRST honest empty was a dead
+        ' end: a user with no collections could not create one from here,
+        ' and creation is exactly the playlist surface the finding names.
+        ' The manager's New arm is always available (part 1's own escape
+        ' law — "empty list must stay escapable"), so the zero-collections
+        ' case now opens the manager instead of dialoging; the second
+        ' empty (collections present, ids unusable) keeps its honest
+        ' dialog unchanged.
+        if DetailZeroCollectionsEscape(m.collections.count(), rows.count()) then
+            OpenPlaylistManager()
         else
             ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_collection_no_id"))
         end if
+        ' [S-roku-40b phlix-roku-037] The dead-end dialog's copy dies with
+        ' it: detail_no_collections_available is removed from all seven
+        ' catalogs in this commit (S-roku-47 fix1 precedent — dead copy is
+        ' deleted, not shelved), the leaf census net-held at 556 (+1
+        ' playlists_manage / -1 dead) while the set still bumps: a moved
+        ' keyset is a moved set.
         return
     end if
 
@@ -1134,6 +1154,19 @@ sub ShowCollectionPicker()
         node.Title = name
         node.accessibleLabel = name
     end for
+
+    ' [S-roku-40b phlix-roku-037] Trailing "Manage playlists" row, ADD
+    ' mode only: in remove mode the user is already acting on the
+    ' membership truth, and the manager is the forward path (create /
+    ' rename / delete), not an exit from removal. The pure index law
+    ' decides the trailing slot; -1 (remove mode) mints no row.
+    manageIndex = DetailPlaylistManageIndex(rows.count(), mode)
+    if manageIndex >= 0 then
+        node = content.CreateChild("ContentNode")
+        manageLabel = Translate("playlists_manage")
+        node.Title = manageLabel
+        node.accessibleLabel = manageLabel
+    end if
 
     if m.collectionPickerTitle <> invalid then
         if mode = "remove" then
@@ -1147,6 +1180,10 @@ sub ShowCollectionPicker()
     m.pickerMode = mode
     ' [S-roku-37 r3 fix] These rows/mode are THIS item's truth — stamp it.
     m.pickerItemId = m.itemId
+    ' [S-roku-40b phlix-roku-037] Stamp the sentinel's index (or -1). The
+    ' row is deliberately NOT in m.pickerCollections, so selection reads
+    ' this stamp first — the id law can never resolve the trailing row.
+    m.pickerManageIndex = manageIndex
     m.collectionPickerList.content = content
     m.collectionPickerPanel.visible = true
     m.collectionPickerList.SetFocus(true)
@@ -1162,6 +1199,9 @@ sub CloseCollectionPicker()
     ' [S-roku-37 r3 fix] The ownership stamp dies with the picker on EVERY
     ' exit path — an open overlay is the only thing allowed to claim rows.
     m.pickerItemId = ""
+    ' [S-roku-40b phlix-roku-037] Same law, same death, for the sentinel
+    ' index: a closed overlay can never empower a trailing manage row.
+    m.pickerManageIndex = -1
     if CollectionPickerExitStop(m.collectionButton <> invalid and m.collectionButton.visible) = "collection" then
         m.collectionButton.SetFocus(true)
         m.actionFocus = "collection"
@@ -1169,6 +1209,81 @@ sub CloseCollectionPicker()
         m.actionFocus = "none"
         m.top.SetFocus(true)
     end if
+end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-40b phlix-roku-037] Pure laws for the detail-side playlist
+' manage surface: the sentinel-row index decision, its selection match,
+' the zero-collections escape, the manager-open gate, and the
+' child-identity rule that invalidates the collection cache when the
+' playlist manager closes. Scene-local (the picker state machine that
+' consumes them lives here); pinned by the DetailScenePlaylistManage
+' suite through the components/DetailScene.brs door — third door of
+' this file, DetailSceneExtrasChain/DetailSceneYear/
+' DetailSceneCollectionPicker precedent.
+' ---------------------------------------------------------------------
+function DetailPlaylistManageIndex(rowCount as Integer, mode as String) as Integer
+    ' The manage row rides the picker only on the FORWARD path (add):
+    ' remove mode is membership surgery on lists that already exist, and
+    ' -1 says so — no sentinel slot is minted, no index is empowered.
+    if mode = "add" then return rowCount
+    return -1
+end function
+
+function DetailPlaylistManageSelected(index as Integer, manageIndex as Integer) as Boolean
+    if manageIndex < 0 then return false
+    return index = manageIndex
+end function
+
+function DetailZeroCollectionsEscape(collectionsCount as Integer, pickerRows as Integer) as Boolean
+    return collectionsCount = 0 and pickerRows = 0
+end function
+
+function DetailManageOpenAllowed(mutationPending as Boolean) as Boolean
+    return not mutationPending
+end function
+
+function DetailChildIsPlaylistManager(subType as String) as Boolean
+    return subType = "PlaylistScene"
+end function
+
+' Open the playlist manager (part 1's scene) as a child. The node
+' self-drives from its own Init — it builds its own ApiTask, loads
+' collections, and keeps "New" always available: the part-1 escape law
+' ("empty list must stay escapable") is exactly what makes this call the
+' cure for the old zero-collections dead-end dialog. The close returns
+' through the shared OnChildRequestClose machinery (CHECK27 R6 idiom:
+' the OBSERVING parent removes the child inside the child's own dispatch
+' arm). The silent refusal while a mutation is in flight matches the
+' page's other gates (OnCollectionPressed :882); it is unreachable from
+' both real call sites (the picker only opens on an idle scene), kept as
+' the belt.
+sub OpenPlaylistManager()
+    if not DetailManageOpenAllowed(m.mutationPending) then return
+    manager = CreateObject("roSGNode", "PlaylistScene")
+    m.top.Append(manager)
+    manager.ObserveField("requestClose", "OnChildRequestClose")
+    manager.SetFocus(true)
+end sub
+
+' The manager creates, renames and deletes collections (playlists ARE
+' collections — part 1). Every cached truth this scene holds about them
+' — the list, the per-item membership map, the probe chain — is stale by
+' construction the moment the child closes, so the cache dies with it:
+' the next picker press refetches from zero (the OnCollectionPressed
+' count=0 arm → getCollections chain) instead of acting on yesterday's
+' lists. A write against a deleted playlist id is the silent-mis-target
+' class the finding's cousins proved; Init-shape reset is the honest
+' floor. RenderCollection re-labels the strip button from the empty map
+' (add-vs-remove degrades add-honest until the next chain lands).
+sub InvalidateCollectionCacheAfterManage()
+    m.collections = []
+    m.membership = {}
+    m.membershipItemId = ""
+    m.membershipLoaded = false
+    m.probeQueue = []
+    m.probeCurrent = ""
+    RenderCollection()
 end sub
 
 ' The picker's answer: resolve the focused row back to the collection the
@@ -1185,6 +1300,18 @@ sub OnCollectionRowSelected(event as Object)
     ' mis-targeted write is exactly the phlix-roku-041 defect class.
     if not CollectionCacheOwnedByItem(m.pickerItemId, m.itemId) then
         CloseCollectionPicker()
+        return
+    end if
+    ' [S-roku-40b phlix-roku-037] The trailing "Manage playlists" row:
+    ' resolved through the stamp BEFORE any id lookup — the sentinel is not
+    ' in m.pickerCollections, so the id law would honestly refuse it and
+    ' the no-id dialog would lie. Close through the normal exit law FIRST
+    ' (the overlay never survives its own answer; its stamp dies with it,
+    ' so the manage index is read while the picker is still open), then
+    ' hand off to the playlist manager.
+    if DetailPlaylistManageSelected(index, m.pickerManageIndex) then
+        CloseCollectionPicker()
+        OpenPlaylistManager()
         return
     end if
     collectionId = PickerSelectedRowId(m.pickerCollections, index)
@@ -1499,6 +1626,15 @@ sub OnChildRequestClose(event as Object)
     if child = invalid or child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-40b phlix-roku-037] A closed playlist manager may have
+    ' created/renamed/deleted collections while it was up — everything this
+    ' scene caches about them is stale by construction. Drop the cache
+    ' (Init-shape) so the next picker press refetches; the focus law below
+    ' is untouched (the manager is neither the similar grid nor a play
+    ' return, so it lands the honest "none" arm).
+    if DetailChildIsPlaylistManager(child.GetSubtype()) then
+        InvalidateCollectionCacheAfterManage()
+    end if
     ' [CR-1] Coming back from a "More Like This" child detail: the panel this
     ' grid lives in is still open, so hand focus back where the user was
     ' instead of the bare scene (the overlay's only stop is the grid).
