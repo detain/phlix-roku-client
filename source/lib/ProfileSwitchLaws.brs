@@ -251,14 +251,16 @@ end function
 ' mapping now lives here as data the headless harness convicts row by
 ' row. The table is the SHIPPED post-S-roku-45b shape:
 '   1 account | 2 profiles | 3 sessions | 5 server | 7 playback
-'   9 captions | 10 pip | 12 clearHistory | 18 about
+'   9 captions | 10 pip | 12 theme | 14 clearHistory | 20 about
 ' and everything else answers "" fail-closed - the headers (0/4/6/8/11/
-' 14/17), the static push/email info rows (15/16), the pre-existing
-' handler-less view-history row (13, unchanged here) and any negative,
+' 13/16/19), the static push/email info rows (17/18), the pre-existing
+' handler-less view-history row (15, unchanged here) and any negative,
 ' out-of-range or non-integer index all mean "this row does not act".
 ' The S-roku-45b sessions row (device list/revoke entry under Account)
 ' shifted 4/6/8/11/17 to 5/7/9/12/18 in the same commit that rotated
-' CHECK110's pin and the builder. The scene keeps its header early-return BEFORE calling
+' CHECK110's pin and the builder; the S-roku-41 appearance pair shifted
+' the tail again (12->14 clearHistory, 18->20 about) with this table
+' rotated in the same commit. The scene keeps its header early-return BEFORE calling
 ' this law; the "" answer for a header is belt-and-braces, never a
 ' silently-stale int comparison (CHECK110).
 ' ---------------------------------------------------------------------
@@ -276,7 +278,11 @@ function SettingsMenuActionForIndex(index as Object) as String
     if i = 7 then return "playback"
     if i = 9 then return "captions"
     if i = 10 then return "pip"
-    if i = 12 then return "clearHistory"
-    if i = 18 then return "about"
+    ' [S-roku-41 phlix-roku-038 part 1] The theme picker entry minted at
+    ' 12 under Appearance; clearHistory and about shift by two in the same
+    ' commit that rotates CHECK110's pin, the builder and this sweep.
+    if i = 12 then return "theme"
+    if i = 14 then return "clearHistory"
+    if i = 20 then return "about"
     return ""
 end function

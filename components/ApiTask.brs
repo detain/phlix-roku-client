@@ -93,6 +93,15 @@ function CacheShouldSkip(op as String) as Boolean
     ' a fresh success toast. Both ops never cached.
     if op = "listAuthSessions" return true
     if op = "revokeAuthSession" return true
+    ' [S-roku-41 phlix-roku-038 part 1] The per-user settings ceremony: the
+    ' theme-carrying read must reflect the freshest server state after a PUT
+    ' (last-write-wins is ratified estate-wide), a cached updateUserSettings
+    ' would replay a spent save as a fresh success toast, and the catalogue
+    ' read rides the picker-open — a cached theme list could offer an id the
+    ' server has since uninstalled. All three never cached.
+    if op = "getUserSettings" return true
+    if op = "updateUserSettings" return true
+    if op = "getThemes" return true
     return false
 end function
 
@@ -1133,6 +1142,21 @@ sub ExecRequest()
             ' Mutation: dispatched here (task thread) so the 35s-blocking
             ' transport never runs on the render thread.
             env = api.clearWatchHistory()
+            ApplyEnvelope(result, env)
+        else if req.op = "getUserSettings" then
+            ' GET /users/me/settings - server payload {settings:{...}} at
+            ' .data; the theme key is omitted while never chosen (S-roku-41).
+            env = api.getUserSettings()
+            ApplyEnvelope(result, env)
+        else if req.op = "updateUserSettings" then
+            ' PUT /users/me/settings - the FLAT allowed-key map rides on the
+            ' request as `settings` (S-roku-41: the headless ApiClient suite
+            ' owns the shape custody, the server owns key admission).
+            env = api.updateUserSettings(req.settings)
+            ApplyEnvelope(result, env)
+        else if req.op = "getThemes" then
+            ' GET /themes - server payload {themes:[...]} at .data (S-roku-41).
+            env = api.getThemes()
             ApplyEnvelope(result, env)
         else if req.op = "logout" then
             ' Fire-and-forget server-side session teardown.

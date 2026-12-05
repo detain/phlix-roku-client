@@ -1946,6 +1946,43 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' Per-user settings + theme selection (S-roku-41, phlix-roku-038 part
+        ' 1). GET /api/v1/users/me/settings -> {settings:{...}} (server:
+        ' WebPortalRouter::getUserSettings; @requires Authentication; 401
+        ' without a session). The `theme` key rides the same map and is
+        ' OMITTED while the user has never chosen one (NULL posture - the
+        ' server reads user_profiles.active_theme_id). Returns the transport
+        ' envelope; the ApiTask getUserSettings op unwraps .data.
+        ' ---------------------------------------------------------------------
+        getUserSettings: function() as Object
+            return m.request("GET", "/users/me/settings", invalid)
+        end function
+
+        ' PUT /api/v1/users/me/settings - the body is the FLAT allowed-key
+        ' map (NO {settings:...} wrapper): the server admits only
+        ' max_streams, max_bitrate, preferred_audio_language,
+        ' preferred_subtitle_language, subtitle_mode, default_content_rating,
+        ' transcoding_preferences and theme; unknown keys are silently
+        ' dropped, a non-object body answers 400 'The submitted settings
+        ' are not valid', and an unknown/invalid theme 400s BEFORE any
+        ' write (UserRepository::updateSettings + ThemeSourceRegistry
+        ' validation). Success answers {message:'Settings updated.'}.
+        ' Clearing is not supported (v1 law), so callers never PUT null.
+        ' Mutation - callers MUST run it on the ApiTask thread.
+        updateUserSettings: function(settings as Object) as Object
+            return m.request("PUT", "/users/me/settings", settings)
+        end function
+
+        ' GET /api/v1/themes -> {themes:[{id,name,dark,extends,tokens,
+        ' source,builtIn},...]} (server: ThemesController::index,
+        ' auth-gated). Built-ins first in colors.css declaration order,
+        ' then plugin themes sorted by id - deterministic, so the picker
+        ' renders the catalogue without sorting (S-roku-41).
+        getThemes: function() as Object
+            return m.request("GET", "/themes", invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' S280 REMOVED: getNotificationPreferences / updateNotificationPreferences
         ' (GET|PUT /users/me/notifications). The route exists on NEITHER registry —
         ' not phlix-server's ROUTE_MANIFEST (all 400 rails checked via

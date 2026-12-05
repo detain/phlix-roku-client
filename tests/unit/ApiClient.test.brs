@@ -384,3 +384,51 @@ sub TestPlaylistRequestShapes()
     assertEqual(client.capPath, "/collections/evil%2F..%2Fx")
     print "TestPlaylistRequestShapes passed"
 end sub
+
+' S-roku-41 [phlix-roku-038 part 1] — per-user settings + theme catalogue
+' request shapes. The settings pair must hit the server's actual account
+' surface: GET /users/me/settings answers {settings:{...}} (theme key absent
+' until a theme is chosen) and PUT /users/me/settings takes a FLAT allowed-key
+' map — the server admits only top-level keys (max_streams, max_bitrate,
+' preferred_audio_language, preferred_subtitle_language, subtitle_mode,
+' default_content_rating, transcoding_preferences, theme) and silently drops
+' unknowns, so a {settings:{...}} wrapper body would write NOTHING. The
+' theme_id pin below is exactly that law. The catalogue read is GET /themes
+' (ThemesController::index, deterministic order, auth-gated). No path takes a
+' user-controlled segment here, so no UrlEncode limb is exercised.
+sub TestSettingsThemeRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom): the brs emulator aborts
+    ' array + array with 'Attempting to add non-homogeneous values', so each
+    ' leg captures into fresh scalars and asserts immediately after the call.
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.getUserSettings()
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/users/me/settings")
+    assertTrue(client.capBody = invalid)
+
+    client.updateUserSettings({ theme: "nocturne" })
+    assertEqual(client.calls, 2)
+    assertEqual(client.capMethod, "PUT")
+    assertEqual(client.capPath, "/users/me/settings")
+    assertEqual(client.capBody.theme, "nocturne")
+    ' Flat-map admission law: the server reads top-level keys only; a
+    ' {settings:{...}} wrapper would be dropped whole.
+    assertFalse(client.capBody.DoesExist("settings"))
+
+    client.getThemes()
+    assertEqual(client.calls, 3)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/themes")
+    assertTrue(client.capBody = invalid)
+    print "TestSettingsThemeRequestShapes passed"
+end sub
