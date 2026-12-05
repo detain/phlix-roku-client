@@ -151,8 +151,12 @@
                        color="#FFFFFF" />
                 <LabelList height="290" width="540" translation="[30,90]"
                            id="syncGroupList" />
-                <Button height="60" width="540" translation="[30,400]"
+                <Button height="60" width="260" translation="[30,400]"
                         text="Join With Code" id="syncJoinCodeButton" />
+                <!-- [S-roku-36c] outbound chat trigger: chrome-visible only
+                     while joined (UpdateSyncChatChrome owns the flip). -->
+                <Button height="60" width="260" translation="[310,400]"
+                        text="Send Message" id="syncChatButton" visible="false" />
                 <Button height="60" width="260" translation="[30,470]"
                         text="Create Group" id="syncCreateButton" />
                 <Button height="60" width="260" translation="[310,470]"
@@ -176,6 +180,22 @@
                             text="Join" id="syncCodeJoinButton" />
                     <Button height="60" width="260" translation="[280,290]"
                             text="Cancel" id="syncCodeCancelButton" />
+                </Group>
+                <!-- [S-roku-36c] chat composer swap (SPEC §3 outbound). The
+                     system keyboard pops on focus, mirroring the join-code
+                     TextEditBox precedent. -->
+                <Group id="syncChatGroup" translation="[30,90]" visible="false">
+                    <Label height="50" width="540" translation="[0,0]"
+                           id="syncChatLabel"
+                           text="Message"
+                           font="font:MediumBoldSystemFont"
+                           color="#FFFFFF" />
+                    <TextEditBox id="syncChatInput" hintText="Type a message…" maxLength="2000"
+                                 height="60" width="540" translation="[0,50]" />
+                    <Button height="60" width="260" translation="[0,120]"
+                            text="Send" id="syncChatSendButton" />
+                    <Button height="60" width="260" translation="[280,120]"
+                            text="Cancel" id="syncChatCancelButton" />
                 </Group>
                 <Label height="80" width="540" translation="[30,550]"
                        wrap="true"

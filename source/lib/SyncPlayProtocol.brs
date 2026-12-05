@@ -953,6 +953,67 @@ function SyncPlayProtocol() as Object
             }
         end function
 
+        ' [S-roku-36c] Outbound syncplay_chat payload (SPEC §3 client->server
+        ' {group_id, member_id, message}; the scenario spec is the wire
+        ' authority). member_id is CUSTODY-CONFORMANT: the server ignores a
+        ' self-asserted one (S289) and answers with the session-derived id,
+        ' so the caller passes the task-held id and no cmd field can forge
+        ' it. Blank law: a message that is empty after trim never reaches
+        ' the wire — the server drops it IN SILENCE, so sending it spends a
+        ' frame for a guaranteed nothing; the builder returns invalid and
+        ' the task arm treats that as a conformant silent drop. Long text
+        ' is NOT client-truncated: the server truncates to 2048 bytes on a
+        ' UTF-8 boundary (plus a whitespace-after-truncation silent drop),
+        ' and the scene composer caps length; re-deriving a byte budget in
+        ' BrightScript would only risk disagreeing with the authority.
+        ' @param cmd Object - scene command (message)
+        ' @param groupId String - the task-learned group id
+        ' @param memberId String - the task-held own member id
+        ' @return Object|invalid - the flat payload, or invalid when the
+        '         message carries nothing sendable (missing/non-string/blank)
+        ChatPayload: function(cmd as Object, groupId as String, memberId as String) as Object
+            if cmd = invalid or type(cmd) <> "roAssociativeArray" then return invalid
+            ' CHECK43 choke law: the message lift goes through the guarded
+            ' ProtoText reader (the derived-signature family self-exempts)
+            ' rather than a raw `.message` read; non-String and absent both
+            ' land on the empty default and fail the blank gate below.
+            text = m.ProtoText(cmd, "message", "").Trim()
+            if text = "" then return invalid
+            return {
+                group_id: groupId
+                member_id: memberId
+                message: text
+            }
+        end function
+
+        ' [S-roku-36c] Outbound syncplay_typing payload (SPEC §3
+        ' client->server {group_id, member_id, is_typing}). WRITE law is the
+        ' strict Boolean: the read side tolerates legacy "1" strings because
+        ' foreign producers exist, but this client emits the typed value so
+        ' no receiver ever has to run the legacy branch on our traffic.
+        ' Fan-out EXCLUDES the sender (SPEC §3 typing block): our own echo
+        ' never returns, so this is an announcement, not a receipt — peers
+        ' expire the indicator locally on their own TTL (no protocol
+        ' cleanup floor), which is why the composer self-retracts on idle.
+        ' @param cmd Object - scene command (is_typing)
+        ' @param groupId String - the task-learned group id
+        ' @param memberId String - the task-held own member id
+        ' @return Object - the flat payload (false for absent/non-Boolean)
+        TypingPayload: function(cmd as Object, groupId as String, memberId as String) as Object
+            flag = false
+            if cmd <> invalid and type(cmd) = "roAssociativeArray" then
+                if cmd.DoesExist("is_typing") then
+                    v = cmd.is_typing
+                    if type(v) = "Boolean" then flag = v
+                end if
+            end if
+            return {
+                group_id: groupId
+                member_id: memberId
+                is_typing: flag
+            }
+        end function
+
         ' --- SPEC-builder readers (self-contained: a source/lib module never
         ' depends on component-scope helpers; these mirror the task file's
         ' ReadStr/ReadLong/StringifyId semantics under distinct names).

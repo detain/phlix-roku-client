@@ -760,6 +760,23 @@ function HandleCommand(cmd as Object) as Boolean
         ' the UI trigger leg is sibling S-roku-36b.
         if not SendMessage("syncplay_host_transfer", m.proto.HostTransferPayload(cmd)) then return false
 
+    else if kind = "chat" then
+        ' [S-roku-36c] SPEC §3 outbound chat. member_id is the task-held
+        ' id (the wire ignores a self-asserted one — S289); an unsendable
+        ' message is a CONFORMANT SILENT DROP by spec (the server drops
+        ' blanks in silence too), so invalid from the builder spends no
+        ' frame and keeps the loop alive.
+        payload = m.proto.ChatPayload(cmd, GroupIdOf(cmd), m.yourId)
+        if payload <> invalid then
+            if not SendMessage("syncplay_chat", payload) then return false
+        end if
+
+    else if kind = "typing" then
+        ' [S-roku-36c] SPEC §3 outbound typing announcement (strict-Boolean
+        ' write law; fan-out excludes the sender, so peers never see our
+        ' own indicator through the wire — the scene owns self-retract).
+        if not SendMessage("syncplay_typing", m.proto.TypingPayload(cmd, GroupIdOf(cmd), m.yourId)) then return false
+
     else if kind = "close" then
         ' MJ-8: latch the stop BEFORE the close - the ladder must never
         ' outlive an explicit scene close (Check 79's stop custody contract).
@@ -863,7 +880,13 @@ end function
 function StringifyId(v as Object) as String
     if v = invalid then return ""
     tp = type(v)
-    if tp = "String" or tp = "roString" then return v
+    ' [S-roku-36c] brs enforces the DECLARED return type against the STATIC
+    ' type of the returned expression, so a bare `return v` on an Object
+    ' parameter aborts headless ("Attempting to return value of type
+    ' Object") whenever a string flows through; firmware coerces it. toStr()
+    ' is the identity on strings and declares String - identical values on
+    ' both engines (the 36b SyncIdOf fix2-family cure, applied at source).
+    if tp = "String" or tp = "roString" then return v.toStr()
     if tp = "Integer" or tp = "roInt" then return str(v).Trim()
     if tp = "LongInteger" or tp = "roLongInteger" then return (str(v)).Trim()
     if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return str(Int(v)).Trim()

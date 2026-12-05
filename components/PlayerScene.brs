@@ -239,6 +239,16 @@ sub Init()
     m.syncTransferTargetId = ""     ' pending host-transfer pick
     m.syncTransferIdx = 0           ' roster cycle cursor
     m.syncPbsMismatchNotified = false
+    ' S-roku-36c [phlix-roku-040]: SPEC §3 OUTBOUND sender state. The chat
+    ' composer is a second mutually-exclusive swap inside syncPanel (mirror
+    ' of MJ-2's code mode); syncTypingSent is the announcement latch (we
+    ' only ever flip the wire when the latch moves), and syncTypingIdleTimer
+    ' self-retracts an announcement the peers will expire anyway — SPEC
+    ' carries NO cleanup floor, so a producer that vanishes mid-typing must
+    ' still not strand the banner past its TTL on every consumer.
+    m.syncChatMode = false
+    m.syncTypingSent = false
+    m.syncTypingIdleTimer = invalid
 
     m.syncPanel = m.top.FindNode("syncPanel")
     m.syncGroupList = m.top.FindNode("syncGroupList")
@@ -256,6 +266,12 @@ sub Init()
     m.syncCodePasswordInput = m.top.FindNode("syncCodePasswordInput")
     m.syncCodeJoinButton = m.top.FindNode("syncCodeJoinButton")
     m.syncCodeCancelButton = m.top.FindNode("syncCodeCancelButton")
+    ' [S-roku-36c] chat composer nodes (same one-swap-in-panel idiom).
+    m.syncChatButton = m.top.FindNode("syncChatButton")
+    m.syncChatGroup = m.top.FindNode("syncChatGroup")
+    m.syncChatInput = m.top.FindNode("syncChatInput")
+    m.syncChatSendButton = m.top.FindNode("syncChatSendButton")
+    m.syncChatCancelButton = m.top.FindNode("syncChatCancelButton")
 
     ' M-ROKU-19: scene-level attribution banner (visible while the sync panel is
     ' closed) + its auto-hide timer. syncUserStopped suppresses the "disconnected"
@@ -272,6 +288,12 @@ sub Init()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.ObserveField("buttonSelected", "OnSyncJoinCodePressed")
     if m.syncCodeJoinButton <> invalid then m.syncCodeJoinButton.ObserveField("buttonSelected", "OnSyncCodeJoinPressed")
     if m.syncCodeCancelButton <> invalid then m.syncCodeCancelButton.ObserveField("buttonSelected", "OnSyncCodeCancelPressed")
+    ' [S-roku-36c] the chat trio + the composer text feed (typing flips ride
+    ' the same field-change idiom the player uses everywhere).
+    if m.syncChatButton <> invalid then m.syncChatButton.ObserveField("buttonSelected", "OnSyncChatPressed")
+    if m.syncChatSendButton <> invalid then m.syncChatSendButton.ObserveField("buttonSelected", "OnSyncChatSendPressed")
+    if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.ObserveField("buttonSelected", "OnSyncChatCancelPressed")
+    if m.syncChatInput <> invalid then m.syncChatInput.ObserveField("text", "OnSyncChatTextChanged")
 
     ' REST group-list snapshot task is created LAZILY on first panel open (see
     ' ToggleSyncPanel) so the default playback path is truly byte-unchanged - no
@@ -1815,6 +1837,11 @@ sub ClosePlayer()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.UnObserveField("buttonSelected")
     if m.syncCodeJoinButton <> invalid then m.syncCodeJoinButton.UnObserveField("buttonSelected")
     if m.syncCodeCancelButton <> invalid then m.syncCodeCancelButton.UnObserveField("buttonSelected")
+    ' [S-roku-36c]: pairs the chat trio + composer text feed wired in Init.
+    if m.syncChatButton <> invalid then m.syncChatButton.UnObserveField("buttonSelected")
+    if m.syncChatSendButton <> invalid then m.syncChatSendButton.UnObserveField("buttonSelected")
+    if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.UnObserveField("buttonSelected")
+    if m.syncChatInput <> invalid then m.syncChatInput.UnObserveField("text")
     if m.syncListTask <> invalid then m.syncListTask.UnObserveField("response")
 
     ' --- G4 Quality picker teardown (pairs the ObserveField from Init). ---
@@ -2072,7 +2099,14 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
         '     whole panel from mid-form would strand the typed code. ---
         if m.syncPanelOpen then
             if key = "back" or key = "options" then
-                if m.syncCodeMode then
+                ' [S-roku-36c] one more unwind step: while the chat composer
+                ' is showing, "back"/"options" return to the list (ShowSyncListMode
+                ' retracts the typing announcement + wipes typed text — the same
+                ' stranded-input law MJ-2 bound to the code form).
+                if m.syncChatMode then
+                    ShowSyncListMode()
+                    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
+                else if m.syncCodeMode then
                     ShowSyncListMode()
                     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
                 else
@@ -2792,6 +2826,10 @@ sub ShowSyncCodeMode()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = false
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
+    ' [S-roku-36c] the chat trigger SHARES the y-400 row with Join With Code
+    ' and the code form's button pair rides over that row — same reason the
+    ' trio above goes invisible, so it goes invisible too.
+    if m.syncChatButton <> invalid then m.syncChatButton.visible = false
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = true
 end sub
 
@@ -2802,11 +2840,21 @@ sub ShowSyncListMode()
     ' the next glance (secureMode hides rendering, not the .text field).
     if m.syncCodeInput <> invalid then m.syncCodeInput.text = ""
     if m.syncCodePasswordInput <> invalid then m.syncCodePasswordInput.text = ""
+    ' [S-roku-36c] the chat composer folds under the SAME custody law: the
+    ' typing announcement is retracted BEFORE the wipe (so the idle timer
+    ' cannot fire a stale retraction behind a fresh session, and the clear
+    ' below cannot look like a user-driven "stop typing"), the input goes
+    ' empty, and the trigger row is re-derived from join state.
+    StopSelfTyping()
+    m.syncChatMode = false
+    if m.syncChatInput <> invalid then m.syncChatInput.text = ""
     if m.syncGroupList <> invalid then m.syncGroupList.visible = true
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = true
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = true
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = true
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = false
+    if m.syncChatGroup <> invalid then m.syncChatGroup.visible = false
+    UpdateSyncChatChrome()
 end sub
 
 ' Create a new group (no on-screen keyboard - name is derived from the device).
@@ -2827,10 +2875,16 @@ end sub
 ' the leave + close frames are flushed before it dies.
 sub OnSyncLeavePressed()
     if m.syncTask = invalid then return
+    ' [S-roku-36c] retract an outstanding typing announcement FIRST (still a
+    ' member, so peers get the explicit false rather than waiting on the
+    ' group_state purge), then the goodbye. The clear of m.syncGroupId below
+    ' makes any later composer write structurally impossible.
+    StopSelfTyping()
     m.syncTask.command = { kind: "leave", group_id: m.syncGroupId }
     m.syncFollowing = false
     m.syncIsHost = false
     m.syncGroupId = ""
+    UpdateSyncChatChrome()
     SetSyncStatus(Translate("player_sync_status_left"))
 
     ' M-ROKU-19: intentional stop — suppress the disconnect banner (we just said
@@ -2876,6 +2930,13 @@ sub StopSyncTaskNow()
         m.top.RemoveChild(m.syncTypingTimer)
         m.syncTypingTimer = invalid
     end if
+    ' [S-roku-36c] the producer-side idle retraction dies with the task too.
+    if m.syncTypingIdleTimer <> invalid then
+        m.syncTypingIdleTimer.control = "stop"
+        m.syncTypingIdleTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.syncTypingIdleTimer)
+        m.syncTypingIdleTimer = invalid
+    end if
     ResetSyncInboundState()
     if m.syncTask <> invalid then
         ' F13 pairing: the ObserveFields from ConnectSyncTask end here too
@@ -2885,6 +2946,8 @@ sub StopSyncTaskNow()
         m.syncTask.control = "stop"
         m.syncTask = invalid
     end if
+    ' [S-roku-36c] no task, no send, no trigger row.
+    UpdateSyncChatChrome()
 end sub
 
 ' MJ-7: give the task a bounded grace window to flush the leave + close frames
@@ -3012,6 +3075,9 @@ sub HandleSyncEvent(ev as Object)
             ' accept both.
             SyncParseRoster(group)
         end if
+        ' [S-roku-36c] join state just moved (id learned, roster parsed) —
+        ' the chat trigger appears exactly when a send could succeed.
+        UpdateSyncChatChrome()
 
         ' MJ-9: SPEC §4 declares group.playback_position "what a joiner adopts
         ' as its starting point"; it carries no as-of stamp (§10.2 join catch-up
@@ -3436,6 +3502,13 @@ sub ResetSyncInboundState()
     m.syncTransferTargetId = ""
     m.syncTransferIdx = 0
     m.syncPbsMismatchNotified = false
+    ' [S-roku-36c] producer side of the same per-connection discipline: the
+    ' announcement latch DIES SILENT here (no retraction write - the socket
+    ' is what just broke, and the consumer sweep self-expires the banner on
+    ' its TTL anyway). The armed idle timer is left to fire into the cleared
+    ' latch exactly like the consumer prune timer above: the handler checks
+    ' the latch, so a dead session cannot emit a ghost retraction.
+    m.syncTypingSent = false
 end sub
 
 ' SPEC §4.1: group.members is a DICT keyed by member id whose entries carry
@@ -3704,6 +3777,149 @@ end function
 sub SendSyncHostTransfer(targetId as String)
     if m.syncTask = invalid or m.syncGroupId = "" or targetId = "" then return
     m.syncTask.command = { kind: "host_transfer", group_id: m.syncGroupId, current_host_id: m.yourId, new_host_id: targetId }
+end sub
+
+' ======================================================================
+' S-roku-36c [phlix-roku-040]: SPEC §3 OUTBOUND sender half — chat +
+' typing. The finding's core charge was one-way watch-party UX: 36 wired
+' the protocol catalog, 36b the inbound consumption, this is the side the
+' estate library has always had (sendChat/sendTyping, M-SYNCPLAY-11 "the
+' missing sender half") and this client never did.
+'
+' Wire law (syncplay SPEC §3 is the authority):
+'  - chat {group_id, member_id, message}: member_id is server-derived
+'    (a self-asserted one is IGNORED — S289), the echo comes back
+'    THROUGH the chat inbound leg including our own message (that echo
+'    IS the receipt; 36b's party_chat caption renders it), so the
+'    composer sends and trusts the round-trip — no optimistic append.
+'  - typing {group_id, member_id, is_typing}: fan-out EXCLUDES the
+'    sender, so this is an announcement, and the spec carries NO
+'    cleanup floor: our composer self-retracts on a 4 s idle (mirrors
+'    the consumer-side TTL 36b expires foreign indicators on), plus a
+'    retract on send/cancel/fold.
+'  - Queue client->server is a HOST REPLACE-whole-queue operation this
+'    build has no editing UX for: conformant NON-PRODUCER decision,
+'    recorded in the step bank (not silently skipped).
+' Blank messages never reach the wire (the server drops them IN
+' SILENCE; a client that spends a frame for a guaranteed nothing just
+' wastes the socket). The structural join gate (task alive + learned
+' group id) guards EVERY outbound leg, so a composer that outlives its
+' connection can only idle, never misfire.
+' ======================================================================
+
+' True while a send could actually reach the relay.
+function SyncJoined() as Boolean
+    return m.syncTask <> invalid and m.syncGroupId <> ""
+end function
+
+' Chat trigger visibility: only while joined and showing the list (the
+' chat form and the code form own the swap themselves; every mode-entry
+' hides it anyway — this recomputes the RESTING state). Node-guarded for
+' headless doors and pre-panel-init calls.
+sub UpdateSyncChatChrome()
+    if m.syncChatButton = invalid then return
+    chatRowVisible = SyncJoined() and not m.syncChatMode and not m.syncCodeMode
+    m.syncChatButton.visible = chatRowVisible
+end sub
+
+' Swap: list widgets out, composer in. Focus landing is the caller's.
+sub ShowSyncChatMode()
+    m.syncChatMode = true
+    if m.syncGroupList <> invalid then m.syncGroupList.visible = false
+    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = false
+    if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
+    if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
+    if m.syncChatButton <> invalid then m.syncChatButton.visible = false
+    if m.syncChatGroup <> invalid then m.syncChatGroup.visible = true
+end sub
+
+' The trigger row itself: opens the composer and pops the system
+' keyboard (the join-code TextEditBox is the in-repo precedent that this
+' panel's focus plumbing drives the keyboard).
+sub OnSyncChatPressed()
+    if not SyncJoined() then return
+    ShowSyncChatMode()
+    if m.syncChatInput <> invalid then m.syncChatInput.SetFocus(true)
+end sub
+
+' Send law: trim, refuse-blank silently (never spend the frame), retract
+' the typing announcement BEFORE the message write (peers clear "is
+' typing…" then render the echo — the readable order), and leave the
+' composer open for the next line. Receipt is the server echo rendered
+' by 36b's HandleSyncChat caption, not a local optimistic push.
+sub OnSyncChatSendPressed()
+    if not SyncJoined() then return
+    text = ""
+    if m.syncChatInput <> invalid then text = m.syncChatInput.text.Trim()
+    if text = "" then return
+    StopSelfTyping()
+    m.syncTask.command = { kind: "chat", group_id: m.syncGroupId, message: text }
+    if m.syncChatInput <> invalid then m.syncChatInput.text = ""
+end sub
+
+' Cancel folds through ShowSyncListMode: typing retract + input wipe +
+' chrome recompute all ride the SAME custody path back/the-panel/leave
+' use — one fold, one law.
+sub OnSyncChatCancelPressed()
+    ShowSyncListMode()
+    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
+end sub
+
+' The composer text feed drives the typing flip edge-only: false->true
+' rides the first non-blank change, true->false rides a blank edit or
+' the idle timer. Every keystroke RE-ARMS the 4 s idle so a continuously
+' typing member never has their banner expire mid-thought (consumer TTL
+' is 4 s; ours renews inside it).
+sub OnSyncChatTextChanged(event as Object)
+    if not m.syncPanelOpen or not m.syncChatMode then return
+    if not SyncJoined() then return
+    text = ""
+    if m.syncChatInput <> invalid then text = m.syncChatInput.text
+    if text = "" then
+        if m.syncTypingSent then StopSelfTyping()
+        return
+    end if
+    if not m.syncTypingSent then
+        SendSyncTypingFlag(true)
+        m.syncTypingSent = true
+    end if
+    ArmSyncTypingIdle()
+end sub
+
+' Outbound typing write (shape law lives in the protocol builder).
+sub SendSyncTypingFlag(flag as Boolean)
+    if not SyncJoined() then return
+    m.syncTask.command = { kind: "typing", group_id: m.syncGroupId, is_typing: flag }
+end sub
+
+' 4 s self-retract window, one-shot and re-armed on every keystroke —
+' same lazy Timer node idiom as the inbound prune (ArmSyncTypingPrune).
+sub ArmSyncTypingIdle()
+    if m.syncTypingIdleTimer = invalid then
+        m.syncTypingIdleTimer = CreateObject("roSGNode", "Timer")
+        m.top.AppendChild(m.syncTypingIdleTimer)
+        m.syncTypingIdleTimer.ObserveField("fire", "OnSyncTypingIdleFired")
+    end if
+    m.syncTypingIdleTimer.control = "stop"
+    m.syncTypingIdleTimer.duration = 4
+    m.syncTypingIdleTimer.repeat = false
+    m.syncTypingIdleTimer.control = "start"
+end sub
+
+sub OnSyncTypingIdleFired(event as Object)
+    ' StopSelfTyping checks the latch AND join state: a timer that fires
+    ' into a dead/reset session writes nothing (the latch is cleared by
+    ' ResetSyncInboundState the moment the connection goes).
+    StopSelfTyping()
+end sub
+
+' Retract: disarm the idle, and spend the false frame ONLY when an
+' announcement is actually outstanding on a live join. Never called from
+' ResetSyncInboundState (there the connection is the thing that broke).
+sub StopSelfTyping()
+    if m.syncTypingIdleTimer <> invalid then m.syncTypingIdleTimer.control = "stop"
+    if m.syncTypingSent and SyncJoined() then SendSyncTypingFlag(false)
+    m.syncTypingSent = false
 end sub
 
 ' ===================================================================== '
@@ -5284,6 +5500,18 @@ sub ApplyXmlChrome()
     n = m.top.findNode("syncCodeJoinButton")
     if n <> invalid then n.text = Translate("syncplay_join")
     n = m.top.findNode("syncCodeCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
+    ' [S-roku-36c] the chat composer chrome rides the same override path
+    ' (CHECK25's net; the XML literals are en-fallback).
+    n = m.top.findNode("syncChatButton")
+    if n <> invalid then n.text = Translate("syncplay_send_message")
+    n = m.top.findNode("syncChatLabel")
+    if n <> invalid then n.text = Translate("syncplay_message_label")
+    n = m.top.findNode("syncChatInput")
+    if n <> invalid then n.hintText = Translate("syncplay_chat_hint")
+    n = m.top.findNode("syncChatSendButton")
+    if n <> invalid then n.text = Translate("syncplay_send")
+    n = m.top.findNode("syncChatCancelButton")
     if n <> invalid then n.text = Translate("common_cancel")
     n = m.top.findNode("qualityHeaderLabel")
     if n <> invalid then n.text = Translate("player_video_quality")

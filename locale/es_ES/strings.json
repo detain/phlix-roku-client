@@ -174,6 +174,7 @@
     "rating_x": "X"
   },
   "syncplay": {
+    "chat_hint": "Escribe un mensaje…",
     "code_hint": "Empieza por sp_…",
     "code_label": "Código del grupo",
     "code_missing": "Introduce primero el código del grupo",
@@ -189,10 +190,13 @@
     "members_count": "{count} miembros",
     "members_count_one": "{count} miembro",
     "members_label": "Miembros",
+    "message_label": "Mensaje",
     "password_label": "Contraseña (opcional)",
     "public_rooms": "Salas públicas",
     "role_guest": "Invitado",
     "role_host": "Anfitrión",
+    "send": "Enviar",
+    "send_message": "Enviar mensaje",
     "status_connected": "Conectado al grupo",
     "status_creating_group": "Creando grupo…",
     "status_hash_unavailable": "Este dispositivo no puede desbloquear un grupo protegido con contraseña.",

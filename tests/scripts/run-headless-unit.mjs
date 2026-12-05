@@ -139,6 +139,15 @@ const ALLOWED = [
     // roster/typing-expiry/queue/nudge-seek laws and the crown relay, driven
     // through the PlayerScene door.
     "PlayerSceneSyncPlayInbound",
+    // S-roku-36c: [phlix-roku-040] SPEC §3 outbound SENDER half - the chat and
+    // typing command arms and the payload-builder custody (trim/blank
+    // non-frame conformant drop, strict-Boolean typing write law, task
+    // member_id custody), driven through the task component door.
+    "SyncPlayTaskOutboundLaws",
+    // S-roku-36c: the chat composer legs (joined gate, edge-latched typing
+    // flip + 4 s idle self-retract, send/cancel fold custody, chrome resting
+    // visibility) driven through the PlayerScene door.
+    "PlayerSceneSyncPlayOutbound",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -347,6 +356,13 @@ const EXTRA_SOURCES = {
     // S-roku-36b door: PlayerScene consumption legs. Sixth PlayerScene entry -
     // one component per suite (brs refuses duplicate global fns across components).
     PlayerSceneSyncPlayInbound: ["components/PlayerScene.brs"],
+    // S-roku-36c door: outbound chat/typing arms + builders live as top-level
+    // fns in the task component; the symbol index auto-resolves the
+    // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
+    SyncPlayTaskOutboundLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-36c door: composer legs (seventh PlayerScene entry - one component
+    // per suite; brs refuses duplicate global fns across components).
+    PlayerSceneSyncPlayOutbound: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -388,6 +404,10 @@ const TRAILER_REQUIRED_SUITES = {
     SyncPlayTaskInboundLaws: true,
     // S-roku-36b: every consumption leg prints its own trailer (era law).
     PlayerSceneSyncPlayInbound: true,
+    // S-roku-36c: every sender-half and composer leg prints its own trailer
+    // (era law) — the extras-path silence class must redden the battery here.
+    SyncPlayTaskOutboundLaws: true,
+    PlayerSceneSyncPlayOutbound: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.
