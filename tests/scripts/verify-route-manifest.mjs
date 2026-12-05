@@ -377,10 +377,28 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * /api/v1/auth/sessions and DELETE /api/v1/auth/sessions/{id} at serverSha
  * 413765b6 - the server-side crown feature's routes, which the TV finally
  * drives).
+ * S-roku-42: 111->121 / ApiClient 103->113 - this step adds exactly TWO
+ * request sites (searchSubtitles GET /media/{id}/subtitles/search and
+ * downloadSubtitle POST /media/{id}/subtitles/download, UrlEncode-built
+ * m.request limbs in source/lib/ApiClient.brs); ApiTask stays 8 (the two
+ * subtitle op arms forward to the typed methods, same non-site law as
+ * S-roku-46). The remaining +8 delta is ABSORBED PRE-EXISTING DRIFT,
+ * disclosed per the gate's own reason mandate: the S-roku-39/39c live-tv
+ * families (client-4 methods @600ddb2c + record-now/series-rule legs
+ * @c7183860) landed eight request legs without rotating this pin, and a
+ * pristine checkout of the baseline c718386 fails this gate with got
+ * {ApiClient:111, total:119} against the same pin (measured in-lane,
+ * clean clone, exit=1). Re-pinned from this gate's own red at the S-roku-42
+ * tree (got exactly {ApiClient:113, ApiTask:8}, total 121); the green
+ * re-run measures the whole set tuple-exact against the vendored 418-route
+ * manifest (both subtitle tuples ship in it: GET /api/v1/media/{id}/
+ * subtitles/search and POST /api/v1/media/{id}/subtitles/download at
+ * serverSha 413765b6 - the server-proxied subtitle surface the TV finally
+ * drives).
  */
 const CHECK_COUNTS = {
-  totalSites: 111,
-  perFile: { 'source/lib/ApiClient.brs': 103, 'components/ApiTask.brs': 8 },
+  totalSites: 121,
+  perFile: { 'source/lib/ApiClient.brs': 113, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

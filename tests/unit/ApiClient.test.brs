@@ -432,3 +432,111 @@ sub TestSettingsThemeRequestShapes()
     assertTrue(client.capBody = invalid)
     print "TestSettingsThemeRequestShapes passed"
 end sub
+
+' [S-roku-42, phlix-roku-045] Server-proxied subtitle search leg shape.
+' GET /media/{id}/subtitles/search?lang=<csv>. Languages come from the
+' array SubtitleSearchLanguagesFromLocale produces; the leg joins them to
+' the comma list the server splits — under the repo UrlEncode law (RFC
+' 3986 unreserved-only) the comma rides percent-encoded (%2C), which the
+' server urldecodes back to its declared separator. Non-string/empty
+' members drop; an unusable list sends NO lang param at all (the server
+' then answers its own default-language set rather than an empty filter).
+' Id segments ride UrlEncode per the RT-093 law.
+sub TestSubtitleSearchRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom).
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.searchSubtitles("m-1", ["en"])
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en")
+    assertTrue(client.capBody = invalid)
+
+    client.searchSubtitles("m-1", ["en", "de"])
+    assertEqual(client.calls, 2)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en%2Cde")
+
+    ' Non-string and empty members never reach the query.
+    client.searchSubtitles("m-1", ["en", invalid, "", 42])
+    assertEqual(client.calls, 3)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en")
+
+    ' Unusable list = no lang key at all (server default set).
+    client.searchSubtitles("m-1", invalid)
+    assertEqual(client.calls, 4)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search")
+    client.searchSubtitles("m-1", [])
+    assertEqual(client.calls, 5)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search")
+
+    ' RT-093: delimiter-bearing id is one percent-encoded segment.
+    client.searchSubtitles("a b/c", ["en"])
+    assertEqual(client.calls, 6)
+    assertEqual(client.capPath, "/media/a%20b%2Fc/subtitles/search?lang=en")
+
+    print "TestSubtitleSearchRequestShapes passed"
+end sub
+
+' [S-roku-42, phlix-roku-045] Download leg shape. POST
+' /media/{id}/subtitles/download; provider/downloadId/language are the
+' server's required trio and ride the BODY, never the path (opaque
+' provider strings must not reshape the route). format/releaseName are
+' forwarded only when usable strings; hearingImpaired only when true —
+' the server defaults the rest, and absent keys keep its defaults intact.
+sub TestSubtitleDownloadRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng")
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "POST")
+    assertEqual(client.capPath, "/media/m-1/subtitles/download")
+    assertEqual(client.capBody.provider, "opensubtitles")
+    assertEqual(client.capBody.downloadId, "dl-9")
+    assertEqual(client.capBody.language, "eng")
+    assertFalse(client.capBody.DoesExist("format"))
+    assertFalse(client.capBody.DoesExist("releaseName"))
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng", "srt", "Big.Buck.Bunny", "true")
+    assertEqual(client.calls, 2)
+    assertTrue(client.capBody.DoesExist("format"))
+    assertTrue(client.capBody.DoesExist("releaseName"))
+    assertTrue(client.capBody.DoesExist("hearingImpaired"))
+    assertEqual(client.capBody["format"], "srt")
+    assertEqual(client.capBody["releaseName"], "Big.Buck.Bunny")
+    assertEqual(client.capBody["hearingImpaired"], true)
+
+    ' false must NOT send the key (server would read an explicit claim).
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng", "srt", "x", false)
+    assertEqual(client.calls, 3)
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    ' invalid optionals (hostile candidate shapes) drop silently rather
+    ' than riding the body — the trio alone is a complete request.
+    client.downloadSubtitle("m-1", "p", "d", "l", invalid, invalid, invalid)
+    assertEqual(client.calls, 4)
+    assertFalse(client.capBody.DoesExist("format"))
+    assertFalse(client.capBody.DoesExist("releaseName"))
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    ' Provider strings stay in the body: the path is item-shaped only.
+    assertEqual(client.capPath, "/media/m-1/subtitles/download")
+
+    print "TestSubtitleDownloadRequestShapes passed"
+end sub

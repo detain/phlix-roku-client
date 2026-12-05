@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.41.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -393,7 +393,14 @@
     "transcode_preparing_elapsed": "準備中… {seconds}秒",
     "up_next_in": "次回まで",
     "up_next_title": "次の動画: {title}",
-    "video_quality": "画質"
+    "video_quality": "画質",
+    "subtitle_search": "字幕を検索",
+    "subtitle_searching": "字幕を検索中…",
+    "subtitle_search_no_results": "一致する字幕が見つかりません",
+    "subtitle_search_failed": "字幕の検索に失敗しました",
+    "subtitle_download_failed": "字幕のダウンロードに失敗しました",
+    "subtitle_download_quota": "字幕プロバイダーのダウンロード上限を超えました",
+    "subtitle_added": "字幕を追加しました"
   },
   "home": {
     "continue_watching": "続きを見る",

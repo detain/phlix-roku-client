@@ -933,6 +933,74 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/media/" + UrlEncode(itemId) + "/trickplay", invalid)
         end function
 
+        ' GET /media/{id}/subtitles/search?lang=xx[,yy] -> {candidates:[...]}
+        ' [S-roku-42, phlix-roku-045] Server-proxied subtitle search
+        ' (RemoteSubtitleController::search). THE SERVER PROXY IS THE LAW:
+        ' provider accounts and quota live entirely server-side — the device
+        ' never carries opensubtitles-style credentials, only its own session
+        ' Bearer that ApiClient.request already rides. languages is the array
+        ' from SubtitleSearchLanguagesFromLocale; joined to the comma list the
+        ' server splits/validates. search consumes NO provider quota, so this
+        ' leg is safe to fire from a menu selection. Result candidates carry
+        ' downloadId/provider/language strings that feed downloadSubtitle.
+        searchSubtitles: function(itemId as String, languages as Object) as Object
+            csv = ""
+            if languages <> invalid and (type(languages) = "roArray" or type(languages) = "Array") then
+                for each code in languages
+                    if type(code) = "String" or type(code) = "roString" then
+                        if code <> "" then
+                            if csv <> "" then csv = csv + ","
+                            csv = csv + code
+                        end if
+                    end if
+                end for
+            end if
+            path = "/media/" + UrlEncode(itemId) + "/subtitles/search"
+            if csv <> "" then path = path + "?lang=" + UrlEncode(csv)
+            return m.request("GET", path, invalid)
+        end function
+
+        ' POST /media/{id}/subtitles/download -> {track:{...signed url...}} |
+        ' 429 {error,downloadsRemaining,resetTimeUtc} (camelCase keys are
+        ' load-bearing server contract) | 404/502 {error}.
+        ' [S-roku-42, phlix-roku-045] The download half of the server-proxied
+        ' subtitle flow; provider/downloadId/language ride the JSON body
+        ' (server-issued opaque strings, never path-concatenated). On success
+        ' the answer is a playbackInfo-shaped subtitle_tracks entry whose
+        ' signed url the player attaches as a sidecar. provider/downloadId/
+        ' language ride the body as the server's required trio; format/
+        ' releaseName/hearingImpaired are OBJECT-typed guards — a candidate
+        ' from hostile JSON may miss any of them, and passing invalid into a
+        ' typed String param is the silent thread-abort class. Each optional
+        ' is forwarded only when a usable value of its declared kind (server
+        ' defaults format to "srt"). The hearingImpaired key is minted IN
+        ' the literal (brs guards late non-homogeneous additions to a
+        ' string-homogeneous literal AA — a simulator-strict class the
+        ' measured TestSubtitleDownloadRequestShapes pin caught), and it is
+        ' gated on the STRING "true", not a boxed boolean: the brs harness
+        ' fails every conditional over an roBoolean passed into an Object
+        ' param (measured canary: type=roBoolean yet truthiness AND `= true`
+        ' both false — same evidence class as the S-roku-17b documented
+        ' exclusions). The scene reads the server's JSON boolean and
+        ' stringifies it at the request boundary (firmware-faithful there,
+        ' brs-invisible), the leg never transports a boxed value, and the
+        ' WIRE still carries the server's boolean: the key is minted from a
+        ' literal `true` inside the gate.
+        downloadSubtitle: function(itemId as String, provider as String, downloadId as String, language as String, format = invalid as Object, releaseName = invalid as Object, hearingImpaired = invalid as Object) as Object
+            if hearingImpaired = "true" then
+                body = { provider: provider, downloadId: downloadId, language: language, hearingImpaired: true }
+            else
+                body = { provider: provider, downloadId: downloadId, language: language }
+            end if
+            if format <> invalid and (type(format) = "String" or type(format) = "roString") then
+                if format <> "" then body.format = format
+            end if
+            if releaseName <> invalid and (type(releaseName) = "String" or type(releaseName) = "roString") then
+                if releaseName <> "" then body.releaseName = releaseName
+            end if
+            return m.request("POST", "/media/" + UrlEncode(itemId) + "/subtitles/download", body)
+        end function
+
         ' GET /media/facets?libraryId=<id> -> {genres: string[]} of distinct
         ' genres for the given library (or all libraries if no libraryId).
         getMediaFacets: function(libraryId = "" as String) as Object

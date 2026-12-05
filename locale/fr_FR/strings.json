@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.41.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -393,7 +393,14 @@
     "transcode_preparing_elapsed": "Préparation… {seconds}s",
     "up_next_in": "À suivre dans",
     "up_next_title": "À suivre : {title}",
-    "video_quality": "Qualité vidéo"
+    "video_quality": "Qualité vidéo",
+    "subtitle_search": "Rechercher des sous-titres",
+    "subtitle_searching": "Recherche de sous-titres…",
+    "subtitle_search_no_results": "Aucun sous-titre trouvé",
+    "subtitle_search_failed": "Échec de la recherche de sous-titres",
+    "subtitle_download_failed": "Échec du téléchargement du sous-titre",
+    "subtitle_download_quota": "Quota de téléchargements du fournisseur de sous-titres dépassé",
+    "subtitle_added": "Sous-titre ajouté"
   },
   "home": {
     "continue_watching": "Reprendre la lecture",

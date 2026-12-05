@@ -155,6 +155,13 @@ sub Init()
     m.trickplayTask = CreateObject("roSGNode", "ApiTask")
     m.trickplayTask.ObserveField("response", "OnTrickplayResponse")
     m.top.Append(m.trickplayTask)
+    ' [S-roku-42, phlix-roku-045] Dedicated one-shot node for the server-
+    ' proxied subtitle search/download legs — separate node per the same
+    ' conjoining law trickplayTask records: a menu-triggered provider round
+    ' trip must never share a task with session/transcode/scrub ops.
+    m.subtitleTask = CreateObject("roSGNode", "ApiTask")
+    m.subtitleTask.ObserveField("response", "OnSubtitleResponse")
+    m.top.Append(m.subtitleTask)
 
     m.itemId = ""
     m.item = invalid
@@ -363,6 +370,11 @@ sub Init()
     m.settingsPanelOpen = false      ' true while the settings overlay is visible
     m.trackListPanelOpen = false     ' true while the audio/subtitle sub-list is open
     m.trackListType = ""             ' "audio" or "subtitle" or "captionMode"
+    ' [S-roku-42, phlix-roku-045] Server-proxied subtitle search state: the
+    ' candidate list is session-scoped (re-searched on demand, never
+    ' persisted — downloadIds are provider-live and go stale), and the
+    ' panel type "subtitleSearch" routes selection through it.
+    m.subtitleCandidates = []
 
     m.settingsPanel = m.top.FindNode("settingsPanel")
     m.settingsList = m.top.FindNode("settingsList")
@@ -585,6 +597,22 @@ sub Show(itemId as String, args as Object)
     stream = CreateObject("roSGNode", "ContentNode")
     stream.url = streamUrl
     stream.streamformat = streamFormat
+    ' [S-roku-42, phlix-roku-039] Sidecar subtitle tracks. The server ships
+    ' EVERY subtitle playback-info advertises as an external signed URL
+    ' (StreamTrackShaper S507/AD-8 — nothing is muxed into the container the
+    ' TV plays), so the Video node sees zero in-stream tracks and the menu
+    ' was selection theater for any non-embedded language. Attach the
+    ' admissible sidecars onto the SAME content node that owns the stream
+    ' url: the signed ?exp&sig rides the query (no Bearer on device fetches)
+    ' and the entry `name` is the stringified server id, so selection can
+    ' round-trip through NodeSidecarTrackName below. Tracks failing the TLS/
+    ' admissibility law drop one-by-one — a lone bad sidecar never sinks
+    ' playback. Whether the firmware renders these mid-session is the
+    ' device-verification arm the plan names; the attach is the documented
+    ' ContentNode mechanism, the honest next-play guarantee is the rebuilt
+    ' list on every fresh content assignment.
+    sidecars = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+    if sidecars.Count() > 0 then stream.subtitleTracks = sidecars
     m.videoPlayer.content = stream
 
     ' R6.5: Read device caption mode and apply to Video node.
@@ -951,6 +979,12 @@ sub PlayHls(url as Object)
     stream = CreateObject("roSGNode", "ContentNode")
     stream.url = url
     stream.streamformat = "hls"
+    ' [S-roku-42, phlix-roku-039] Same sidecar law as the direct-play build:
+    ' the external subtitle set is stream-format agnostic (server signs the
+    ' sidecar URLs for the item, not the rendition), so the transcode/HLS
+    ' lane and every PlayHls-driven quality swap carry the identical menu.
+    sidecars = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+    if sidecars.Count() > 0 then stream.subtitleTracks = sidecars
     m.videoPlayer.content = stream
     m.videoPlayer.control = "play"
     m.isPlaying = true
@@ -4197,11 +4231,19 @@ sub OpenSubtitleTrackList()
     if m.trackListTitle <> invalid then m.trackListTitle.text = Translate("player_subtitle_tracks")
 
     if m.subtitleTracks.Count() = 0 then
+        ' [S-roku-42, phlix-roku-045] An empty delivered set is exactly when
+        ' the server-proxied search is worth running — items WITHOUT
+        ' subtitles are the ones a viewer wants to fix. The status line
+        ' stays truthful; the panel now carries the one actionable row and
+        ' focus goes to it (previously the empty panel focused Back only).
         SetTrackListStatus(Translate("player_no_subtitle_tracks"))
-        if m.trackList <> invalid then m.trackList.content = CreateObject("roSGNode", "ContentNode")
-        if m.trackListBackButton <> invalid then m.trackListBackButton.SetFocus(true)
+        m.subtitleTrackIds = [SubtitleSearchRowId()]
+        emptyContent = CreateObject("roSGNode", "ContentNode")
+        emptyContent.AddChild({ title: Translate("player_subtitle_search") })
+        if m.trackList <> invalid then m.trackList.content = emptyContent
         m.trackListPanelOpen = true
         if m.trackListPanel <> invalid then m.trackListPanel.visible = true
+        if m.trackList <> invalid then m.trackList.SetFocus(true)
         return
     end if
 
@@ -4224,6 +4266,13 @@ sub OpenSubtitleTrackList()
             content.AddChild({ title: caption })
         end if
     end for
+
+    ' [S-roku-42, phlix-roku-045] Trailing command row: fetch a subtitle the
+    ' item does not already ship. Provider credentials never live on the
+    ' device — the search/download legs are server-proxied (ApiClient
+    ' docblocks carry the law).
+    m.subtitleTrackIds.Push(SubtitleSearchRowId())
+    content.AddChild({ title: Translate("player_subtitle_search") })
 
     if m.trackList <> invalid then m.trackList.content = content
     SetTrackListStatus(PlayerSubtitleTrackCountText(m.subtitleTracks.Count()))
@@ -4389,6 +4438,10 @@ sub OnTrackSelected(event as Object)
         OnAudioTrackSelected(index)
     else if m.trackListType = "subtitle" then
         OnSubtitleTrackSelected(index)
+    else if m.trackListType = "subtitleSearch" then
+        ' [S-roku-42, phlix-roku-045] Candidate rows index m.subtitleCandidates
+        ' directly (positional, never persisted).
+        OnSubtitleCandidateSelected(index)
     else if m.trackListType = "captionMode" then
         OnCaptionModeSelected(index)
     else if m.trackListType = "chapter" then
@@ -4450,6 +4503,14 @@ sub OnSubtitleTrackSelected(index as Integer)
     if index < 0 or index >= m.subtitleTrackIds.Count() then return
     id = m.subtitleTrackIds[index]
 
+    ' [S-roku-42, phlix-roku-045] The search row is a COMMAND, not a track:
+    ' it never reaches the node and must never persist as a preference —
+    ' dispatch before anything else and return.
+    if id = SubtitleSearchRowId() then
+        RequestSubtitleSearch()
+        return
+    end if
+
     subtitleApplied = false
 
     ' R6.6: Apply subtitle track using the correct Video node API.
@@ -4460,7 +4521,12 @@ sub OnSubtitleTrackSelected(index as Integer)
     ' The node's own subtitleTracks list is authoritative — the server's
     ' playbackInfo.subtitle_tracks reflects what was requested, but the node
     ' may have a different (or no) actual track available. If the two disagree,
-    ' the node wins. Sidecar subtitles from the server are R7-scope.
+    ' the node wins. [S-roku-42, phlix-roku-039] The former "R7-scope"
+    ' sidecar deferral is LIFTED: every server subtitle track now arrives as
+    ' a signed external sidecar attached to the content node (attach sites
+    ' beside both content builds), and the node still arbitrates — a sidecar
+    ' the firmware has not surfaced yet misses both matchers below and keeps
+    ' the honest unavailable path (no persist, visible refusal).
     if m.videoPlayer <> invalid then
         nodeTracks = m.videoPlayer.subtitleTracks
         if id = "off" then
@@ -4470,6 +4536,12 @@ sub OnSubtitleTrackSelected(index as Integer)
             ' Find the track in the node's own track list by matching the
             ' stringified server-side id to find the node's TrackName string.
             trackName = NodeSubtitleTrackName(nodeTracks, id)
+            if trackName = "" then
+                ' [S-roku-42, phlix-roku-039] Sidecar entries surface on the
+                ' node under the name we attached them with — the stringified
+                ' server id (NodeSidecarTrackName).
+                trackName = NodeSidecarTrackName(nodeTracks, id)
+            end if
             if trackName <> "" then
                 m.videoPlayer.currentSubtitleTrack = trackName
                 subtitleApplied = true
@@ -4502,6 +4574,141 @@ sub OnSubtitleTrackSelected(index as Integer)
 
     CloseTrackListPanel()
     CloseSettingsPanel()
+end sub
+
+' ---------------------------------------------
+' [S-roku-42, phlix-roku-045] Server-proxied subtitle search + download
+' ---------------------------------------------
+' THE PROXY LAW, restated where it is exercised: provider accounts, quota,
+' and the search index all live on the server (RemoteSubtitleController).
+' The Roku client holds ONE credential — its session Bearer, already
+' carried by every ApiClient request — and never learns an opensubtitles-
+' style key. The device locale is passed as the search language hint
+' because it is the user's own preference, not a secret.
+
+' Kick off a search for the current item. One task node, one pending
+' question: a second selection while the provider round trip is live is a
+' BUSY refusal (status line), not a duplicated request — same law the
+' progress/heartbeat lanes follow.
+sub RequestSubtitleSearch()
+    if m.subtitleTask = invalid then return
+    if m.subtitleTask.state = "run" then
+        SetTrackListStatus(Translate("player_subtitle_searching"))
+        return
+    end if
+    languages = SubtitleSearchLanguagesFromLocale(CreateObject("roDeviceInfo").GetLocale())
+    m.subtitleTask.request = { op: "searchSubtitles", itemId: m.itemId, languages: languages }
+    m.subtitleTask.control = "run"
+    SetTrackListStatus(Translate("player_subtitle_searching"))
+end sub
+
+' Rebuild the shared track-list panel as the candidate view. Selection is
+' positional (m.subtitleCandidates[index]) and the view lives only until
+' the panel closes — candidates are provider-live and are never persisted.
+sub OpenSubtitleSearchResults()
+    m.trackListType = "subtitleSearch"
+    if m.trackListTitle <> invalid then m.trackListTitle.text = Translate("player_subtitle_search")
+    content = CreateObject("roSGNode", "ContentNode")
+    for each candidate in m.subtitleCandidates
+        caption = SubtitleCandidateCaption(candidate)
+        if caption = "" then caption = Translate("player_track_unknown")
+        content.AddChild({ title: caption })
+    end for
+    if m.trackList <> invalid then m.trackList.content = content
+    SetTrackListStatus(PlayerSubtitleTrackCountText(m.subtitleCandidates.Count()))
+    m.trackListPanelOpen = true
+    if m.trackListPanel <> invalid then m.trackListPanel.visible = true
+    if m.trackList <> invalid then m.trackList.SetFocus(true)
+end sub
+
+sub OnSubtitleCandidateSelected(index as Integer)
+    if index < 0 or index >= m.subtitleCandidates.Count() then return
+    candidate = m.subtitleCandidates[index]
+    if candidate = invalid or type(candidate) <> "roAssociativeArray" then return
+    provider = TextOrEmpty(candidate.provider)
+    downloadId = TextOrEmpty(candidate.downloadId)
+    language = TextOrEmpty(candidate.language)
+    if provider = "" or downloadId = "" or language = "" then
+        ' A candidate missing the server's required trio cannot be
+        ' requested honestly — refuse locally rather than fire a 400.
+        SetTrackListStatus(Translate("player_subtitle_download_failed"))
+        return
+    end if
+    if m.subtitleTask = invalid then return
+    if m.subtitleTask.state = "run" then
+        SetTrackListStatus(Translate("player_subtitle_searching"))
+        return
+    end if
+    m.subtitleTask.request = { op: "downloadSubtitle", itemId: m.itemId, provider: provider, downloadId: downloadId, language: language, format: candidate.format, releaseName: candidate.releaseName, hearingImpaired: SubtitleFlagToken(candidate) }
+    m.subtitleTask.control = "run"
+    SetTrackListStatus(Translate("player_subtitle_searching"))
+end sub
+
+' Single response sink for both subtitle legs (dedicated node — nothing
+' else routes here). Envelope law: resp.ok + resp.data (server payload)
+' + resp.status (present when the transport answered; the 429 quota arm
+' needs it and NOTHING may infer quota from error prose).
+sub OnSubtitleResponse(event as Object)
+    resp = event.getData()
+    if resp = invalid or type(resp) <> "roAssociativeArray" then return
+    if resp.op = "searchSubtitles" then
+        if resp.ok then
+            payload = resp.data
+            candidates = []
+            if payload <> invalid and type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("candidates") then
+                    if type(payload.candidates) = "roArray" or type(payload.candidates) = "Array" then
+                        candidates = payload.candidates
+                    end if
+                end if
+            end if
+            m.subtitleCandidates = candidates
+            if candidates.Count() > 0 then
+                OpenSubtitleSearchResults()
+            else
+                SetTrackListStatus(Translate("player_subtitle_search_no_results"))
+            end if
+        else
+            SetTrackListStatus(Translate("player_subtitle_search_failed"))
+        end if
+    else if resp.op = "downloadSubtitle" then
+        if resp.ok then
+            payload = resp.data
+            track = invalid
+            if payload <> invalid and type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("track") and type(payload.track) = "roAssociativeArray" then
+                    if payload.track.DoesExist("url") then track = payload.track
+                end if
+            end if
+            if track <> invalid then
+                ' [S-roku-42, phlix-roku-039] The downloaded row has the
+                ' SAME signed-sidecar shape playbackInfo hands (attachedTrack
+                ' / StreamTrackShaper parity), so it joins the in-session
+                ' track set and rides the identical attach path. The live
+                ' content node gets the rebuilt set WITHOUT a stream restart;
+                ' whether the firmware picks it up mid-play is the device-
+                ' verification arm of the plan — the next fresh content
+                ' assignment (quality swap, re-open, next item) carries it
+                ' for certain.
+                m.subtitleTracks.Push(track)
+                if m.videoPlayer <> invalid and m.videoPlayer.content <> invalid then
+                    m.videoPlayer.content.subtitleTracks = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+                end if
+                SetTrackListStatus(Translate("player_subtitle_added"))
+            else
+                SetTrackListStatus(Translate("player_subtitle_download_failed"))
+            end if
+        else if resp.status = 429 then
+            ' QUOTA_EXCEEDED — the server's camelCase downloadsRemaining/
+            ' resetTimeUtc ride resp.data for callers that can render them;
+            ' the TV status line keeps the honest localized refusal (the
+            ' numbers vary by provider and must not be re-assembled from
+            ' prose).
+            SetTrackListStatus(Translate("player_subtitle_download_quota"))
+        else
+            SetTrackListStatus(Translate("player_subtitle_download_failed"))
+        end if
+    end if
 end sub
 
 ' R6.5: Handle caption mode selection from the channel-level toggle.

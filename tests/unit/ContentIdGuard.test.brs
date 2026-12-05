@@ -141,7 +141,7 @@ sub TestRt093OpSetMembership()
     ' Every id-carrying dispatch op must be in the gated set: the list here
     ' mirrors ApiTask's request-dict law EXACTLY (CHECK102 pins the function
     ' shape; this pins its membership by execution).
-    gated = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "getItemTrailers", "getItemExtras", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "reportProgress", "getCollection", "addToCollection", "removeFromCollection", "createMarker", "deleteMarker", "getItemMarkers"]
+    gated = ["getItem", "getItemPlaybackInfo", "getTrickplay", "getItemSimilar", "getItemTrailers", "getItemExtras", "searchSubtitles", "downloadSubtitle", "startTranscode", "favorite", "unfavorite", "setRating", "clearRating", "markWatched", "markUnwatched", "like", "reportProgress", "getCollection", "addToCollection", "removeFromCollection", "createMarker", "deleteMarker", "getItemMarkers"]
     for each op in gated
         assertTrue(OpCarriesContentId(op), "op not gated: " + op)
     end for

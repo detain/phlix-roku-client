@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.41.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -393,7 +393,14 @@
     "transcode_preparing_elapsed": "Preparando… {seconds}s",
     "up_next_in": "A seguir em",
     "up_next_title": "A seguir: {title}",
-    "video_quality": "Qualidade de vídeo"
+    "video_quality": "Qualidade de vídeo",
+    "subtitle_search": "Pesquisar legendas",
+    "subtitle_searching": "Pesquisando legendas…",
+    "subtitle_search_no_results": "Nenhuma legenda encontrada",
+    "subtitle_search_failed": "Falha na pesquisa de legendas",
+    "subtitle_download_failed": "Falha ao baixar a legenda",
+    "subtitle_download_quota": "Cota de download do provedor de legendas excedida",
+    "subtitle_added": "Legenda adicionada"
   },
   "home": {
     "continue_watching": "Continuar assistindo",

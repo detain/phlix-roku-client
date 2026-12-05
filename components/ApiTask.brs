@@ -448,7 +448,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras" or o = "updatePlaylist" or o = "deletePlaylist"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras" or o = "searchSubtitles" or o = "downloadSubtitle" or o = "updatePlaylist" or o = "deletePlaylist"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -697,6 +697,28 @@ sub ExecRequest()
             ' (GET /media/{id}/extras, same manifest era, same forwarding-arm
             ' and uncached laws).
             ApplyEnvelope(result, api.getItemExtras(req.itemId))
+        else if req.op = "searchSubtitles" then
+            ' [S-roku-42 phlix-roku-045] Server-proxied subtitle search read
+            ' (GET /media/{id}/subtitles/search, both subtitle routes are
+            ' registered in the vendored manifest). FORWARDING arm — no new
+            ' m.request site here (op arms are not request sites; the legs
+            ' landed in source/lib/ApiClient.brs), and UNCACHED like
+            ' getTrickplay: candidates are provider-live results and a task-
+            ' lifetime cache would replay stale hits against a re-opened
+            ' menu. The languages array is passed through untouched — the
+            ' leg stringifies/joins; the hostile-itemId shape law refused bad
+            ' ids above before this dispatch.
+            ApplyEnvelope(result, api.searchSubtitles(req.itemId, req.languages))
+        else if req.op = "downloadSubtitle" then
+            ' [S-roku-42 phlix-roku-045] The download half. provider/
+            ' downloadId/language/format/releaseName/hearingImpaired are
+            ' server-issued opaque values from the candidate list and ride
+            ' the JSON body (never path-concatenated). A successful
+            ' download changes the item's subtitle set server-side (the
+            ' external stream row is created), so the item read-cache must
+            ' drop — same CacheInvalidateItem law createMarker follows.
+            ApplyEnvelope(result, api.downloadSubtitle(req.itemId, req.provider, req.downloadId, req.language, req.format, req.releaseName, req.hearingImpaired))
+            if result.ok then CacheInvalidateItem(api, req.itemId)
         else if req.op = "startTranscode" then
             ApplyEnvelope(result, api.startTranscode(req.itemId))
         else if req.op = "getTranscodeStatus" then

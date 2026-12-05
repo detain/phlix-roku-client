@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.41.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -393,7 +393,14 @@
     "transcode_preparing_elapsed": "Preparando… {seconds}s",
     "up_next_in": "A continuación en",
     "up_next_title": "A continuación: {title}",
-    "video_quality": "Calidad de vídeo"
+    "video_quality": "Calidad de vídeo",
+    "subtitle_search": "Buscar subtítulos",
+    "subtitle_searching": "Buscando subtítulos…",
+    "subtitle_search_no_results": "No se encontraron subtítulos",
+    "subtitle_search_failed": "Error al buscar subtítulos",
+    "subtitle_download_failed": "Error al descargar el subtítulo",
+    "subtitle_download_quota": "Se superó la cuota de descargas del proveedor de subtítulos",
+    "subtitle_added": "Subtítulo añadido"
   },
   "home": {
     "continue_watching": "Seguir viendo",
