@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.34.0",
+    "version": "1.35.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -28,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -495,6 +496,24 @@
   },
   "collections": {
     "empty": "Sin colecciones"
+  },
+  "playlists": {
+    "header": "Listas de reproducción",
+    "empty": "No hay listas de reproducción",
+    "new": "Nueva lista de reproducción",
+    "rename": "Renombrar lista de reproducción",
+    "delete": "Eliminar lista de reproducción",
+    "create": "Crear",
+    "choose_library": "Elegir una biblioteca",
+    "type_name": "Escribe un nombre y selecciona Crear",
+    "delete_confirm": "¿Eliminar esta lista de reproducción?",
+    "delete_hint": "Pulsa OK para eliminar, Atrás para cancelar",
+    "created": "Lista de reproducción creada",
+    "renamed": "Lista de reproducción renombrada",
+    "deleted": "Lista de reproducción eliminada",
+    "create_failed": "No se pudo crear la lista de reproducción",
+    "rename_failed": "No se pudo renombrar la lista de reproducción",
+    "delete_failed": "No se pudo eliminar la lista de reproducción"
   },
   "recommendations": {
     "empty": "Aún no hay recomendaciones"

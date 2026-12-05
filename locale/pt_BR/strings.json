@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.34.0",
+    "version": "1.35.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -28,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -495,6 +496,24 @@
   },
   "collections": {
     "empty": "Sem coleções"
+  },
+  "playlists": {
+    "header": "Playlists",
+    "empty": "Nenhuma playlist",
+    "new": "Nova playlist",
+    "rename": "Renomear playlist",
+    "delete": "Excluir playlist",
+    "create": "Criar",
+    "choose_library": "Escolha uma biblioteca",
+    "type_name": "Digite um nome e selecione Criar",
+    "delete_confirm": "Excluir esta playlist?",
+    "delete_hint": "Pressione OK para excluir, Voltar para cancelar",
+    "created": "Playlist criada",
+    "renamed": "Playlist renomeada",
+    "deleted": "Playlist excluída",
+    "create_failed": "Não foi possível criar a playlist",
+    "rename_failed": "Não foi possível renomear a playlist",
+    "delete_failed": "Não foi possível excluir a playlist"
   },
   "recommendations": {
     "empty": "Ainda não há recomendações"

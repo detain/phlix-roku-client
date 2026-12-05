@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.34.0",
+    "version": "1.35.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -28,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -495,6 +496,24 @@
   },
   "collections": {
     "empty": "コレクションなし"
+  },
+  "playlists": {
+    "header": "プレイリスト",
+    "empty": "プレイリストがありません",
+    "new": "新しいプレイリスト",
+    "rename": "プレイリストの名前を変更",
+    "delete": "プレイリストを削除",
+    "create": "作成",
+    "choose_library": "ライブラリを選択",
+    "type_name": "名前を入力して「作成」を選択",
+    "delete_confirm": "このプレイリストを削除しますか？",
+    "delete_hint": "OKで削除、Backでキャンセル",
+    "created": "プレイリストを作成しました",
+    "renamed": "プレイリストの名前を変更しました",
+    "deleted": "プレイリストを削除しました",
+    "create_failed": "プレイリストを作成できませんでした",
+    "rename_failed": "プレイリストの名前を変更できませんでした",
+    "delete_failed": "プレイリストを削除できませんでした"
   },
   "recommendations": {
     "empty": "おすすめがまだありません"

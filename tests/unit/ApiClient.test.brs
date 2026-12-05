@@ -332,3 +332,55 @@ sub TestApiClientItemExtrasPath()
     assertEqual(client.capturedPath, "/media/m%2F1/extras")
     print "TestApiClientItemExtrasPath passed"
 end sub
+
+' S-roku-40 [phlix-roku-037] — playlist request shapes. The writer trio must
+' hit the server's actual playlist surface: POST /playlists is the collection
+' creator alias with the @phlix/ui body shape {name, library_id} (the server
+' 400s a missing library_id and never reads media_id); rename is the partial
+' PUT /collections/{id} body {name} (library_id stays); delete is
+' DELETE /collections/{id} with no body. The reads are NOT re-minted here —
+' they ride the existing collections GETs pinned by the route gate. Id
+' segments ride UrlEncode (RT-093 law: identity on the admitted UUID shapes,
+' a delimiter-bearing survivor must not reshape the path).
+sub TestPlaylistRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom): the brs emulator aborts
+    ' array + array with 'Attempting to add non-homogeneous values', so each
+    ' leg captures into fresh scalars and asserts immediately after the call.
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.createPlaylist("My List", "lib-1")
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "POST")
+    assertEqual(client.capPath, "/playlists")
+    assertEqual(client.capBody.name, "My List")
+    assertEqual(client.capBody.library_id, "lib-1")
+
+    client.updatePlaylist("550e8400-e29b-41d4-a716-446655440000", "Renamed")
+    assertEqual(client.calls, 2)
+    assertEqual(client.capMethod, "PUT")
+    assertEqual(client.capPath, "/collections/550e8400-e29b-41d4-a716-446655440000")
+    assertEqual(client.capBody.name, "Renamed")
+    ' Partial-body law: a rename must not carry library_id.
+    assertFalse(client.capBody.DoesExist("library_id"))
+
+    client.deletePlaylist("abc-123")
+    assertEqual(client.calls, 3)
+    assertEqual(client.capMethod, "DELETE")
+    assertEqual(client.capPath, "/collections/abc-123")
+    assertTrue(client.capBody = invalid)
+
+    ' RT-093: a delimiter-bearing id is UrlEncode-wrapped into a single path
+    ' segment (identity on admitted shapes; survivors cannot reshape).
+    client.updatePlaylist("evil/../x", "Z")
+    assertEqual(client.calls, 4)
+    assertEqual(client.capPath, "/collections/evil%2F..%2Fx")
+    print "TestPlaylistRequestShapes passed"
+end sub

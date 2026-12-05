@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.34.0",
+    "version": "1.35.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -28,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -495,6 +496,24 @@
   },
   "collections": {
     "empty": "Keine Sammlungen"
+  },
+  "playlists": {
+    "header": "Wiedergabelisten",
+    "empty": "Keine Wiedergabelisten",
+    "new": "Neue Wiedergabeliste",
+    "rename": "Wiedergabeliste umbenennen",
+    "delete": "Wiedergabeliste löschen",
+    "create": "Erstellen",
+    "choose_library": "Bibliothek auswählen",
+    "type_name": "Namen eingeben und dann „Erstellen” wählen",
+    "delete_confirm": "Diese Wiedergabeliste löschen?",
+    "delete_hint": "OK zum Löschen, Zurück zum Abbrechen",
+    "created": "Wiedergabeliste erstellt",
+    "renamed": "Wiedergabeliste umbenannt",
+    "deleted": "Wiedergabeliste gelöscht",
+    "create_failed": "Wiedergabeliste konnte nicht erstellt werden",
+    "rename_failed": "Wiedergabeliste konnte nicht umbenannt werden",
+    "delete_failed": "Wiedergabeliste konnte nicht gelöscht werden"
   },
   "recommendations": {
     "empty": "Noch keine Empfehlungen"

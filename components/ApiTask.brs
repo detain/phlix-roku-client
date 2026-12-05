@@ -431,7 +431,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras" or o = "updatePlaylist" or o = "deletePlaylist"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -455,6 +455,9 @@ function ContentIdRequestRefused(req as Object) as Boolean
         return not IsSafeContentId(req.mediaItemId)
     end if
     if req.op = "getCollection" then
+        return not IsSafeContentId(req.collectionId)
+    end if
+    if req.op = "updatePlaylist" or req.op = "deletePlaylist" then
         return not IsSafeContentId(req.collectionId)
     end if
     if req.op = "addToCollection" or req.op = "removeFromCollection" then
@@ -864,6 +867,18 @@ sub ExecRequest()
             ApplyEnvelope(result, api.addToCollection(req.collectionId, req.itemId))
         else if req.op = "removeFromCollection" then
             ApplyEnvelope(result, api.removeFromCollection(req.collectionId, req.itemId))
+        else if req.op = "createPlaylist" then
+            ' Playlist writers are the collections aliases (S-roku-40):
+            ' POST /playlists is the server's collection-creator alias and
+            ' rename/delete ride PUT/DELETE /collections/{id}. createPlaylist
+            ' carries no path id (name + libraryId go in the body; the server
+            ' 400-blanks a missing library_id); the other two are id-gated
+            ' below like their collection siblings.
+            ApplyEnvelope(result, api.createPlaylist(req.name, req.libraryId))
+        else if req.op = "updatePlaylist" then
+            ApplyEnvelope(result, api.updatePlaylist(req.collectionId, req.name))
+        else if req.op = "deletePlaylist" then
+            ApplyEnvelope(result, api.deletePlaylist(req.collectionId))
         else if req.op = "getMe" then
             ApplyEnvelope(result, api.getMe())
         else if req.op = "checkAuth" then

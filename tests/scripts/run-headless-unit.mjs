@@ -148,6 +148,9 @@ const ALLOWED = [
     // flip + 4 s idle self-retract, send/cancel fold custody, chrome resting
     // visibility) driven through the PlayerScene door.
     "PlayerSceneSyncPlayOutbound",
+    // S-roku-40: the playlist scene legs (create/rename/delete request
+    // shapes, write-action gate) driven through the PlaylistScene door.
+    "PlaylistSceneRoutines",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -363,6 +366,9 @@ const EXTRA_SOURCES = {
     // S-roku-36c door: composer legs (seventh PlayerScene entry - one component
     // per suite; brs refuses duplicate global fns across components).
     PlayerSceneSyncPlayOutbound: ["components/PlayerScene.brs"],
+    // S-roku-40 door: the playlist scene pure laws (request builders +
+    // write-action gate) live as top-level fns in the scene component.
+    PlaylistSceneRoutines: ["components/PlaylistScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

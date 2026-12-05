@@ -379,8 +379,8 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * drives).
  */
 const CHECK_COUNTS = {
-  totalSites: 108,
-  perFile: { 'source/lib/ApiClient.brs': 100, 'components/ApiTask.brs': 8 },
+  totalSites: 111,
+  perFile: { 'source/lib/ApiClient.brs': 103, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.34.0",
+    "version": "1.35.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -28,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -495,6 +496,24 @@
   },
   "collections": {
     "empty": "Aucune collection"
+  },
+  "playlists": {
+    "header": "Listes de lecture",
+    "empty": "Aucune liste de lecture",
+    "new": "Nouvelle liste de lecture",
+    "rename": "Renommer la liste de lecture",
+    "delete": "Supprimer la liste de lecture",
+    "create": "Créer",
+    "choose_library": "Choisir une bibliothèque",
+    "type_name": "Saisissez un nom, puis sélectionnez Créer",
+    "delete_confirm": "Supprimer cette liste de lecture ?",
+    "delete_hint": "Appuyez sur OK pour supprimer, sur Retour pour annuler",
+    "created": "Liste de lecture créée",
+    "renamed": "Liste de lecture renommée",
+    "deleted": "Liste de lecture supprimée",
+    "create_failed": "Impossible de créer la liste de lecture",
+    "rename_failed": "Impossible de renommer la liste de lecture",
+    "delete_failed": "Impossible de supprimer la liste de lecture"
   },
   "recommendations": {
     "empty": "Pas encore de recommandations"

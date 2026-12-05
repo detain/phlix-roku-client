@@ -437,7 +437,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **48 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **49 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -521,7 +521,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 46 rooibos suites, one *.test.brs per module
+├── unit/                                   # 49 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -548,6 +548,7 @@ tests/
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
+│   ├── PlaylistSceneRoutines.test.brs  # playlist create/rename/delete request shapes + action-gate laws via the collections alias surface (S-roku-40)
 │   ├── ProfileSwitchLaws.test.brs  # self-service profile switch laws: raw PIN shape mirror, verify verdict table, task guard, adoption gate (S-roku-10)
 │   ├── DeviceSessionsLaws.test.brs  # device-session laws: id-text gate, current truthiness table, caption composition, task guard, renderer latch (S-roku-45b)
 │   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
@@ -863,6 +864,7 @@ phlix-roku-client/
 │   ├── RatingBadge.brs           # Rating star/score badge (Rectangle overlay shown on poster/detail chrome)
 │   ├── CollectionsScene.brs      # Collections list (LabelList of collection names, read-only)
 │   ├── CollectionScene.brs       # One collection's items (poster grid; raw rows normalized client-side)
+│   ├── PlaylistScene.brs         # Playlists browse + CRUD (list, create with library pick + keyboard, rename, delete confirm; rides the collections alias surface via ApiTask)
 │   ├── SearchScene.brs           # Search keyboard + results grid (GET /media?search= via ApiTask)
 │   ├── FavoritesScene.brs        # Favorites browse (one-shot PosterGrid of GET /users/me/favorites)
 │   ├── RecommendationsScene.brs  # Recommendations list (GET /me/recommendations via ApiTask)

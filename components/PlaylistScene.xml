@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @copyright 2026 Joe Huss <detain@interserver.net> -->
+<!-- @license   MIT -->
+
+<!-- copyright 2026 Joe Huss -->
+
+<component name="PlaylistScene" extends="Scene">
+    <interface>
+        <field id="requestClose" type="boolean" alwaysNotify="true" />
+    </interface>
+    <!-- HomeScene self-creates + appends + focuses this scene (part 3 wires
+         the rail entry; the scene is complete standalone). Transitive
+         closure: a component scope does NOT auto-include pkg:/source. -->
+    <script type="text/brightscript" uri="pkg:/source/lib/Storage.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/components/PlaylistScene.brs" />
+    <children>
+        <Rectangle height="100" width="1280" color="#1a1a2e">
+            <Label height="60" width="800" translation="[64,36]"
+                   id="headerLabel"
+                   text="Playlists"
+                   font="font:LargeBoldSystemFont"
+                   color="#FFFFFF" />
+        </Rectangle>
+        <!-- Full-width text list (playlists are collections: no artwork). -->
+        <LabelList height="500" width="1200" translation="[40,140]"
+                   id="playlistList" />
+        <!-- Row actions panel (Options key on the list). -->
+        <Rectangle visible="false" id="actionPanel" height="480" width="560"
+                   translation="[360,120]" color="#1a1a2e">
+            <LabelList height="400" width="500" translation="[30,40]"
+                       id="actionList" />
+        </Rectangle>
+        <!-- Create/rename panel: library picker stage, then keyboard stage. -->
+        <Rectangle visible="false" id="createPanel" height="540" width="1200"
+                   translation="[40,110]" color="#1a1a2e">
+            <LabelList visible="false" height="380" width="480"
+                       translation="[30,30]" id="libList" />
+            <Keyboard visible="false" height="400" width="600"
+                      translation="[560,30]" maxLength="128"
+                      id="keyboard" />
+            <Label visible="false" height="40" width="1100"
+                   translation="[30,450]"
+                   text="Type a name, then select Create"
+                   font="font:MediumSystemFont"
+                   color="#AAAAAA"
+                   id="createLabel" />
+            <Button visible="false" width="260" height="64"
+                    translation="[560,450]"
+                    text="Create"
+                    id="createButton" />
+        </Rectangle>
+        <!-- Delete confirmation panel: scene-level key routing (OK/Back). -->
+        <Rectangle visible="false" id="confirmPanel" height="260" width="760"
+                   translation="[260,230]" color="#1a1a2e">
+            <Label height="60" width="700" translation="[30,40]"
+                   text="Delete this playlist?"
+                   font="font:LargeBoldSystemFont"
+                   color="#FFFFFF"
+                   id="confirmLabel" />
+            <Label height="40" width="700" translation="[30,140]"
+                   text="Press OK to delete, Back to cancel"
+                   font="font:MediumSystemFont"
+                   color="#AAAAAA"
+                   id="confirmHint" />
+        </Rectangle>
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
+            <Label height="40" width="1200" translation="[40,8]"
+                   text="Loading…"
+                   font="font:MediumSystemFont"
+                   color="#AAAAAA"
+                   id="statusLabel" />
+        </Rectangle>
+    </children>
+</component>
