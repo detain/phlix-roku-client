@@ -16670,7 +16670,11 @@ CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode
 # red at origin 0f3ee55: five S-roku-36-era create sites left un-rotated by
 # their lanes) plus this scene's one ApiTask creation site; the pin cures the
 # leg forward from measured truth in this same commit.
-EXPECTED_CREATE_SITES = 64
+# [S-roku-41b] rotation 64 -> 65: PhlixApp.brs RequestBootThemeAdopt adds one
+# ApiTask create site (boot-time theme adoption leg); its owning
+# m.top.AppendChild(task) keeps the per-file per-variable equality leg exact,
+# and the census is re-derived from the measured red in this same commit.
+EXPECTED_CREATE_SITES = 65
 
 brs_files = []
 for root in ("components", "source"):

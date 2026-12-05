@@ -394,6 +394,15 @@ sub SetupWipeFakeTree()
             GetGlobalAA().hooked.Push("deepLink:" + f)
         end sub
     }
+    ' [S-roku-41b phlix-roku-038 part 2] The boot theme-adopt leg rides the
+    ' same targeted unhook posture as the fetch above (its late response may
+    ' not write the mirror of the session that just ended).
+    g.bootThemeTask = {
+        marker: "bootThemeTask",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("bootThemeTask:" + f)
+        end sub
+    }
     g.hooked = CreateObject("roArray", 8, true)
     g.toastQueue = CreateObject("roArray", 8, true)
     g.toastQueue.Push({ text: "stale notice 1" })
@@ -410,6 +419,7 @@ sub SetupWipeFakeTree()
     g.fakeChildren.Push(g.authTask)
     g.fakeChildren.Push(g.authTimer)
     g.fakeChildren.Push(g.deepLinkFetchTask)
+    g.fakeChildren.Push(g.bootThemeTask)
 end sub
 
 sub TestPhlixAppWipeRuntimeChildrenReattachesBootChrome()
@@ -424,10 +434,10 @@ sub TestPhlixAppWipeRuntimeChildrenReattachesBootChrome()
     assertEqual(g.fakeChildren[1].marker, "bootErrorGroup")
     assertEqual(g.fakeChildren[0].visible, false)
     assertEqual(g.fakeChildren[1].visible, false)
-    ' Every scene/task child was torn down: the 4 targeted legs detach
+    ' Every scene/task child was torn down: the 5 targeted legs detach
     ' through their real owners first, the wipe loop takes what remains
-    ' (4 more) - total 8 RemoveChild records through m.top.
-    assertEqual(g.wipeRemoved.Count(), 8)
+    ' (4 more) - total 9 RemoveChild records through m.top.
+    assertEqual(g.wipeRemoved.Count(), 9)
     print "TestPhlixAppWipeRuntimeChildrenReattachesBootChrome passed"
 end sub
 
@@ -442,16 +452,18 @@ sub TestPhlixAppWipeRuntimeChildrenInvalidatesStaleLegs()
     assertEqual(g.authTask, invalid)
     assertEqual(g.authTimer, invalid)
     assertEqual(g.deepLinkFetchTask, invalid)
+    assertEqual(g.bootThemeTask, invalid)
     assertEqual(g.activeToast, invalid)
     ' The timer the toast legs were watching got stopped AND unhooked
     ' before release - a detached-but-running Timer kept firing into
     ' OnToastTimerFire pre-cure.
-    assertEqual(g.hooked.Count(), 5)
+    assertEqual(g.hooked.Count(), 6)
     assertEqual(g.hooked[0], "authTask:response")
     assertEqual(g.hooked[1], "authTimer:fire")
     assertEqual(g.hooked[2], "deepLink:response")
-    assertEqual(g.hooked[3], "timer:fire")
-    assertEqual(g.hooked[4], "toast:wasClosed")
+    assertEqual(g.hooked[3], "bootThemeTask:response")
+    assertEqual(g.hooked[4], "timer:fire")
+    assertEqual(g.hooked[5], "toast:wasClosed")
     ' Retry-window state rides the wipe: a stuck-armed flag would silence
     ' ArmToastRetry's first probe after re-login.
     assertEqual(g.toastRetryArmed, false)
@@ -479,7 +491,7 @@ sub TestPhlixAppWipeRuntimeChildrenToleratesFreshTree()
     assertEqual(g.fakeChildren.Count(), 2)
     assertEqual(g.fakeChildren[0].marker, "bootLoadingLabel")
     assertEqual(g.fakeChildren[1].marker, "bootErrorGroup")
-    assertEqual(g.hooked.Count(), 5)
+    assertEqual(g.hooked.Count(), 6)
     print "TestPhlixAppWipeRuntimeChildrenToleratesFreshTree passed"
 end sub
 
@@ -900,4 +912,176 @@ sub TestBootBackAbortThenRetryStaleResponseCannotWedge()
     assertEqual(g.wipeRemoved[0], "authTask")
     assertEqual(g.top.exitChannel, false)
     print "TestBootBackAbortThenRetryStaleResponseCannotWedge passed"
+end sub
+
+' ===========================================
+' [S-roku-41b phlix-roku-038 part 2] Boot/login theme adoption.
+'
+' The verdict table is the pure judgement the mirror trusts (server-wins,
+' never-chosen is a keep, failure keeps + records); the handler legs drive
+' the shipped subs through the battery's established fake-AA idiom, and
+' Storage is the volatile headless stand-in (it announces itself loudly by
+' design - S-roku-17). No leg here PUTs: the boot path's write surface is
+' the LOCAL mirror only, which is also the loop guard, mirrored from the
+' estate theme-persist posture (ui v0.99.21 adopt-on-login).
+' ===========================================
+
+sub TestBootThemeAdoptVerdictTable()
+    ' Server truth over a differing mirror: adopt.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "jade", max_streams: 2 } } }, "midnight")
+    assertEqual(v.action, "adopt")
+    assertEqual(v.theme, "jade")
+    ' Equal mirror: keep - no NVRAM write (R1.6 write-cost law).
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "jade" } } }, "jade")
+    assertEqual(v.action, "keep")
+    assertEqual(v.theme, "")
+    ' Never-chosen (theme key ABSENT - part 1's NULL posture): keep. In v1
+    ' no server answer clears a locally mirrored pick.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { max_streams: 2 } } }, "midnight")
+    assertEqual(v.action, "keep")
+    assertEqual(v.theme, "")
+    ' Empty / non-string theme reads defensively (CHECK43 posture): keep.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "" } } }, "midnight")
+    assertEqual(v.action, "keep")
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: 7 } } }, "midnight")
+    assertEqual(v.action, "keep")
+    ' ok but the settings map is off-contract: failed with a recorded reason.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: "not-a-map" } }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "settings_shape")
+    v = BootThemeAdoptVerdict({ ok: true }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "settings_shape")
+    ' Not ok: failed, the wire reason meets string ops only via the
+    ' verdict-side DiagnosticText lane (CHECK43).
+    v = BootThemeAdoptVerdict({ ok: false, error: "transport_timeout" }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "transport_timeout")
+    ' invalid result (defensive): failed no_response.
+    v = BootThemeAdoptVerdict(invalid, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "no_response")
+    print "TestBootThemeAdoptVerdictTable passed"
+end sub
+
+sub SetupBootAdoptFakeTree()
+    g = GetGlobalAA()
+    g.adoptRemoved = CreateObject("roArray", 4, true)
+    g.adoptAppended = CreateObject("roArray", 4, true)
+    g.adoptUnhook = CreateObject("roArray", 4, true)
+    g.top = {
+        RemoveChild: sub(node as Dynamic)
+            GetGlobalAA().adoptRemoved.Push(node.marker)
+        end sub,
+        AppendChild: sub(node as Dynamic)
+            GetGlobalAA().adoptAppended.Push(node.marker)
+        end sub
+    }
+    ' The live leg is a real brs-mocked node (roSGNode), not a fake AA: the
+    ' identity guard reads IsSameNode, which the interpreter executes for
+    ' mocked nodes while object <> object throws (probe-measured brs 0.45).
+    ' A marker field rides on it so detach records name the leg.
+    g.bootThemeTask = CreateObject("roSGNode", "ContentNode")
+    g.bootThemeTask.marker = "bootThemeTask"
+end sub
+
+sub TestBootThemeAdoptResponseAdoptsMirrorOnServerTruth()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().bootThemeTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { theme: "jade" } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    ' The cross-device follow chord: server wins, mirror moves, the
+    ' one-shot leg detaches and invalidates so a later transition can
+    ' build a fresh one.
+    assertEqual(GetStorage().get("theme_id"), "jade")
+    assertEqual(g.bootThemeTask, invalid)
+    assertEqual(g.adoptRemoved.Count(), 1)
+    assertEqual(g.adoptRemoved[0], "bootThemeTask")
+    print "TestBootThemeAdoptResponseAdoptsMirrorOnServerTruth passed"
+end sub
+
+sub TestBootThemeAdoptResponseKeepsMirrorOnNeverChosen()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().bootThemeTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { max_streams: 2 } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    ' Never-chosen is NOT a clear (v1 law): the local pick survives...
+    assertEqual(GetStorage().get("theme_id"), "midnight")
+    ' ...and the leg still releases (one-shot posture, silent-degrade arm).
+    assertEqual(g.bootThemeTask, invalid)
+    assertEqual(g.adoptRemoved.Count(), 1)
+    print "TestBootThemeAdoptResponseKeepsMirrorOnNeverChosen passed"
+end sub
+
+sub TestBootThemeAdoptResponseIgnoresStaleLeg()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ' A late answer from a DIFFERENT node (the live ref elsewhere belongs to
+    ' a retired leg) must not route, detach the live leg, or touch the
+    ' mirror - same identity-guard family as the auth stale-response leg.
+    g.staleAdoptTask = CreateObject("roSGNode", "ContentNode")
+    g.staleAdoptTask.marker = "staleAdoptTask"
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().staleAdoptTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { theme: "jade" } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    assertEqual(GetStorage().get("theme_id"), "midnight")
+    assertEqual(g.adoptRemoved.Count(), 0)
+    assertTrue(g.bootThemeTask <> invalid)
+    print "TestBootThemeAdoptResponseIgnoresStaleLeg passed"
+end sub
+
+sub TestRequestBootThemeAdoptRefusesWhileLegLive()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    ' Boot-check-then-manual-login on one run must not stack ApiTask
+    ' nodes: the live ref short-circuits the request BEFORE any create.
+    RequestBootThemeAdopt()
+    assertEqual(g.adoptAppended.Count(), 0)
+    assertTrue(g.bootThemeTask <> invalid)
+    print "TestRequestBootThemeAdoptRefusesWhileLegLive passed"
+end sub
+
+sub TestRequestBootThemeAdoptMissingComponentIsDisclosedNoOp()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    g.bootThemeTask = invalid
+    RequestBootThemeAdopt()
+    ' Measured on brs 0.45 (probe): CreateObject("roSGNode", "ApiTask")
+    ' answers invalid - the component type registers only against the real
+    ' channel zip. The fail-soft leg IS the conviction: ambient no-op,
+    ' nothing appended, no dangling reference, no crash. Should a future brs
+    ' mock the SG tree, this leg tightens to the dispatch shape
+    ' (request.op = "getUserSettings", control = "run").
+    assertEqual(g.adoptAppended.Count(), 0)
+    assertEqual(g.bootThemeTask, invalid)
+    print "TestRequestBootThemeAdoptMissingComponentIsDisclosedNoOp passed"
 end sub

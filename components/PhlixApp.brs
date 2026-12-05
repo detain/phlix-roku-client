@@ -72,6 +72,11 @@ sub Init()
     ' Bootstrap auth state tracking
     m.authCheckDone = false
     m.retryCount = 0
+    ' [S-roku-41b phlix-roku-038 part 2] Single-owner reference for the
+    ' boot/login theme-adopt leg (RequestBootThemeAdopt below). Declared
+    ' here so the guard, the response handler and WipeRuntimeChildren all
+    ' see the same leg; never anything but invalid until a session verifies.
+    m.bootThemeTask = invalid
     m.bootLoadingLabel = m.top.FindNode("bootLoadingLabel")
     m.bootErrorGroup = m.top.FindNode("bootErrorGroup")
     m.bootErrorLabel = m.top.FindNode("bootErrorLabel")
@@ -419,6 +424,10 @@ sub OnAuthResponse(event as Object)
     m.authTask = invalid
 
     if result <> invalid and result.ok and result.data <> invalid then
+        ' [S-roku-41b phlix-roku-038 part 2] Session verified at boot:
+        ' adopt the server's theme into the local mirror (ambient leg,
+        ' server-wins — see RequestBootThemeAdopt).
+        RequestBootThemeAdopt()
         ' Authenticated — check for a pending deep link (R6.3)
         if m.deepLinkParams <> invalid then
             ' Authenticated with a deep link: process it instead of showing home
@@ -474,6 +483,12 @@ sub OnHubAuthResponse(event as Object)
         if GetActiveServerId() <> "" then
             ' Outcome 1 & 2: server is picked
             StartHubCommandConsumer()
+            ' [S-roku-41b phlix-roku-038 part 2] Hub boot with a picked
+            ' server: the relay base is live, so the same adopt leg runs
+            ' (getUserSettings rides the media/relay base exactly like
+            ' SettingsScene's chain did in part 1 — the hub-host absence
+            ' of the route degrades silently through the failed arm).
+            RequestBootThemeAdopt()
             if m.deepLinkParams <> invalid then
                 ProcessDeepLink()
             else
@@ -753,6 +768,11 @@ sub OnServerPicked()
     StopHubCommandConsumer()
     StartHubCommandConsumer()
 
+    ' [S-roku-41b phlix-roku-038 part 2] A pick changes the user/server the
+    ' relay rides — adopt the new session's server theme so the mirror
+    ' follows the account instead of the last manual pick on this device.
+    RequestBootThemeAdopt()
+
     ' [S-roku-02 phlix-roku-082/092] Resume the deep link Outcome 3 stashed
     ' for the pick (mirror of OnLoginSuccess's post-login resume). ShowHome
     ' stays the fallback: no stash, or a garbage row Take clears once-per-run.
@@ -937,8 +957,139 @@ sub OnLoginSuccess()
     ' edge delta: a garbage row is now CLEARED on take (once-per-run law,
     ' mirroring Init) — the pre-fix inline block left corrupt rows pinned,
     ' letting them replay in front of every later successful login.
+    ' [S-roku-41b phlix-roku-038 part 2] Manual login is the adopt-on-login
+    ' chord of the estate theme-persist posture: the fresh session's server
+    ' truth wins over whatever mirror the previous account left behind.
+    RequestBootThemeAdopt()
+
     if ConsumePendingDeepLink(GetStorage()) then return
     ShowHome()
+end sub
+
+' =====================================================================
+' [S-roku-41b phlix-roku-038 part 2] Boot/login theme adoption.
+'
+' Part 1 (S-roku-41) gave SettingsScene the read + write surface: an
+' explicit dialog pick PUTs {theme} and mirrors the accepted id into
+' Storage theme_id. Nothing read the server at boot, so the mirror aged
+' to the last manual pick ON THIS DEVICE: a theme chosen on a phone never
+' followed the Roku. This leg is the client half of the estate
+' theme-persist wave (ui v0.99.21 adopt-on-login; server d37eff05
+' registry reconciliation): once a session verifies, GET /users/me/settings
+' runs and the server's theme ADOPTS into the local mirror — server-wins,
+' last-write-wins ratified. There is no palette renderer in the client
+' yet (theme_id's only reader is the picker's dialog-current logic via
+' the server re-read); adoption into the mirror IS the application, and
+' the day a renderer lands it reads a mirror that is already server-fresh.
+'
+' Posture pins (headless conviction: BootThemeAdoptVerdict + the handler
+' and guard legs in tests/unit/PhlixApp.test.brs):
+'  - never-chosen (theme key absent) is NOT a clear — the v1 no-clear law
+'    — so the existing mirror stays.
+'  - failure / 404 / malformed shapes degrade SILENTLY: the boot path
+'    owns no UI claim over settings; SettingsScene keeps the interactive
+'    row + status copy. The reason is recorded via diagnostics only.
+'  - loop guard: this leg never PUTs, so the GET->PUT echo the ui cure
+'    guards against is structurally impossible here.
+'  - debounce posture: the Roku client only ever writes settings from an
+'    explicit dialog pick (one PUT per pick — no continuous local churn
+'    to debounce); the adopt leg writes the LOCAL mirror only, and only
+'    when the value actually CHANGED (R1.6 NVRAM write-cost law).
+'  - ambient worst case: a task that never answers just leaves the mirror
+'    as-is until the next boot — no surface can paint it wrong, so unlike
+'    the auth leg this one ships no watchdog timer.
+' =====================================================================
+sub RequestBootThemeAdopt()
+    ' One leg at a time: a boot check and a later manual login on the same
+    ' run must not stack task nodes (same single-owner posture as every
+    ' named root child in this file).
+    if m.bootThemeTask <> invalid then return
+    task = CreateObject("roSGNode", "ApiTask")
+    if task = invalid then
+        ' Headless harness / absent component: the adoption is ambient, so
+        ' a missing task node is a disclosed no-op, never a crash.
+        return
+    end if
+    task.ObserveField("response", "OnBootThemeAdoptResponse")
+    m.top.AppendChild(task)
+    m.bootThemeTask = task
+    task.request = { op: "getUserSettings" }
+    task.control = "run"
+end sub
+
+' Pure adopt judgement (zero node/storage touch — the headless door's
+' clean-function shape, same family as the ProfileSwitchLaws verdict
+' tables). Reads the getUserSettings envelope the way part 1's
+' SettingsScene arm reads it (identical type-guard ladder, CHECK43).
+' @param result Object - ApiTask envelope ({ok, data:{settings:{...}}, error})
+' @param currentMirror String - Storage theme_id ("" = never written locally)
+' @return Object - {action: "adopt"|"keep"|"failed", theme: String, reason: String}
+function BootThemeAdoptVerdict(result as Object, currentMirror as String) as Object
+    if result <> invalid and result.ok then
+        data = result.data
+        if data <> invalid and data.DoesExist("settings") then
+            ' Type-spelling both ways: a JSON-decoded map on the device
+            ' reports type()="roAssociative" (part 1's ladder reads the same
+            ' thing); the headless brs interpreter reports its literal maps
+            ' "roAssociativeArray" (probe-measured). The second arm never
+            ' fires on device, so the battery convicts the real shape
+            ' instead of faking one the device would reject.
+            settingsType = type(data.settings)
+            if settingsType = "roAssociative" or settingsType = "roAssociativeArray" then
+                settings = data.settings
+                ' Never-chosen (absent key), or an empty/non-string theme read
+                ' defensively: KEEP. v1 has no clearing, so no server answer
+                ' here can wipe a locally mirrored pick.
+                if settings.DoesExist("theme") and type(settings.theme) = "String" and settings.theme <> "" then
+                    if settings.theme = currentMirror then
+                        ' Mirror already carries the server truth: no NVRAM
+                        ' write, no diagnostics, no-op keep.
+                        return { action: "keep", theme: "", reason: "" }
+                    end if
+                    return { action: "adopt", theme: settings.theme, reason: "" }
+                end if
+                return { action: "keep", theme: "", reason: "" }
+            end if
+            ' ok but the settings map is not the contract shape: a server
+            ' drift worth recording, not silently swallowed.
+            return { action: "failed", theme: "", reason: "settings_shape" }
+        end if
+        return { action: "failed", theme: "", reason: "settings_shape" }
+    end if
+    if result = invalid then
+        return { action: "failed", theme: "", reason: "no_response" }
+    end if
+    ' Wire text meets string ops only through DiagnosticText (CHECK43 law,
+    ' same posture as part 1's settingsUserPrefs arm).
+    return { action: "failed", theme: "", reason: DiagnosticText(result.error) }
+end function
+
+sub OnBootThemeAdoptResponse(event as Object)
+    ' Identity guard first (shared posture with OnAuthResponse /
+    ' OnDeepLinkItemResponse): a late answer from a leg the wipe already
+    ' retired must not route onto the fresh tree. IsSameNode is the canonical
+    ' node-identity read - device-faithful, and the only spelling the headless
+    ' brs interpreter can execute (probe-measured: object <> object throws
+    ' "Attempting to compare non-primitive values" even for the same ref, so
+    ' the auth-family guard lines stay device-only while this leg runs both).
+    if m.bootThemeTask = invalid or not m.bootThemeTask.IsSameNode(event.GetNode()) then return
+    result = event.GetData()
+    ' One-shot leg: release now so a later authenticated transition can
+    ' build a fresh one.
+    m.top.RemoveChild(m.bootThemeTask)
+    m.bootThemeTask = invalid
+
+    verdict = BootThemeAdoptVerdict(result, GetStorage().get("theme_id"))
+    if verdict.action = "adopt" then
+        ' Write the mirror exactly like SettingsScene's post-PUT chord:
+        ' set + flush, one NVRAM write, only on change (the verdict's
+        ' keep arm already absorbed the equal-value case).
+        GetStorage().set("theme_id", verdict.theme)
+        GetStorage().flush()
+    else if verdict.action = "failed" then
+        ' Ambient record only - the boot path claims no UI (see above).
+        RecordDiagnosticsError("bootThemeAdopt", "reason=" + verdict.reason)
+    end if
 end sub
 
 ' [S-roku-08 phlix-roku-007] Root-scene teardown shared by OnLogout and
@@ -991,6 +1142,18 @@ sub WipeRuntimeChildren()
         m.deepLinkFetchTask.UnobserveField("response")
         m.top.RemoveChild(m.deepLinkFetchTask)
         m.deepLinkFetchTask = invalid
+    end if
+    ' [S-roku-41b phlix-roku-038 part 2] Boot theme-adopt leg: same unhook +
+    ' detach + invalidate posture as the deep-link fetch above (order law:
+    ' this runs BEFORE the callers append their teardown ApiTask). A logout
+    ' with an adopt in flight must not let the late response write the
+    ' theme_id mirror of the session that just ended - the identity guard
+    ' in OnBootThemeAdoptResponse only makes that callback a no-op because
+    ' the reference is invalidated HERE.
+    if m.bootThemeTask <> invalid then
+        m.bootThemeTask.UnobserveField("response")
+        m.top.RemoveChild(m.bootThemeTask)
+        m.bootThemeTask = invalid
     end if
     ' Toast legs: the Timer is a root child and the active toast is a dialog
     ' mounted under whichever surface owned it (the dialog field parents
