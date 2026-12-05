@@ -39,27 +39,45 @@
                  1260 edge, still clear of it). x-ORDER becomes
                  Search/For You/Favorites/Collections/Settings/Live TV/Admin -
                  the two admin-only entries ride the far end, non-admins
-                 still stop at Settings. -->
-            <Button height="60" width="130" translation="[250,36]"
+                 still stop at Settings.
+                 S-roku-40c re-repack (phlix-roku-037): the playlist-surface
+                 family's HOME entry joins the row, so it carries EIGHT
+                 buttons. The new Playlists entry is a USER feature and is
+                 inserted between Collections and Settings - the admin-only
+                 pair keeps riding the far end exactly as MN-3 intended, and
+                 non-admins still stop at Settings. Same rhythm, one uniform
+                 10px gap: 250 +100 Search +10 +110 For You +10 +140
+                 Favorites +10 +165 Collections +10 +140 Playlists +10 +120
+                 Settings +10 +105 Live TV +10 +75 Admin - every width stays
+                 at or above the 15px/char floor for its en-fallback label
+                 (the per-word floor governs "Live TV"), and the rightmost
+                 edge lands at 1275, 5px clear of the 1280 plane CHECK64 R4
+                 pins. x-ORDER becomes Search/For You/Favorites/Collections/
+                 Playlists/Settings/Live TV/Admin (CHECK29 auto-derives the
+                 walk law from this order; CHECK115 pins the entry chain). -->
+            <Button height="60" width="100" translation="[250,36]"
                     text="Search"
                     id="searchButton" />
-            <Button height="60" width="140" translation="[390,36]"
+            <Button height="60" width="110" translation="[360,36]"
                     text="For You"
                     id="forYouButton" />
-            <Button height="60" width="155" translation="[540,36]"
+            <Button height="60" width="140" translation="[480,36]"
                     text="Favorites"
                     id="favoritesButton" />
-            <Button height="60" width="175" translation="[705,36]"
+            <Button height="60" width="165" translation="[630,36]"
                     text="Collections"
                     id="collectionsButton" />
-            <Button height="60" width="120" translation="[890,36]"
+            <Button height="60" width="140" translation="[805,36]"
+                    text="Playlists"
+                    id="playlistsButton" />
+            <Button height="60" width="120" translation="[955,36]"
                     text="Settings"
                     id="settingsButton" />
-            <Button height="60" width="125" translation="[1020,36]"
+            <Button height="60" width="105" translation="[1085,36]"
                     text="Live TV"
                     visible="false"
                     id="tvButton" />
-            <Button height="60" width="110" translation="[1155,36]"
+            <Button height="60" width="75" translation="[1200,36]"
                     text="Admin"
                     visible="false"
                     id="adminButton" />

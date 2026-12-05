@@ -65,6 +65,14 @@ sub Init()
         m.collectionsButton.ObserveField("buttonSelected", "OnCollectionsPressed")
     end if
 
+    ' Playlists entry (header, beside Collections) - S-roku-40c. Opens the
+    ' PlaylistScene manager (S-roku-40): browse playlists and create/rename/
+    ' delete them from Home, no detail-page hop required.
+    m.playlistsButton = m.top.FindNode("playlistsButton")
+    if m.playlistsButton <> invalid then
+        m.playlistsButton.ObserveField("buttonSelected", "OnPlaylistsPressed")
+    end if
+
     ' For You entry (header). Opens the RecommendationsScene.
     m.forYouButton = m.top.FindNode("forYouButton")
     if m.forYouButton <> invalid then
@@ -1279,6 +1287,21 @@ sub OnCollectionsPressed(event as Object)
     scene.SetFocus(true)
 end sub
 
+' Open the playlist manager (PlaylistScene) from the home header - the third
+' entry of the S-roku-40 playlist-surface family [phlix-roku-037, S-roku-40c].
+' Available to all users (no isAdmin gate - the hidden family stays {tv,
+' admin}). The launch mirrors the OnTvPressed scene-launch pattern - create,
+' append, wire the close, focus - so the child rides HomeScene's existing
+' OnChildRequestClose removal custody (a scene must never unobserve the field
+' from an arm registered before its own Teardown - the CHECK27 R6 law that
+' very custody docblock states). CHECK115 pins the whole entry chain.
+sub OnPlaylistsPressed(event as Object)
+    scene = CreateObject("roSGNode", "PlaylistScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    scene.SetFocus(true)
+end sub
+
 sub OnForYouPressed(event as Object)
     scene = CreateObject("roSGNode", "RecommendationsScene")
     m.top.Append(scene)
@@ -1326,6 +1349,8 @@ sub FocusHeaderZone()
         m.favoritesButton.SetFocus(true)
     else if m.headerCol = "collections" and m.collectionsButton <> invalid then
         m.collectionsButton.SetFocus(true)
+    else if m.headerCol = "playlists" and m.playlistsButton <> invalid then
+        m.playlistsButton.SetFocus(true)
     else if m.headerCol = "settings" and m.settingsButton <> invalid then
         m.settingsButton.SetFocus(true)
     ' MN-3: the tv arm carries the SAME post-demotion .visible gate as the
@@ -1404,7 +1429,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.settingsButton.SetFocus(true)
                 m.headerCol = "settings"
                 handled = true
-            else if m.headerCol = "settings" and m.collectionsButton <> invalid then
+            else if m.headerCol = "settings" and m.playlistsButton <> invalid then
+                m.playlistsButton.SetFocus(true)
+                m.headerCol = "playlists"
+                handled = true
+            else if m.headerCol = "playlists" and m.collectionsButton <> invalid then
                 m.collectionsButton.SetFocus(true)
                 m.headerCol = "collections"
                 handled = true
@@ -1434,7 +1463,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.collectionsButton.SetFocus(true)
                 m.headerCol = "collections"
                 handled = true
-            else if m.headerCol = "collections" and m.settingsButton <> invalid then
+            else if m.headerCol = "collections" and m.playlistsButton <> invalid then
+                m.playlistsButton.SetFocus(true)
+                m.headerCol = "playlists"
+                handled = true
+            else if m.headerCol = "playlists" and m.settingsButton <> invalid then
                 m.settingsButton.SetFocus(true)
                 m.headerCol = "settings"
                 handled = true
@@ -1552,6 +1585,8 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("common_favorites")
     n = m.top.findNode("collectionsButton")
     if n <> invalid then n.text = Translate("common_collections")
+    n = m.top.findNode("playlistsButton")
+    if n <> invalid then n.text = Translate("common_playlists")
     n = m.top.findNode("settingsButton")
     if n <> invalid then n.text = Translate("common_settings")
     n = m.top.findNode("adminButton")

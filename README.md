@@ -684,10 +684,10 @@ Per Roku's [remote control UX guidelines](https://developer.roku.com/dev/docs/re
 
 ### Home Header Navigation
 
-The Home screen header has up to seven buttons. Use Left/Right to walk them in visual x-order (stops
+The Home screen header has up to eight buttons. Use Left/Right to walk them in visual x-order (stops
 at the ends — never wraps):
 
-`Search ↔ For You ↔ Favorites ↔ Collections ↔ Settings ↔ Live TV ↔ Admin`
+`Search ↔ For You ↔ Favorites ↔ Collections ↔ Playlists ↔ Settings ↔ Live TV ↔ Admin`
 
 - **Search** — open the search screen.
 - **For You** — open the personalized Recommendations screen.
@@ -701,10 +701,13 @@ at the ends — never wraps):
   already hold the item is judged honestly before the picker opens: each collection is opened
   once (GET /collections/{id} detail fetches, a bounded sequential prefetch — the list endpoint
   carries no items) and a collection whose check failed stays an add candidate [S-roku-37].
+- **Playlists** — open the playlist manager (`PlaylistScene`): browse playlists and create / rename /
+  delete them from Home [S-roku-40c, phlix-roku-037]; the same manager also opens from the item-detail
+  Collections picker (S-roku-40b, phlix-roku-037 part 2).
 - **Settings** — open the settings screen: account/logout, profile switching (`Settings → Profiles`,
   S-roku-10b), server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
-  from both sides (Collections ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
+  from both sides (Playlists ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
   simply ends there.
 - **Live TV** — shown **only for admin users** (revealed on the same `GET /auth/me` proof of `is_admin` as
   Admin, hidden by default). Opens the Live TV channel list directly, skipping the Admin-menu hop; the Admin
@@ -859,7 +862,7 @@ phlix-roku-client/
 │   ├── RatingBadge.brs           # Rating star/score badge (Rectangle overlay shown on poster/detail chrome)
 │   ├── CollectionsScene.brs      # Collections list (LabelList of collection names, read-only)
 │   ├── CollectionScene.brs       # One collection's items (poster grid; raw rows normalized client-side)
-│   ├── PlaylistScene.brs         # Playlists browse + CRUD (list, create with library pick + keyboard, rename, delete confirm; rides the collections alias surface via ApiTask)
+│   ├── PlaylistScene.brs         # Playlists browse + CRUD (list, create with library pick + keyboard, rename, delete confirm; rides the collections alias surface via ApiTask; home header entry joins the detail-picker route (S-roku-40c))
 │   ├── SearchScene.brs           # Search keyboard + results grid (GET /media?search= via ApiTask)
 │   ├── FavoritesScene.brs        # Favorites browse (one-shot PosterGrid of GET /users/me/favorites)
 │   ├── RecommendationsScene.brs  # Recommendations list (GET /me/recommendations via ApiTask)

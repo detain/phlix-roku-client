@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.37.0",
+    "version": "1.38.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -231,6 +231,7 @@
     "pause": "一時停止",
     "photos": "写真",
     "play": "再生",
+    "playlists": "プレイリスト",
     "prev": "前へ",
     "profile": "プロフィール",
     "profiles": "プロフィール",

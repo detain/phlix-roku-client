@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.37.0",
+    "version": "1.38.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -231,6 +231,7 @@
     "pause": "Pausar",
     "photos": "Fotos",
     "play": "Reproducir",
+    "playlists": "Listas de reproducción",
     "prev": "Anterior",
     "profile": "Perfil",
     "profiles": "Perfiles",

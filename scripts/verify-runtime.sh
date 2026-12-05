@@ -6568,8 +6568,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.37.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.37.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), then by the S-roku-40b batch with the one playlist-manage key beside the retired dead detail_no_collections_available copy (v1.37.0, net 538 leaves held - a moved keyset is a moved set), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.38.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.38.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), then by the S-roku-40b batch with the one playlist-manage key beside the retired dead detail_no_collections_available copy (v1.37.0, net 538 leaves held - a moved keyset is a moved set), then by the S-roku-40c batch with the one common_playlists home-entry key (v1.38.0, 539 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -13102,7 +13102,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.37.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.38.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13120,8 +13120,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.37.0":
-        r1.append(f"{path} _metadata.version is not 1.37.0")
+    if cat.get("_metadata", {}).get("version") != "1.38.0":
+        r1.append(f"{path} _metadata.version is not 1.38.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13182,7 +13182,7 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.37.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.38.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
 print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint and the S-roku-57 two-key progress-advisory mint;")
@@ -13844,8 +13844,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.37.0 and all seven ships hold exactly 538 leaf keys (556
-#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement; the S-roku-40b one-key playlist-manage mint beside the retired dead detail_no_collections_available copy moved the set net-held at 538, disclosed)
+#      en_US rides v1.38.0 and all seven ships hold exactly 539 leaf keys (556
+#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement; the S-roku-40b one-key playlist-manage mint beside the retired dead detail_no_collections_available copy moved the set net-held at 538, disclosed; the S-roku-40c one-key common_playlists home-entry mint raised it to 539)
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -13936,7 +13936,7 @@ else:
     row = [(int(m.group(1)), m.group(2)) for m in
            re.finditer(r'<Button[^>]*?translation="\[(\d+),36\]"[^>]*?id="(\w+)"', XMLS)]
     cols = [nid[:-len("Button")] for _, nid in sorted(row)]
-    if cols != ["search", "forYou", "favorites", "collections", "settings", "tv", "admin"]:
+    if cols != ["search", "forYou", "favorites", "collections", "playlists", "settings", "tv", "admin"]:
         missing2.append("the header x-order is %s, not search/forYou/favorites/collections/settings/tv/admin" % cols)
     tag = re.search(r'<Button[^>]*?id="tvButton"[^>]*/?>', XMLS)
     if tag is None:
@@ -13999,9 +13999,9 @@ README = read("README.md")
 if README is None:
     missing2.append("README.md unreadable")
 else:
-    if "`Search ↔ For You ↔ Favorites ↔ Collections ↔ Settings ↔ Live TV ↔ Admin`" not in README:
-        missing2.append("the README header chain line does not walk the real seven-title x-order")
-    if "up to seven buttons" not in README:
+    if "`Search ↔ For You ↔ Favorites ↔ Collections ↔ Playlists ↔ Settings ↔ Live TV ↔ Admin`" not in README:
+        missing2.append("the README header chain line does not walk the real eight-title x-order")
+    if "up to eight buttons" not in README:
         missing2.append("the README header section still counts the row wrong")
 if missing2:
     problems.append("  components/HomeScene + README - CHECK93 R2: " + "; ".join(missing2) + " (the admin hop must exist, speak, and stay gated - MN-3)")
@@ -14019,8 +14019,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 538:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 538 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed), S-roku-40b +1 playlists_manage key with -1 dead detail_no_collections_available key (the zero-collections dialog retired into the playlist-manager escape) net-holding the 538 leaves while the set moved to v1.37.0, disclosed) - the keyset moved")
+    if len(leaves) != 539:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 539 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed), S-roku-40b +1 playlists_manage key with -1 dead detail_no_collections_available key (the zero-collections dialog retired into the playlist-manager escape) net-holding the 538 leaves while the set moved to v1.37.0, disclosed), S-roku-40c +1 common_playlists home-entry key (v1.38.0, 539 leaves, disclosed) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14032,8 +14032,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.37.0":
-    missing3.append("en_US _metadata.version is not 1.37.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned), S-roku-40b at v1.37.0 (the one-key playlist-manage mint net-held the 538 leaves by retiring the dead detail_no_collections_available copy beside it); batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.38.0":
+    missing3.append("en_US _metadata.version is not 1.38.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned), S-roku-40b at v1.37.0 (the one-key playlist-manage mint net-held the 538 leaves by retiring the dead detail_no_collections_available copy beside it), S-roku-40c at v1.38.0 (the one-key common_playlists home-entry mint raising the census to 539 leaves); batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14053,7 +14053,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 538-key v1.37.0 absence census, and the docs pair")
+print("  sides, the 539-key v1.38.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14109,7 +14109,8 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.37.0 since the S-roku-40b one-key playlist-manage mint beside
+#      ride is v1.38.0 since the S-roku-40c one-key common_playlists home-entry mint raised
+#      the census to 539 leaves, after the S-roku-40b one-key playlist-manage mint beside
 #      the retired dead detail_no_collections_available copy (net 538 leaves
 #      held); the ride was v1.36.0 since the S-roku-52 eighteen-key dead-scene removal (no
 #      mint; the ride was v1.35.0 since the S-roku-40 sixteen-key playlist-surface
@@ -14353,8 +14354,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.37.0":
-        r4.append(f"{path}: _metadata.version is not 1.37.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rode v1.36.0 (removal, no mint); the S-roku-40b one-key playlist-manage mint beside the dead detail_no_collections_available retirement rides v1.37.0 (net-held the 538 leaves)")
+    if cat.get("_metadata", {}).get("version") != "1.38.0":
+        r4.append(f"{path}: _metadata.version is not 1.38.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rode v1.36.0 (removal, no mint); the S-roku-40b one-key playlist-manage mint beside the dead detail_no_collections_available retirement rode v1.37.0 (net-held the 538 leaves); the S-roku-40c one-key common_playlists home-entry mint rides v1.38.0 (539 leaves)")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14399,7 +14400,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.37.0 via v1.33.0/v1.34.0/v1.35.0/v1.36.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.38.0 via v1.35.0/v1.36.0/v1.37.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -17736,8 +17737,8 @@ for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
         problems.append("R7 locale/%s/strings.json unreadable" % d)
         continue
     cat = json.loads(raw)
-    if cat.get("_metadata", {}).get("version") != "1.37.0":
-        problems.append("R7 locale/%s not riding v1.37.0" % d)
+    if cat.get("_metadata", {}).get("version") != "1.38.0":
+        problems.append("R7 locale/%s not riding v1.38.0" % d)
     if "components/DeviceSessionsScene.brs" not in cat.get("_metadata", {}).get("source_files", []):
         problems.append("R7 locale/%s source_files lost the scene" % d)
     st = cat.get("settings", {})
@@ -17775,7 +17776,129 @@ if problems:
     sys.exit(1)
 print("  R1 laws module | R2 transport legs | R3 task wiring + cache law |")
 print("  R4 Settings entry + index 3 | R5 scene ops + current guard |")
-print("  R6 XML surface | R7 seven catalogs (v1.37.0) | R8 docs pair")
+print("  R6 XML surface | R7 seven catalogs (v1.38.0) | R8 docs pair")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 115: the home Playlists entry keeps its whole chain (phlix-roku-037 / S-roku-40c) ==="
+# NUMBERING: 115 was the next-free check at mint time (highest existing 114; the
+# grep census for 'Check 115'/'CHECK115' was zero before this insert). Rebase
+# collisions rotate the number per the CHECK54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: checks 107-114 set the carrier precedent (README +
+# docs/static-checks.md), pinned by R7 below. CHECK29 derives the row order from
+# the XML and walks it; this check belt-pins the ENTRY chain itself - the CHECK93
+# R2 posture for the tv entry - so the S-roku-40c home route cannot half-land.
+PYRET=0
+PYOUT=$(
+python3 - <<'PYEOF'
+import io, json, re, sys
+
+def read(path):
+    return io.open(path, encoding="utf-8").read()
+
+brs = read("components/HomeScene.brs")
+xml = read("components/HomeScene.xml")
+code = "\n".join(l for l in brs.splitlines() if not l.lstrip().startswith("'"))
+problems = []
+
+def sub_body(name):
+    m = re.search(r'^(?:sub|function)\s+' + name + r'\b[^\n]*\n(.*?)^end (?:sub|function)',
+                  code, re.M | re.S)
+    return m.group(1) if m else None
+
+# R1 - XML row: the eight-button x-order with a visible-by-default Playlists seat.
+found = re.findall(r'<Button[^>]*?translation="\[(\d+),36\]"[^>]*?id="(\w+)Button"', xml)
+order = [n for _, n in sorted((int(x), n) for x, n in found)]
+if order != ["search", "forYou", "favorites", "collections", "playlists", "settings", "tv", "admin"]:
+    problems.append("CHECK115 R1: header y=36 x-order is " + str(order) + ", not the eight-button"
+                    " search/forYou/favorites/collections/playlists/settings/tv/admin row")
+tag = re.search(r'<Button[^>]*?id="playlistsButton"[^>]*?>', xml, re.S)
+if tag is None:
+    problems.append("CHECK115 R1: playlistsButton tag vanished from HomeScene.xml")
+else:
+    if 'text="Playlists"' not in tag.group(0):
+        problems.append('CHECK115 R1: playlistsButton lost its en-fallback text="Playlists"')
+    if 'visible="false"' in tag.group(0):
+        problems.append('CHECK115 R1: playlistsButton is a user-visible entry - it must NOT ship visible="false"')
+
+# R2 - Init custody: the observer that feeds the press.
+if 'm.playlistsButton.ObserveField("buttonSelected", "OnPlaylistsPressed")' not in code:
+    problems.append("CHECK115 R2: Init no longer observes playlistsButton.buttonSelected -> OnPlaylistsPressed")
+
+# R3 - the launch chain, needle by needle (CHECK93 R2's OnTvPressed posture).
+body = sub_body("OnPlaylistsPressed")
+if body is None:
+    problems.append("CHECK115 R3: OnPlaylistsPressed unreadable/vanished from HomeScene.brs")
+else:
+    for needle in ['CreateObject("roSGNode", "PlaylistScene")',
+                   'm.top.Append(scene)',
+                   'scene.ObserveField("requestClose", "OnChildRequestClose")',
+                   'scene.SetFocus(true)']:
+        if needle not in body:
+            problems.append("CHECK115 R3: OnPlaylistsPressed lost the launch needle " + needle)
+
+# R4 - walk edges through the new seat: right joins collections->playlists->settings,
+# left is the exact inverse. Same EDGE shape CHECK29/CHECK93 pin (the guard suffix
+# 'and m.<dst>Button <> invalid then' rides the [^\n]* tolerance).
+def walk(which, stop):
+    m = re.search(r'if key = "' + which + r'" and m\.currentRail = "search" then(.*?)else if key = "' + stop + '"',
+                  code, re.S)
+    if m is None:
+        problems.append("CHECK115 R4: the header " + which + " walk branch is unreadable/vanished")
+        return None
+    return m.group(1)
+
+def edge_ok(zone, src, dst):
+    if zone is None:
+        return
+    pat = (r'm\.headerCol = "' + src + r'"[^\n]*\n\s*m\.' + dst + r'Button\.SetFocus\(true\)\s*\n\s*'
+           r'm\.headerCol = "' + dst + '"')
+    if not re.search(pat, zone):
+        problems.append("CHECK115 R4: missing header walk edge " + src + " -> " + dst)
+
+right = walk("right", "down")
+left = walk("left", "right")
+edge_ok(right, "collections", "playlists")
+edge_ok(right, "playlists", "settings")
+edge_ok(left, "settings", "playlists")
+edge_ok(left, "playlists", "collections")
+
+# R5 - FocusHeaderZone restores the seat, and it carries NO .visible gate: the
+# hidden-entry guard family stays {admin, tv} (CHECK29 R5's carve-out).
+fz = sub_body("FocusHeaderZone")
+if fz is None:
+    problems.append("CHECK115 R5: FocusHeaderZone unreadable/vanished from HomeScene.brs")
+elif not re.search(r'm\.headerCol = "playlists" and m\.playlistsButton <> invalid\s*then\s*\n\s*m\.playlistsButton\.SetFocus\(true\)', fz):
+    problems.append("CHECK115 R5: FocusHeaderZone lost the playlists restore arm")
+if "m.playlistsButton.visible" in brs:
+    problems.append("CHECK115 R5: playlistsButton is always-visible - a .visible gate would strand the restore (guard family stays {admin, tv})")
+
+# R6 - chrome: the Translate seat plus the mint it reads (all seven ships).
+if not re.search(r'findNode\("playlistsButton"\)[\s\S]{0,80}n\.text = Translate\("common_playlists"\)', brs):
+    problems.append("CHECK115 R6: ApplyXmlChrome lost the playlistsButton -> common_playlists seat")
+for loc in ["de_DE", "en_US", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"]:
+    cat = json.loads(read("locale/" + loc + "/strings.json"))
+    v = cat.get("common", {}).get("playlists")
+    if not isinstance(v, str) or not v.strip():
+        problems.append("CHECK115 R6: " + loc + " common.playlists is missing/empty (home button label)")
+
+# R7 - the docs pair names the law (carrier precedent of checks 107-114).
+doc = read("docs/static-checks.md")
+if not re.search(r'^\|\s*115\s*\|.*S-roku-40c', doc, re.M):
+    problems.append("CHECK115 R7: docs/static-checks.md lost the row 115 S-roku-40c carrier")
+if "up to eight buttons" not in read("README.md"):
+    problems.append("CHECK115 R7: README no longer says the header carries up to eight buttons")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  the home Playlists entry keeps its whole chain: XML row + Init observer +")
+print("  four-needle launch + both walk edges + ungated restore + chrome seat +")
+print("  common_playlists in all seven ships + the docs pair (S-roku-40c, phlix-roku-037)")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
