@@ -918,9 +918,6 @@ end sub
 ' Read a possibly-numeric JSON field as a LongInteger with a default. Guards
 ' DoesExist + invalid; coerces via the numeric value (never an Integer<>String
 ' compare). A String value falls back to the default.
-' Read a possibly-numeric JSON field as a LongInteger with a default. Guards
-' DoesExist + invalid; coerces via the numeric value (never an Integer<>String
-' compare). A String value falls back to the default.
 ' [phlix-roku-061] S-roku-35: delegates to ReadLongReported (ONE coercion
 ' table). The widening arithmetic the reported helper applies is the shape
 ' firmware performed at this function's LongInteger return boundary before the
