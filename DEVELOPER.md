@@ -53,7 +53,7 @@ This document provides detailed information for developers working on the Phlix 
 | `ApiTask` | Task node that moves HTTP off the render thread |
 | `AuthManager` | Session lifecycle, credential custody, token refresh |
 | `Storage` | Persistent local storage (registry) |
-| `SyncPlayManager` | SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot coordinator whose only caller is the never-instantiated `components/SyncPlayScene.brs`; the live watch-together flow is PlayerScene's overlay driving `components/SyncPlayTask` |
+| `SyncPlayManager` | SyncPlay DEAD PATH — not wired into the shipped UI: removed in S-roku-52 with the never-instantiated `components/SyncPlayScene.brs` it served (the owner wire-vs-retire call, phlix-roku-072, executed); the live watch-together flow is PlayerScene's overlay driving `components/SyncPlayTask` |
 | `ToastManager` | Non-blocking notices layered over scenes |
 
 The era `SessionManager`, `LibraryManager` and `TaskManager` rows were deleted
@@ -62,7 +62,7 @@ and device identity, `AuthManager` owns the session lifecycle, `Storage` owns
 the registry, and scenes fetch data through `ApiTask` operation fields. What
 remains of the manager surface is exactly what the table above ships:
 `AuthManager` and `ToastManager` are live (session lifecycle, notices) while
-`SyncPlayManager` is DEAD PATH — not wired into the shipped UI (its table row
+`SyncPlayManager` was DEAD PATH — not wired into the shipped UI (removed in S-roku-52; its table row
 carries the full note). None of them is a data-fetch tier: the
 "Manager Classes → Business logic" hop this document's Data Flow once taught
 contradicted that law and has been retired here.
@@ -123,7 +123,7 @@ The `source/lib/` directory contains pure BrightScript modules:
 - **Storage** - Factory function returning storage object
 - **Managers** - Factory functions returning the surviving manager objects:
   `AuthManager` (session lifecycle) and `ToastManager` (notices); the
-  `SyncPlayManager` factory is DEAD PATH — not wired into the shipped UI
+  `SyncPlayManager` factory was DEAD PATH — not wired into the shipped UI (removed in S-roku-52)
   (its row in the Key Components table carries the full note)
 
 ## BrightScript Coding Standards

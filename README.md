@@ -210,12 +210,7 @@ timestamp coordination. It is a **TV-friendly, button-driven overlay inside the 
 no separate SyncPlay scene; all playback control stays in `PlayerScene`, so when the overlay is
 never opened the player path is byte-identical to a non-SyncPlay build.
 
-**Room-scene retention (dead path).** `components/SyncPlayScene.{xml,brs}` + `source/lib/SyncPlayManager.brs` (the abandoned standalone P8-S4 room UI and its REST-snapshot manager) are a **DEAD PATH — not wired into the shipped UI.** The room scene has zero instantiation sites (no `CreateObject`, no XML child, no
-route) and the manager's sole caller is that never-instantiated scene; the live watch flow is the
-`PlayerScene` overlay driving `SyncPlayTask` directly. The files still ship, retained for a possible
-room revival; the wire-vs-retire disposition is an open owner decision. Check 56
-(`scripts/verify-runtime.sh`) pins this claim to the instantiation graph, so silently wiring the room —
-or silently deleting these truth markers — reddens CI.
+**Room-scene removal (dead path retired).** `components/SyncPlayScene.{xml,brs}` + `source/lib/SyncPlayManager.brs` were a "SyncPlay DEAD PATH — not wired into the shipped UI:" — the abandoned standalone P8-S4 room UI and its REST-snapshot manager, with zero instantiation sites (no `CreateObject`, no XML child, no route). The live watch flow stays the `PlayerScene` overlay driving `SyncPlayTask` directly. The owner wire-vs-retire call (phlix-roku-072) EXECUTED in S-roku-52: the files are removed from the package and the eighteen room-chrome `syncplay.*` keys retired with them; revival is now an owner reversal — this note, Check 56, and docs/static-checks.md row 56 rotate in lockstep.
 
 > ## ⚠️ LIMITATIONS — read before relying on SyncPlay
 >
@@ -437,7 +432,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **49 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **48 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -561,7 +556,6 @@ tests/
 │   ├── Storage.test.brs
 │   ├── SyncPlayErrors.test.brs
 │   ├── SyncPlayJoinCode.test.brs
-│   ├── SyncPlayManager.test.brs
 │   ├── SyncPlayProtocol.test.brs
 │   ├── SyncPlayTaskInboundLaws.test.brs
 │   ├── SyncPlayTaskOutboundLaws.test.brs  # outbound chat/typing command arms: member_id custody, trim, blank no-frame drop, strict-Boolean typing law, short-write exit (S-roku-36c)
@@ -841,7 +835,6 @@ phlix-roku-client/
 │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
-│   │   ├── SyncPlayManager.brs   # SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot + WS session-state coordinator for the abandoned standalone room; its ONLY caller is the never-instantiated components/SyncPlayScene.brs; retained for room revival (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())
 │   │   └── Utilities.brs         # Helper functions (locale loader + Translate, SyncPlay error law)
 │   ├── player/
@@ -895,7 +888,6 @@ phlix-roku-client/
 │   ├── ApiTask.brs               # Generic one-operation API Task — the render-thread network choke (docs/architecture-apitask.md, "The Threading Model": every scene's blocking HTTP runs here)
 │   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP — Simple Service Discovery Protocol — via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)
 │   ├── SyncPlayTask.brs          # Long-lived Task running the SyncPlay ws:// socket off the render thread (roStreamSocket; RunSocket loop; flat syncplay_* frames)
-│   ├── SyncPlayScene.brs         # DEAD PATH — not wired into the shipped UI: abandoned P8-S4 room UI (public-room list / create / join); zero instantiation sites repo-wide; retained for a possible room revival, owner wire-vs-retire decision open (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)
 │   ├── HubCommandTask.brs        # Long-lived Task consuming hub relay pending_command / play_media frames (mints a relay token, Bearer on the RFC6455 handshake; the plaintext :8804 dial is REFUSED behind https hubs — M-ROKU-23, wss deferred)
 │   ├── ToastScene.xml            # Toast overlay — Dialog-derived node shown via the current surface's dialog field (M-ROKU-17; queue/dismiss owned by the PhlixApp root coordinator, no script)
 │   ├── ConnectScene.brs          # First-run "Connect to server" screen (normalizes + probes /health, persists server_url, then proceeds to login)

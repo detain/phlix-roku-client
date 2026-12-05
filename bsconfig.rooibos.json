@@ -45,10 +45,6 @@
             "dest": "source/phlix_tests/unit/Discovery.test.brs"
         },
         {
-            "src": "tests/unit/SyncPlayManager.test.brs",
-            "dest": "source/phlix_tests/unit/SyncPlayManager.test.brs"
-        },
-        {
             "src": "tests/unit/AppContext.test.brs",
             "dest": "source/phlix_tests/unit/AppContext.test.brs"
         },

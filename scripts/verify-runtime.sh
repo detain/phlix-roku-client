@@ -1707,8 +1707,9 @@ echo "$PYOUT"
 echo "=== Check 23: client local.* error family stays separate from the wire census ==="
 # The W5 wire census (Check 22) must remain an honest list of codes the SERVER
 # can put on the wire. This build also MINTS local error codes - "local.*"
-# strings produced on-device by SyncPlayTask setup failures and SyncPlayScene
-# REST-path failures, which never ride a frame. They deliberately share the
+# strings produced on-device by SyncPlayTask setup failures (and, until the
+# S-roku-52 removal, the dead SyncPlayScene's REST-path failures), which never ride
+# a frame. They deliberately share the
 # mapping law (SyncPlayErrorCodeToKey -> errors_local_* in the same errors
 # section) but keep a SEPARATE census. Law (mirrored from the CLIENT-GENERATED
 # ERROR FAMILY docblock in Utilities.brs):
@@ -6567,8 +6568,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.35.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.35.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.36.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.36.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -8017,19 +8018,23 @@ echo "=== Check 56: the dead SyncPlay room files stay truthfully dead — docs-c
 #   R1 (code truth): the room scene stays uninstantiated and the manager stays called
 #      only by the dead pair. If a lane ever wires the room, this arm goes RED on
 #      purpose — the docs' dead-path claims must be re-cut in the same commit.
-#   R2 (docs truth): the demotion markers ("DEAD PATH — not wired into the shipped
-#      UI", the README retention note, the per-file banners, the CHECK 23 /
-#      api-envelope annotations, the i18n.md consumer rows — positive survive-
-#      delete on the `syncplay` row plus a dead-marker law over EVERY table row
-#      naming the scene, r2 cure of review M-ROKU-26 r1 MAJOR-1 — , the Utilities
-#      law note) must be PRESENT — a cure that can be silently deleted is the same
+#   R2 (removal truth, rotated at S-roku-52): the room trio (the scene pair and
+#      its manager) was REMOVED from the package — S-roku-52 executed the owner
+#      wire-vs-retire call (phlix-roku-072); re-growth of any removed file now
+#      convicts. The removal markers must stay: the README §6 removal note (whose
+#      line carries the "SyncPlay DEAD PATH — not wired into the shipped UI" text
+#      for the retired trio), the CHECK 23 / api-envelope annotations, the i18n.md
+#      consumer rows — positive survive-delete on the `syncplay` row plus a
+#      dead-marker law over EVERY table row naming the scene (r2 cure of review
+#      M-ROKU-26 r1 MAJOR-1) — , the DEVELOPER/CLAUDE mirror lines, and the
+#      Utilities law note; a cure that can be silently deleted is the same
 #      misinformation as the old false claim (CHECK 54 R2's survival idiom).
-#   R3 (provenance truth): every locale's _metadata.source_files keeps listing
-#      components/SyncPlayScene.brs. The field means "source files that OWN the
-#      strings" (docs/i18n.md), the scene ships, and its keys are physically extracted
-#      from it (Check 24 stages SyncPlayScene.brs as the sole consumer of
-#      syncplay_members_count). Deleting the entry would falsify provenance; retiring
-#      the files/key-sets must rotate this arm in the same commit (disclosed rotation).
+#   R3 (provenance truth, INVERTED at S-roku-52): NO locale's _metadata.source_files
+#      may still list components/SyncPlayScene.brs — the field means "source files
+#      that OWN the strings" (docs/i18n.md) and the scene no longer ships, so a
+#      surviving listing would falsify provenance. The seven-directory floor
+#      stands; a re-grown file is an owner reversal that rotates this arm back in
+#      the same commit (disclosed rotation).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -8130,16 +8135,14 @@ if r is not None:
             problems.append(f"  {README} - CHECK56 R2: the SyncPlayManager.brs tree row lost its {DEAD_MARKER!r} demotion — the row described dead machinery in live-tense for a whole era (review roku__writer M2) and must not silently revert: {line.strip()!r}")
         if "components/SyncPlayScene" in line and "DEAD PATH" not in line:
             problems.append(f"  {README} - CHECK56 R2: a README row names components/SyncPlayScene without a DEAD PATH marker — the shipped-UI-architecture law is 'no separate SyncPlay scene'; name the retention explicitly: {line.strip()!r}")
-    require(r, README, "**Room-scene retention (dead path).**",
-            "the §6 retention note is the user-visible truth that the room files are unreachable from the shipped UI (owner wire-vs-retire stays open; the docs may not claim live)")
+    require(r, README, "**Room-scene removal (dead path retired).**",
+            "the §6 removal note is the user-visible truth that the room files left the package in S-roku-52 (the owner wire-vs-retire call executed; revival is an owner reversal)")
     require(r, README, "Check 56",
             "README must cite the gate that keeps these claims honest")
 
 for path in (SCENE_BRS, SCENE_XML, MANAGER):
-    t = read(path)
-    if t is not None:
-        require(t, path, DEAD_MARKER,
-                "the reader who opens a dead file must learn it is dead THERE — this is the file a contributor reads before 'fixing a bug in the SyncPlay scene' (the day-waster the review named)")
+    if os.path.exists(path):
+        problems.append(f"  {path} - CHECK56 R2: the removed room file {path} re-grew — S-roku-52 executed the owner wire-vs-retire call (phlix-roku-072) and retired it with the eighteen room-chrome keys; re-growth is an owner reversal, rotate this leg in the same commit")
 
 d = read(DOCS)
 if d is not None:
@@ -8199,7 +8202,7 @@ u = read(UTILS)
 require(u, UTILS, "DEAD-PATH NOTE (M-ROKU-26, Check 56)",
         "the local-error family docblock says these codes are 'produced ON THIS DEVICE' — half of them (the room REST path) are produced by code that never runs; the law note keeps that honest")
 
-# ---- R3 provenance kept: catalogs still list the dead scene as owner ------
+# ---- R3 (INVERTED at S-roku-52): provenance may NOT list the removed scene ----
 locale_root = "locale"
 try:
     locales = sorted(d for d in os.listdir(locale_root) if os.path.isdir(os.path.join(locale_root, d)))
@@ -8219,8 +8222,10 @@ for loc in locales:
         problems.append(f"  {path} - CHECK56 R3: unparsable or shape-broken catalog: {err}")
         continue
     src = meta.get("source_files")
-    if not isinstance(src, list) or SCENE_BRS not in src:
-        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files no longer lists {SCENE_BRS} — the field means 'source files that own the strings' and the scene ships and owns the syncplay/*_room keys (Check 24 proves the consumer); retiring the files/key-sets must rotate this arm and the i18n.md row in the SAME commit")
+    if not isinstance(src, list):
+        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files is not a list — the pin cannot run vacuously")
+    elif SCENE_BRS in src:
+        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files still lists {SCENE_BRS} — the scene was removed from the package in S-roku-52; provenance of a removed file would be falsified (a re-grown file is an owner reversal — rotate this arm and the i18n.md row back in the SAME commit)")
 
 if problems:
     for prob in problems:
@@ -8229,13 +8234,13 @@ if problems:
     sys.exit(1)
 
 print("  CHECK56: the SyncPlay room scene has zero instantiation sites and its manager")
-print("           is called only by the dead pair; the README tree/retention note, the")
-print("           three per-file DEAD PATH banners, the CHECK 23 row, the api-envelope")
-print("           row, the i18n.md consumer rows (positive survive-delete on the")
-print("           `syncplay` row plus the table dead-marker law) and the Utilities law")
-print("           note all carry the demotion truth, and all seven catalogs keep the scene as a")
-print("           provenance owner — the dead path can neither be silently wired nor")
-print("           silently re-claimed as live")
+print("           was only ever called by it; the room trio (scene pair + manager) is")
+print("           now REMOVED — S-roku-52 executed the owner wire-vs-retire call, and")
+print("           re-growth of any file, an instantiation site, or a catalog still")
+print("           listing the scene convicts. The README §6 removal note, the CHECK 23")
+print("           row, the api-envelope row, the i18n.md consumer rows (positive")
+print("           survive-delete on the `syncplay` row plus the table dead-marker law),")
+print("           the mirror carriers and the Utilities note all carry the removal truth")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -8254,9 +8259,9 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 # start a new room") — cured here; docs/i18n.md's "Watch-party room UI" —
 # cured here. Carve-outs are ruling-anchored, not drift: CON-07 — catalog KEY
 # names are code identifiers (they mirror wire/client codes through Check 23)
-# and never rename; the six syncplay.*_room chrome keys+values belong to the
-# DEAD SyncPlayScene ("keep the *_room keys only if the dead scene survives";
-# wire-vs-retire is an owner call, docs/i18n.md). Non-en_US locales are the
+# and never rename; the six syncplay.*_room chrome keys belonged to the
+# DEAD SyncPlayScene and were RETIRED with it in S-roku-52 (the owner
+# wire-vs-retire call executed — do not re-grow them; docs/i18n.md). Non-en_US locales are the
 # sibling i18n lane's domain (key parity is Check 19/20/24/25's law, all
 # unchanged here); auth-context "session" (player.err_session_expired etc.)
 # is a different concept — the law kills the word as a co-watch NAME. The
@@ -8270,8 +8275,9 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 #       create_group/leave): no value carries a convicted name;
 #   R2  the create command defaults deviceName + "'s Group" and the old "'s
 #       Room" spelling is extinct across components/ + source/;
-#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 17
-#       identifier mirrors — silent growth or rename reddens;
+#   R3  the room/party KEY census is frozen at exactly the 17 identifier mirrors
+#       (the six dead-scene room-chrome carve-outs retired with the files in
+#       S-roku-52 — owner wire-vs-retire executed); silent growth or rename reddens;
 #   R4  README + docs/i18n.md never spell "watch party", and the Create Group
 #       step says you start a new group.
 PYRET=0
@@ -8287,13 +8293,6 @@ README = "README.md"
 I18N = "docs/i18n.md"
 PLAYER = "components/PlayerScene.brs"
 
-# Dead-scene carve-out (SyncPlayScene chrome; keys AND values stay per the
-# M1 ruling + owner-gated wire-vs-retire. R3 freezes this exact set.)
-DEAD_ROOM = {
-    "syncplay.default_room_name", "syncplay.label_room_name",
-    "syncplay.label_public_room", "syncplay.create_room",
-    "syncplay.public_rooms", "syncplay.leave_room",
-}
 # Key names mirroring wire/client codes or the banner function family
 # (CON-07: identifiers ride forever; values above already speak group/Watch
 # Together).
@@ -8335,8 +8334,6 @@ if isinstance(data, dict):
     scope = {}
     for sec in ("errors", "syncplay"):
         for k, v in (data.get(sec) or {}).items():
-            if f"{sec}.{k}" in DEAD_ROOM:
-                continue
             scope[f"{sec}.{k}"] = v
     for k, v in (data.get("player") or {}).items():
         if k.startswith(("party_", "sync_")) or k in ("create_group", "leave"):
@@ -8374,11 +8371,11 @@ if isinstance(data, dict):
             for k in vals:
                 if re.search(r"(?i)room|party", k):
                     found.add(f"{sec}.{k}")
-    pinned = DEAD_ROOM | IDENTIFIER_KEYS
+    pinned = IDENTIFIER_KEYS
     for key in sorted(found - pinned):
         problems.append(f"  {CAT} - CHECK57 R3: new room/party key {key} — the co-watch identifier set is closed; grow it (with 7-family parity) or not at all")
     for key in sorted(pinned - found):
-        problems.append(f"  {CAT} - CHECK57 R3: pinned identifier key {key} vanished — key renames break the Check 23 code-mirror law; retire only with the owner's SyncPlayScene wire-vs-retire call")
+        problems.append(f"  {CAT} - CHECK57 R3: pinned identifier key {key} vanished — key renames break the Check 23 code-mirror law; retire only with the owner's SyncPlayScene wire-vs-retire call (EXECUTED in S-roku-52 — the six dead-scene room-chrome keys retired with the files; this frozen 17 is the whole set)")
 
 # ---- R4 the docs speak the one name -------------------------------------------
 for doc in (README, I18N):
@@ -8404,7 +8401,8 @@ if problems:
 print("  CHECK57: the co-watch feature speaks with one name — no convicted room/party/")
 print("           session/'sync server'/SyncPlay spelling survives in the scoped en_US")
 print("           values, the created group defaults to \"<device>'s Group\", the")
-print("           room/party key census is frozen at the 6 dead-scene carve-outs + 17")
+print("           room/party key census is frozen at the 17 (the six dead-scene")
+print("           room-chrome carve-outs retired with the files in S-roku-52)")
 print("           Check-23 identifier mirrors, and README + docs/i18n.md name the")
 print("           feature Watch Together only")
 PYEOF
@@ -11505,10 +11503,11 @@ for bpath in sorted(glob.glob("components/**/*.brs", recursive=True)):
                 f"  {bpath}:{i} - CHECK74 R5: .title write on a Button ref — "
                 "the Button label field is text [ROK-1]")
 
-if hint_count < 6:
+if hint_count < 7:
     problems.append(
         f"  CHECK74 R3: the hintText scan observed {hint_count} occurrences "
-        "(floor 6, set by measurement at ship time) — the scan or the markup "
+        "(floor 7 — rotated 6->7 in S-roku-52 when the room scene's hint left the scan) "
+            "— the scan or the markup "
         "changed shape; rotate the floor in lockstep with disclosure, never "
         "let this leg go vacuous")
 
@@ -11519,7 +11518,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK74: hint=/secure= extinct, hintText rides the translate net")
-print(f"           ({hint_count} occurrences scanned, floor 6), and every")
+print(f"           ({hint_count} occurrences scanned, floor 7), and every")
 print("           XML tag is a curated built-in or a project component —")
 print("           the CR-2 phantom-node class cannot regrow silently")
 PYEOF
@@ -12551,10 +12550,12 @@ if laws:
         + " (a root-relative survivor of the MJ-19 gate cannot be fetched by a "
         "playback node - refuse at the boundary, never silence - MN-24)")
 
-# --- R3: revival law (MN-16) ---
+# --- R3: revival law (MN-16) — S-roku-52 removed the file, so absence IS the
+# lawful state (CHECK56 R2 convicts re-growth); the arms below guard a re-grown
+# manager and would convict it if it revived without the background-task law.
 mgr = read("source/lib/SyncPlayManager.brs")
 if mgr is None:
-    problems.append("  CHECK83 R0: cannot read SyncPlayManager - the pin cannot run vacuously")
+    pass
 else:
     laws = []
     if "REVIVAL LAW (MN-16" not in mgr:
@@ -13099,7 +13100,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.35.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.36.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13117,8 +13118,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.35.0":
-        r1.append(f"{path} _metadata.version is not 1.35.0")
+    if cat.get("_metadata", {}).get("version") != "1.36.0":
+        r1.append(f"{path} _metadata.version is not 1.36.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13179,7 +13180,7 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.35.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.36.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
 print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint and the S-roku-57 two-key progress-advisory mint;")
@@ -13841,8 +13842,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.35.0 and all seven ships hold exactly 556 leaf keys (540
-#      until the S-roku-40 sixteen-key playlist-surface mint, disclosed)
+#      en_US rides v1.36.0 and all seven ships hold exactly 538 leaf keys (556
+#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement, disclosed)
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -14016,8 +14017,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 556:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 556 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed) - the keyset moved")
+    if len(leaves) != 538:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 538 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14029,8 +14030,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.35.0":
-    missing3.append("en_US _metadata.version is not 1.35.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0 (the S-roku-36b/36c mints were un-versioned); batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.36.0":
+    missing3.append("en_US _metadata.version is not 1.36.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned); batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14050,7 +14051,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 556-key v1.35.0 absence census, and the docs pair")
+print("  sides, the 538-key v1.36.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14106,9 +14107,10 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.35.0 since the S-roku-40 sixteen-key playlist-surface mint (the
-#      S-roku-45b thirteen-key device-session mint rode v1.34.0, the un-versioned
-#      S-roku-36b/36c mints riding it too; the S-roku-10b two-key settings
+#      ride is v1.36.0 since the S-roku-52 eighteen-key dead-scene removal (no
+#      mint; the ride was v1.35.0 since the S-roku-40 sixteen-key playlist-surface
+#      mint, the S-roku-45b thirteen-key device-session mint rode v1.34.0, the
+#      un-versioned S-roku-36b/36c mints riding it too; the S-roku-10b two-key settings
 #      profile-entry mint rode v1.33.0;
 #      the S-roku-47 twelve-key marker switch-ceremony mint rode
 #      v1.32.0; the S-roku-57 two-key progress-advisory mint
@@ -14347,8 +14349,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.35.0":
-        r4.append(f"{path}: _metadata.version is not 1.35.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rides v1.35.0")
+    if cat.get("_metadata", {}).get("version") != "1.36.0":
+        r4.append(f"{path}: _metadata.version is not 1.36.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rides v1.36.0 (removal, no mint)")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14393,7 +14395,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.35.0 via v1.33.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.36.0 via v1.33.0/v1.34.0/v1.35.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -17730,8 +17732,8 @@ for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
         problems.append("R7 locale/%s/strings.json unreadable" % d)
         continue
     cat = json.loads(raw)
-    if cat.get("_metadata", {}).get("version") != "1.35.0":
-        problems.append("R7 locale/%s not riding v1.35.0" % d)
+    if cat.get("_metadata", {}).get("version") != "1.36.0":
+        problems.append("R7 locale/%s not riding v1.36.0" % d)
     if "components/DeviceSessionsScene.brs" not in cat.get("_metadata", {}).get("source_files", []):
         problems.append("R7 locale/%s source_files lost the scene" % d)
     st = cat.get("settings", {})
@@ -17769,7 +17771,7 @@ if problems:
     sys.exit(1)
 print("  R1 laws module | R2 transport legs | R3 task wiring + cache law |")
 print("  R4 Settings entry + index 3 | R5 scene ops + current guard |")
-print("  R6 XML surface | R7 seven catalogs (v1.35.0) | R8 docs pair")
+print("  R6 XML surface | R7 seven catalogs (v1.36.0) | R8 docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"

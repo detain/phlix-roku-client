@@ -2358,8 +2358,8 @@ end function
 '
 ' The setup failures in components/SyncPlayTask.brs (config/host/socket/
 ' connect/handshake-accept) and the REST-path failures in components/
-' SyncPlayScene.brs (create/join/leave/invalid) are produced ON THIS DEVICE
-' and ride no frame.
+' SyncPlayScene.brs (create/join/leave/invalid — retired with the file in
+' S-roku-52) are produced ON THIS DEVICE and ride no frame.
 ' They are not "unrecognized server codes", so they must not squat in the
 ' wire census SyncPlayKnownErrorCodes() (Check 22 pins that list by content
 ' to exactly the 20 emitted-verified wire codes - 17 current + 3
@@ -2367,11 +2367,12 @@ end function
 ' (none today), and that honesty is the point).
 '
 ' DEAD-PATH NOTE (M-ROKU-26, Check 56): the SyncPlayScene.brs sites named above
-' are retained but not instantiated - that half of the family currently never
-' fires on a device (only the SyncPlayTask half does). The census law still
+' were retired with the file in S-roku-52 - that half of the family no longer
+' ships (only the SyncPlayTask half fires on a device). The census law still
 ' scans components/, so the registry (and its rule that these literals never
-' regress to raw display strings) stays complete for a room revival; wiring the
-' scene must re-cut the README §6 retention note in the same commit.
+' regress to raw display strings) stays complete for a room revival; CHECK 56's
+' extinction arms convict any re-growth, and a revival re-cuts the README §6
+' removal note in the same commit.
 '
 ' They DO reuse the W5 MAPPING LAW verbatim (SyncPlayErrorCodeToKey) under a
 ' reserved "local." mint prefix: law("local.connect_failed") =

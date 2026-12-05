@@ -69,7 +69,7 @@ const ALLOWED = [
     "Utilities", "Utilities2", "CaptionsMode", "SkipButton", "SleepTimer",
     "ContentIdGuard", "Discovery", "RedirectCustody", "Storage",
     "HubRelayOriginLaw", "WireGuard", "AuthManager", "ApiClient",
-    "AppContext", "PhlixApp", "SyncPlayManager", "SyncPlayWsTls", "PanelStack",
+    "AppContext", "PhlixApp", "SyncPlayWsTls", "PanelStack",
     "SyncPlayJoinCode", "DetailSceneYear", "TrackSelection",
     // W14L1: four scene-routines suites drive one component each through
     // the EXTRA_SOURCES door (RT-047/048/049/091). One component per suite
@@ -299,12 +299,6 @@ const EXCLUDED_TESTS = {
         TestApiClientDeviceId: "brs gap [S-roku-17b measured]: the leg asserts firmware identity (deviceId Len() > 0 and 'roku-' prefix) but the product sources the id straight from roDeviceInfo.GetChannelClientId() (ApiClient.brs constructor, measured HDR-FAIL assertTrue x2) and brs's roDeviceInfo mock answers \"\" on a clean registry; device runs with a real firmware id execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); firmware-sourced arm pinned by EXCLUSION_CHECKS",
         TestApiClientDeviceProfile: "test artifact (no brs gap) [S-roku-17b measured]: asserts client.deviceProfile.MaxStreamingBitrate/.Name but deviceProfile is never built anywhere (source/ + components/ grep = 0 hits at this commit; the reads return invalid and the 'Attempting to add non-homogeneous values' prelude abort is brs rendering that invalid read — measured HDR-BAD); the leg fails identically on firmware; delete-or-re-aim is follow-up work outside this step; absent-shape pinned by EXCLUSION_CHECKS; device plan unaffected (no profile exists to execute)",
         TestRestoreSessionWipesOnVerdictsOnly: "test artifact (no brs gap) [S-roku-17b measured]: wipe arm expects token/sessionId to read invalid after restore wipes them, but the product wipes by DELETION (setToken/setSession empty arms call GetStorage().delete, ApiClient.brs:143-165) and Storage.get contractually answers \"\" for absent keys (Storage.brs:154-165 docblock; registry fallback maps invalid->\"\"); the assertEqual(actual=[], expected=[invalid]) conviction x3 fails identically on firmware; the sibling keeps-on-server-error leg executes green; delete-or-re-aim is follow-up work outside this step; delete-on-wipe shape pinned by EXCLUSION_CHECKS",
-    },
-    SyncPlayManager: {
-        // [S-roku-17b] Ten of twelve re-admitted legs execute green (the
-        // ChannelInfo wall is cured); these two carry fresh measured reasons.
-        TestSyncPlayManagerGetGroupsWithNonArrayResult: "brs gap [S-roku-17b measured]: with the construction chain cured the leg now runs and crashes at ApiClient.brs:289 \"'SetPort' is not a function\" — brs's roUrlTransfer mock carries no SetPort (node_modules/brs grep = 0 files at this commit), so the valid-api getGroups route cannot reach its non-array verdict headless (the assertion itself is fine: SyncPlayManager.brs:83-95 answers [] on any non-array); device runs execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); port-armed sendRaw shape pinned by EXCLUSION_CHECKS",
-        TestSyncPlayManagerBuildWsPartsWithNoSession: "test artifact (no brs gap) [S-roku-17b measured]: the leg calls mgr.buildWsParts() but buildWsParts is defined nowhere (source/ + components/ grep = 0 hits at this commit; the live seam is the PlayerScene.brs global BuildSyncPlayWsParts — SyncPlayManager.brs:38/:57 docblocks); the 'is not a function' abort at the test line reproduces on firmware; delete-or-re-aim is follow-up work outside this step; not-a-member shape pinned by EXCLUSION_CHECKS",
     },
 };
 
@@ -702,18 +696,6 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion stale: setToken no longer wipes by deletion — the wipe-verdicts leg's invalid expectation may now hold; re-admit");
         }
     },
-    "SyncPlayManager::ApiClientSendRawSetPort": (load) => {
-        const body = functionBody(load("sendRaw"), "sendRaw");
-        if (!body || !/SetPort/.test(body)) {
-            throw new Error("exclusion stale: sendRaw no longer arms an event port — re-admit the non-array-groups leg");
-        }
-    },
-    "SyncPlayManager::BuildWsPartsNotAMember": (load) => {
-        const src = load("SyncPlayManager");
-        if (/buildWsParts/.test(src)) {
-            throw new Error("exclusion stale: SyncPlayManager now carries a buildWsParts member — re-admit/re-aim the ws-parts leg");
-        }
-    },
     // [S-roku-17] The two AppContext clean-registry artifact legs: while they
     // stay out, the product must still answer the empty-string unset arm that
     // makes a fresh-process Len()>0 assertion fail on any platform.
@@ -841,7 +823,7 @@ const COVERAGE_FLOOR = {
     suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
     executed: 486,      // legs executed (test disappearance -> red)
     excludedMax: 50,    // legs excluded (silent exclusion growth -> red)
-    checks: 24,         // EXCLUSION_CHECKS entries (gate deletion -> red)
+    checks: 22,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite
 };
 
 function extractTests(src) {

@@ -46,7 +46,6 @@ exclusions are the same brs-gap family and the file is device-safe (only
 | PhlixRooibosSleepTimerSuite | tests/unit/SleepTimer.test.brs | 22 (21 at landing; +1 expiry-pin leg TestSleepTimerTickExpiryFiresAndRestores [S-roku-14 r1]) | unit-batch2.spec.bs |
 | PhlixRooibosSyncPlayErrorsSuite | tests/unit/SyncPlayErrors.test.brs | 19 | unit-batch2.spec.bs |
 | PhlixRooibosDiscoverySuite | tests/unit/Discovery.test.brs | 18 | unit-batch2.spec.bs |
-| PhlixRooibosSyncPlayManagerSuite | tests/unit/SyncPlayManager.test.brs | 17 | unit-batch3.spec.bs |
 | PhlixRooibosAppContextSuite | tests/unit/AppContext.test.brs | 11 | unit-batch3.spec.bs |
 | PhlixRooibosRedirectCustodySuite | tests/unit/RedirectCustody.test.brs | 9 | unit-batch3.spec.bs |
 | PhlixRooibosAuthManagerSuite | tests/unit/AuthManager.test.brs | 9 | unit-batch3.spec.bs |

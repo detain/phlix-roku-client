@@ -139,8 +139,6 @@ sub TestTranslateWithParamsKnownCodeNeverEmpty()
     keys.push("player_chapter_count_one")
     keys.push("player_subtitle_track_count")
     keys.push("player_subtitle_track_count_one")
-    keys.push("syncplay_members_count")
-    keys.push("syncplay_members_count_one")
     for each key in keys
         assertTrue(TranslateWithParams(key, { token: "v" }) <> "")
     end for
