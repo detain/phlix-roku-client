@@ -148,6 +148,11 @@ const ALLOWED = [
     // non-frame conformant drop, strict-Boolean typing write law, task
     // member_id custody), driven through the task component door.
     "SyncPlayTaskOutboundLaws",
+    // S-roku-35: [phlix-roku-059]+[phlix-roku-061] legs - the remembered
+    // transport intent + post-re-join replay seam custody (queue/suppress/
+    // invalidate/self-heal) and the playback server_time degradation flag,
+    // driven through the task component door.
+    "SyncPlayTaskTransportReplay",
     // S-roku-36c: the chat composer legs (joined gate, edge-latched typing
     // flip + 4 s idle self-retract, send/cancel fold custody, chrome resting
     // visibility) driven through the PlayerScene door.
@@ -361,6 +366,10 @@ const EXTRA_SOURCES = {
     // fns in the task component; the symbol index auto-resolves the
     // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
     SyncPlayTaskOutboundLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-35 door: the transport-replay seam + coercion-provenance helper
+    // are top-level fns in the task component; the symbol index auto-resolves
+    // the source/lib/SyncPlayProtocol.brs closure (same door as 36/36c).
+    SyncPlayTaskTransportReplay: ["components/SyncPlayTask.brs"],
     // S-roku-36c door: composer legs (seventh PlayerScene entry - one component
     // per suite; brs refuses duplicate global fns across components).
     PlayerSceneSyncPlayOutbound: ["components/PlayerScene.brs"],
@@ -418,6 +427,9 @@ const TRAILER_REQUIRED_SUITES = {
     // (era law) — the extras-path silence class must redden the battery here.
     SyncPlayTaskOutboundLaws: true,
     PlayerSceneSyncPlayOutbound: true,
+    // S-roku-35: every replay/clock-fallback leg prints its own trailer
+    // (era law) — the extras-path silence class must redden the battery.
+    SyncPlayTaskTransportReplay: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.

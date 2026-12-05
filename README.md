@@ -432,7 +432,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **49 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **50 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -516,7 +516,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 49 rooibos suites, one *.test.brs per module
+├── unit/                                   # 50 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -560,6 +560,7 @@ tests/
 │   ├── SyncPlayProtocol.test.brs
 │   ├── SyncPlayTaskInboundLaws.test.brs
 │   ├── SyncPlayTaskOutboundLaws.test.brs  # outbound chat/typing command arms: member_id custody, trim, blank no-frame drop, strict-Boolean typing law, short-write exit (S-roku-36c)
+│   ├── SyncPlayTaskTransportReplay.test.brs  # [phlix-roku-059]+[phlix-roku-061]: remembered transport intent + post-re-join replay seam custody (queue/suppress/invalidate/self-heal), playback server_time degradation flagged at the node boundary (S-roku-35)
 │   ├── SyncPlayWsTls.test.brs
 │   ├── TrackSelection.test.brs
 │   ├── TranslateWithParams.test.brs

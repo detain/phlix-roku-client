@@ -117,6 +117,11 @@ sub RunSocket()
     m.attempt = 0
     m.needsRejoin = false
     m.replayCmd = invalid
+    ' [phlix-roku-059] S-roku-35: the last transport intent (play/pause/seek)
+    ' that fully left this task for the CURRENT group, remembered so the
+    ' reconnect ladder can replay it behind the re-join. Invalid until the
+    ' first such send; invalidated with the membership on leave/close.
+    m.lastTransport = invalid
     m.missedPings = 0
     m.wasEverOpen = false
     m.dialConnectFailed = false
@@ -216,6 +221,13 @@ function DialAndConsume(host as String, port as Integer, path as String, bearerT
         m.yourId = ""
         if SendMessage(m.replayCmd.type, m.replayCmd.payload) then
             m.needsRejoin = false
+            ' [phlix-roku-059] S-roku-35: the re-join restores MEMBERSHIP, but
+            ' the transport intent the scene declared around the drop died with
+            ' the old socket's write — the group then waited on stale state.
+            ' Re-queue the remembered intent behind the join so the funnel drain
+            ' below re-sends it (fresh server_time stamped at send time); a
+            ' fresher scene command already queued supersedes it inside the seam.
+            MaybeQueueTransportReplay()
         end if
     end if
 
@@ -605,7 +617,17 @@ function BuildSceneEvent(jsonText as String, wireBytes as Object) as Object
         if msg.DoesExist("member_id") and msg.member_id <> invalid then memberId = StringifyId(msg.member_id)
         positionMs = ReadLong(msg, "position", 0&)
         toMs = ReadLong(msg, "to_position", 0&)
-        serverTimeMs = ReadLong(msg, "server_time", NowMs())
+        ' [phlix-roku-061] S-roku-35: SPEC §4 - the server echoes server_time
+        ' verbatim (or stamps its own), so a playback frame arriving WITHOUT a
+        ' usable one is non-conformant (a relay in the middle, e.g.), and the
+        ' drift math silently degrades to the LOCAL wall clock. Announce it
+        ' (content-free, MN-22 family) and flag the event at the node boundary
+        ' instead of letting the substitution hide.
+        serverStamp = ReadLongReported(msg, "server_time", NowMs())
+        serverTimeMs = serverStamp.value
+        if serverStamp.degraded then
+            print "SyncPlay warning: playback frame carries no usable server_time - drift math rides local wall clock [phlix-roku-061]"
+        end if
 
         ' Precompute the drift-corrected position so the scene can apply directly.
         ' For a seek the authoritative target is to_position; for play/pause it is
@@ -622,6 +644,10 @@ function BuildSceneEvent(jsonText as String, wireBytes as Object) as Object
             to_ms: toMs
             server_time_ms: serverTimeMs
             adjusted_ms: adjusted#
+            ' [phlix-roku-061]: the degradation is announced at the node
+            ' boundary too (the scene reads known fields only; the extra key
+            ' is inert for consumers that ignore it).
+            clock_fallback: serverStamp.degraded
         }
 
     else if t = "syncplay_info" then
@@ -731,6 +757,9 @@ function HandleCommand(cmd as Object) as Boolean
         ' MJ-7/MJ-8: the goodbye is best-effort, the STOP is authoritative -
         ' m.stopped keeps the reconnect ladder from re-joining a left group.
         m.replayCmd = invalid
+        ' [phlix-roku-059]: a left group must never receive a post-reconnect
+        ' transport echo - the remembered intent dies with the membership.
+        m.lastTransport = invalid
         m.stopped = true
         SendMessage("syncplay_group_leave", { group_id: GroupIdOf(cmd), member_id: m.yourId })
         SendCloseAndDie()
@@ -740,11 +769,18 @@ function HandleCommand(cmd as Object) as Boolean
         posMs = 0&
         if cmd.DoesExist("position_ms") and cmd.position_ms <> invalid then posMs = cmd.position_ms
         if not SendMessage("syncplay_playback_play", { group_id: GroupIdOf(cmd), member_id: m.yourId, position: posMs, server_time: NowMs() }) then return false
+        ' [phlix-roku-059]: remember the DECLARED intent, stored as a copy in
+        ' scene-command shape so the ladder replays it through this same arm
+        ' (short writes return false above and spend nothing - an intent that
+        ' never fully left the task is not a committed group decision).
+        m.lastTransport = { kind: "play", group_id: GroupIdOf(cmd), position_ms: posMs }
 
     else if kind = "pause" then
         posMs = 0&
         if cmd.DoesExist("position_ms") and cmd.position_ms <> invalid then posMs = cmd.position_ms
         if not SendMessage("syncplay_playback_pause", { group_id: GroupIdOf(cmd), member_id: m.yourId, position: posMs, server_time: NowMs() }) then return false
+        ' [phlix-roku-059]: same custody law as the play arm above.
+        m.lastTransport = { kind: "pause", group_id: GroupIdOf(cmd), position_ms: posMs }
 
     else if kind = "seek" then
         fromMs = 0&
@@ -752,6 +788,9 @@ function HandleCommand(cmd as Object) as Boolean
         if cmd.DoesExist("from_ms") and cmd.from_ms <> invalid then fromMs = cmd.from_ms
         if cmd.DoesExist("to_ms") and cmd.to_ms <> invalid then toMs = cmd.to_ms
         if not SendMessage("syncplay_playback_seek", { group_id: GroupIdOf(cmd), member_id: m.yourId, from_position: fromMs, to_position: toMs, server_time: NowMs() }) then return false
+        ' [phlix-roku-059]: same custody law; the seek carries BOTH endpoints so
+        ' the replay's drift math (to_position authoritative) is unchanged.
+        m.lastTransport = { kind: "seek", group_id: GroupIdOf(cmd), from_ms: fromMs, to_ms: toMs }
 
     else if kind = "host_transfer" then
         ' [S-roku-36] SPEC §3 voluntary hand-off — CLIENT->SERVER only (no
@@ -781,6 +820,8 @@ function HandleCommand(cmd as Object) as Boolean
         ' MJ-8: latch the stop BEFORE the close - the ladder must never
         ' outlive an explicit scene close (Check 79's stop custody contract).
         m.replayCmd = invalid
+        ' [phlix-roku-059]: same custody law as leave - no membership, no echo.
+        m.lastTransport = invalid
         m.stopped = true
         SendCloseAndDie()
         return false
@@ -788,6 +829,28 @@ function HandleCommand(cmd as Object) as Boolean
 
     return true
 end function
+
+' [phlix-roku-059] S-roku-35: post-re-join transport replay decision. The
+' ladder has just restored group membership on the fresh socket; if the scene
+' had committed a transport intent (play/pause/seek) before the drop, it rides
+' the funnel queue now so the drain immediately behind this call re-sends it
+' through HandleCommand - which stamps a FRESH server_time at send time (the
+' wire law: SPEC §4, the server echoes-or-stamps and ignores member_id/group_id
+' identity carries, S289). Suppression: a fresher scene-declared transport
+' command already sitting in the queue (written while the socket was down)
+' outranks the remembered one, so the older intent never stomps it. The replay
+' re-saves m.lastTransport via HandleCommand, so a later drop replies again.
+sub MaybeQueueTransportReplay()
+    if m.lastTransport = invalid then return
+    for each queued in m.pendingCommands
+        if queued <> invalid and queued.DoesExist("kind") then
+            if queued.kind = "play" or queued.kind = "pause" or queued.kind = "seek" then
+                return
+            end if
+        end if
+    end for
+    m.pendingCommands.Push(m.lastTransport)
+end sub
 
 ' Pull an optional group_id from a command (the scene tracks the joined group id
 ' and may echo it; the server authorizes by connection regardless).
@@ -855,15 +918,43 @@ end sub
 ' Read a possibly-numeric JSON field as a LongInteger with a default. Guards
 ' DoesExist + invalid; coerces via the numeric value (never an Integer<>String
 ' compare). A String value falls back to the default.
+' Read a possibly-numeric JSON field as a LongInteger with a default. Guards
+' DoesExist + invalid; coerces via the numeric value (never an Integer<>String
+' compare). A String value falls back to the default.
+' [phlix-roku-061] S-roku-35: delegates to ReadLongReported (ONE coercion
+' table). The widening arithmetic the reported helper applies is the shape
+' firmware performed at this function's LongInteger return boundary before the
+' extraction (Integer -> Long promotion; Float/Double truncation), so VALUES
+' are unchanged for every existing caller; it simply happens one level down,
+' where brs (which ENFORCES the declared return type at runtime - the era
+' return-custody class) and firmware agree. The truncation difference on
+' NEGATIVE floats (Int floors, firmware truncates toward zero) is unreachable
+' on the wire: position/server_time/client_time fields are non-negative ms.
 function ReadLong(msg as Object, key as String, dflt as LongInteger) as LongInteger
-    if not msg.DoesExist(key) then return dflt
+    reported = ReadLongReported(msg, key, dflt)
+    return reported.value
+end function
+
+' [phlix-roku-061] S-roku-35: the same numeric coercion as ReadLong, but the
+' result CARRIES WHETHER the default was taken. The playback arm's default is
+' the local wall clock (NowMs()), so a silent substitution there degrades the
+' server-clocked drift math to client time — the caller must be able to tell.
+' Value field: LongInteger-promoted exactly as the old ReadLong return was.
+function ReadLongReported(msg as Object, key as String, dflt as LongInteger) as Object
+    if not msg.DoesExist(key) then return { value: dflt, degraded: true }
     v = msg[key]
-    if v = invalid then return dflt
+    if v = invalid then return { value: dflt, degraded: true }
     tp = type(v)
-    if tp = "Integer" or tp = "roInt" or tp = "LongInteger" or tp = "roLongInteger" or tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
-        return v
+    if tp = "Integer" or tp = "roInt" then
+        return { value: v + 0&, degraded: false }
     end if
-    return dflt
+    if tp = "LongInteger" or tp = "roLongInteger" then
+        return { value: v, degraded: false }
+    end if
+    if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
+        return { value: Int(v) + 0&, degraded: false }
+    end if
+    return { value: dflt, degraded: true }
 end function
 
 ' Read a string JSON field with a default. Guards DoesExist + invalid + type.
