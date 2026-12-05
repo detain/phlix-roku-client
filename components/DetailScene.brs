@@ -1140,9 +1140,11 @@ sub ShowCollectionPicker()
         ' [S-roku-40b phlix-roku-037] The dead-end dialog's copy dies with
         ' it: detail_no_collections_available is removed from all seven
         ' catalogs in this commit (S-roku-47 fix1 precedent — dead copy is
-        ' deleted, not shelved), the leaf census net-held at 556 (+1
-        ' playlists_manage / -1 dead) while the set still bumps: a moved
-        ' keyset is a moved set.
+        ' deleted, not shelved), the leaf census net-held at 538 (+1
+        ' playlists_manage / -1 dead on the replayed base — the 556 figure
+        ' was the pre-replay measure at 75bc0a83, retained here only as
+        ' dated history) while the set still bumps: a moved keyset is a
+        ' moved set.
         return
     end if
 
