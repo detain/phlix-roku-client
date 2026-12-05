@@ -9,9 +9,16 @@
 ' Uses ListTask (extends Task) to fetch AND build the ContentNode off the render
 ' thread, so the UI never blocks while loading. The Task fires once on Init via
 ' ListTask.op = "getRecordings" : ListTask.control = "run".
-' This is a READ-ONLY admin view: selecting a row is inert (recordings have no
-' scouted playback route, no second op). AdminScene self-creates + focuses this
-' scene, so it has NO <interface>.
+' Selecting a row opens the recording action dialog [S-roku-39
+' phlix-roku-043]: Play (a COMPLETED recording is registered server-side as a
+' media_items row — RecordingMediaRegistrar — so playback rides the ordinary
+' library chain getItem -> getItemPlaybackInfo -> PlayerScene.Show, the
+' HomeScene/DetailScene launch law), Delete (scheduled/completed/failed/
+' cancelled rows; the DELETE is keyed by the recording_id UUID per the
+' Recorder contract), and Cancel. All judgement lives in
+' source/lib/LiveTvLaws.brs. An in-flight capture ("recording") honestly
+' reports not-ready — timeshift stays upstream-deferred. AdminScene
+' self-creates + focuses this scene, so it has NO <interface>.
 '
 ' NOTE: getRecordings() returns the WHOLE envelope {success,recordings:[...]}
 ' (admin getters do not unwrap). ListTask checks data.recordings DoesExist AND
@@ -41,6 +48,17 @@ sub Init()
     m.recordingsTask.ObserveField("ok", "OnRecordingsDataChanged")
 
     m.recordings = []
+
+    ' [S-roku-39 phlix-roku-043] Mutations and the chained playback open ride a
+    ' dedicated ApiTask (the LiveTvScene one-op-at-a-time law): m.pendingOp
+    ' tracks the single outstanding op (invalid = idle) so a select while a
+    ' request is in flight is ignored; m.pendingAction carries the dialog
+    ' choice across the button callback.
+    m.apiTask = CreateObject("roSGNode", "ApiTask")
+    m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
+    m.pendingOp = invalid
+    m.pendingAction = invalid
 
     SetStatus(Translate("common_loading"))
 
@@ -132,10 +150,115 @@ sub OnRowFocused(event as Object)
     SetStatus(RecordingRowCaption(recording))
 end sub
 
-' READ-ONLY view: selecting a recording is inert (no scouted playback route; no
-' second op fires).
+' [S-roku-39 phlix-roku-043] A row select opens the action dialog. The law
+' functions judge the row (playable target, deletable verdict, the id a DELETE
+' carries); the dialog offers Play/Delete/Cancel unconditionally and an
+' unusable choice reports its honest status instead of silently no-opping.
 sub OnRowSelected(event as Object)
-    return
+    if m.pendingOp <> invalid then return
+
+    index = event.getData()
+    if index = invalid then return
+    if index < 0 or index >= m.recordings.Count() then return
+
+    recording = m.recordings[index]
+    if recording = invalid then return
+
+    m.pendingAction = {
+        target: LiveTvPlaybackTarget(recording)
+        deleteId: RecordingDeleteIdText(recording)
+        deletable: LiveTvRecordingDeletable(recording)
+    }
+
+    buttons = [Translate("common_play"), Translate("recordings_delete"), Translate("common_cancel")]
+    ShowErrorDialog(m.top, Translate("recordings_actions_title"), RecordingRowCaption(recording), buttons, OnRecordingActionChoice)
+end sub
+
+' Dialog button verdict (0=Play, 1=Delete, 2=Cancel). A law-refused choice
+' reports honestly; an admissible one arms the single task request.
+sub OnRecordingActionChoice(index as Integer)
+    pa = m.pendingAction
+    m.pendingAction = invalid
+    if pa = invalid then return
+
+    if index = 0 then
+        if pa.target = invalid then
+            SetStatus(Translate("recordings_not_playable"))
+            return
+        end if
+        m.pendingOp = { op: "getItem", itemId: pa.target.itemId }
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "getItem", itemId: pa.target.itemId }
+        m.apiTask.control = "run"
+    else if index = 1 then
+        if not pa.deletable or pa.deleteId = "" then
+            SetStatus(Translate("recordings_not_playable"))
+            return
+        end if
+        m.pendingOp = { op: "deleteLiveTvRecording" }
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "deleteLiveTvRecording", id: pa.deleteId }
+        m.apiTask.control = "run"
+    end if
+end sub
+
+' One response per outstanding op. The playback chain is getItem ->
+' getItemPlaybackInfo -> PlayerScene.Show (the HomeScene/DetailScene launch
+' law - PlayerScene never self-fetches). A delete re-runs the list task
+' either way: the server truth is what the row list must show, whether the
+' row vanished or did not.
+sub OnApiResponse(resp as Object)
+    po = m.pendingOp
+    m.pendingOp = invalid
+    if po = invalid then return
+
+    if po.op = "getItem" then
+        if resp.ok and resp.data <> invalid then
+            m.pendingOp = { op: "getItemPlaybackInfo", itemId: po.itemId, item: resp.data }
+            m.apiTask.request = { op: "getItemPlaybackInfo", itemId: po.itemId }
+            m.apiTask.control = "run"
+        else
+            SetStatus(Translate("recordings_play_failed"))
+        end if
+        return
+    end if
+
+    if po.op = "getItemPlaybackInfo" then
+        if resp.ok and resp.data <> invalid and po.item <> invalid then
+            scene = CreateObject("roSGNode", "PlayerScene")
+            m.top.Append(scene)
+            scene.ObserveField("requestClose", "OnChildRequestClose")
+            scene.Show(po.itemId, {
+                item: po.item
+                playbackInfo: resp.data
+                resumeSeconds: 0
+            })
+        else
+            SetStatus(Translate("recordings_play_failed"))
+        end if
+        return
+    end if
+
+    if po.op = "deleteLiveTvRecording" then
+        if resp.ok and resp.data <> invalid then
+            SetStatus(Translate("recordings_deleted"))
+        else
+            SetStatus(Translate("recordings_delete_failed"))
+        end if
+        if m.recordingsTask <> invalid then m.recordingsTask.control = "run"
+    end if
+end sub
+
+' requestClose contract (docs/navigation.md, CHECK27 R6): the OBSERVING parent
+' removes the child that raised the signal and takes focus back. The handler
+' must NOT unobserve from inside an arm registered before the parent's (its
+' own Teardown) - the parent's removal arm could be pruned mid-dispatch. A
+' detached child's observers are freed with its subtree anyway.
+sub OnChildRequestClose(event as Object)
+    child = event.GetNode()
+    if child = invalid or child.GetParent() <> m.top then return
+    m.top.RemoveChild(child)
+    m.top.SetFocus(true)
 end sub
 
 ' Pair every ObserveField with an UnObserveField so the scene does not leak.
@@ -149,6 +272,7 @@ sub Teardown()
         m.recordingsTask.UnObserveField("items")
         m.recordingsTask.UnObserveField("ok")
     end if
+    if m.apiTask <> invalid then m.apiTask.UnObserveField("response")
 end sub
 
 function OnKeyEvent(key as String, press as Boolean) as Boolean

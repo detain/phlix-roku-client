@@ -1,0 +1,227 @@
+' @copyright 2026 Joe Huss <detain@interserver.net>
+' @license   MIT
+
+' source/lib/LiveTvLaws.brs
+
+' [S-roku-39 phlix-roku-043 / phlix-roku-073] Live-TV DVR write + playback
+' laws, PURE.
+'
+' The recordings/guide screens were READ-ONLY inert views: the server's
+' recording API was fully routed but the TV never wrote to it, and a
+' completed recording could not be played from the list. The wire contract
+' (all four routes present in the vendored
+' tests/fixtures/server-route-manifest.json):
+'   POST   /api/v1/admin/livetv/recordings      body {channel_id,
+'          start_time, end_time, title?, program_id?, priority?}
+'          -> 200 {success, recording} | 400/500 {error}
+'   DELETE /api/v1/admin/livetv/recordings/{id} -> {success:true} | 404
+'          - {id} is the recording_id UUID column (Recorder::deleteRecording
+'          keys the lookup on recording_id, NOT the internal integer id),
+'          so the delete law stringifies recording_id and never the int.
+'   POST   /api/v1/admin/livetv/series-rules    body {series_id,
+'          channel_id, title?, priority?, pre_padding_seconds?,
+'          post_padding_seconds?, max_recordings?, days_ahead?}
+'          -> 200 {success, rule} | 400/500
+'   DELETE /api/v1/admin/livetv/series-rules/{id} -> {success:true} | 404
+'
+' PLAYBACK TRUTH: Recorder registers every COMPLETED recording as a
+' media_items row (RecordingMediaRegistrar) and stamps media_item_id on the
+' recording. The tuner stream route /livetv/recording/{id}/stream is
+' Bearer/signed-only (SignedUrlMiddleware) and roSGNode Video cannot carry a
+' Bearer header, so playback rides the ordinary library path:
+' getItem + getItemPlaybackInfo chained through the task, then PlayerScene
+' Show with {item, playbackInfo, resumeSeconds} - the HomeScene/DetailScene
+' launch law. In-flight (status "recording") rows are NOT lifted here:
+' timeshift stays upstream-deferred; "recording" fails the playback gate and
+' honestly reports not-ready.
+'
+' Everything judgemental lives here as pure functions (the
+' DeviceSessionsLaws/MarkerLaws precedent: source/lib is symbol-indexed for
+' the device program, the component scopes and the headless unit runner
+' alike). NO Translate() and NO device state: the catalog path crashes the
+' headless interpreter, so the scenes compose copy around these verdicts and
+' every conviction is pinned in tests/unit/LiveTvLaws.test.brs.
+
+' String-type gate for values lifted out of PARSED wire payloads. The device
+' answers roString; the headless interpreter boxes AA-member strings as
+' "String" (measured under brs), so every payload-string read in this module
+' admits both spellings - the IsDeviceSessionString idiom, not a bare check.
+function IsLiveTvString(value as Object) as Boolean
+    t = type(value)
+    return t = "roString" or t = "String"
+end function
+
+' Defensive stringify of one payload field: the string rides as-is, a boxed
+' number renders via str(Int()).trim, everything else (absent, invalid,
+' containers, booleans) reads "". The DeviceSessionIdText law re-armed for
+' the DVR ids - keeping "/recordings/" + an Integer (Type mismatch CRASH)
+' off the wire, and keeping a boxed float/bool from ever posing as an id.
+function LiveTvFieldText(row as Object, field as String) as String
+    if type(row) <> "roAssociativeArray" then return ""
+    if not row.DoesExist(field) then return ""
+    raw = row[field]
+    t = type(raw)
+    if IsLiveTvString(raw) then return raw
+    if t = "Integer" or t = "roInt" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then
+        return str(Int(raw)).trim()
+    end if
+    return ""
+end function
+
+' Membership: the four live-tv MUTATION op names the task dispatches. Read
+' ops (getChannels/getGuide/getRecordings/getSeriesRules) are NOT here -
+' they ride ListTask or their plain arms.
+function LiveTvWriteOp(op as String) as Boolean
+    if op = "createLiveTvRecording" return true
+    if op = "deleteLiveTvRecording" return true
+    if op = "createLiveTvSeriesRule" return true
+    if op = "deleteLiveTvSeriesRule" return true
+    return false
+end function
+
+' Task-thread shape guard (the DeviceSessionsRequestRefused landing): a
+' mutation whose payload the server could never accept must die BEFORE the
+' URL concat / body send. Deletes need a non-empty trimmed string id; the
+' recording create needs a body AA carrying a non-empty channel_id and
+' numeric start_time < end_time; the series-rule create needs a body AA
+' carrying non-empty series_id AND channel_id. Unknown ops are NOT refused
+' here - the dispatch chain below this guard owns them.
+function LiveTvWriteRequestRefused(req as Object) as Boolean
+    if type(req) <> "roAssociativeArray" then return false
+    if not req.DoesExist("op") then return false
+    op = req.op
+    if not IsLiveTvString(op) then return false
+
+    if op = "deleteLiveTvRecording" or op = "deleteLiveTvSeriesRule" then
+        if not req.DoesExist("id") then return true
+        id = req.id
+        return not (IsLiveTvString(id) and id.trim() <> "")
+    end if
+
+    if op = "createLiveTvRecording" or op = "createLiveTvSeriesRule" then
+        if not req.DoesExist("body") then return true
+        body = req.body
+        if type(body) <> "roAssociativeArray" then return true
+        if LiveTvFieldText(body, "channel_id") = "" then return true
+        if op = "createLiveTvRecording" then
+            if not body.DoesExist("start_time") then return true
+            if not body.DoesExist("end_time") then return true
+            if not IsBoxedNumber(body.start_time) then return true
+            if not IsBoxedNumber(body.end_time) then return true
+            if Int(body.start_time) >= Int(body.end_time) then return true
+        else
+            if LiveTvFieldText(body, "series_id") = "" then return true
+        end if
+        return false
+    end if
+
+    return false
+end function
+
+' Refusal reason token (the DeviceSessionsInvalidReason idiom): shape-law
+' refusals never reach the network, so the error is a local stable token,
+' not a server code.
+function LiveTvWriteInvalidReason() as String
+    return "invalid_livetv_write_request"
+end function
+
+' The id a DELETE /livetv/recordings/{id} must carry: the recording_id UUID
+' (Recorder::deleteRecording keys on it), NOT the internal integer id row.
+' Whitespace-only or boxed-wrong reads collapse to "" and the guard arm /
+' scene gate refuses before the concat.
+function RecordingDeleteIdText(recording as Object) as String
+    text = LiveTvFieldText(recording, "recording_id")
+    if text = "" then return ""
+    if text.trim() = "" then return ""
+    return text
+end function
+
+' Playback gate: only a COMPLETED recording whose media_item_id passes the
+' estate's IsSafeContentId shape law is liftable to PlayerScene. Answer is
+' {itemId: <string>} or invalid. status must be the literal String
+' "completed" (boxed-wrong types fail closed, NEVER an Integer<>String
+' compare); "recording"/"scheduled"/"failed"/"cancelled" honestly answer
+' invalid. media_item_id stringifies through the same defensive law so an
+' emulated integer never crashes the concat downstream.
+function LiveTvPlaybackTarget(recording as Object) as Object
+    if type(recording) <> "roAssociativeArray" then return invalid
+    if not recording.DoesExist("status") then return invalid
+    status = recording.status
+    if not IsLiveTvString(status) then return invalid
+    if status <> "completed" then return invalid
+    itemId = LiveTvFieldText(recording, "media_item_id")
+    if itemId = "" then return invalid
+    if itemId.trim() = "" then return invalid
+    if not IsSafeContentId(itemId) then return invalid
+    return { itemId: itemId }
+end function
+
+' Deletable gate: scheduled/completed/failed/cancelled rows answer true —
+' the server's DELETE stops capture first, but this TV never scouts the
+' cancel-ceremony of a LIVE capture (that surface is the 39c continuation's
+' to own honestly), so "recording" fails closed alongside missing or
+' boxed-wrong status reads.
+function LiveTvRecordingDeletable(recording as Object) as Boolean
+    if type(recording) <> "roAssociativeArray" then return false
+    if not recording.DoesExist("status") then return false
+    status = recording.status
+    if not IsLiveTvString(status) then return false
+    return status = "scheduled" or status = "completed" or status = "failed" or status = "cancelled"
+end function
+
+' Schedule body builder for "record this program" (guide row -> POST
+' /livetv/recordings). channel_id rides the defensive stringify; the window
+' must be numeric with start < end (the server validates the same shape and
+' this law never sends a body it could only 400 with). title is carried only
+' when a non-empty String is actually present, program_id only when the
+' defensive read yields a non-empty id — absent keys keep the server's own
+' defaults (title "Untitled Recording", program_id NULL). invalid = the row
+' is not schedulable; the scene reports honestly and the shape guard would
+' have refused the request anyway.
+function LiveTvRecordingBody(program as Object) as Object
+    if type(program) <> "roAssociativeArray" then return invalid
+    channelId = LiveTvFieldText(program, "channel_id")
+    ' A whitespace channel is no channel - the wire would only 404, and the
+    ' task-side shape guard trims before admitting; the builder must not mint
+    ' what the guard would refuse.
+    channelId = channelId.trim()
+    if channelId = "" then return invalid
+    if not program.DoesExist("start_time") then return invalid
+    if not program.DoesExist("end_time") then return invalid
+    if not IsBoxedNumber(program.start_time) then return invalid
+    if not IsBoxedNumber(program.end_time) then return invalid
+    startTime = Int(program.start_time)
+    endTime = Int(program.end_time)
+    if startTime >= endTime then return invalid
+
+    body = { channel_id: channelId, start_time: startTime, end_time: endTime }
+    if program.DoesExist("title") then
+        title = program.title
+        if IsLiveTvString(title) and title <> "" then body.title = title
+    end if
+    programId = LiveTvFieldText(program, "program_id")
+    if programId <> "" then body.program_id = programId
+    return body
+end function
+
+' Series-rule body builder for "record the series" (guide row -> POST
+' /livetv/series-rules). The rule needs BOTH series_id and channel_id
+' (stringified through the same defensive law); a program row without a
+' series_id is not series content and honestly refuses. title falls back to
+' the program's own title so the rule list reads meaningfully.
+function LiveTvSeriesRuleBody(program as Object) as Object
+    if type(program) <> "roAssociativeArray" then return invalid
+    seriesId = LiveTvFieldText(program, "series_id")
+    seriesId = seriesId.trim()
+    if seriesId = "" then return invalid
+    channelId = LiveTvFieldText(program, "channel_id")
+    channelId = channelId.trim()
+    if channelId = "" then return invalid
+
+    body = { series_id: seriesId, channel_id: channelId }
+    if program.DoesExist("title") then
+        title = program.title
+        if IsLiveTvString(title) and title <> "" then body.title = title
+    end if
+    return body
+end function

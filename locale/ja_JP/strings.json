@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.39.0",
+    "version": "1.40.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -660,10 +660,23 @@
     "tuning": "受信しています…"
   },
   "guide": {
-    "no_programs": "番組がありません"
+    "no_programs": "番組がありません",
+    "actions_title": "番組",
+    "record": "この番組を録画",
+    "record_series": "シリーズを録画",
+    "record_scheduled": "録画を予約しました",
+    "record_failed": "録画を予約できませんでした",
+    "series_rule_added": "シリーズ録画を追加しました",
+    "series_rule_failed": "シリーズ録画を追加できませんでした"
   },
   "recordings": {
-    "no_recordings": "録画がありません"
+    "no_recordings": "録画がありません",
+    "actions_title": "録画",
+    "delete": "録画を削除",
+    "deleted": "録画を削除しました",
+    "delete_failed": "録画を削除できませんでした",
+    "not_playable": "再生の準備ができていません",
+    "play_failed": "再生を開始できませんでした"
   },
   "useradmin": {
     "empty": "ユーザーがいません",

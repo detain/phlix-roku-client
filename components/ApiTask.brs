@@ -102,6 +102,14 @@ function CacheShouldSkip(op as String) as Boolean
     if op = "getUserSettings" return true
     if op = "updateUserSettings" return true
     if op = "getThemes" return true
+    ' [S-roku-39 phlix-roku-043/-073] The live-tv write surfaces are
+    ' MUTATIONS: a cached replay would answer a ghost success over a request
+    ' that never hit the server, and a cached DELETE would tombstone a fresh
+    ' row the next schedule re-mints. Never cached.
+    if op = "createLiveTvRecording" return true
+    if op = "deleteLiveTvRecording" return true
+    if op = "createLiveTvSeriesRule" return true
+    if op = "deleteLiveTvSeriesRule" return true
     return false
 end function
 
@@ -547,6 +555,14 @@ sub ExecRequest()
             ' request). Same single-sink landing as the arms above.
             result.error = DeviceSessionsInvalidReason()
             print "ApiTask: device-session shape law refused this request"
+        else if LiveTvWriteRequestRefused(req) then
+            ' [S-roku-39 phlix-roku-043/-073] Live-tv write shape law: a
+            ' createRecording/createLiveTvSeriesRule without an admissible
+            ' body, or a deleteLiveTvRecording/deleteLiveTvSeriesRule without
+            ' a non-empty trimmed string id, never reaches the URL concat or
+            ' the body send. Same single-sink landing as the arms above.
+            result.error = LiveTvWriteInvalidReason()
+            print "ApiTask: live-tv write shape law refused this request"
         else if req.op = "getLibraries" then
             ' R5.9: Cache at request level (full envelope, unwrap on both hit
             ' and miss). ENVELOPE LAW + scene contract: HomeScene/LibraryAdmin
@@ -1070,6 +1086,19 @@ sub ExecRequest()
             ApplyEnvelope(result, api.getRecordings())
         else if req.op = "getSeriesRules" then
             ApplyEnvelope(result, api.getSeriesRules())
+        ' [S-roku-39 phlix-roku-043/-073] Live-tv write surfaces: the shape
+        ' law above already convicted inadmissible bodies/ids; the mutations
+        ' ride the single sink and the standard envelope unwrap. POST/DELETE
+        ' /api/v1/admin/livetv/recordings(/{id}) and /series-rules are all
+        ' manifest-present (tests/fixtures/server-route-manifest.json).
+        else if req.op = "createLiveTvRecording" then
+            ApplyEnvelope(result, api.createRecording(req.body))
+        else if req.op = "deleteLiveTvRecording" then
+            ApplyEnvelope(result, api.deleteRecording(req.id))
+        else if req.op = "createLiveTvSeriesRule" then
+            ApplyEnvelope(result, api.createSeriesRule(req.body))
+        else if req.op = "deleteLiveTvSeriesRule" then
+            ApplyEnvelope(result, api.deleteSeriesRule(req.id))
         else if req.op = "getSyncPlayGroups" then
             ApplyEnvelope(result, api.getSyncPlayGroups())
         else if req.op = "createSyncPlayGroup" then

@@ -135,6 +135,11 @@ const ALLOWED = [
     // functions in source/lib/MarkerLaws.brs - an indexed module, no
     // component door (the CollectionPickerLaws r3/r4 precedent).
     "MarkerLaws",
+    // S-roku-39: the live-tv DVR laws (playback-target gate, delete-id
+    // read, schedule-body builders, task-thread write guard, deletable
+    // table) are pure functions in source/lib/LiveTvLaws.brs - an indexed
+    // module, no component door (the DeviceSessionsLaws/MarkerLaws precedent).
+    "LiveTvLaws",
     // S-roku-36: [phlix-roku-040] SPEC §3 inbound dispatch legs — the
     // chat/typing/queue/playback_sync arms, the §7 invention-drop decision,
     // and the host_transfer wire custody, driven through the component door.
@@ -413,6 +418,9 @@ const TRAILER_REQUIRED_SUITES = {
     // S-roku-47: every marker law leg prints its trailer; a silently
     // truncated brs leg must redden the battery, not vacuously pass.
     MarkerLaws: true,
+    // S-roku-39: every DVR-law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    LiveTvLaws: true,
     PlayerSceneTrickplay: true,
     // S-roku-06: every leg convicts through typed gates; a silently
     // truncated brs leg must redden the battery, not vacuously pass.

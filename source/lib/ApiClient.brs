@@ -1793,6 +1793,53 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/admin/livetv/series-rules", invalid)
         end function
 
+        ' -----------------------------------------------------------------
+        ' [S-roku-39 phlix-roku-043/-073] Live TV WRITE surfaces, manifest
+        ' pairs verified in tests/fixtures/server-route-manifest.json:
+        '   POST   /api/v1/admin/livetv/recordings
+        '   DELETE /api/v1/admin/livetv/recordings/{id}
+        '   POST   /api/v1/admin/livetv/series-rules
+        '   DELETE /api/v1/admin/livetv/series-rules/{id}
+        ' (src/Server/Http/Controllers/Admin/AdminLiveTvController.php;
+        ' Recorder::deleteRecording keys the recording_id UUID, not the
+        ' internal int id.) PLAYBACK TRUTH: completed recordings are
+        ' registered as media_items rows (RecordingMediaRegistrar), so
+        ' watching a recording rides the existing getItem/
+        ' getItemPlaybackInfo chain - the /livetv/recording/{id}/stream
+        ' route is Bearer/signed-only (SignedUrlMiddleware) and the Roku
+        ' Video component cannot carry a Bearer header, so NOTHING here
+        ' resolveLocation's that path. Bodies arrive pre-validated from
+        ' source/lib/LiveTvLaws.brs; the task-thread shape law refuses
+        ' anything inadmissible BEFORE these methods ever run.
+        ' -----------------------------------------------------------------
+
+        ' Schedule one recording. Body shape (server createRecording):
+        ' {channel_id string, start_time numeric, end_time numeric,
+        '  title?, program_id?, priority?} -> {success, recording}.
+        createRecording: function(body as Object) as Object
+            return m.request("POST", "/admin/livetv/recordings", body)
+        end function
+
+        ' Delete/cancel one recording BY ITS recording_id UUID (Recorder::
+        ' deleteRecording(string $recordingId)); 204/JSON success envelope.
+        deleteRecording: function(id as String) as Object
+            return m.request("DELETE", "/admin/livetv/recordings/" + UrlEncode(id), invalid)
+        end function
+
+        ' Add a series rule. Body shape (server createSeriesRule):
+        ' {series_id string, channel_id string, title?, priority?,
+        '  pre_padding_seconds?, post_padding_seconds?, max_recordings?,
+        '  days_ahead?} -> {success, rule}.
+        createSeriesRule: function(body as Object) as Object
+            return m.request("POST", "/admin/livetv/series-rules", body)
+        end function
+
+        ' Delete one series rule by id. (Surface built for the continuation
+        ' wave; the guide only ADDS rules today.)
+        deleteSeriesRule: function(id as String) as Object
+            return m.request("DELETE", "/admin/livetv/series-rules/" + UrlEncode(id), invalid)
+        end function
+
         ' ---------------------------------------------------------------------
         ' SyncPlay (F13 / P8-S4). REST endpoints for group management.
         '

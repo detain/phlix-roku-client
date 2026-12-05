@@ -432,7 +432,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **50 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **51 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -516,7 +516,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 50 rooibos suites, one *.test.brs per module
+├── unit/                                   # 51 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -535,6 +535,7 @@ tests/
 │   ├── HomeSceneRoutines.test.brs
 │   ├── HubRelayOriginLaw.test.brs
 │   ├── LibrarySceneRoutines.test.brs
+│   ├── LiveTvLaws.test.brs  # live-tv DVR laws: playback target, delete-id gate, schedule bodies, task write-guard, deletable table (S-roku-39)
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
 │   ├── PlayerSceneFinalizeOrder.test.brs  # final progress before completion; error dialog owns the exit (S-roku-07)
@@ -838,6 +839,7 @@ phlix-roku-client/
 │   │   ├── DeviceSessionsLaws.brs  # Device-session list/revoke pure laws (GET /auth/sessions + DELETE /auth/sessions/{id} wire mirror: id-text stringify gate, current-flag truthiness, caption composition, task-thread shape guard, renderer latch; [S-roku-45b])
 │   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
 │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
+│   ├── LiveTvLaws.brs           # Live-tv DVR pure laws (POST/DELETE /admin/livetv/recordings + /admin/livetv/series-rules wire mirror: write-shape task guard, recording_id delete gate, playback-target read, deletable table, schedule-body builders; [S-roku-39])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())

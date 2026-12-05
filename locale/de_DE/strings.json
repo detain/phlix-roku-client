@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.39.0",
+    "version": "1.40.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -660,10 +660,23 @@
     "tuning": "Sendersuche…"
   },
   "guide": {
-    "no_programs": "Keine Sendungen"
+    "no_programs": "Keine Sendungen",
+    "actions_title": "Sendung",
+    "record": "Sendung aufnehmen",
+    "record_series": "Serie aufnehmen",
+    "record_scheduled": "Aufnahme geplant",
+    "record_failed": "Aufnahme konnte nicht geplant werden",
+    "series_rule_added": "Serienaufnahme hinzugefügt",
+    "series_rule_failed": "Serienaufnahme konnte nicht hinzugefügt werden"
   },
   "recordings": {
-    "no_recordings": "Keine Aufnahmen"
+    "no_recordings": "Keine Aufnahmen",
+    "actions_title": "Aufnahme",
+    "delete": "Aufnahme löschen",
+    "deleted": "Aufnahme gelöscht",
+    "delete_failed": "Aufnahme konnte nicht gelöscht werden",
+    "not_playable": "Noch nicht bereit zum Abspielen",
+    "play_failed": "Wiedergabe konnte nicht gestartet werden"
   },
   "useradmin": {
     "empty": "Keine Benutzer",

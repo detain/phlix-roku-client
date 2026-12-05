@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.39.0",
+    "version": "1.40.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -660,10 +660,23 @@
     "tuning": "Sintonizando…"
   },
   "guide": {
-    "no_programs": "Nenhum programa"
+    "no_programs": "Nenhum programa",
+    "actions_title": "Programa",
+    "record": "Gravar este programa",
+    "record_series": "Gravar a série",
+    "record_scheduled": "Gravação agendada",
+    "record_failed": "Não foi possível agendar a gravação",
+    "series_rule_added": "Gravação de série adicionada",
+    "series_rule_failed": "Não foi possível adicionar a gravação de série"
   },
   "recordings": {
-    "no_recordings": "Nenhuma gravação"
+    "no_recordings": "Nenhuma gravação",
+    "actions_title": "Gravação",
+    "delete": "Excluir gravação",
+    "deleted": "Gravação excluída",
+    "delete_failed": "Não foi possível excluir a gravação",
+    "not_playable": "Ainda não está pronta para reproduzir",
+    "play_failed": "Não foi possível iniciar a reprodução"
   },
   "useradmin": {
     "empty": "Nenhum usuário",

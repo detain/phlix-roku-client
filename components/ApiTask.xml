@@ -19,5 +19,6 @@
     <script type="text/brightscript" uri="pkg:/source/lib/QuickConnectLaws.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ProfileSwitchLaws.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/DeviceSessionsLaws.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/LiveTvLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
 </component>

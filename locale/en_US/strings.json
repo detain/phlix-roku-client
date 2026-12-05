@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.39.0",
+    "version": "1.40.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -660,10 +660,23 @@
     "tuning": "Tuning…"
   },
   "guide": {
-    "no_programs": "No programs"
+    "no_programs": "No programs",
+    "actions_title": "Program",
+    "record": "Record this program",
+    "record_series": "Record the series",
+    "record_scheduled": "Recording scheduled",
+    "record_failed": "Could not schedule recording",
+    "series_rule_added": "Series recording added",
+    "series_rule_failed": "Could not add series recording"
   },
   "recordings": {
-    "no_recordings": "No recordings"
+    "no_recordings": "No recordings",
+    "actions_title": "Recording",
+    "delete": "Delete recording",
+    "deleted": "Recording deleted",
+    "delete_failed": "Could not delete recording",
+    "not_playable": "Not ready to play yet",
+    "play_failed": "Could not start playback"
   },
   "useradmin": {
     "empty": "No users",
