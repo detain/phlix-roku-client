@@ -16,6 +16,9 @@ sub Init()
     if m.recommendationsList <> invalid then
         m.recommendationsList.ObserveField("itemSelected", "OnItemSelected")
         m.recommendationsList.ObserveField("itemFocused", "OnItemFocused")
+        ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the list so
+        ' itemSelected/itemFocused fire - m.top alone receives no list events.
+        m.recommendationsList.SetFocus(true)
     end if
 
     ' Route through ApiTask like other scenes

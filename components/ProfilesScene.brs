@@ -26,6 +26,19 @@
 ' profile id may arrive as a JSON number, so it is stringified (type-guarded)
 ' before crossing the LoadProfile interface (typed String) - "/admin/profiles/"
 ' + an Integer would CRASH.
+'
+' [S-roku-10 phlix-roku-010] SELF-SERVICE MODE. LoadSelfService() (the other
+' interface fn) lists the SIGNED-IN user's own profiles via GET /profiles and
+' switches the session through a PIN ceremony: every non-active row press opens
+' the panel; the server's pin/verify route gates the switch (the switch route
+' itself NEVER verifies, and the list carries no has-PIN flag - the ceremony
+' guards UX only; a 409 profile.no_pin verdict means "nothing to verify" and
+' proceeds). A confirmed switch RE-MINTS the token pair, persisted inside
+' ApiClient.switchProfile() the same way login() persists - then the list is
+' RE-FETCHED, because the rows the scene shows are always the server's, never a
+' locally-patched guess. A failed switch leaves the session exactly where it
+' was: no optimistic flip. The attempt throttle is the server's limiter
+' (profile-pin:{id}, 5/300s) - this scene never counts attempts locally.
 
 sub Init()
     ApplyXmlChrome()
@@ -42,6 +55,17 @@ sub Init()
     m.titleLabel = m.top.FindNode("titleLabel")
     m.statusLabel = m.top.FindNode("statusLabel")
 
+    ' [S-roku-10] PIN ceremony panel (self-service mode only). Buttons ride the
+    ' repo Button + buttonSelected idiom (ProfileActionsScene precedent); the
+    ' panel ships hidden and ApplyXmlChrome localizes every literal on it.
+    m.pinCeremony = m.top.FindNode("pinCeremony")
+    m.pinInput = m.top.FindNode("pinInput")
+    m.pinVerifyButton = m.top.FindNode("pinVerifyButton")
+    m.pinCancelButton = m.top.FindNode("pinCancelButton")
+    if m.pinCeremony <> invalid then m.pinCeremony.visible = false
+    if m.pinVerifyButton <> invalid then m.pinVerifyButton.ObserveField("buttonSelected", "OnVerifyPin")
+    if m.pinCancelButton <> invalid then m.pinCancelButton.ObserveField("buttonSelected", "OnCancelCeremony")
+
     ' Route all data access through a SINGLE observed ApiTask node (off the
     ' render thread).
     m.apiTask = CreateObject("roSGNode", "ApiTask")
@@ -51,6 +75,17 @@ sub Init()
     m.profiles = []
     m.userId = ""
     m.userName = ""
+
+    ' [S-roku-10] Mode state: "admin" (per-user list, LoadProfiles) or
+    ' "selfservice" (own list + switch ceremony, LoadSelfService). The
+    ' ceremony trio tracks the open panel; pendingOp belts the chained
+    ' switch so a late or foreign response can never drive a second switch;
+    ' holdStatus lets the switch-success copy survive exactly one re-list.
+    m.mode = "admin"
+    m.verifyingId = ""
+    m.verifyingName = ""
+    m.pendingOp = ""
+    m.holdStatus = false
 
     ' Observe our own requestClose so a child can ask us to close.
     m.top.ObserveField("requestClose", "OnChildRequestClose")
@@ -74,32 +109,141 @@ sub LoadProfiles(userId as String, userName as String)
     m.apiTask.control = "run"
 end sub
 
+' [S-roku-10 phlix-roku-010] Interface fn: self-service mode. No userId -
+' GET /profiles is AuthMiddleware-scoped to the CALLER, so the envelope
+' carries exactly the signed-in user's rows, and is_active marks the profile
+' the CURRENT token is bound to. Row select opens the PIN ceremony (local
+' no-op on the already-active row); confirmed verdicts chain into switchProfile.
+sub LoadSelfService()
+    m.mode = "selfservice"
+
+    SetStatus(Translate("common_loading"))
+    m.apiTask.request = { op: "listUserProfiles" }
+    m.apiTask.control = "run"
+end sub
+
 sub OnApiResponse(event as Object)
     resp = event.getData()
     if resp = invalid then return
 
-    if resp.op = "getUserProfiles" then
-        ' getUserProfiles() returns the WHOLE envelope {profiles:[...]}.
-        m.profiles = []
-        if resp.ok and resp.data <> invalid and resp.data.DoesExist("profiles") and type(resp.data.profiles) = "roArray" then
-            m.profiles = resp.data.profiles
-        end if
-
-        content = CreateObject("roSGNode", "ContentNode")
-        for each profile in m.profiles
-            if profile <> invalid then
-                content.AddChild({ title: ProfileRowCaption(profile) })
-            end if
-        end for
-
-        if m.profileList <> invalid then m.profileList.content = content
-
-        if m.profiles.Count() = 0 then
-            SetStatus(Translate("profiles_empty"))
-        else
-            SetStatus("")
-        end if
+    if resp.op = "getUserProfiles" or resp.op = "listUserProfiles" then
+        ' getUserProfiles() / listUserProfiles() both return the WHOLE
+        ' envelope {profiles:[...]} - unwrap law applies equally (CHECK26).
+        RenderProfileRows(resp)
     end if
+
+    if resp.op = "verifyProfilePin" then
+        OnPinVerifyResponse(resp)
+    end if
+
+    if resp.op = "switchProfile" then
+        OnSwitchResponse(resp)
+    end if
+end sub
+
+' Shared row renderer for BOTH modes: the shapes are identical, so one code
+' path renders them and the caption rules stay single-sourced.
+sub RenderProfileRows(resp as Object)
+    m.profiles = []
+    if resp.ok and resp.data <> invalid and resp.data.DoesExist("profiles") and type(resp.data.profiles) = "roArray" then
+        m.profiles = resp.data.profiles
+    end if
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each profile in m.profiles
+        if profile <> invalid then
+            content.AddChild({ title: ProfileRowCaption(profile) })
+        end if
+    end for
+
+    if m.profileList <> invalid then m.profileList.content = content
+
+    ' [S-roku-10 fix1] The render latch decision is law (ProfileSwitchLaws):
+    ' EVERY completed render - empty included - consumes an armed latch, so
+    ' a failed re-list can never replay stale switch copy later. "hold"
+    ' keeps the switch-success copy for exactly this one refresh.
+    action = ProfileSwitchRenderStatusAction({ hold: m.holdStatus }, m.profiles.Count())
+    if action.consume then
+        m.holdStatus = false
+    end if
+    if action.speak = "empty" then
+        SetStatus(Translate("profiles_empty"))
+    else if action.speak = "clear" then
+        SetStatus("")
+    end if
+end sub
+
+' The verify verdict table (ProfileSwitchLaws.ProfileVerifyOutcome) reads
+' result.status + the STRUCTURAL data.code, never the human prose; the message
+' here is advisory copy only. Estate parity with ui useProfileStore: mismatch
+' keeps the ceremony open and simply reports (server owns throttling); no-pin
+' means there is nothing to verify and proceeds to the switch; transport
+' errors close the ceremony because the session never moved.
+sub OnPinVerifyResponse(resp as Object)
+    ' Belt: only an OPEN ceremony may consume a verdict - a late response
+    ' after Cancel must not fire a switch.
+    if m.verifyingId = "" then return
+
+    outcome = ProfileVerifyOutcome(resp.status, resp.data)
+
+    if outcome.kind = "verified" or outcome.kind = "no-pin" then
+        FireSwitch()
+        return
+    end if
+
+    if outcome.kind = "mismatch" then
+        if m.pinInput <> invalid then m.pinInput.text = ""
+        SetStatus(SafeErrorMessage(outcome.message, Translate("profiles_verify_failed")))
+        return
+    end if
+
+    if outcome.kind = "throttled" then
+        SetStatus(SafeErrorMessage(outcome.message, Translate("profiles_throttled")))
+        return
+    end if
+
+    CloseCeremony()
+    SetStatus(SafeErrorMessage(outcome.message, Translate("profiles_switch_failed")))
+end sub
+
+sub FireSwitch()
+    profileId = m.verifyingId
+    m.pendingOp = "switchProfile"
+    SetStatus(Translate("common_working"))
+    m.apiTask.request = { op: "switchProfile", profileId: profileId }
+    m.apiTask.control = "run"
+end sub
+
+' The success envelope's token pair was already adopted + persisted inside
+' ApiClient.switchProfile() (login law); ProfileSwitchAdoptable is the belt
+' that refuses to announce a switch the payload cannot actually back. On any
+' failure the session stays on the old profile - the re-mint either landed
+' wholly or not at all, and we never show an unconfirmed success. A 403
+' PasswordChangeRequired CAN arrive after the switch committed; it rides here
+' as the server's word and the user can retry - honest, never hidden.
+sub OnSwitchResponse(resp as Object)
+    if m.pendingOp <> "switchProfile" then return
+    m.pendingOp = ""
+
+    profileName = m.verifyingName
+
+    if resp.ok and ProfileSwitchAdoptable(resp.data) then
+        CloseCeremony()
+        m.holdStatus = true
+        SetStatus(TranslateWithParams("profiles_switched", { profile: profileName }))
+        ' Server-truth law (ui mutations parity): is_active moved on the
+        ' server the moment the pair re-minted - RE-FETCH the rows rather
+        ' than patching a local guess.
+        m.apiTask.request = { op: "listUserProfiles" }
+        m.apiTask.control = "run"
+        return
+    end if
+
+    CloseCeremony()
+    ' Server word when it is a sane one, catalog copy otherwise - one choke,
+    ' both shapes (CHECK43: the former raw roString-gate lift read
+    ' `message = resp.error` is the convicted arm (e) shape).
+    SetStatus(SafeErrorMessage(resp.error, Translate("profiles_switch_failed")))
 end sub
 
 ' Caption for a profile row: "<name>  (<rating>, admin, active, PIN)" - the tags
@@ -191,26 +335,31 @@ sub OnRowSelected(event as Object)
     profile = m.profiles[index]
     if profile = invalid then return
 
-    ' Stringify the id BEFORE crossing the LoadProfile interface (typed String) -
-    ' a profile id may arrive as a JSON number, and "/admin/profiles/" + an
-    ' Integer would CRASH. Use a String as-is; coerce a numeric via str(Int()).
-    id = ""
-    if profile.DoesExist("id") and profile.id <> invalid then
-        rawId = profile.id
-        t = type(rawId)
-        if t = "roString" then
-            id = rawId
-        else if t = "Integer" or t = "roInt" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then
-            id = str(Int(rawId)).trim()
-        end if
-    end if
+    ' Stringify the id BEFORE crossing any interface / request path concat (typed
+    ' String legs) - a profile id may arrive as a JSON number, and
+    ' "/admin/profiles/" + an Integer would CRASH. The law lives in
+    ' ProfileSwitchLaws.ProfileRowIdText (String as-is; numeric via str(Int())).
+    id = ProfileRowIdText(profile)
 
     name = ""
     if profile.DoesExist("name") and profile.name <> invalid and profile.name <> "" then
         name = profile.name
     end if
 
-    if id <> "" then ShowProfileActions(id, name)
+    if id = "" then return
+
+    if m.mode = "selfservice" then
+        ' [S-roku-10] Local no-op law (ui useProfileStore parity): switching to
+        ' the already-current profile opens nothing and fires no round-trip.
+        if ProfileRowIsActive(profile) then
+            SetStatus(Translate("profiles_already_active"))
+            return
+        end if
+        OpenCeremony(id, name)
+        return
+    end if
+
+    ShowProfileActions(id, name)
 end sub
 
 ' Open the per-profile actions surface (Set Rating / Clear PIN / Refresh). Coerce
@@ -225,12 +374,69 @@ sub ShowProfileActions(profileId as String, profileName as String)
     scene.LoadProfile(profileId, name)
 end sub
 
+' [S-roku-10] ---- PIN ceremony (self-service switching) ----
+
+' Open the ceremony for one non-active profile. Focus lands in the box so the
+' on-screen keyboard is one key away; the field starts empty every time.
+sub OpenCeremony(profileId as String, profileName as String)
+    m.verifyingId = profileId
+    m.verifyingName = profileName
+    if m.pinInput <> invalid then m.pinInput.text = ""
+    if m.pinCeremony <> invalid then m.pinCeremony.visible = true
+    if m.pinInput <> invalid then m.pinInput.SetFocus(true)
+    SetStatus(Translate("profiles_verify_title"))
+end sub
+
+sub CloseCeremony()
+    m.verifyingId = ""
+    m.verifyingName = ""
+    if m.pinInput <> invalid then m.pinInput.text = ""
+    if m.pinCeremony <> invalid then m.pinCeremony.visible = false
+    if m.profileList <> invalid then m.profileList.SetFocus(true)
+end sub
+
+' Verify press. The local shape law (ProfilePinShapeReason mirrors the
+' server's 4- or 6-digit policy IN ORDER) refuses a mistyped PIN with no
+' round-trip and, importantly, no wasted limiter tick on the server's side.
+sub OnVerifyPin(event as Object)
+    if m.verifyingId = "" then return
+
+    pin = ""
+    if m.pinInput <> invalid and m.pinInput.text <> invalid then pin = m.pinInput.text
+
+    reason = ProfilePinShapeReason(pin)
+    if reason = "missing" then
+        SetStatus(Translate("profiles_pin_missing"))
+        return
+    end if
+    if reason = "length" then
+        SetStatus(Translate("profiles_pin_length"))
+        return
+    end if
+    if reason = "digits" then
+        SetStatus(Translate("profiles_pin_digits"))
+        return
+    end if
+
+    SetStatus(Translate("common_working"))
+    m.apiTask.request = { op: "verifyProfilePin", profileId: m.verifyingId, pin: pin }
+    m.apiTask.control = "run"
+end sub
+
+sub OnCancelCeremony(event as Object)
+    if m.verifyingId = "" then return
+    CloseCeremony()
+    SetStatus("")
+end sub
+
 ' Pair every ObserveField with an UnObserveField so the scene does not leak.
 sub Teardown()
     if m.profileList <> invalid then
         m.profileList.UnObserveField("itemSelected")
         m.profileList.UnObserveField("itemFocused")
     end if
+    if m.pinVerifyButton <> invalid then m.pinVerifyButton.UnObserveField("buttonSelected")
+    if m.pinCancelButton <> invalid then m.pinCancelButton.UnObserveField("buttonSelected")
     if m.apiTask <> invalid then m.apiTask.UnObserveField("response")
 end sub
 
@@ -264,6 +470,14 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
 
     if press then
         if key = "back" then
+            if m.verifyingId <> "" then
+                ' Hierarchical handling: back CANCELS an open PIN ceremony and
+                ' stays on the list; it never leaves the scene from inside the
+                ' ceremony.
+                CloseCeremony()
+                SetStatus("")
+                return true
+            end if
             Teardown()
             m.top.requestClose = true
             handled = true
@@ -284,4 +498,15 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("common_profiles")
     n = m.top.findNode("statusLabel")
     if n <> invalid then n.text = Translate("common_loading")
+    ' [S-roku-10] Ceremony chrome. Every literal above in the XML byte-matches
+    ' these catalog values (CHECK25); the TextEditBox hint rides hintText
+    ' (CHECK74 R2 - the bare hint= attribute never rendered anywhere).
+    n = m.top.findNode("pinCeremonyLabel")
+    if n <> invalid then n.text = Translate("profiles_verify_title")
+    n = m.top.findNode("pinInput")
+    if n <> invalid then n.hintText = Translate("profiles_pin_hint")
+    n = m.top.findNode("pinVerifyButton")
+    if n <> invalid then n.text = Translate("profiles_verify")
+    n = m.top.findNode("pinCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
 end sub

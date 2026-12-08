@@ -8,9 +8,12 @@
 '
 ' Series Rules list: a one-shot LabelList of the server's live-TV series recording
 ' rules. Mirrors GuideScene's LabelList + ApiTask + OnApiResponse idiom - the load
-' fires once on Init via the `getSeriesRules` op (active rules). This is a
-' READ-ONLY admin view: selecting a row is inert (no CRUD scouted, no second op).
-' AdminScene self-creates + focuses this scene, so it has NO <interface>.
+' fires once on Init via the `getSeriesRules` op (active rules). Selecting a row
+' opens a Delete dialog [S-roku-39c phlix-roku-073]: DELETE /livetv/series-rules
+' rides rule_id (the LANDMINE below - never rule.id) through the same ApiTask,
+' serialized by m.pendingOp, and the list is RE-FETCHED from the server after the
+' verdict either way (the RecordingsScene server-truth law), never spliced
+' locally. AdminScene self-creates + focuses this scene, so it has NO <interface>.
 '
 ' NOTE: getSeriesRules() returns the WHOLE envelope {success,rules:[...]} (admin
 ' getters do not unwrap), so OnApiResponse reads resp.data.rules and checks
@@ -41,11 +44,20 @@ sub Init()
     m.apiTask.ObserveField("response", "OnApiResponse")
     m.top.Append(m.apiTask)
 
+    ' State. m.rules is the raw payload rows (index-aligned with the
+    ' ContentNode's children - the landed list-build law). m.pendingOp
+    ' serializes the ONE outstanding op (load / delete / re-load) so a row
+    ' select while a request is in flight is ignored; m.pendingAction carries
+    ' the dialog choice's payload across the modal callback.
+    ' [S-roku-39c phlix-roku-073]
     m.rules = []
+    m.pendingOp = invalid
+    m.pendingAction = invalid
 
     SetStatus(Translate("common_loading"))
 
     ' One-shot load on Init (active series rules).
+    m.pendingOp = "getSeriesRules"
     m.apiTask.request = { op: "getSeriesRules" }
     m.apiTask.control = "run"
 end sub
@@ -55,6 +67,10 @@ sub OnApiResponse(event as Object)
     if resp = invalid then return
 
     if resp.op = "getSeriesRules" then
+        ' The load (or the post-delete re-load) completed - clear the guard
+        ' FIRST so a later select is a fresh serialized request.
+        m.pendingOp = invalid
+
         ' getSeriesRules() returns the WHOLE envelope {rules:[...]}.
         m.rules = []
         if resp.ok and resp.data <> invalid and resp.data.DoesExist("rules") and type(resp.data.rules) = "roArray" then
@@ -79,6 +95,25 @@ sub OnApiResponse(event as Object)
             ' unavailable (routes 404, or a non-admin 403/JSON {error} body).
             SetStatus(Translate("livetv_unavailable"))
         end if
+    else if resp.op = "deleteLiveTvSeriesRule" then
+        ' [S-roku-39c phlix-roku-073] The delete verdict. The guard was
+        ' cleared at the top of the delete arm below before the re-fetch was
+        ' armed, so a second answer here is already impossible - the re-fetch
+        ' owns the single outstanding op. Status copy on the verdict, then
+        ' the LIST RE-FETCHES FROM THE SERVER either way (server-truth law;
+        ' the row never gets spliced out locally): a refused delete must show
+        ' the still-standing rule, and a successful one must show what the
+        ' server actually holds.
+        m.pendingOp = invalid
+        if resp.ok and resp.data <> invalid then
+            SetStatus(Translate("seriesrules_deleted"))
+        else
+            SetStatus(Translate("seriesrules_delete_failed"))
+        end if
+
+        m.pendingOp = "getSeriesRules"
+        m.apiTask.request = { op: "getSeriesRules" }
+        m.apiTask.control = "run"
     end if
 end sub
 
@@ -121,9 +156,48 @@ sub OnRowFocused(event as Object)
     SetStatus(RuleRowCaption(rule))
 end sub
 
-' READ-ONLY view: selecting a rule is inert (no CRUD scouted; no second op fires).
+' [S-roku-39c phlix-roku-073] Selecting a rule opens the Delete dialog (the
+' family's ShowErrorDialog + m.pendingAction idiom). The id that must ride the
+' DELETE is rule_id - SeriesRuleManager::deleteRule keys WHERE rule_id = ? and a
+' rule has NO top-level `id` field at all (LANDMINE header). The identifier goes
+' through SeriesRuleDeleteIdText first: a row whose rule_id stringifies empty
+' refuses the dialog with the honest failed-status copy, pre-wire - the task's
+' LiveTvWriteRequestRefused guard would reject it anyway, but the user deserves
+' the status line, not a silent dead button.
 sub OnRowSelected(event as Object)
-    return
+    if m.pendingOp <> invalid then return
+
+    index = event.getData()
+    if index = invalid then return
+    if index < 0 or index >= m.rules.Count() then return
+
+    rule = m.rules[index]
+    if rule = invalid then return
+
+    ruleId = SeriesRuleDeleteIdText(rule)
+    if ruleId = "" then
+        SetStatus(Translate("seriesrules_delete_failed"))
+        return
+    end if
+
+    m.pendingAction = { ruleId: ruleId }
+    buttons = [Translate("seriesrules_delete"), Translate("common_cancel")]
+    ShowErrorDialog(m.top, Translate("seriesrules_actions_title"), RuleRowCaption(rule), buttons, OnRuleActionChoice)
+end sub
+
+' Dialog choice: 0 Delete, 1 Cancel (no arm). Payload cleared first so a late
+' second callback can never double-fire the delete.
+sub OnRuleActionChoice(index as Integer)
+    pa = m.pendingAction
+    m.pendingAction = invalid
+    if pa = invalid then return
+
+    if index = 0 then
+        m.pendingOp = "deleteLiveTvSeriesRule"
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "deleteLiveTvSeriesRule", id: pa.ruleId }
+        m.apiTask.control = "run"
+    end if
 end sub
 
 ' Pair every ObserveField with an UnObserveField so the scene does not leak.

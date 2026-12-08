@@ -20,6 +20,10 @@
 '      requires every client->server frame to be masked); SERVER frames arrive
 '      unmasked. Opcodes used: text 0x1, close 0x8, ping 0x9, pong 0xA. Length
 '      encodings: <126 inline | 126 -> 2-byte big-endian | 127 -> 8-byte BE.
+'      Control frames (opcode >= 0x8) carry AT MOST 125 payload bytes
+'      (RFC6455 §5.5, `MaxControlFrameBytes`): a longer DECLARED control
+'      payload is a protocol error and rejects the stream at parse time
+'      [phlix-roku-035].
 '
 '   2. The canonical FLAT SyncPlay JSON codec (Encode/Decode). Every SyncPlay
 '      message is a single flat JSON object: { type:"syncplay_<name>",
@@ -78,6 +82,15 @@ function SyncPlayProtocol() as Object
         '     of buffering forever.
         MaxHandshakeHeaderBytes: 65536
         MaxFrameBytes: 1048576
+
+        ' [phlix-roku-035, review roku__fuzz] RFC 6455 §5.5 control-
+        ' frame ceiling: a frame whose opcode is a control (>= 0x8) MUST NOT
+        ' carry more than 125 payload bytes — an endpoint that receives one
+        ' MUST fail the connection. ParseFrames enforces it at the DECLARED
+        ' length, before any payload assembly, so the PING->PONG echo path
+        ' (SyncPlayTask/HubCommandTask BuildPongFrame) can never be made to
+        ' copy an oversized control payload.
+        MaxControlFrameBytes: 125
 
         ' Bearer credential carrier law: the marker subprotocol offered FIRST in
         ' the two-entry Sec-WebSocket-Protocol handshake (["bearer", <jwt>]).
@@ -208,7 +221,19 @@ function SyncPlayProtocol() as Object
         ' `consumed` is the number of leading bytes the caller should drop (the
         ' caller rebuilds the remainder buffer via RemainderBuffer). Text payloads
         ' are decoded to a String; non-text payloads (close/ping/pong) carry the
-        ' raw roByteArray under `payloadBytes`. Server frames are unmasked; if the
+        ' raw roByteArray under `payloadBytes`.
+        ' [phlix-roku-066 / S-roku-34] TEXT DECODE IS BYTE-LOSSY: the String comes
+        ' from roByteArray.ToAsciiString(), which maps ONE BYTE to ONE CHARACTER —
+        ' a multi-byte UTF-8 sequence (anything outside ASCII: the S-36 chat-text
+        ' leg is the first producer of such frames) degrades character-by-character
+        ' rather than surviving as text. The byte array itself is carried untouched
+        ' under `payloadBytes`, so nothing is lost to a consumer that decodes
+        ' properly. A char-preserving swap to ToUTF8String() was REJECTED in this
+        ' lane, not overlooked: brs 0.45 has no roByteArray component at all, so
+        ' neither the old nor the new conversion is executable headless — the swap
+        ' would be an untested change on the frame path that today answers JSON
+        ' (ASCII wire) traffic correctly on device. Gate it on a device probe (see
+        ' docs/device-verification posture, S-36 follow-up), not on a blind edit. Server frames are unmasked; if the
         ' MASK bit happens to be set we still unmask defensively.
         ' @param buffer Object - the accumulator roByteArray
         ' @return Object - { frames:[...], consumed:Integer }
@@ -280,6 +305,21 @@ function SyncPlayProtocol() as Object
                             end if
                         end if
 
+                        ' [phlix-roku-035] RFC 6455 §5.5 control ceiling: a
+                        ' control frame declaring more than MaxControlFrameBytes
+                        ' of payload is a protocol error no matter how much of
+                        ' it has actually arrived — reject at the DECLARED
+                        ' length, before payload assembly. Fail-fast joins the
+                        ' existing rejectedOversize class (produce nothing; both
+                        ' consumers drop the socket), and it happens BEFORE the
+                        ' frameEnd wait so a hostile host cannot drip-feed the
+                        ' declared bytes. The 7-bit inline form encodes lengths
+                        ' up to 125 exactly, so only the 126/127 extended forms
+                        ' can trip this arm.
+                        if opcode >= 8 and payLen > m.MaxControlFrameBytes then
+                            rejected = true
+                        end if
+
                         maskLen = 0
                         if masked then maskLen = 4
 
@@ -346,6 +386,9 @@ function SyncPlayProtocol() as Object
                                     else if isFIN then
                                         frame = { opcode: m.fragOpcode, payloadBytes: m.fragBytes }
                                         if m.fragOpcode = m.OP_TEXT then
+                                            ' Byte-lossy on non-ASCII UTF-8 — see
+                                            ' the ParseFrames header law (066);
+                                            ' bytes survive under payloadBytes.
                                             frame.payload = m.fragBytes.ToAsciiString()
                                         else
                                             frame.payload = ""
@@ -367,6 +410,9 @@ function SyncPlayProtocol() as Object
                                 if m.fragOpcode = invalid then
                                     frame = { opcode: opcode, payloadBytes: payBA }
                                     if opcode = m.OP_TEXT then
+                                        ' Byte-lossy on non-ASCII UTF-8 — see
+                                        ' the ParseFrames header law (066);
+                                        ' bytes survive under payloadBytes.
                                         frame.payload = payBA.ToAsciiString()
                                     else
                                         frame.payload = ""
@@ -513,6 +559,21 @@ function SyncPlayProtocol() as Object
             return m.BEARER_SUBPROTOCOL + ", " + token
         end function
 
+        ' [phlix-roku-036, review roku__fuzz] lone CR or lone LF in
+        ' any field spliced into the upgrade request closes the request line
+        ' or a header early — header injection and, once a body follows,
+        ' request smuggling. The hub relay's path embeds the server-assigned
+        ' serverId, and a SyncPlay dial echoes server/hub-supplied strings,
+        ' so these fields ARE attacker-influenceable even though every dial
+        ' site also pre-screens its inputs (IsSafeContentId on serverId).
+        ' This is the codec's own choke: presence test only (a real CRLF is
+        ' never reflowed — the dial refuses outright, typed invalid).
+        HasHttpCrlf: function(value as Dynamic) as Boolean
+            t = type(value)
+            if t <> "roString" and t <> "String" then return false
+            return value.Instr(0, Chr(13)) >= 0 or value.Instr(0, Chr(10)) >= 0
+        end function
+
         ' Build the GET upgrade request string (CRLF-joined, trailing blank line).
         ' The path already carries the relay path (`/syncplay/{server_id}`, built
         ' by the caller). We send a valid random key; the caller validates the
@@ -530,8 +591,24 @@ function SyncPlayProtocol() as Object
         ' @param path String - the request path
         ' @param keyB64 String - NewWebSocketKey()
         ' @param extraHeaders Object - optional { "Authorization": "Bearer x" }
-        ' @return String - the raw request bytes to Send
-        BuildHandshakeRequest: function(host as String, port as Integer, path as String, keyB64 as String, extraHeaders = invalid as Object) as String
+        ' @return Object - String raw request bytes to Send, or invalid as a
+        '   typed refusal [phlix-roku-036] when any spliced field (host, path,
+        '   keyB64, or an extraHeaders name/value) carries CR/LF — callers MUST
+        '   treat invalid as "refuse this dial" and send nothing.
+        BuildHandshakeRequest: function(host as String, port as Integer, path as String, keyB64 as String, extraHeaders = invalid as Object) as Object
+            ' [phlix-roku-036] choke BEFORE any splice: every field below is
+            ' written into the request VERBATIM, so a CR/LF anywhere in any of
+            ' them is refused outright (never reflowed, never sent).
+            if m.HasHttpCrlf(host) or m.HasHttpCrlf(path) or m.HasHttpCrlf(keyB64) then
+                return invalid
+            end if
+            if extraHeaders <> invalid then
+                for each h in extraHeaders
+                    if m.HasHttpCrlf(h) or m.HasHttpCrlf(extraHeaders[h]) then
+                        return invalid
+                    end if
+                end for
+            end if
             crlf = Chr(13) + Chr(10)
             hostHeader = host + ":" + str(port).Trim()
             req = "GET " + path + " HTTP/1.1" + crlf
@@ -554,24 +631,43 @@ function SyncPlayProtocol() as Object
         ' its own fail-closed check (VerifyHandshakeAccept below) — callers run
         ' BOTH before consuming the stream as a session (M-ROKU-14 cured the
         ' era that sent a key and accepted the 101 unverified).
+        ' [phlix-roku-067 / S-roku-34] ANCHORED LAW: the status line is the
+        ' FIRST line, cut at its terminator (CR or LF, whichever comes first);
+        ' shape must be HTTP-version token, space, status-code token "101".
+        ' The era's scan (Instr over the first 64 bytes for "HTTP/1.1 101",
+        ' falling back to an unanchored " 101 ") let any header VALUE carrying
+        ' that text inside the window masquerade as an upgrade response — the
+        ' hash backstop kept it non-exploitable, but the shape was wrong.
         ' ECHO TOLERANCE: when the client OFFERED the bearer subprotocol the
         ' server answers the 101 with exactly one `Sec-WebSocket-Protocol:
         ' bearer` response header line (marker only, never the token — phlix-
-        ' server 424c14d0). This check inspects ONLY the status-line prefix of
-        ' the response, so any extra response headers — the echo included —
+        ' server 424c14d0). This check inspects ONLY the status line, so any
+        ' extra response headers — the echo included —
         ' neither affect it nor desync the byte-based header terminator scan in
         ' the caller. Do not harden this into strict header matching without
         ' re-proving the echo path.
         ' @param responseText String - the upgrade response text
-        ' @return Boolean - true when the response begins "HTTP/1.1 101"
+        ' @return Boolean - true when the first line is a "… 101 …" status line
         HandshakeAccepted: function(responseText as String) as Boolean
             if responseText = invalid or responseText = "" then return false
+            ' Cut the status line: first CR or LF (either terminator shape).
             head = responseText
-            if Len(head) > 64 then head = Left(head, 64)
-            upper = UCase(head)
-            if Instr(1, upper, "HTTP/1.1 101") > 0 then return true
-            if Instr(1, upper, " 101 ") > 0 then return true
-            return false
+            cr = Instr(1, head, Chr(13))
+            lf = Instr(1, head, Chr(10))
+            cutAt = 0
+            if cr > 0 then cutAt = cr
+            if lf > 0 and (cutAt = 0 or lf < cutAt) then cutAt = lf
+            if cutAt > 0 then head = Left(head, cutAt - 1)
+            head = UCase(head.Trim())
+            ' Version token then status-code token; nothing else passes.
+            if Left(head, 5) <> "HTTP/" then return false
+            sp = Instr(1, head, " ")
+            if sp = 0 then return false
+            rest = Mid(head, sp + 1).Trim()
+            sp2 = Instr(1, rest, " ")
+            code = rest
+            if sp2 > 0 then code = Left(rest, sp2 - 1)
+            return code = "101"
         end function
 
         ' Extract the Sec-WebSocket-Accept response header value: first line of
@@ -694,8 +790,16 @@ function SyncPlayProtocol() as Object
 
         ' Decode a SyncPlay frame to a flat assoc (or invalid on parse failure).
         ' Defensively unwraps a legacy {type,data} envelope (pre-SP2 server): if a
-        ' `data` assoc is present its fields are merged up to the top level so
-        ' callers always read flat fields. Mirrors @phlix/syncplay decodeMessage.
+        ' `data` assoc is present its fields are lifted to the top level so
+        ' callers always read flat fields — with the ENVELOPE winning every
+        ' shared key. [phlix-roku-065 / S-roku-34] the era's copy order let the
+        ' inner payload overwrite the stamped outer `type`, so a legacy sender
+        ' contradicting its own envelope was masked; the authority here is
+        ' @phlix/syncplay decodeMessage (framing.ts), whose unwrap returns
+        ' { ...data, ...rest } — the envelope-minus-`data` spread LAST, keys
+        ' authoritative. (Its S39 defineProperty copy law answers the JS
+        ' Object.prototype.__proto__ setter; roAssociativeArray keys are inert
+        ' data, so plain assignment carries the same intent here.)
         ' @param jsonText String - the frame text payload
         ' @return Object - the flat assoc, or invalid
         Decode: function(jsonText as String) as Object
@@ -704,19 +808,339 @@ function SyncPlayProtocol() as Object
             if parsed = invalid then return invalid
             if type(parsed) <> "roAssociativeArray" then return invalid
 
-            ' Legacy envelope: lift {data:{...}} fields to the top level.
+            ' Legacy envelope: lift {data:{...}} fields to the top level, then
+            ' re-assert every envelope key over them (envelope wins conflicts).
             if parsed.DoesExist("data") and type(parsed.data) = "roAssociativeArray" then
                 flat = {}
-                for each k in parsed
-                    if k <> "data" then flat[k] = parsed[k]
-                end for
                 for each k in parsed.data
                     flat[k] = parsed.data[k]
+                end for
+                for each k in parsed
+                    if k <> "data" then flat[k] = parsed[k]
                 end for
                 return flat
             end if
 
             return parsed
+        end function
+
+        ' -----------------------------------------------------------------
+        ' SPEC §3 inbound catalog - decoder passthrough for the watch-party
+        ' broadcasts ([phlix-roku-040] / S-roku-36, 2026-12-04). Decode above
+        ' is already a flat type-agnostic passthrough; these members give the
+        ' task dispatch an AUTHORITY for which SPEC server->group broadcasts
+        ' must never be silently dropped, and build their scene events PURELY
+        ' (no TimeSync, no I/O, no roByteArray) so every leg stays headless-
+        ' executable through the component door.
+        '
+        ' Deliberately NOT inbound (SPEC §6/§7 decision record):
+        ' syncplay_member_joined / syncplay_member_left /
+        ' syncplay_position_report are NOT wire types - the SPEC §7 names them
+        ' client inventions (Tizen/Windows). Joins ride syncplay_info with
+        ' member_id/member_name (§6; the info arm already renders them),
+        ' roster changes ride the group_state diff, and the periodic position
+        ' cadence is syncplay_playback_sync. syncplay_host_transfer is
+        ' CLIENT->SERVER only (voluntary §3 hand-off): HostTransferPayload
+        ' builds its outbound frame, there is no inbound arm.
+        ' -----------------------------------------------------------------
+
+        ' The four server->group SPEC broadcasts a conformant client must
+        ' dispatch. @param t String - wire type @return Boolean
+        IsSpecInboundType: function(t as String) as Boolean
+            return t = "syncplay_chat" or t = "syncplay_typing" or t = "syncplay_playback_queue" or t = "syncplay_playback_sync"
+        end function
+
+        ' Build the scene event for a decoded SPEC inbound frame. Field law
+        ' per SPEC §3: chat.member_id is SERVER-AUTHENTICATED (a client's own
+        ' self-assertion is ignored server-side); typing.is_typing honors the
+        ' read law (Boolean true, or the legacy "1" string - consumers MUST
+        ' expire stale indicators themselves, the wire has no cleanup floor;
+        ' expiry is UI/sibling territory); queue items are OPAQUE (media_info
+        ' is host-supplied with no minimum keys) and pass through UNVALIDATED
+        ' on purpose - this broadcast is the only live queue-change signal;
+        ' a playback_sync ECHO never carries nudge (a present nudge assoc is
+        ' the unicast soft-desync correction - suggested_rate is guidance,
+        ' never a command, and the Roku rate/ignore fallback stays the
+        ' R-SP-W2-04 posture). Chat TEXT custody: the String field rides
+        ' ParseFrames' ToAsciiString decode (byte-lossy outside ASCII,
+        ' [phlix-roku-066]) - the task attaches the untouched frame bytes as
+        ' messageBytes so a device consumer can UTF-8 decode properly; the
+        ' ToUTF8String frame-path swap stays gated on the S-34 device probe,
+        ' this builder never sees bytes.
+        ' @param msg Object - the flat decoded frame
+        ' @return Object - the scene event, or invalid (non-catalog type or
+        '         malformed queue frame - an arrayless queue carries nothing
+        '         a scene could honour, so the drop is honest, not silent)
+        SpecSceneEvent: function(msg as Object) as Object
+            if msg = invalid or type(msg) <> "roAssociativeArray" then return invalid
+            t = m.ProtoText(msg, "type", "")
+
+            if t = "syncplay_chat" then
+                return {
+                    kind: "chat"
+                    member_id: m.ProtoId(msg, "member_id")
+                    member_name: m.ProtoText(msg, "member_name", "")
+                    message: m.ProtoText(msg, "message", "")
+                    timestamp_ms: m.ProtoNum(msg, "timestamp", 0&)
+                }
+            end if
+
+            if t = "syncplay_typing" then
+                return {
+                    kind: "typing"
+                    member_id: m.ProtoId(msg, "member_id")
+                    is_typing: m.ProtoFlag(msg, "is_typing")
+                }
+            end if
+
+            if t = "syncplay_playback_queue" then
+                if not msg.DoesExist("queue") then return invalid
+                q = msg.queue
+                if type(q) <> "roArray" then return invalid
+                return { kind: "queue", queue: q }
+            end if
+
+            if t = "syncplay_playback_sync" then
+                ev = {
+                    kind: "playback_sync"
+                    member_id: m.ProtoId(msg, "member_id")
+                    current_media_id: m.ProtoId(msg, "current_media_id")
+                    position_ms: m.ProtoNum(msg, "position", 0&)
+                    is_playing: m.ProtoFlag(msg, "is_playing")
+                    ' [S-roku-36 fix1] normalized per LW-050 so the _ms label
+                    ' is truthful and the task-side adjusted_ms derives ONLY
+                    ' from trustworthy ms (one point covers the echo and the
+                    ' S446 nudge unicast; the play/pause/seek ?? time() shape
+                    ' stays sibling-era/out of scope, fallback-path exposure).
+                    server_time_ms: m.ProtoServerTimeMs(msg, "server_time")
+                    nudge: invalid
+                }
+                if msg.DoesExist("nudge") and type(msg.nudge) = "roAssociativeArray" then
+                    n = msg.nudge
+                    ' tolerance/cooldown carry the SPEC §3 defaults
+                    ' (2000ms / 1000ms) when absent.
+                    ev.nudge = {
+                        direction: m.ProtoText(n, "direction", "")
+                        drift_ms: m.ProtoNum(n, "drift_ms", 0&)
+                        tolerance_ms: m.ProtoNum(n, "tolerance_ms", 2000&)
+                        cooldown_ms: m.ProtoNum(n, "cooldown_ms", 1000&)
+                    }
+                    ' suggested_rate passes through RAW and ONLY when present:
+                    ' it is guidance (producer band [0.9,1.1]), never a
+                    ' command, and a literal read of an absent member would
+                    ' throw on device — so the key's absence is preserved.
+                    if n.DoesExist("suggested_rate") then
+                        ev.nudge.suggested_rate = n.suggested_rate
+                    end if
+                end if
+                return ev
+            end if
+
+            return invalid
+        end function
+
+        ' Outbound syncplay_host_transfer payload (SPEC §3 voluntary hand-off;
+        ' every id stringified defensively so a numeric id never reaches
+        ' FormatJSON as a raw Integer the receivers would have to re-read).
+        ' @param cmd Object - scene command (group_id/current_host_id/new_host_id)
+        ' @return Object - the flat payload assoc
+        HostTransferPayload: function(cmd as Object) as Object
+            if cmd = invalid or type(cmd) <> "roAssociativeArray" then cmd = {}
+            return {
+                group_id: m.ProtoId(cmd, "group_id")
+                current_host_id: m.ProtoId(cmd, "current_host_id")
+                new_host_id: m.ProtoId(cmd, "new_host_id")
+            }
+        end function
+
+        ' [S-roku-36c] Outbound syncplay_chat payload (SPEC §3 client->server
+        ' {group_id, member_id, message}; the scenario spec is the wire
+        ' authority). member_id is CUSTODY-CONFORMANT: the server ignores a
+        ' self-asserted one (S289) and answers with the session-derived id,
+        ' so the caller passes the task-held id and no cmd field can forge
+        ' it. Blank law: a message that is empty after trim never reaches
+        ' the wire — the server drops it IN SILENCE, so sending it spends a
+        ' frame for a guaranteed nothing; the builder returns invalid and
+        ' the task arm treats that as a conformant silent drop. Long text
+        ' is NOT client-truncated: the server truncates to 2048 bytes on a
+        ' UTF-8 boundary (plus a whitespace-after-truncation silent drop),
+        ' and the scene composer caps length; re-deriving a byte budget in
+        ' BrightScript would only risk disagreeing with the authority.
+        ' @param cmd Object - scene command (message)
+        ' @param groupId String - the task-learned group id
+        ' @param memberId String - the task-held own member id
+        ' @return Object|invalid - the flat payload, or invalid when the
+        '         message carries nothing sendable (missing/non-string/blank)
+        ChatPayload: function(cmd as Object, groupId as String, memberId as String) as Object
+            if cmd = invalid or type(cmd) <> "roAssociativeArray" then return invalid
+            ' CHECK43 choke law: the message lift goes through the guarded
+            ' ProtoText reader (the derived-signature family self-exempts)
+            ' rather than a raw `.message` read; non-String and absent both
+            ' land on the empty default and fail the blank gate below.
+            text = m.ProtoText(cmd, "message", "").Trim()
+            if text = "" then return invalid
+            return {
+                group_id: groupId
+                member_id: memberId
+                message: text
+            }
+        end function
+
+        ' [S-roku-36c] Outbound syncplay_typing payload (SPEC §3
+        ' client->server {group_id, member_id, is_typing}). WRITE law is the
+        ' strict Boolean: the read side tolerates legacy "1" strings because
+        ' foreign producers exist, but this client emits the typed value so
+        ' no receiver ever has to run the legacy branch on our traffic.
+        ' Fan-out EXCLUDES the sender (SPEC §3 typing block): our own echo
+        ' never returns, so this is an announcement, not a receipt — peers
+        ' expire the indicator locally on their own TTL (no protocol
+        ' cleanup floor), which is why the composer self-retracts on idle.
+        ' @param cmd Object - scene command (is_typing)
+        ' @param groupId String - the task-learned group id
+        ' @param memberId String - the task-held own member id
+        ' @return Object - the flat payload (false for absent/non-Boolean)
+        TypingPayload: function(cmd as Object, groupId as String, memberId as String) as Object
+            flag = false
+            if cmd <> invalid and type(cmd) = "roAssociativeArray" then
+                if cmd.DoesExist("is_typing") then
+                    v = cmd.is_typing
+                    if type(v) = "Boolean" then flag = v
+                end if
+            end if
+            return {
+                group_id: groupId
+                member_id: memberId
+                is_typing: flag
+            }
+        end function
+
+        ' --- SPEC-builder readers (self-contained: a source/lib module never
+        ' depends on component-scope helpers; these mirror the task file's
+        ' ReadStr/ReadLong/StringifyId semantics under distinct names).
+
+        ProtoId: function(msg as Object, key as String) as String
+            if not msg.DoesExist(key) then return ""
+            v = msg[key]
+            if v = invalid then return ""
+            tp = type(v)
+            if tp = "String" or tp = "roString" then return v
+            if tp = "Integer" or tp = "roInt" then return str(v).Trim()
+            if tp = "LongInteger" or tp = "roLongInteger" then return str(v).Trim()
+            if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return str(Int(v)).Trim()
+            return ""
+        end function
+
+        ProtoText: function(msg as Object, key as String, dflt as String) as String
+            if not msg.DoesExist(key) then return dflt
+            v = msg[key]
+            if type(v) = "String" or type(v) = "roString" then return v
+            return dflt
+        end function
+
+        ProtoNum: function(msg as Object, key as String, dflt as LongInteger) as LongInteger
+            if not msg.DoesExist(key) then return dflt
+            v = msg[key]
+            if v = invalid then return dflt
+            tp = type(v)
+            if tp = "LongInteger" or tp = "roLongInteger" then return v
+            if tp = "Integer" or tp = "roInt" then return v + 0&
+            if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return Int(v) + 0&
+            return dflt
+        end function
+
+        ProtoFlag: function(msg as Object, key as String) as Boolean
+            if not msg.DoesExist(key) then return false
+            v = msg[key]
+            if type(v) = "Boolean" then return v
+            ' SPEC §3 typing read law: legacy producers sent "1" as a string.
+            if (type(v) = "String" or type(v) = "roString") and v = "1" then return true
+            return false
+        end function
+
+        ' [S-roku-36 fix1] 2026-12-05 - LW-050 server-stamp normalization,
+        ' mirroring @phlix/syncplay src/client.ts saneServerStamp (1893-1916).
+        ' SPEC §4: the :8097 server stamps time() UNIX SECONDS on every
+        ' server-written server_time (SyncPlayManager handlePlaybackSync
+        ' broadcasts it unconditionally; the S446 nudge unicast shares the
+        ' field), while position itself is milliseconds. Consuming the raw
+        ' value under a _ms label teleports adjusted_ms by ~1.76e12 per
+        ' frame. Trust windows (finite-only in practice: ParseJSON carries
+        ' no infinities; NaN fails every comparison and falls back):
+        ' v >= 1e12 already ms-scale -> keep; 1e9 <= v < 4e9 epoch-seconds
+        ' -> *1000; anything else (epoch-zero, negatives, the 9e11
+        ' monotonic-garbage band the bound deliberately defeats) -> honest
+        ' local NowMs() estimate. @return 64-bit-wide numeric ms:
+        ' LongInteger-kind for integral input on firmware; a fractional
+        ' pass-through stays IEEE-64 until coerced at 64-bit boundaries.
+        ' [S-roku-36 fix2] 2026-12-05 - device width law (r2 MAJOR). The
+        ' fix1 landing routed the accepted windows through Int() before the
+        ' + 0& conversion. Roku Int() returns Integer = SIGNED 32-BIT: an
+        ' epoch-ms magnitude (1.764e12) does not fit, so on firmware the
+        ' low-32 wrap delivers -1231558656 and every adjusted_ms rides the
+        ' poisoned stamp again - the exact r1 symptom. The harness cannot
+        ' convict the WRAP in-test: brs Int() stores Math.trunc WITHOUT the
+        ' wrap (gap note in tests/unit/SyncPlayTaskInboundLaws.test.brs
+        ' header; the width-law result-KIND pins convict any Int()
+        ' re-entry harness-side on the fractional pass-through legs, while
+        ' an integral-input Int() hop stays harness-invisible and convict
+        ' only on firmware via the wrap-value pins). Device-safe shape: widen in the INTEGER
+        ' domain - `v + 0&` and the repo's own NowMs() AsSeconds() * 1000&
+        ' LongInteger-literal idiom - window tests run on the value itself
+        ' (NaN fails every comparison and falls back). NO Int()/Fix()/CInt()/Round() hop anywhere
+        ' near epoch magnitudes: each returns a 32-bit Integer. For an
+        ' integral Integer/LongInteger stamp (every real :8097 shape -
+        ' time() seconds, epoch ms) firmware returns the LongInteger-kind
+        ' full ms magnitude; the harness widens its overflow products and
+        ' oversized bare literals to Double instead (IEEE-64 both ways,
+        ' never wrap). A fractional float-kind stamp (defensive only: the
+        ' library mirror client.ts serverTimeToMs does plain number math,
+        ' no floor) stays a full-magnitude Double/Float pass-through on
+        ' both sides and is coerced 64-bit-wide at the
+        ' GetAdjustedPositionMs LongInteger parameter boundary - never
+         ' through an Int32 hop. The @return declaration is Dynamic
+        ' because bsc's numeric type chart resolves fractional-member
+        ' widening (Double `+ 0&`) to the Double family, which a
+        ' LongInteger-declared return statically rejects (measured; the
+        ' declaration performs no coercion in either runtime - brs
+        ' measured NO boxing of the returned numbers).
+        ProtoServerTimeMs: function(msg as Object, key as String) as Dynamic
+            stamp = NowMs()
+            if msg.DoesExist(key) then
+                v = msg[key]
+                tp = type(v)
+                if tp = "Integer" or tp = "roInt" then
+                    ' Live integer shape is the server time() seconds echo
+                    ' (epoch seconds fit Int32 until year 2038; firmware
+                    ' Integer cannot hold >=1e12 - that IS the wrap class).
+                    ' The 1000& literal widens the product 64-bit-safe.
+                    if v >= 1000000000 and v < 4000000000 then stamp = v * 1000&
+                else if tp = "LongInteger" or tp = "roLongInteger" then
+                    ' Live ms echo arrives LongInteger-kind on :8097 -
+                    ' zero-hop widen-through with the 0& literal.
+                    if v >= 1000000000000# then
+                        stamp = v + 0&
+                    else if v >= 1000000000# and v < 4000000000# then
+                        stamp = v * 1000&
+                    end if
+                else if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
+                    ' Defensive fractional pass-through (client.ts
+                    ' serverTimeToMs does plain number math, no floor):
+                    ' the fresh msg[key] read lands UNNARROWED in u so bsc
+                    ' keeps the widening arithmetic Dynamic-clean (an
+                    ' Object-declared return instead BOXES the number as
+                    ' roDouble and breaks every consumer comparison -
+                    ' both measured on fix2 candidates). IEEE-64 all the
+                    ' way; coercion happens only at the 64-bit
+                    ' GetAdjustedPositionMs LongInteger parameters.
+                    u = msg[key]
+                    if u >= 1000000000000# then
+                        stamp = u + 0&
+                    else if u >= 1000000000# and u < 4000000000# then
+                        stamp = u * 1000&
+                    end if
+                end if
+            end if
+            return stamp
         end function
 
         ' -----------------------------------------------------------------
@@ -943,7 +1367,13 @@ end function
 ' (HubCommandTask) reconnect with ONE law: the table used to live inside
 ' HubCommandTask alone, and the asymmetry (hub ladders, party single-shots)
 ' was the MJ-8 review finding. Rungs mirror the ui's capped ladder.
-' @param attempt Integer - 1-based failure count on the ladder
+' [phlix-roku-064 / S-roku-34] the index is 0-BASED (prose said 1-based while
+' the body indexes delays[attempt] and BOTH callers already convert: SyncPlayTask
+' and HubCommandTask pass SyncPlayBackoffMs(m.attempt - 1)). Rung 0 = first
+' retry = 1000ms; attempts past the table ride the 16000ms ceiling. Pinned by
+' TestSyncPlayProtocolBackoffLadderIsZeroBased so prose and table cannot drift
+' apart again.
+' @param attempt Integer - 0-based rung index (pass failure-count minus 1)
 ' @return Integer - the wait window in milliseconds for that rung
 function SyncPlayBackoffMs(attempt as Integer) as Integer
     delays = [1000, 2000, 4000, 8000, 16000]

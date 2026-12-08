@@ -26,6 +26,8 @@ sub Init()
     m.watchedButton = m.top.FindNode("watchedButton")
     m.likeButton = m.top.FindNode("likeButton")
     m.collectionButton = m.top.FindNode("collectionButton")
+    ' [S-roku-47 phlix-roku-077] marker list/delete surface button.
+    m.markerButton = m.top.FindNode("markerButton")
 
     if m.backButton <> invalid then
         m.backButton.ObserveField("buttonSelected", "OnBackPressed")
@@ -54,6 +56,10 @@ sub Init()
     if m.collectionButton <> invalid then
         m.collectionButton.ObserveField("buttonSelected", "OnCollectionPressed")
     end if
+    ' [S-roku-47 phlix-roku-077] marker button opens the listing panel.
+    if m.markerButton <> invalid then
+        m.markerButton.ObserveField("buttonSelected", "OnMarkersPressed")
+    end if
 
     ' [S-roku-37 phlix-roku-041] Collection picker wiring: selection is
     ' index-keyed into m.pickerCollections (the same law the similar grid
@@ -72,6 +78,80 @@ sub Init()
     if m.collectionPickerList <> invalid then
         m.collectionPickerList.ObserveField("itemSelected", "OnCollectionRowSelected")
     end if
+
+    ' [S-roku-47 phlix-roku-077] Markers overlay wiring: rows are the merged
+    ' five-leg listing (one getItemMarkers per server MarkerType value, the
+    ' only id-bearing read route); selection is index-keyed into m.markerRows
+    ' rebuilt on every open — the same law the collection picker obeys, so a
+    ' delete never rides a stale position guess.
+    m.markersPanel = m.top.FindNode("markersPanel")
+    m.markersPanelTitle = m.top.FindNode("markersPanelTitle")
+    m.markersList = m.top.FindNode("markersList")
+    m.markerRows = []
+    m.markerReqQueue = []
+    m.markersFetchPending = false
+    m.markersPanelVisible = false
+    ' [S-roku-47] Ownership stamp of the OPEN panel (the S-roku-37 r3 law):
+    ' the rows were built for THIS item; a row action after a screen switch is
+    ' refused on this stamp, and the stamp dies with every panel exit path.
+    m.markersItemId = ""
+    ' Delete-response context: ApiTask.ApplyEnvelope echoes only op/ok/data/
+    ' error, so the arm remembers which row the dispatch named (set ONLY on a
+    ' true SendMutation return — a swallowed request must not strand a phantom).
+    m.pendingDeleteMarkerId = ""
+    if m.markersList <> invalid then
+        m.markersList.ObserveField("itemSelected", "OnMarkerRowSelected")
+    end if
+
+    ' [S-roku-43c phlix-roku-044] Trailers / extras / cast listing surface
+    ' (the display half of S-roku-43; part 1 f08175fe landed the ApiClient
+    ' legs). The three strip buttons start INVISIBLE and only earn a focus
+    ' stop once their section has rows (the OpenSimilarPanel empty-means-no-
+    ' stop law); the panels are informational LabelLists — the similarPanel/
+    ' markersPanel shape minus any selection handler: trailer/extra urls are
+    ' TMDB links and local file paths, nothing here is playable on this
+    ' platform, and inventing a dead row action is what CR-1 convicted.
+    ' Cast/crew are built from the detail payload itself (shapeDetail riders
+    ' cast/crew — there is NO /cast route), so the cast section costs zero
+    ' requests. Headings ride Translate at open (detail_row_trailers /
+    ' detail_row_extras / detail_row_cast — existing catalog keys, zero
+    ' additions): no static XML chrome, the S-roku-37 picker precedent.
+    m.trailersButton = m.top.FindNode("trailersButton")
+    m.extrasButton = m.top.FindNode("extrasButton")
+    m.castButton = m.top.FindNode("castButton")
+    m.trailersPanel = m.top.FindNode("trailersPanel")
+    m.trailersPanelTitle = m.top.FindNode("trailersPanelTitle")
+    m.trailersList = m.top.FindNode("trailersList")
+    m.extrasPanel = m.top.FindNode("extrasPanel")
+    m.extrasPanelTitle = m.top.FindNode("extrasPanelTitle")
+    m.extrasList = m.top.FindNode("extrasList")
+    m.castPanel = m.top.FindNode("castPanel")
+    m.castPanelTitle = m.top.FindNode("castPanelTitle")
+    m.castList = m.top.FindNode("castList")
+    if m.trailersButton <> invalid then
+        m.trailersButton.ObserveField("buttonSelected", "OnTrailersPressed")
+    end if
+    if m.extrasButton <> invalid then
+        m.extrasButton.ObserveField("buttonSelected", "OnExtrasPressed")
+    end if
+    if m.castButton <> invalid then
+        m.castButton.ObserveField("buttonSelected", "OnCastPressed")
+    end if
+    ' Fetched section rows (label strings) + the cast rows built per render.
+    m.trailerRows = []
+    m.extrasRows = []
+    m.castRows = []
+    ' Which detail listing is currently open ('' = none): focus and teardown
+    ' resolve the owning panel/button through this stamp.
+    m.detailPanelOpen = ""
+    ' Enrichment chain state: the three read legs queue and run through the
+    ' SAME serialized apiTask door SendMutation provides — never back-to-
+    ' back re-runs of one node (the CR-1 over-reach mechanics: firing several
+    ' control="run" strokes without waiting for responses raced the runs
+    ' against each other). Ownership stamp mirrors markersItemId.
+    m.enrichQueue = []
+    m.enrichFetchPending = false
+    m.enrichItemId = ""
 
     ' [review roku__gameux CR-1] "More Like This" overlay wiring: selection is
     ' index-keyed into m.similarItems (the SearchScene results[] idiom), and
@@ -102,7 +182,8 @@ sub Init()
     ' strip button holds focus; "similar" = the "More Like This" overlay grid
     ' holds focus [CR-1; S-roku-01 widened the stop set to every visible
     ' button of both in-canvas rows]; "collectionPicker" = the collection
-    ' picker overlay list holds focus [S-roku-37].
+    ' picker overlay list holds focus [S-roku-37]; "markersPanel" = the markers
+    ' overlay list holds focus [S-roku-47].
     m.actionFocus = "none"
     m.pendingRating = 0
     m.userData = invalid
@@ -133,13 +214,19 @@ sub Init()
     m.probeQueue = []
     m.probeCurrent = ""
     m.lastMutation = invalid
+    ' [S-roku-40b phlix-roku-037] Trailing "Manage playlists" sentinel row
+    ' index while the picker is open (-1 = no row: the picker is closed, or
+    ' remove mode forbids it). The sentinel lives OUTSIDE
+    ' m.pickerCollections — the id law can never name it — so selection
+    ' resolves against this stamp before any row lookup runs.
+    m.pickerManageIndex = -1
 
     ' [W-min93 M-ROKU-22/23, review roku__exploiter m1/m2] In-flight guards —
     ' the ParentalControlsScene m.pendingOp serialization idiom at the detail
     ' surface. m.playPending: a Play press while getItemPlaybackInfo is
     ' outstanding is ignored (was: N concurrent PlayerScene instances, N
     ' stream sessions, self-inflicted 429s). m.mutationPending: at most one
-    ' favorite/rating/watched/like/collection mutation in flight; presses
+    ' favorite/rating/watched/like/collection/marker mutation in flight; presses
     ' during the window are ignored instead of bursting requests and racing
     ' the revert-on-failure flips against a single shared apiTask stream.
     m.playPending = false
@@ -199,6 +286,50 @@ sub LoadItem(itemId as String)
     if m.actionFocus = "collectionPicker" then
         CloseCollectionPicker()
     end if
+    ' [S-roku-47 phlix-roku-077] The markers panel and its in-flight listing
+    ' legs belong to the PREVIOUS item on the same reuse law: tear the overlay
+    ' down through its focus-restore path first, then drop the chain state —
+    ' a strayed answer for the old item meets the fetch-pending guard below
+    ' and is refused, never merged onto the new item's rows.
+    if m.actionFocus = "markersPanel" then
+        CloseMarkersPanel()
+    end if
+    if m.markersFetchPending or m.markersPanelVisible then
+        m.markersPanelVisible = false
+        if m.markersPanel <> invalid then m.markersPanel.visible = false
+        m.markersList.content = invalid
+        m.markerRows = []
+    end if
+    m.markersFetchPending = false
+    m.markerReqQueue = []
+    m.markersItemId = ""
+    m.pendingDeleteMarkerId = ""
+
+    ' [S-roku-43c phlix-roku-044] The reuse law over the detail listings: the
+    ' scene node survives deep-link re-pushes, so every previous item's
+    ' section state drops here — open panel, mode, rows, stops, and the
+    ' enrichment chain (queue + door claim + ownership stamp). Focus is NOT
+    ' restored through the panel-close path here: the stops being cleared may
+    ' be about to hide, and a load re-enters the ladder from "none" anyway.
+    if m.detailPanelOpen <> "" then
+        if m.actionFocus = "detailPanel" then m.actionFocus = "none"
+        m.detailPanelOpen = ""
+    end if
+    if m.trailersPanel <> invalid then m.trailersPanel.visible = false
+    if m.extrasPanel <> invalid then m.extrasPanel.visible = false
+    if m.castPanel <> invalid then m.castPanel.visible = false
+    if m.trailersList <> invalid then m.trailersList.content = invalid
+    if m.extrasList <> invalid then m.extrasList.content = invalid
+    if m.castList <> invalid then m.castList.content = invalid
+    if m.trailersButton <> invalid then m.trailersButton.visible = false
+    if m.extrasButton <> invalid then m.extrasButton.visible = false
+    if m.castButton <> invalid then m.castButton.visible = false
+    m.trailerRows = []
+    m.extrasRows = []
+    m.castRows = []
+    m.enrichQueue = []
+    m.enrichFetchPending = false
+    m.enrichItemId = ""
 
     m.itemId = itemId
 
@@ -384,21 +515,75 @@ sub OnApiResponse(event as Object)
             ShowErrorDialog(m.top, Translate("common_error"), GetErrorMessage(resp.error))
         end if
     else if resp.op = "getItemSimilar" then
-        ' R7.4: "More Like This" enrichment — the one enrichment wire that is
-        ' both live (WebPortalRouter /media/{id}/similar) AND playable on this
-        ' platform (the items are media items; selecting one re-enters
-        ' DetailScene). Trailers/extras/cast/crew fetches were removed with
-        ' CR-1: no HTTP-playable url shape, cast/crew no route at all.
+        ' [S-roku-43c phlix-roku-044] Similar enrichment became ONE leg of the
+        ' serialized detail-enrichment chain (with the trailers and extras
+        ' legs below). The door releases FIRST on every chain arm — the
+        ' S-roku-47 r1 release-before-guard law: a stray or discarded leg
+        ' must never strand the shared task door mid-mutation. "More Like
+        ' This" stays the only enrichment with an action (selecting a
+        ' suggestion re-enters DetailScene); trailers/extras are informational
+        ' listings and cast/crew build from the detail payload itself.
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
+    else if resp.op = "getItemTrailers" then
+        ' [S-roku-43c phlix-roku-044] Trailers leg: rows parse through the
+        ' part-1 wire-truth shape ({trailers:[...],count}); a failed or empty
+        ' answer leaves the stop hidden (no fabricated chrome).
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
+    else if resp.op = "getItemExtras" then
+        ' [S-roku-43c phlix-roku-044] Extras leg twin of the trailers arm.
+        EndMutation()
+        HandleEnrichmentArm(resp.op, resp.ok = true, resp.data)
+        AdvanceEnrichmentLeg()
+    else if resp.op = "getItemMarkers" then
+        ' [S-roku-47 phlix-roku-077] One leg of the five-leg per-type marker
+        ' listing (the only id-bearing read route is /markers/search?type=X,
+        ' one MarkerType per call). A failed leg is tolerated honestly (the
+        ' type may 404/400 on the server while the rest answer); the merged
+        ' result is what the user sees.
+        ' [S-roku-47 r1 MAJOR cure] NO stray-answer guard may sit ABOVE this
+        ' release: SendMutation closes the serialization door and EndMutation
+        ' is its only clear, so a mid-chain LoadItem teardown (which drops
+        ' markersFetchPending without answering the leg) would let the leg's
+        ' envelope return at a pre-release guard and strand the door shut for
+        ' the life of the reused scene — silently wedging every mutation-gated
+        ' action after it. EndMutation FIRST (the S-roku-37 chain-arm law the
+        ' getCollections/getCollection arms and the deleteMarker arm obey); the
+        ' guard AFTER the release still suppresses stray-chain consumption.
+        EndMutation()
+        if not m.markersFetchPending then return
+
         if resp.ok and resp.data <> invalid then
-            similarItems = invalid
-            if type(resp.data) = "roAssociativeArray" then
-                if resp.data.DoesExist("items") then
-                    similarItems = resp.data.items
-                else
-                    similarItems = resp.data
-                end if
-            end if
-            DisplaySimilar(similarItems)
+            m.markerRows = MergeMarkerRows(m.markerRows, resp.data)
+        end if
+        if m.markerReqQueue.Count() > 0 then
+            if not AdvanceMarkerLeg() then return
+        else
+            m.markersFetchPending = false
+            ShowMarkersPanel()
+        end if
+    else if resp.op = "deleteMarker" then
+        ' [S-roku-47 phlix-roku-077] The close-first law means the panel is
+        ' already hidden when this lands; success drops the named row from the
+        ' cached listing and re-shows ONLY if the user reopened meanwhile.
+        ' Failure keeps every row (no optimistic delete existed to revert) and
+        ' speaks the generic catalog caption — a 403 foreign-row or a 404 gone
+        ' row surface the same honest sentence (M-ROKU-03 law).
+        EndMutation()
+        deletedId = m.pendingDeleteMarkerId
+        m.pendingDeleteMarkerId = ""
+        if resp.ok then
+            kept = []
+            for each row in m.markerRows
+                if MarkerIdText(row.id) <> deletedId then kept.Push(row)
+            end for
+            m.markerRows = kept
+            if m.markersPanelVisible then ShowMarkersPanel()
+        else
+            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_error_marker_delete_message"))
         end if
     else if resp.op = "getCollections" then
         EndMutation()
@@ -550,12 +735,17 @@ sub RenderItem()
         if m.watchedButton <> invalid then m.watchedButton.visible = false
         if m.likeButton <> invalid then m.likeButton.visible = false
         if m.collectionButton <> invalid then m.collectionButton.visible = false
+        ' [S-roku-47 phlix-roku-077] Markers are the server's per-user write
+        ' surface: anonymous users see neither the read legs nor the delete
+        ' route, so the button rides the exact same visibility gate.
+        if m.markerButton <> invalid then m.markerButton.visible = false
     else
         if m.favoriteButton <> invalid then m.favoriteButton.visible = true
         if m.ratingButton <> invalid then m.ratingButton.visible = true
         if m.watchedButton <> invalid then m.watchedButton.visible = true
         if m.likeButton <> invalid then m.likeButton.visible = true
         if m.collectionButton <> invalid then m.collectionButton.visible = true
+        if m.markerButton <> invalid then m.markerButton.visible = true
 
         m.pendingRating = 0
         if m.userData.DoesExist("rating") and m.userData.rating <> invalid then
@@ -574,6 +764,13 @@ sub RenderItem()
 
     ' P1-S8: Render content rating (G, PG, PG-13, R, etc.)
     RenderContentRating()
+
+    ' [S-roku-43c phlix-roku-044] Cast/crew ride the detail payload itself
+    ' (shapeDetail riders; there is no /cast route to fetch): rebuild the
+    ' cast rows on every render and gate the Cast stop on rows existing.
+    ' Trailers/extras stops are gated here too so a re-render of a rowless
+    ' item cannot resurrect a stale stop from the previous render.
+    ApplyDetailSectionStops()
 end sub
 
 sub RenderFavorite()
@@ -763,6 +960,128 @@ sub NextMembershipProbe()
     end if
 end sub
 
+' ===================================================================== '
+' [S-roku-47 phlix-roku-077] The markers panel: a per-type listing of    '
+' the item's user markers with a delete leg. The listing is a five-leg   '
+' chain (GET /media/{id}/markers/search?type=X per server MarkerType     '
+' value — the only id-bearing marker read; plain /markers answers in     '
+' seconds without ids). Legs ride the SAME serialized apiTask one at a   '
+' time through SendMutation (the shared mutationPending serialization    '
+' law — listing and favorite/rating/collection writes never interleave   '
+' on one task node); MergeMarkerRows owns every merge/sort/dedupe         '
+' judgement. Selection dispatches DELETE /media/{id}/markers/{markerId}; '
+' the server list is item-scoped across users, so a foreign row answers  '
+' 403 — surfaced as the same generic catalog caption as any other delete '
+' failure, never the wire prose. Heading and captions ride Translate     '
+' only: no static XML chrome (the S-roku-37 picker precedent).          '
+' ===================================================================== '
+
+' Button handler: build the five listing legs and start the chain. Every
+' refusal is silent-by-design (a stale press during another mutation or a
+' re-entrant open while the chain runs), matching the picker gate posture.
+sub OnMarkersPressed()
+    if m.itemId = "" or m.userData = invalid then return
+    if m.markersFetchPending or m.mutationPending then return
+
+    reqs = BuildMarkerListRequests(m.itemId)
+    if reqs = invalid or reqs.Count() = 0 then return
+    m.markerRows = []
+    m.markerReqQueue = reqs
+    ' Stamp ownership at open: the rows answer about THIS item only.
+    m.markersItemId = m.itemId
+    m.markersFetchPending = true
+    if not AdvanceMarkerLeg() then
+        m.markersFetchPending = false
+        m.markerReqQueue = []
+    end if
+end sub
+
+' Pop and dispatch the next listing leg through the serialized mutation
+' door. A false return is reachable ONLY on the opening press (an in-flight
+' mutation race past OnMarkersPressed's own gate — that caller unwinds the
+' fetch); mid-chain the response arm releases the door before advancing, so
+' a refusal there is unreachable, which is what makes the arm's non-unwinding
+' return path honest rather than a stall hazard.
+function AdvanceMarkerLeg() as Boolean
+    if m.markerReqQueue.Count() = 0 then return false
+    leg = m.markerReqQueue[0]
+    m.markerReqQueue.Delete(0)
+    return SendMutation(leg)
+end function
+
+' Render the merged rows (MergeMarkerRows output is already usable-only
+' and sorted, so content rows and m.markerRows positions stay 1:1 — the
+' selection handler resolves by index without a re-filter guess).
+sub ShowMarkersPanel()
+    if m.markersPanel = invalid or m.markersList = invalid then return
+
+    if m.markerRows.Count() = 0 then
+        ' Honest empty: the item has no user markers the wire could show.
+        m.markersItemId = ""
+        ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_markers_available"))
+        return
+    end if
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each row in m.markerRows
+        node = content.CreateChild("ContentNode")
+        line = MarkerRowTimeText(row) + " · " + Translate(MarkerTypeLabelKey(row.type))
+        label = MarkerRowLabel(row)
+        if label <> "" then line = line + " · " + label
+        node.Title = line
+        node.accessibleLabel = line
+    end for
+
+    if m.markersPanelTitle <> invalid then m.markersPanelTitle.text = Translate("detail_markers")
+    m.markersList.content = content
+    m.markersPanel.visible = true
+    m.markersList.SetFocus(true)
+    m.markersPanelVisible = true
+    m.actionFocus = "markersPanel"
+end sub
+
+' Leave the panel: hide the overlay, drop rows/stamp (the S-roku-37 r3
+' law — only an open panel may claim rows), and hand focus back through
+' the strip button only while it can legally hold it.
+sub CloseMarkersPanel()
+    if m.markersPanel <> invalid then m.markersPanel.visible = false
+    m.markersPanelVisible = false
+    m.markerRows = []
+    m.markersItemId = ""
+    if m.markerButton <> invalid and m.markerButton.visible then
+        m.markerButton.SetFocus(true)
+        m.actionFocus = "marker"
+    else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
+end sub
+
+' Row selection = delete request under the pure laws. The overlay closes
+' FIRST (the picker's result-lands-on-the-page law), the id text rides the
+' delete leg, and the response arm owns the row removal.
+sub OnMarkerRowSelected(event as Object)
+    index = event.getData()
+    if index = invalid then return
+    if m.markersItemId <> m.itemId then
+        ' Deep-link reuse switched the item while the panel was open: these
+        ' rows were never about the current item — refuse, never mis-delete.
+        CloseMarkersPanel()
+        return
+    end if
+    if index < 0 or index >= m.markerRows.Count() then return
+    row = m.markerRows[index]
+    req = BuildMarkerDeleteRequest(m.itemId, row.id)
+    CloseMarkersPanel()
+    if req = invalid then
+        ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_error_marker_delete_message"))
+        return
+    end if
+    if SendMutation(req) then
+        m.pendingDeleteMarkerId = req.markerId
+    end if
+end sub
+
 ' ---------------------------------------------------------------------
 ' [S-roku-37 phlix-roku-041] THE collection picker. Was: "roAlert only
 ' supports up to 3 buttons. For now, use the first collection." — it
@@ -805,11 +1124,27 @@ sub ShowCollectionPicker()
     if rows.count() = 0 then
         ' Two honest empties: nothing to choose from, vs. collections on
         ' screen whose ids cannot ride the mutation wire.
-        if m.collections.count() = 0 then
-            ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_no_collections_available"))
+        ' [S-roku-40b phlix-roku-037] The FIRST honest empty was a dead
+        ' end: a user with no collections could not create one from here,
+        ' and creation is exactly the playlist surface the finding names.
+        ' The manager's New arm is always available (part 1's own escape
+        ' law — "empty list must stay escapable"), so the zero-collections
+        ' case now opens the manager instead of dialoging; the second
+        ' empty (collections present, ids unusable) keeps its honest
+        ' dialog unchanged.
+        if DetailZeroCollectionsEscape(m.collections.count(), rows.count()) then
+            OpenPlaylistManager()
         else
             ShowErrorDialog(m.top, Translate("common_error"), Translate("detail_collection_no_id"))
         end if
+        ' [S-roku-40b phlix-roku-037] The dead-end dialog's copy dies with
+        ' it: detail_no_collections_available is removed from all seven
+        ' catalogs in this commit (S-roku-47 fix1 precedent — dead copy is
+        ' deleted, not shelved), the leaf census net-held at 538 (+1
+        ' playlists_manage / -1 dead on the replayed base — the 556 figure
+        ' was the pre-replay measure at 75bc0a83, retained here only as
+        ' dated history) while the set still bumps: a moved keyset is a
+        ' moved set.
         return
     end if
 
@@ -821,6 +1156,19 @@ sub ShowCollectionPicker()
         node.Title = name
         node.accessibleLabel = name
     end for
+
+    ' [S-roku-40b phlix-roku-037] Trailing "Manage playlists" row, ADD
+    ' mode only: in remove mode the user is already acting on the
+    ' membership truth, and the manager is the forward path (create /
+    ' rename / delete), not an exit from removal. The pure index law
+    ' decides the trailing slot; -1 (remove mode) mints no row.
+    manageIndex = DetailPlaylistManageIndex(rows.count(), mode)
+    if manageIndex >= 0 then
+        node = content.CreateChild("ContentNode")
+        manageLabel = Translate("playlists_manage")
+        node.Title = manageLabel
+        node.accessibleLabel = manageLabel
+    end if
 
     if m.collectionPickerTitle <> invalid then
         if mode = "remove" then
@@ -834,6 +1182,10 @@ sub ShowCollectionPicker()
     m.pickerMode = mode
     ' [S-roku-37 r3 fix] These rows/mode are THIS item's truth — stamp it.
     m.pickerItemId = m.itemId
+    ' [S-roku-40b phlix-roku-037] Stamp the sentinel's index (or -1). The
+    ' row is deliberately NOT in m.pickerCollections, so selection reads
+    ' this stamp first — the id law can never resolve the trailing row.
+    m.pickerManageIndex = manageIndex
     m.collectionPickerList.content = content
     m.collectionPickerPanel.visible = true
     m.collectionPickerList.SetFocus(true)
@@ -849,6 +1201,9 @@ sub CloseCollectionPicker()
     ' [S-roku-37 r3 fix] The ownership stamp dies with the picker on EVERY
     ' exit path — an open overlay is the only thing allowed to claim rows.
     m.pickerItemId = ""
+    ' [S-roku-40b phlix-roku-037] Same law, same death, for the sentinel
+    ' index: a closed overlay can never empower a trailing manage row.
+    m.pickerManageIndex = -1
     if CollectionPickerExitStop(m.collectionButton <> invalid and m.collectionButton.visible) = "collection" then
         m.collectionButton.SetFocus(true)
         m.actionFocus = "collection"
@@ -856,6 +1211,81 @@ sub CloseCollectionPicker()
         m.actionFocus = "none"
         m.top.SetFocus(true)
     end if
+end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-40b phlix-roku-037] Pure laws for the detail-side playlist
+' manage surface: the sentinel-row index decision, its selection match,
+' the zero-collections escape, the manager-open gate, and the
+' child-identity rule that invalidates the collection cache when the
+' playlist manager closes. Scene-local (the picker state machine that
+' consumes them lives here); pinned by the DetailScenePlaylistManage
+' suite through the components/DetailScene.brs door — third door of
+' this file, DetailSceneExtrasChain/DetailSceneYear/
+' DetailSceneCollectionPicker precedent.
+' ---------------------------------------------------------------------
+function DetailPlaylistManageIndex(rowCount as Integer, mode as String) as Integer
+    ' The manage row rides the picker only on the FORWARD path (add):
+    ' remove mode is membership surgery on lists that already exist, and
+    ' -1 says so — no sentinel slot is minted, no index is empowered.
+    if mode = "add" then return rowCount
+    return -1
+end function
+
+function DetailPlaylistManageSelected(index as Integer, manageIndex as Integer) as Boolean
+    if manageIndex < 0 then return false
+    return index = manageIndex
+end function
+
+function DetailZeroCollectionsEscape(collectionsCount as Integer, pickerRows as Integer) as Boolean
+    return collectionsCount = 0 and pickerRows = 0
+end function
+
+function DetailManageOpenAllowed(mutationPending as Boolean) as Boolean
+    return not mutationPending
+end function
+
+function DetailChildIsPlaylistManager(subType as String) as Boolean
+    return subType = "PlaylistScene"
+end function
+
+' Open the playlist manager (part 1's scene) as a child. The node
+' self-drives from its own Init — it builds its own ApiTask, loads
+' collections, and keeps "New" always available: the part-1 escape law
+' ("empty list must stay escapable") is exactly what makes this call the
+' cure for the old zero-collections dead-end dialog. The close returns
+' through the shared OnChildRequestClose machinery (CHECK27 R6 idiom:
+' the OBSERVING parent removes the child inside the child's own dispatch
+' arm). The silent refusal while a mutation is in flight matches the
+' page's other gates (OnCollectionPressed :882); it is unreachable from
+' both real call sites (the picker only opens on an idle scene), kept as
+' the belt.
+sub OpenPlaylistManager()
+    if not DetailManageOpenAllowed(m.mutationPending) then return
+    manager = CreateObject("roSGNode", "PlaylistScene")
+    m.top.Append(manager)
+    manager.ObserveField("requestClose", "OnChildRequestClose")
+    manager.SetFocus(true)
+end sub
+
+' The manager creates, renames and deletes collections (playlists ARE
+' collections — part 1). Every cached truth this scene holds about them
+' — the list, the per-item membership map, the probe chain — is stale by
+' construction the moment the child closes, so the cache dies with it:
+' the next picker press refetches from zero (the OnCollectionPressed
+' count=0 arm → getCollections chain) instead of acting on yesterday's
+' lists. A write against a deleted playlist id is the silent-mis-target
+' class the finding's cousins proved; Init-shape reset is the honest
+' floor. RenderCollection re-labels the strip button from the empty map
+' (add-vs-remove degrades add-honest until the next chain lands).
+sub InvalidateCollectionCacheAfterManage()
+    m.collections = []
+    m.membership = {}
+    m.membershipItemId = ""
+    m.membershipLoaded = false
+    m.probeQueue = []
+    m.probeCurrent = ""
+    RenderCollection()
 end sub
 
 ' The picker's answer: resolve the focused row back to the collection the
@@ -872,6 +1302,18 @@ sub OnCollectionRowSelected(event as Object)
     ' mis-targeted write is exactly the phlix-roku-041 defect class.
     if not CollectionCacheOwnedByItem(m.pickerItemId, m.itemId) then
         CloseCollectionPicker()
+        return
+    end if
+    ' [S-roku-40b phlix-roku-037] The trailing "Manage playlists" row:
+    ' resolved through the stamp BEFORE any id lookup — the sentinel is not
+    ' in m.pickerCollections, so the id law would honestly refuse it and
+    ' the no-id dialog would lie. Close through the normal exit law FIRST
+    ' (the overlay never survives its own answer; its stamp dies with it,
+    ' so the manage index is read while the picker is still open), then
+    ' hand off to the playlist manager.
+    if DetailPlaylistManageSelected(index, m.pickerManageIndex) then
+        CloseCollectionPicker()
+        OpenPlaylistManager()
         return
     end if
     collectionId = PickerSelectedRowId(m.pickerCollections, index)
@@ -1186,6 +1628,15 @@ sub OnChildRequestClose(event as Object)
     if child = invalid or child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-40b phlix-roku-037] A closed playlist manager may have
+    ' created/renamed/deleted collections while it was up — everything this
+    ' scene caches about them is stale by construction. Drop the cache
+    ' (Init-shape) so the next picker press refetches; the focus law below
+    ' is untouched (the manager is neither the similar grid nor a play
+    ' return, so it lands the honest "none" arm).
+    if DetailChildIsPlaylistManager(child.GetSubtype()) then
+        InvalidateCollectionCacheAfterManage()
+    end if
     ' [CR-1] Coming back from a "More Like This" child detail: the panel this
     ' grid lives in is still open, so hand focus back where the user was
     ' instead of the bare scene (the overlay's only stop is the grid).
@@ -1214,7 +1665,19 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' not the scene — the panel is a mode of this page, and leaving
             ' detail because a user backed out of "More Like This" is the
             ' two-backs-for-one-exit trap the grid would otherwise create.
-            if m.actionFocus = "similar" then
+            ' [S-roku-47 phlix-roku-077] Back inside the markers panel exits
+            ' the MODE, not the scene — same two-backs-for-one-exit law the
+            ' overlay arms above enforce, first in the ladder.
+            ' [S-roku-43c phlix-roku-044] The detail-section overlays (trailers/
+            ' extras/cast) join the ladder at the head: Back closes the listing
+            ' mode, never the scene.
+            if m.actionFocus = "detailPanel" then
+                CloseDetailSectionPanel()
+                handled = true
+            else if m.actionFocus = "markersPanel" then
+                CloseMarkersPanel()
+                handled = true
+            else if m.actionFocus = "similar" then
                 CloseSimilarPanel()
                 handled = true
             else if m.actionFocus = "collectionPicker" then
@@ -1287,6 +1750,20 @@ function StripRowBottom() as Object
     if m.watchedButton <> invalid and m.watchedButton.visible then row.Push("watched")
     if m.likeButton <> invalid and m.likeButton.visible then row.Push("like")
     if m.collectionButton <> invalid and m.collectionButton.visible then row.Push("collection")
+    ' [S-roku-47 phlix-roku-077] marker opens the listing panel (row-2 stop).
+    if m.markerButton <> invalid and m.markerButton.visible then row.Push("marker")
+    return row
+end function
+
+' [S-roku-43c phlix-roku-044] Row three: the detail-section stops. A stop
+' exists only while its rows landed (ApplyDetailSectionStops keeps visibility
+' honest), so an item without trailers never grows a trailers row member —
+' the empty=no-stop law of the similar grid, applied to the strip.
+function StripRowDetails() as Object
+    row = []
+    if m.trailersButton <> invalid and m.trailersButton.visible then row.Push("trailers")
+    if m.extrasButton <> invalid and m.extrasButton.visible then row.Push("extras")
+    if m.castButton <> invalid and m.castButton.visible then row.Push("cast")
     return row
 end function
 
@@ -1297,6 +1774,10 @@ function StripButton(name as String) as Object
     if name = "watched" then return m.watchedButton
     if name = "like" then return m.likeButton
     if name = "collection" then return m.collectionButton
+    if name = "marker" then return m.markerButton ' [S-roku-47]
+    if name = "trailers" then return m.trailersButton ' [S-roku-43c]
+    if name = "extras" then return m.extrasButton ' [S-roku-43c]
+    if name = "cast" then return m.castButton ' [S-roku-43c]
     return invalid
 end function
 
@@ -1334,27 +1815,44 @@ function OnActionDown() as Boolean
     ' LabelList consumes it once the scene handler declines) — never a strip
     ' move. Up is declined the same way below; Back is the mode's exit.
     if m.actionFocus = "collectionPicker" then return false
+    ' [S-roku-47] The markers list consumes Down as scrolling, exactly like
+    ' the picker above — never a strip move.
+    if m.actionFocus = "markersPanel" then return false
+    ' [S-roku-43c phlix-roku-044] The three detail-section lists (trailers/
+    ' extras/cast) consume Down as scrolling the same way — never a strip
+    ' move; Back is the mode's exit, mirroring the markers law.
+    if m.actionFocus = "detailPanel" then return false
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
+    detailsRow = StripRowDetails()
 
     if m.actionFocus = "none" then
         if topRow.Count() > 0 then return FocusStrip(topRow[0])
         if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
         return OpenSimilarPanel()
     end if
 
     if StripRowIndex(topRow, m.actionFocus) >= 0 then
         if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
         return OpenSimilarPanel()
     end if
 
     if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
+        if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
+        return OpenSimilarPanel()
+    end if
+
+    ' [S-roku-43c] Row three is the last stop before the grid.
+    if StripRowIndex(detailsRow, m.actionFocus) >= 0 then
         return OpenSimilarPanel()
     end if
 
     if topRow.Count() > 0 then return FocusStrip(topRow[0])
     if bottomRow.Count() > 0 then return FocusStrip(bottomRow[0])
+    if detailsRow.Count() > 0 then return FocusStrip(detailsRow[0])
     return false
 end function
 
@@ -1367,9 +1865,21 @@ function OnActionUp() as Boolean
         return true
     end if
     if m.actionFocus = "collectionPicker" then return false ' [S-roku-37] list scroll, not a strip move
+    if m.actionFocus = "markersPanel" then return false ' [S-roku-47] same list-scroll law
+    if m.actionFocus = "detailPanel" then return false ' [S-roku-43c] same list-scroll law
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
+    detailsRow = StripRowDetails()
+
+    ' [S-roku-43c] Row three leaves upward exactly like row two: last stop of
+    ' the details row returns to the last stop of row two.
+    if StripRowIndex(detailsRow, m.actionFocus) >= 0 then
+        if bottomRow.Count() > 0 then return FocusStrip(bottomRow[bottomRow.Count() - 1])
+        if topRow.Count() > 0 then return FocusStrip(topRow[topRow.Count() - 1])
+        ReleaseStripFocus()
+        return true
+    end if
 
     if StripRowIndex(bottomRow, m.actionFocus) >= 0 then
         if topRow.Count() > 0 then return FocusStrip(topRow[topRow.Count() - 1])
@@ -1398,6 +1908,12 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
     ' covers while m.actionFocus still names "collectionPicker" — exactly
     ' the desync the S-roku-01 walls exist to prevent.
     if current = "collectionPicker" then return true
+    ' [S-roku-47] The markers overlay walls left/right the same way: the
+    ' LabelList has no horizontal use for them and default navigation must
+    ' not park focus on a node the state machine does not track.
+    if current = "markersPanel" then return true
+    ' [S-roku-43c] The detail-section overlays wall left/right identically.
+    if current = "detailPanel" then return true
 
     if current = "rating" then
         if goLeft then
@@ -1411,6 +1927,7 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
 
     row = StripRowTop()
     if StripRowIndex(row, current) < 0 then row = StripRowBottom()
+    if StripRowIndex(row, current) < 0 then row = StripRowDetails() ' [S-roku-43c]
     idx = StripRowIndex(row, current)
     if idx < 0 then return false
 
@@ -1458,11 +1975,222 @@ end sub
 ' is both live and actionable on this platform, so it is the only fetch
 ' that survives.
 ' ---------------------------------------------------------------------
+' ---------------------------------------------------------------------
+' [S-roku-43c phlix-roku-044] DETAIL ENRICHMENT CHAIN (display half of
+' S-roku-43; part 1 f08175fe landed the ApiClient legs). R7.4 originally
+' fired FOUR back-to-back control="run" strokes at this point — three of
+' them over fabricated response shapes — and the re-runs raced the shared
+' task node (CR-1). Only the similar leg survived the cut, dispatched as a
+' single unserialized run. Restored under this step as THREE legs —
+' similar, trailers, extras — serialized through the SendMutation door the
+' markers chain introduced: every leg owns the door until its response
+' lands, the responses dispatch on the SAME observed node, so the race is
+' structurally gone rather than merely unlikely. The door trade is honest:
+' a user press that arrives inside the chain window is refused silent-by-
+' design (same posture as an open markers chain — see the refusal notes in
+' the CHANGELOG bank entry), which is strictly better than the CR-1 shape
+' where racing strokes could strand a request mid-flight. Cast/crew are NOT
+' a leg: they ride the detail payload (ApplyDetailSectionStops), zero cost.
+' A leg whose answer fails or is empty simply leaves its stop hidden — the
+' empty-means-no-focus-stop law every section shares with OpenSimilarPanel.
+' ---------------------------------------------------------------------
 sub LoadAdditionalData()
     if m.itemId = "" or m.item = invalid then return
 
-    m.apiTask.request = { op: "getItemSimilar", itemId: m.itemId }
-    m.apiTask.control = "run"
+    reqs = BuildEnrichmentRequests(m.itemId)
+    if reqs = invalid then return
+
+    ' Fresh item: stale stops from a previous render die at open (the
+    ' teardown above already dropped rows/queue; this covers a chain opened
+    ' against nodes that survived without a LoadItem pass).
+    if m.trailersButton <> invalid then m.trailersButton.visible = false
+    if m.extrasButton <> invalid then m.extrasButton.visible = false
+    m.trailerRows = []
+    m.extrasRows = []
+    ' Stamp ownership at open: the legs answer about THIS item only.
+    m.enrichQueue = reqs
+    m.enrichItemId = m.itemId
+    m.enrichFetchPending = true
+    if not AdvanceEnrichmentLeg() then
+        ' Refusal is reachable ONLY here (an in-flight mutation past the
+        ' door's own gate on the response stroke): unwind the chain silently,
+        ' exactly the markers open-refusal posture.
+        m.enrichFetchPending = false
+        m.enrichQueue = []
+        m.enrichItemId = ""
+    end if
+end sub
+
+' Pop and dispatch the next chain leg through the serialized door. A false
+' return is reachable only from a caller that still holds the door claim;
+' mid-chain the response arm releases BEFORE advancing, so a refusal there
+' is unreachable (which keeps the arm's non-unwinding path honest rather
+' than a stall hazard). A drained queue closes the chain: the ownership
+' stamp dies with it, pending clears, and true comes back so no arm reads
+' the close as a refusal.
+function AdvanceEnrichmentLeg() as Boolean
+    leg = NextEnrichmentLeg(m.enrichQueue)
+    if leg = invalid then
+        m.enrichFetchPending = false
+        m.enrichItemId = ""
+        return true
+    end if
+    return SendMutation(leg)
+end function
+
+' The three chain arms' shared judgement, extracted so the headless suite
+' drives it directly (OnApiResponse needs a live event object no fake
+' carries — the pure-laws extraction is the S-roku-37 r4 idiom). Returns
+' true when the response belongs to the running chain. A stray leg (chain
+' closed or the item switched underneath it) is refused WITHOUT touching any
+' section state; a failed leg is tolerated honestly (its rows stay empty and
+' its stop stays hidden — never a fabricated listing).
+' [S-roku-43c fix1 phlix-roku-044] Check 26 (API-envelope reads stay
+' behind the unwrap choke): the r1 carrier read a bare payload key through
+' an envelope-named formal (`data.items`), which the textual-custody regex
+' convicts regardless of where the value came from — at this arm the
+' response envelope is unwrapped by the caller (resp.data is passed
+' positionally), so the parameter carries the PAYLOAD, not the envelope.
+' Renaming the formal to `payload` states that fact at the signature. The
+' law itself is untouched (no guard-weakening per ceiling-silence); call
+' sites and both headless suites drive this function positionally, so the
+' rename is caller-inert.
+function HandleEnrichmentArm(op as String, ok as Boolean, payload as Object) as Boolean
+    if not m.enrichFetchPending then return false
+    if m.enrichItemId <> m.itemId then return false
+
+    if op = "getItemSimilar" then
+        if ok and payload <> invalid then
+            similarItems = payload
+            if type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("items") then similarItems = payload.items
+            end if
+            DisplaySimilar(similarItems)
+        end if
+    else if op = "getItemTrailers" then
+        if ok then m.trailerRows = DetailSectionRowLabels(TrailersFromResponse(payload))
+        ApplyDetailSectionStops()
+    else if op = "getItemExtras" then
+        if ok then m.extrasRows = DetailSectionRowLabels(ExtrasFromResponse(payload))
+        ApplyDetailSectionStops()
+    else
+        return false
+    end if
+    return true
+end function
+
+' Gate the three section stops on rows actually present (built on the
+' similarPanel no-phantom-stop law). Cast rows rebuild from the current
+' detail payload on every pass; trailers/extras reflect the stored chain
+' results, so a re-render can neither invent a stop nor keep a stale one.
+sub ApplyDetailSectionStops()
+    m.castRows = CastRowsFromItem(m.item)
+    if m.castButton <> invalid then m.castButton.visible = SectionHasRows(m.castRows)
+    if m.trailersButton <> invalid then m.trailersButton.visible = SectionHasRows(m.trailerRows)
+    if m.extrasButton <> invalid then m.extrasButton.visible = SectionHasRows(m.extrasRows)
+end sub
+
+' Section buttons open their cached panel — NO fetch on press (the legs ran
+' at load; a re-fetch would re-race the chain for zero freshness the listing
+' needs). Empty means the button is already hidden, so the guard is for
+' re-entrant presses only; an open detail panel likewise refuses (one panel
+' at a time, the markers/picker posture).
+sub OnTrailersPressed()
+    if m.trailerRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("trailers")
+end sub
+
+sub OnExtrasPressed()
+    if m.extrasRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("extras")
+end sub
+
+sub OnCastPressed()
+    if m.castRows.Count() = 0 then return
+    if m.detailPanelOpen <> "" then return
+    ShowDetailSectionPanel("cast")
+end sub
+
+' Open one listing: label rows -> ContentNode children (Title +
+' accessibleLabel, the ShowMarkersPanel chrome law), heading rides
+' Translate AT OPEN (no static XML chrome), focus goes to the list and the
+' scene enters the "detailPanel" mode one stamp owns (m.detailPanelOpen
+' names which panel — focus return resolves through it).
+sub ShowDetailSectionPanel(which as String)
+    panel = invalid
+    title = invalid
+    list = invalid
+    rows = invalid
+    headingKey = ""
+    if which = "trailers" then
+        panel = m.trailersPanel
+        title = m.trailersPanelTitle
+        list = m.trailersList
+        rows = m.trailerRows
+        headingKey = "detail_row_trailers"
+    else if which = "extras" then
+        panel = m.extrasPanel
+        title = m.extrasPanelTitle
+        list = m.extrasList
+        rows = m.extrasRows
+        headingKey = "detail_row_extras"
+    else if which = "cast" then
+        panel = m.castPanel
+        title = m.castPanelTitle
+        list = m.castList
+        rows = m.castRows
+        headingKey = "detail_row_cast"
+    end if
+    if panel = invalid or list = invalid then return
+    if not SectionHasRows(rows) then return
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each line in rows
+        node = content.CreateChild("ContentNode")
+        node.Title = line
+        node.accessibleLabel = line
+    end for
+
+    if title <> invalid then title.text = Translate(headingKey)
+    list.content = content
+    panel.visible = true
+    list.SetFocus(true)
+    m.detailPanelOpen = which
+    m.actionFocus = "detailPanel"
+end sub
+
+' Leave a listing: hide the open panel, drop the stamp, and hand focus back
+' through the owning strip button only while it can legally hold it
+' (CloseMarkersPanel law). The three panels are mutually exclusive by the
+' open-gate, so one shared close covers all.
+sub CloseDetailSectionPanel()
+    which = m.detailPanelOpen
+    m.detailPanelOpen = ""
+    if which = "trailers" then
+        if m.trailersPanel <> invalid then m.trailersPanel.visible = false
+    else if which = "extras" then
+        if m.extrasPanel <> invalid then m.extrasPanel.visible = false
+    else if which = "cast" then
+        if m.castPanel <> invalid then m.castPanel.visible = false
+    end if
+
+    button = invalid
+    if which = "trailers" then
+        button = m.trailersButton
+    else if which = "extras" then
+        button = m.extrasButton
+    else if which = "cast" then
+        button = m.castButton
+    end if
+    if button <> invalid and button.visible then
+        button.SetFocus(true)
+        m.actionFocus = which
+    else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
 end sub
 
 ' ---------------------------------------------------------------------
@@ -1471,8 +2199,12 @@ end sub
 ' year, score, reason}, ...]. [review roku__gameux CR-1] This used to be a
 ' no-op that only parked the array on m.similarData ("displayed if UI nodes
 ' existed" - none ever did, and the Row chrome that did exist was off-canvas
-' and unreachable); the cast/ratings/trailers/extras siblings that shared
-' this fetch were dead chrome over fabricated response shapes and are gone.
+' and unreachable); the ratings sibling that shared this fetch stayed dead
+' and is gone (part 1 law: no UI consumer). [S-roku-43c phlix-roku-044]
+' RESTORED: the trailers/extras listing arms (chain above) and the cast/crew
+' listing (detail payload riders) return as gated stops — the display halves
+' the original over-reach deleted; the fetches were the fabricated part, the
+' listing surface was owed.
 ' Now it actually feeds the PosterGrid the scene ships, so the enrichment is
 ' real and reachable.
 ' ---------------------------------------------------------------------
@@ -1561,4 +2293,21 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = PlayButtonLabel()
     n = m.top.findNode("loadingLabel")
     if n <> invalid then n.text = Translate("common_loading")
+    ' [S-roku-47 phlix-roku-077] CHECK25 pairing for the "Markers" XML
+    ' literal: the row-2 strip button joins the same override net the other
+    ' action buttons ride.
+    n = m.top.findNode("markerButton")
+    if n <> invalid then n.text = Translate("detail_markers")
+    ' [S-roku-43c phlix-roku-044] Detail-section stop chrome. The heading keys
+    ' already exist in all seven catalogs (detail row_* leaves — the browse-row
+    ' names); these pairings are the CHECK25 override path for the XML fallback
+    ' literals on the three buttons. Panel headings ride Translate at open
+    ' (ShowDetailSectionPanel) — no static XML panel text, per the picker/
+    ' markers precedent.
+    n = m.top.findNode("trailersButton")
+    if n <> invalid then n.text = Translate("detail_row_trailers")
+    n = m.top.findNode("extrasButton")
+    if n <> invalid then n.text = Translate("detail_row_extras")
+    n = m.top.findNode("castButton")
+    if n <> invalid then n.text = Translate("detail_row_cast")
 end sub

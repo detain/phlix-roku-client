@@ -20,6 +20,12 @@ sub Init()
     m.posterGrid.ObserveField("itemFocused", "OnItemFocused")
     m.posterGrid.ObserveField("visibleRect", "OnGridVisibleRectChange")
 
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the grid so
+    ' itemSelected/itemFocused fire - m.top alone receives no list events.
+    if m.posterGrid <> invalid then
+        m.posterGrid.SetFocus(true)
+    end if
+
     ' UI nodes
     m.backButton = m.top.FindNode("backButton")
     m.titleLabel = m.top.FindNode("titleLabel")
@@ -227,6 +233,11 @@ sub OnChildRequestClose(event as Object)
     if child = invalid or child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-04 phlix-roku-004] With the player child gone, hand focus back to
+    ' the live grid so navigation and selection work again.
+    if m.posterGrid <> invalid then
+        m.posterGrid.SetFocus(true)
+    end if
 end sub
 
 ' Pair every ObserveField with UnObserveField so the scene does not leak.

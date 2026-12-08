@@ -30,8 +30,14 @@
  *     conviction through EXTRA_SOURCES below instead of relocating product
  *     code into source/ for test reach.
  *
+ *   - Coverage is asserted, not just printed (S-roku-18): full-battery runs
+ *     check executed/suite totals against a measured floor, cap the excluded
+ *     count, floor the EXCLUSION_CHECKS gate size, and the test extractor
+ *     matches both `sub Test...` and `function Test...` declaration forms.
+ *
  * Usage:  node tests/scripts/run-headless-unit.mjs [--suite Name] [--list]
- * Exit:   0 all allow-listed suites fully green; 1 any FAIL/CRASH; 2 usage.
+ * Exit:   0 all allow-listed suites fully green AND coverage floor held;
+ *         1 any FAIL/CRASH or coverage-floor breach; 2 usage.
  */
 import fs from "fs";
 import os from "os";
@@ -56,11 +62,14 @@ function loadBrs() {
 // --- suite allow-list -------------------------------------------------------
 // Every entry must be green before it is admitted; removals need a reason.
 const ALLOWED = [
+    // S-roku-43c: [phlix-roku-044] the enrichment-chain pure laws and the
+    // scene serialization legs (door: components/DetailScene.brs).
+    "DetailEnrichmentLaws", "DetailSceneExtrasChain",
     "SyncPlayProtocol", "TranslateWithParams", "ApiEnvelope", "SyncPlayErrors",
     "Utilities", "Utilities2", "CaptionsMode", "SkipButton", "SleepTimer",
-    "ContentIdGuard", "Discovery", "RedirectCustody", "Theme", "Storage",
+    "ContentIdGuard", "Discovery", "RedirectCustody", "Storage",
     "HubRelayOriginLaw", "WireGuard", "AuthManager", "ApiClient",
-    "AppContext", "PhlixApp", "SyncPlayManager", "SyncPlayWsTls", "PanelStack",
+    "AppContext", "PhlixApp", "SyncPlayWsTls", "PanelStack",
     "SyncPlayJoinCode", "DetailSceneYear", "TrackSelection",
     // W14L1: four scene-routines suites drive one component each through
     // the EXTRA_SOURCES door (RT-047/048/049/091). One component per suite
@@ -96,6 +105,10 @@ const ALLOWED = [
     // pure functions in components/DetailScene.brs; second DetailScene door
     // entry, per-test interpreter runs (the PlayerScene pair precedent).
     "DetailSceneCollectionPicker",
+    // S-roku-40b: the playlist-manage escape laws (sentinel index/selection,
+    // zero-collections escape, manager open gate, child identity) are pure
+    // functions in components/DetailScene.brs; third DetailScene door entry.
+    "DetailScenePlaylistManage",
     // S-roku-12: the trickplay/BIF scrub read's dispatch shape and response
     // application are component scope (RequestTrickplay/OnTrickplayResponse
     // in PlayerScene.brs); fourth PlayerScene door entry, per-test runs.
@@ -106,14 +119,89 @@ const ALLOWED = [
     // source/lib/QuickConnectLaws.brs - an indexed module, no component
     // door (the CollectionPickerLaws r3/r4 precedent).
     "QuickConnectPairing",
+    // S-roku-10: the self-service profile-switch laws (PIN shape mirror,
+    // verify-verdict table with structural-code-first conviction, re-mint
+    // adopt gate, defensive row reads, task-thread shape guard) are pure
+    // functions in source/lib/ProfileSwitchLaws.brs - an indexed module,
+    // no component door (the QuickConnectLaws precedent).
+    "ProfileSwitchLaws",
+    // S-roku-45b: the device-session list/revoke laws (id stringify guard,
+    // current-flag read, caption composition, task-thread shape guard,
+    // render-status latch) are pure functions in
+    // source/lib/DeviceSessionsLaws.brs - an indexed module, no component
+    // door (the ProfileSwitchLaws/QuickConnectLaws precedent).
+    "DeviceSessionsLaws",
+    // S-roku-47: the marker create/list/delete judgement laws are pure
+    // functions in source/lib/MarkerLaws.brs - an indexed module, no
+    // component door (the CollectionPickerLaws r3/r4 precedent).
+    "MarkerLaws",
+    // S-roku-39: the live-tv DVR laws (playback-target gate, delete-id
+    // read, schedule-body builders, task-thread write guard, deletable
+    // table) are pure functions in source/lib/LiveTvLaws.brs - an indexed
+    // module, no component door (the DeviceSessionsLaws/MarkerLaws precedent).
+    "LiveTvLaws",
+    // S-roku-36: [phlix-roku-040] SPEC §3 inbound dispatch legs — the
+    // chat/typing/queue/playback_sync arms, the §7 invention-drop decision,
+    // and the host_transfer wire custody, driven through the component door.
+    "SyncPlayTaskInboundLaws",
+    // S-roku-36b: [phlix-roku-040] SPEC §3 inbound CONSUMPTION legs - the
+    // roster/typing-expiry/queue/nudge-seek laws and the crown relay, driven
+    // through the PlayerScene door.
+    "PlayerSceneSyncPlayInbound",
+    // S-roku-36c: [phlix-roku-040] SPEC §3 outbound SENDER half - the chat and
+    // typing command arms and the payload-builder custody (trim/blank
+    // non-frame conformant drop, strict-Boolean typing write law, task
+    // member_id custody), driven through the task component door.
+    "SyncPlayTaskOutboundLaws",
+    // S-roku-35: [phlix-roku-059]+[phlix-roku-061] legs - the remembered
+    // transport intent + post-re-join replay seam custody (queue/suppress/
+    // invalidate/self-heal) and the playback server_time degradation flag,
+    // driven through the task component door.
+    "SyncPlayTaskTransportReplay",
+    // S-roku-36c: the chat composer legs (joined gate, edge-latched typing
+    // flip + 4 s idle self-retract, send/cancel fold custody, chrome resting
+    // visibility) driven through the PlayerScene door.
+    "PlayerSceneSyncPlayOutbound",
+    // S-roku-40: the playlist scene legs (create/rename/delete request
+    // shapes, write-action gate) driven through the PlaylistScene door.
+    "PlaylistSceneRoutines",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
+// [S-roku-17] The Storage and AppContext suite-level exclusions are LIFTED:
+// the function-object singleton wall they cited (Storage.brs 'non-iterable'
+// crash) is cured at the source — Storage() now carries its singleton on
+// GetGlobalAA(), so the whole Storage suite (4/4 green, measured) and five
+// AppContext legs execute headless. AppContext's six stragglers moved to
+// EXCLUDED_TESTS with per-leg measured reasons; the ApiClient suite stays
+// suite-level blocked one layer deeper (ChannelInfo wall, S-roku-17b).
+// [S-roku-17b] That deeper wall is now cured the same way: ChannelInfo()
+// carries its cache on GetGlobalAA() (roAppInfo itself is fully mocked by brs —
+// probe measured GetVersion=".."/GetID="dev"), so the ApiClient suite is LIFTED
+// and the twenty-two construction-chain stragglers executed: all six
+// AuthManager legs, all four AppContext client legs, ten of the twelve
+// SyncPlayManager legs and six of nine ApiClient legs run green (battery
+// measured: executed 460 -> 486, excluded 67 -> 50, failed 0). Five legs
+// re-enter EXCLUDED_TESTS with freshly MEASURED reasons: one brs mock gap
+// (device-id firmware source), one brs transport gap (roUrlTransfer carries no
+// SetPort headless), and three test artifacts that fail identically on
+// firmware (deviceProfile/buildWsParts symbols never existed anywhere in
+// source/ or components/; the wipe-verdicts leg asserts invalid where the
+// product contractually answers ""). Each stays pinned by EXCLUSION_CHECKS;
+// the two AppContext clean-registry artifacts stay out too.
 const EXCLUDED = {
-    Storage: "brs gap: whole suite drives Storage()'s function-object state (Storage.brs:78 'non-iterable' crash x4) — device idiom, brs cannot carry properties on function objects; device runs execute it — now PINNED: S-roku-03 batch 4 puts the whole Storage file in the Rooibos device plan (tests/rooibos/unit-batch4.spec.bs + bsconfig.rooibos.json remap)",
-    ApiClient: "brs gap: every test constructs through ApiClient() which attaches state to the function object (Storage.brs:78 crash x7, same class as the Storage suite); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole ApiClient file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-    AppContext: "brs gap: AppContext() function-object state (Storage.brs:78 crash x10, same class); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AppContext file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-    Theme: "not brs-fixable: the suite drives Theme()/theme constants that exist NOWHERE in source/ or components/ (grep-verified) — rooibos-era fiction; the tests never ran anywhere, device included. Delete-or-rebuild is follow-up work (disclosed in W-min91 fixlog)",
+    // [S-roku-19] The Theme suite is retired (delete-path, not re-aim): the
+    // 7-sub file drove `Theme()`/`THEME_*` symbols with zero definitions
+    // anywhere in this repo's source/ or components/ (grep re-verified at
+    // this commit: `grep -rniE '^\s*(function|sub)\s+Theme\b' source components`
+    // = 0 hits; no `THEME_` constant; the only *theme* file in the tree was
+    // the test itself), so the suite never ran on-device (it is deliberately
+    // absent from tests/rooibos/*.spec.bs and the bsconfig.rooibos.json remap
+    // — see tests/rooibos-NOTES.md "Theme 7" paragraph) nor headless. The old
+    // exclusion note ("the tests never ran anywhere, device included. Delete-
+    // or-rebuild is follow-up work") is now discharged by construction: the
+    // fictional file is gone, so there is no suite left to exclude and no
+    // reference to an undefined symbol survives here.
 };
 
 // Per-test brs interpreter gaps: the test or the code it drives uses a
@@ -122,19 +210,39 @@ const EXCLUDED = {
 // EXCLUSION_CHECKS below re-verifies the ones with a checkable shape.
 const EXCLUDED_TESTS = {
     SyncPlayProtocol: {
-        TestSyncPlayProtocolNewWebSocketKey: "brs gap: CreateObject(\"roByteArray\") returns invalid — product SyncPlayProtocol.brs:295 .Push crashes (measured)",
-        TestSyncPlayProtocolNewWebSocketKeyUniqueness: "brs gap: roByteArray invalid — same product :295 .Push path",
-        TestSyncPlayProtocolBuildClientFrameEmpty: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildCloseFrame: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildPongFrame: "brs gap: roByteArray invalid in BuildClientFrame .Push",
-        TestSyncPlayProtocolBuildHandshakeRequest: "brs gap: roByteArray invalid in BuildHandshakeRequest .Push path",
-        TestSyncPlayProtocolBuildHandshakeRequestWithBearerOffer: "brs gap: roByteArray invalid in BuildHandshakeRequest .Push path",
-        TestSyncPlayProtocolBuildTextFrame: "brs gap: roByteArray invalid — FromAsciiString at SyncPlayProtocol.brs:151",
-        TestSyncPlayProtocolRemainderBuffer: "brs gap: TEST-side CreateObject(\"roByteArray\") .Push at test:297",
-        TestSyncPlayProtocolRemainderBufferWithInvalid: "brs gap: TEST-side roByteArray .Count at test:312 after invalid CreateObject",
-        TestSyncPlayProtocolXorByte: "brs gap: 'not' on integers unsupported (brs 'not' is logical-only, device is bitwise); device-correct product body verified via functionBody check (no roByteArray inside)",
-        TestSyncPlayProtocolHandshakeAcceptedInvalid: "brs gap: brs refuses invalid for an 'as String' formal (device coerces); product guards invalid separately — typed-param strictness differs",
-        TestSyncPlayProtocolDecodeInvalidInput: "brs gap: same invalid-to-typed-String-param strictness as HandshakeAcceptedInvalid",
+        // [S-roku-16] Whole block re-measured on brs 0.45 against the shipped
+        // product (line anchors are this commit's). Two legs LEAVING this list:
+        // TestSyncPlayProtocolBuildHandshakeRequest and ...WithBearerOffer were
+        // excluded for a "BuildHandshakeRequest .Push path" that does not exist
+        // (the builder is pure string ops, SyncPlayProtocol.brs:534-550); the
+        // real blocker was the test-side NewWebSocketKey() call, now replaced
+        // by a literal sample key — both legs execute. TestSyncPlayProtocol-
+        // BuildHandshakeRequest* keys are re-admitted, the rest stay:
+        TestSyncPlayProtocolNewWebSocketKey: "brs gap: brs 0.45 has NO roByteArray component at all (grep node_modules/brs/lib = zero); product-internal CreateObject(\"roByteArray\") at SyncPlayProtocol.brs:488 returns invalid and the first ba.Push :491 throws 'Push' is not a function (measured). Generator itself must stay on-device",
+        TestSyncPlayProtocolNewWebSocketKeyUniqueness: "brs gap: same :488/:491 roByteArray-invalid .Push crash through the same generator (measured)",
+        TestSyncPlayProtocolBuildClientFrameEmpty: "brs gap: product-internal frame = CreateObject(\"roByteArray\") at SyncPlayProtocol.brs:126 is invalid; first frame.Push :132 throws 'Push' is not a function (measured) — every outbound builder leg rides this one crash",
+        TestSyncPlayProtocolBuildCloseFrame: "brs gap: empty = CreateObject(\"roByteArray\") at :184 → delegates to BuildClientFrame → :132 .Push throws (measured)",
+        TestSyncPlayProtocolBuildPongFrame: "brs gap: delegates payloadBA onto BuildClientFrame at :189-190 → :132 .Push throws (measured)",
+        TestSyncPlayProtocolBuildTextFrame: "brs gap: ba = CreateObject(\"roByteArray\") at :177 is invalid; ba.FromAsciiString :178 throws 'FromAsciiString' is not a function (measured)",
+        TestSyncPlayProtocolRemainderBuffer: "brs gap: DOUBLE — the test-side buf = CreateObject(\"roByteArray\") at test:325 dies at buf.Push test:326, AND the product path is equally unrunnable here (out invalid at :407 → out.Push :412, measured), so re-admission with a native array would still crash; device runs execute it (Rooibos plan)",
+        TestSyncPlayProtocolRemainderBufferWithInvalid: "brs gap: product returns the invalid out object headless (:407-408 — on device the same guard answers an EMPTY roByteArray the test can Count); remainder.Count() test:341 then throws 'Count' is not a function on invalid (measured shape divergence)",
+        TestSyncPlayProtocolXorByte: "brs gap: 'not' on integers unsupported (brs 'not' is logical-only, device is bitwise); product XorByte body SyncPlayProtocol.brs:202-203 throws 'Attempting to NOT non-boolean value' (measured); pinned by EXCLUSION_CHECKS (no roByteArray inside, 'not' still present)",
+        TestSyncPlayProtocolHandshakeAcceptedInvalid: "brs gap: brs refuses invalid for the 'as String' formal at SyncPlayProtocol.brs:567 (measured signature-mismatch throw); the device coerces invalid to '' and the product guard answers — pinned by EXCLUSION_CHECKS; device runs execute it",
+        TestSyncPlayProtocolDecodeInvalidInput: "brs gap: same invalid-to-typed-String-formal strictness at SyncPlayProtocol.brs:701 (measured throw on the invalid arm; the ''-arm is legal headless but the leg is atomic); pinned by EXCLUSION_CHECKS",
+        // [S-roku-16] DISCOVERED BY ARMING TRAILER_REQUIRED_SUITES: these five
+        // legs executed 'green' all along but NEVER reached their trailers —
+        // brs aborts (loudly to stderr, silently to the HDR-OK dispatcher) on
+        // the product's `as Double` typed returns when the value flowing in is
+        // a Float (brs keeps the two distinct; the device coerces). The abort
+        // point is the first GetOffset/Max1 call in each sub. Prior to the
+        // trailer door these were VACUOUS passes; exclusion converts them into
+        // honest headless-absences while the Rooibos device plan keeps running
+        // them for real on-box.
+        TestSyncPlayProtocolTimeSyncInitialState: "brs gap: GetOffset/GetLatency declare 'as Double' (SyncPlayProtocol.brs:816/:821) and brs aborts the Float return at :817 'Attempting to return value of type Float, but function declares Double' (measured); device coerces; device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolMax1: "brs gap: Max1 as Double formal/return at :810 aborts at :811 on the same Float-vs-Double enforcement (measured); device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolReset: "brs gap: Reset asserts post-reset state through GetOffset → :817 Float-vs-Double abort (measured); device runs execute it — pinned by EXCLUSION_CHECKS",
+        TestSyncPlayProtocolAddPongRejectsNegativeRtt: "brs gap: the rejection arms run, the follow-up GetOffset conviction aborts at :817 (measured); the leg is atomic — device runs it whole",
+        TestSyncPlayProtocolAddPongRejectsExcessiveRtt: "brs gap: same :817 GetOffset abort after the ceiling-rejection arms (measured); device runs it whole",
     },
     TranslateWithParams: {
         TestTranslateWithParamsEqualsTranslateOnDegradedParams: "brs gap: Translate() -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1462) — brs cannot carry properties on function objects",
@@ -185,27 +293,26 @@ const EXCLUDED_TESTS = {
         TestExtractServerOriginRejectsForeignSchemes: "brs gap: same invalid-to-typed-formal strictness (ExtractServerOrigin); device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Discovery file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestParseSsdpResponseRejectsGarbage: "brs gap: same invalid-to-typed-formal strictness (ParseSsdpResponse); device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Discovery file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
     },
-    AuthManager: {
-        TestAuthManagerInit: "brs gap: AuthManager drives Storage()'s function-object state (Storage.brs:78 crash) — device idiom, brs cannot carry properties on function objects; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerCheckAuthWithValidApi: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerLogout: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerLogoutWithApi: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerGetCurrentUser: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestAuthManagerGetCurrentUserAfterLogin: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole AuthManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
+    // [S-roku-17] AppContext suite re-admitted headless after the Storage
+    // singleton cure. [S-roku-17b] The four ChannelInfo-wall client legs are
+    // re-admitted too (the wall is cured; they execute green as measured in
+    // this step's battery run). Two stragglers stay out with per-leg MEASURED
+    // reasons: they are test artifacts — they assert a non-empty server URL
+    // out of a clean registry, where the product's unset arm legitimately
+    // answers "" (a factory-fresh device fails the same way, so nothing real
+    // hides here).
+    AppContext: {
+        TestGetServerUrl: "test artifact (no brs gap) [S-roku-17 measured]: leg asserts url.Len() > 0 but headless starts with a clean registry and GetServerUrl's unset arm returns \"\" (AppContext.brs:31) — the leg depends on previously-chosen-server device state; the same arm is pinned by EXCLUSION_CHECKS; device runs with stored state execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
+        TestGetMediaBaseUrl: "test artifact (no brs gap) [S-roku-17 measured]: same clean-registry dependency as TestGetServerUrl — derives from server_url, so a fresh process answers \"\" and the Len() > 0 conviction fails (measured HDR-FAIL assertTrue); source unset arm pinned by EXCLUSION_CHECKS; device runs with stored state execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
     },
-    SyncPlayManager: {
-        TestSyncPlayManagerInit: "brs gap: SyncPlayManager drives Storage()'s function-object state (Storage.brs:78 crash) — device idiom, brs cannot carry properties on function objects; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetGroupsWithNonArrayResult: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerLeaveGroupWithNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerIsInGroup: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerIsHostWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetGroupIdWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetSessionIdWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetServerUrlWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetGroupNameWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerGetMemberCountWhenNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerBuildWsPartsWithNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
-        TestSyncPlayManagerUpdateFromGroupStateWithNoSession: "brs gap: same Storage function-object state class; device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole SyncPlayManager file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
+    ApiClient: {
+        // [S-roku-17b] The suite is admitted (ChannelInfo wall cured; 6/9 legs
+        // execute green) and these three re-join the per-leg list with freshly
+        // MEASURED reasons — none is the construction crash the suite-level
+        // note used to cite.
+        TestApiClientDeviceId: "brs gap [S-roku-17b measured]: the leg asserts firmware identity (deviceId Len() > 0 and 'roku-' prefix) but the product sources the id straight from roDeviceInfo.GetChannelClientId() (ApiClient.brs constructor, measured HDR-FAIL assertTrue x2) and brs's roDeviceInfo mock answers \"\" on a clean registry; device runs with a real firmware id execute it — stays PINNED: Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap); firmware-sourced arm pinned by EXCLUSION_CHECKS",
+        TestApiClientDeviceProfile: "test artifact (no brs gap) [S-roku-17b measured]: asserts client.deviceProfile.MaxStreamingBitrate/.Name but deviceProfile is never built anywhere (source/ + components/ grep = 0 hits at this commit; the reads return invalid and the 'Attempting to add non-homogeneous values' prelude abort is brs rendering that invalid read — measured HDR-BAD); the leg fails identically on firmware; delete-or-re-aim is follow-up work outside this step; absent-shape pinned by EXCLUSION_CHECKS; device plan unaffected (no profile exists to execute)",
+        TestRestoreSessionWipesOnVerdictsOnly: "test artifact (no brs gap) [S-roku-17b measured]: wipe arm expects token/sessionId to read invalid after restore wipes them, but the product wipes by DELETION (setToken/setSession empty arms call GetStorage().delete, ApiClient.brs:143-165) and Storage.get contractually answers \"\" for absent keys (Storage.brs:154-165 docblock; registry fallback maps invalid->\"\"); the assertEqual(actual=[], expected=[invalid]) conviction x3 fails identically on firmware; the sibling keeps-on-server-error leg executes green; delete-or-re-aim is follow-up work outside this step; delete-on-wipe shape pinned by EXCLUSION_CHECKS",
     },
 };
 
@@ -217,6 +324,9 @@ const EXCLUDED_TESTS = {
 // never silently green. Suites WITHOUT an entry keep a byte-identical load
 // set — the existing battery cannot shift shape through this door.
 const EXTRA_SOURCES = {
+    // S-roku-43c: the chain door-drives DetailScene subs with hand-built m
+    // state (the DetailSceneYear precedent).
+    DetailSceneExtrasChain: ["components/DetailScene.brs"],
     DetailSceneYear: ["components/DetailScene.brs"],
     // W13L3 RT-045: the warm-deeplink timer-release + in-flight-choke legs
     // drive components/PhlixApp.brs subs directly (same door, same law).
@@ -249,6 +359,31 @@ const EXTRA_SOURCES = {
     // component scope; the symbol index auto-resolves the source/lib
     // closure, so the door names only PlayerScene.brs.
     PlayerSceneUpNext: ["components/PlayerScene.brs"],
+    // S-roku-36: the SPEC §3 inbound dispatch laws live as top-level functions
+    // in the task component (BuildSceneEvent/HandleCommand); the door names
+    // components/SyncPlayTask.brs and the symbol index auto-resolves the
+    // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
+    SyncPlayTaskInboundLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-36b door: PlayerScene consumption legs. Sixth PlayerScene entry -
+    // one component per suite (brs refuses duplicate global fns across components).
+    PlayerSceneSyncPlayInbound: ["components/PlayerScene.brs"],
+    // S-roku-36c door: outbound chat/typing arms + builders live as top-level
+    // fns in the task component; the symbol index auto-resolves the
+    // source/lib/SyncPlayProtocol.brs closure for the delegated builders.
+    SyncPlayTaskOutboundLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-35 door: the transport-replay seam + coercion-provenance helper
+    // are top-level fns in the task component; the symbol index auto-resolves
+    // the source/lib/SyncPlayProtocol.brs closure (same door as 36/36c).
+    SyncPlayTaskTransportReplay: ["components/SyncPlayTask.brs"],
+    // S-roku-36c door: composer legs (seventh PlayerScene entry - one component
+    // per suite; brs refuses duplicate global fns across components).
+    PlayerSceneSyncPlayOutbound: ["components/PlayerScene.brs"],
+    // S-roku-40 door: the playlist scene pure laws (request builders +
+    // write-action gate) live as top-level fns in the scene component.
+    PlaylistSceneRoutines: ["components/PlaylistScene.brs"],
+    // S-roku-40b door: the five manage-escape laws are component-scope top-level
+    // fns in the scene (the part-1 PlaylistSceneRoutines door precedent).
+    DetailScenePlaylistManage: ["components/DetailScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -273,10 +408,36 @@ const EXTRA_SOURCES = {
 // today, so the claim is armed, not reworded.
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
+    // S-roku-40b: every manage-escape law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    DetailScenePlaylistManage: true,
+    // S-roku-43c: every chain/label leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    DetailEnrichmentLaws: true,
+    DetailSceneExtrasChain: true,
+    // S-roku-47: every marker law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    MarkerLaws: true,
+    // S-roku-39: every DVR-law leg prints its trailer; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    LiveTvLaws: true,
     PlayerSceneTrickplay: true,
     // S-roku-06: every leg convicts through typed gates; a silently
     // truncated brs leg must redden the battery, not vacuously pass.
     PlayerSceneUpNext: true,
+    // S-roku-36: every inbound-dispatch leg convicts through the door — the
+    // extras-path silence class (S-roku-37 r4) must redden the battery here,
+    // not vacuously pass: each of the thirteen legs prints its trailer.
+    SyncPlayTaskInboundLaws: true,
+    // S-roku-36b: every consumption leg prints its own trailer (era law).
+    PlayerSceneSyncPlayInbound: true,
+    // S-roku-36c: every sender-half and composer leg prints its own trailer
+    // (era law) — the extras-path silence class must redden the battery here.
+    SyncPlayTaskOutboundLaws: true,
+    PlayerSceneSyncPlayOutbound: true,
+    // S-roku-35: every replay/clock-fallback leg prints its own trailer
+    // (era law) — the extras-path silence class must redden the battery.
+    SyncPlayTaskTransportReplay: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.
@@ -289,6 +450,30 @@ const TRAILER_REQUIRED_SUITES = {
     // all eight legs print trailers (the eighth joined with the mint), so a
     // silently truncated leg must redden the battery, not vacuously pass.
     PlayerSceneSessionClassification: true,
+    // S-roku-10: every verdict-table and shape-guard leg pins a conviction
+    // that the scene/task read paths depend on; the suite header claims
+    // trailer conviction for all twelve legs (the twelfth joined with the
+    // S-roku-10 fix1 render-latch table), so the claim is armed here.
+    ProfileSwitchLaws: true,
+    // S-roku-45b: every caption/id/shape/latch leg pins a conviction the
+    // device-session scene and task read paths depend on; the suite header
+    // claims trailer conviction for all of its legs, so the claim is armed
+    // here (the ProfileSwitchLaws idiom).
+    DeviceSessionsLaws: true,
+    // [S-roku-16] armed with the framing family: every SyncPlayProtocol leg
+    // (executed ones included the two re-admitted handshake builders and the
+    // sixteen ParseFrames vectors) prints its name-bearing completion trailer
+    // — the one stale trailer this file carried (EncodeDecode) was fixed in
+    // the same commit, so the sentinel convicts every leg.
+    SyncPlayProtocol: true,
+    // [S-roku-17] the storage round-trip legs convict through real asserts;
+    // all four print their completion trailers, so a silently truncated leg
+    // must redden the battery rather than vacuously pass.
+    Storage: true,
+    // [S-roku-17b] the construction-chain legs admitted by the ChannelInfo
+    // cure; every ApiClient leg prints its completion trailer, so a silently
+    // truncated leg reddens the battery rather than vacuously passing.
+    ApiClient: true,
 };
 
 // --- symbol index -----------------------------------------------------------
@@ -448,9 +633,228 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion mislabeled: XorByte body contains a roByteArray use, not a 'not' gap");
         }
     },
+    // [S-roku-16] The framing exclusions carry their own product-shape pins:
+    // while a leg sits excluded for an internal roByteArray use, that use must
+    // still exist in the shipped body; if a future cure removes it, the
+    // exclusion goes stale and the run aborts — forcing re-admission, the
+    // same law the XorByte gate above enforces.
+    "SyncPlayProtocol::BuildClientFrame": (load) => {
+        const body = functionBody(load("BuildClientFrame"), "BuildClientFrame");
+        if (!body) throw new Error("exclusion check: BuildClientFrame definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: BuildClientFrame no longer builds an internal roByteArray — re-admit the outbound-builder legs");
+        }
+    },
+    "SyncPlayProtocol::BuildTextFrame": (load) => {
+        const body = functionBody(load("BuildTextFrame"), "BuildTextFrame");
+        if (!body) throw new Error("exclusion check: BuildTextFrame definition not found");
+        if (!/roByteArray/i.test(body) || !/FromAsciiString/i.test(body)) {
+            throw new Error("exclusion stale: BuildTextFrame no longer uses the roByteArray FromAsciiString path — re-admit the test");
+        }
+    },
+    "SyncPlayProtocol::NewWebSocketKey": (load) => {
+        const body = functionBody(load("NewWebSocketKey"), "NewWebSocketKey");
+        if (!body) throw new Error("exclusion check: NewWebSocketKey definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: NewWebSocketKey no longer builds an internal roByteArray — re-admit the key-generation legs");
+        }
+    },
+    "SyncPlayProtocol::RemainderBuffer": (load) => {
+        const body = functionBody(load("RemainderBuffer"), "RemainderBuffer");
+        if (!body) throw new Error("exclusion check: RemainderBuffer definition not found");
+        if (!/CreateObject\s*\(\s*"roByteArray"/i.test(body)) {
+            throw new Error("exclusion stale: RemainderBuffer no longer builds an internal roByteArray — re-admit the remainder legs");
+        }
+    },
+    "SyncPlayProtocol::HandshakeAccepted": (load) => {
+        const src = load("HandshakeAccepted");
+        if (!/HandshakeAccepted:\s*function\s*\([^)]*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: HandshakeAccepted no longer takes a typed 'as String' formal — re-admit the invalid-input leg");
+        }
+    },
+    "SyncPlayProtocol::Decode": (load) => {
+        const src = load("Decode");
+        if (!/Decode:\s*function\s*\([^)]*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: Decode no longer takes a typed 'as String' formal — re-admit the invalid-input leg");
+        }
+    },
+    // [S-roku-16] Float-vs-Double typed-return family (the five timesync legs):
+    // while the exclusion stands, the product must still DECLARE the Double
+    // returns that brs cannot carry; a cure that widens them re-admits the legs.
+    "SyncPlayProtocol::TimeSyncDoubleReturns": (load) => {
+        const src = load("GetOffset");
+        if (!/GetOffset:\s*function\s*\(\s*\)\s*as\s+Double/i.test(src) || !/Max1:\s*function\s*\([^)]*as\s+Double\)\s*as\s+Double/i.test(src)) {
+            throw new Error("exclusion stale: the GetOffset/Max1 'as Double' shapes changed — re-admit the timesync legs");
+        }
+    },
+    // [S-roku-17b] The ChannelInfo wall is CURED at the source — the cache
+    // now rides GetGlobalAA().phlixChannelInfoCache (R1.6 carrier idiom), so
+    // every construction-chain suite (ApiClient, AuthManager, SyncPlayManager,
+    // AppContext client legs) executes headless. This pin is INVERTED against
+    // its S-roku-17 predecessor: while the legs stand re-admitted, the carrier
+    // shape must stand — restoring a ChannelInfo._cache function-object probe
+    // would re-crash the whole chain and aborts the run instead.
+    "ApiClient::ChannelInfoGlobalAACarrier": (load) => {
+        const body = functionBody(load("ChannelInfo"), "ChannelInfo");
+        if (!body) throw new Error("exclusion check: ChannelInfo definition not found");
+        if (/ChannelInfo\._cache\s*<>\s*invalid/.test(body)) {
+            throw new Error("cure regressed: ChannelInfo caches on the function object again — the re-admitted construction-chain legs would crash headless");
+        }
+        if (!/GetGlobalAA\(\)/.test(body) || !/phlixChannelInfoCache/.test(body)) {
+            throw new Error("cure regressed: ChannelInfo no longer carries its cache on GetGlobalAA().phlixChannelInfoCache — re-measure the construction-chain legs before keeping them admitted");
+        }
+    },
+    // [S-roku-17b] The five freshly-measured exclusions above carry their own
+    // product-shape pins: while each leg sits out, the shape that convicts it
+    // must still hold; a cure that changes the shape aborts the run and forces
+    // re-admission — the same law every S-roku-16/17 pin enforces.
+    "ApiClient::DeviceIdFromFirmware": (load) => {
+        const src = load("ApiClient");
+        if (!/GetChannelClientId/.test(src)) {
+            throw new Error("exclusion stale: ApiClient no longer sources its device id from GetChannelClientId — re-admit the device-id leg");
+        }
+    },
+    "ApiClient::DeviceProfileNotBuilt": (load) => {
+        const src = load("ApiClient");
+        if (/deviceProfile/.test(src)) {
+            throw new Error("exclusion stale: ApiClient now builds a deviceProfile — re-aim/re-admit the device-profile leg");
+        }
+    },
+    "ApiClient::WipeDeletesNotStoresInvalid": (load) => {
+        const body = functionBody(load("setToken"), "setToken");
+        if (!body || !/GetStorage\(\)\.delete/.test(body)) {
+            throw new Error("exclusion stale: setToken no longer wipes by deletion — the wipe-verdicts leg's invalid expectation may now hold; re-admit");
+        }
+    },
+    // [S-roku-17] The two AppContext clean-registry artifact legs: while they
+    // stay out, the product must still answer the empty-string unset arm that
+    // makes a fresh-process Len()>0 assertion fail on any platform.
+    "AppContext::ServerUrlEmptyUnsetArm": (load) => {
+        const body = functionBody(load("GetServerUrl"), "GetServerUrl");
+        if (!body) throw new Error("exclusion check: GetServerUrl definition not found");
+        if (!/return\s*""/.test(body)) {
+            throw new Error("exclusion stale: GetServerUrl no longer answers the empty unset arm — re-admit the state-dependency legs");
+        }
+    },
+    // [S-roku-18 / phlix-roku-048] Full-census gate expansion. Before this
+    // commit the gate covered only the SyncPlayProtocol framing/timesync
+    // family (16 legs), the three ApiClient legs, the two SyncPlayManager
+    // legs and AppContext's TestGetServerUrl — 22 of the 50 measured
+    // EXCLUDED legs had executable pins; the remaining 28 carried a reason
+    // comment but NO executable pin, so a product
+    // cure could silently strand them excluded (the finding's "exclusion
+    // growth stays green" half, gate-side). Every EXCLUDED_TESTS leg now
+    // lives under at least one check below; each check cites the product
+    // shape its legs' exclusion reasons measured. Direction law unchanged:
+    // a stale pin ABORTS the run to force re-admission — it never itself
+    // adds or removes an exclusion.
+    //
+    // The Translate -> LoadLocaleStrings function-object-state family —
+    // the single largest exclusion cluster (measured: 20 legs across
+    // TranslateWithParams x3, Utilities x2, WireGuard x2, Utilities2 x5,
+    // CaptionsMode x4, SleepTimer x1, SyncPlayErrors x3). While ANY of
+    // them stands excluded, the loader must still carry its state on the
+    // function object; the GetGlobalAA carrier cure that freed Storage
+    // (S-roku-17) and ChannelInfo (S-roku-17b) would re-admit every leg
+    // here headless — this pin fires the moment that cure lands.
+    "Utilities::LoadLocaleStringsFunctionObjectState": (load) => {
+        const body = functionBody(load("LoadLocaleStrings"), "LoadLocaleStrings");
+        if (!body) throw new Error("exclusion check: LoadLocaleStrings definition not found");
+        if (!/LoadLocaleStrings\._loaded/.test(body)) {
+            throw new Error("exclusion stale: LoadLocaleStrings no longer carries _loaded on the function object — re-run the 20 Translate-family legs and re-admit the green ones");
+        }
+    },
+    // The invalid-to-typed-String-formal family (brs refuses invalid for
+    // an 'as String' formal; the device coerces it to ""). NormalizeServerUrl
+    // and UrlEncode (Utilities2), ClassifyUrlFailure, ExtractServerOrigin
+    // and ParseSsdpResponse (Discovery). A widened 'as Dynamic' formal with
+    // an in-body guard makes the leg runnable headless again — the pin
+    // aborts the run to force that re-measure. (SyncPlayProtocol's two
+    // members of this family, HandshakeAccepted and Decode, were already
+    // pinned above since S-roku-16.)
+    "Utilities2::NormalizeServerUrlTypedFormal": (load) => {
+        if (!/function\s+NormalizeServerUrl\s*\([^)]*as\s+String/i.test(load("NormalizeServerUrl"))) {
+            throw new Error("exclusion stale: NormalizeServerUrl no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Utilities2::UrlEncodeTypedFormal": (load) => {
+        if (!/function\s+UrlEncode\s*\([^)]*as\s+String/i.test(load("UrlEncode"))) {
+            throw new Error("exclusion stale: UrlEncode no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Discovery::ClassifyUrlFailureTypedFormal": (load) => {
+        if (!/function\s+ClassifyUrlFailure\s*\([^)]*as\s+String/i.test(load("ClassifyUrlFailure"))) {
+            throw new Error("exclusion stale: ClassifyUrlFailure no longer declares a typed 'as String' formal — re-run the invalid-input leg and re-admit");
+        }
+    },
+    "Discovery::ExtractServerOriginTypedFormal": (load) => {
+        if (!/function\s+ExtractServerOrigin\s*\([^)]*as\s+String/i.test(load("ExtractServerOrigin"))) {
+            throw new Error("exclusion stale: ExtractServerOrigin no longer declares a typed 'as String' formal — re-run the foreign-scheme leg and re-admit");
+        }
+    },
+    "Discovery::ParseSsdpResponseTypedFormal": (load) => {
+        if (!/function\s+ParseSsdpResponse\s*\([^)]*as\s+String/i.test(load("ParseSsdpResponse"))) {
+            throw new Error("exclusion stale: ParseSsdpResponse no longer declares a typed 'as String' formal — re-run the garbage-input leg and re-admit");
+        }
+    },
+    // Chr(0)-collapse family (brs: Len(Chr(0))=0 measured). The legs cite
+    // product guards that key on a real NUL; the pins keep those guards
+    // honest so a shape change forces re-measurement of the legs.
+    "RedirectCustody::ResolveRedirectTargetNulGuard": (load) => {
+        const body = functionBody(load("ResolveRedirectTarget"), "ResolveRedirectTarget");
+        if (!body) throw new Error("exclusion check: ResolveRedirectTarget definition not found");
+        if (!/Chr\(0\)/.test(body)) {
+            throw new Error("exclusion stale: ResolveRedirectTarget no longer carries the Chr(0) injection guard the leg's crash reason cites — re-run the shapes leg");
+        }
+    },
+    "ContentIdGuard::IsSafeContentIdCharWalk": (load) => {
+        const body = functionBody(load("IsSafeContentId"), "IsSafeContentId");
+        if (!body) throw new Error("exclusion check: IsSafeContentId definition not found");
+        if (!/Asc\(Mid\(/.test(body) || !/return false/.test(body)) {
+            throw new Error("exclusion stale: IsSafeContentId no longer rejects through the per-character Asc/Mid whitelist walk its NUL leg cites — re-measure the leg");
+        }
+    },
+    // The second AppContext clean-registry artifact: the leg's empty answer
+    // is inherited, so the delegation to GetServerUrl is the shape to pin.
+    "AppContext::MediaBaseUrlDelegatesToServerUrl": (load) => {
+        const body = functionBody(load("GetMediaBaseUrl"), "GetMediaBaseUrl");
+        if (!body) throw new Error("exclusion check: GetMediaBaseUrl definition not found");
+        if (!/GetServerUrl\s*\(\s*\)/.test(body)) {
+            throw new Error("exclusion stale: GetMediaBaseUrl no longer delegates to GetServerUrl — re-run the clean-registry leg and re-admit");
+        }
+    },
 };
 
-const testRe = /^\s*sub\s+(Test[A-Za-z0-9_]*)/im;
+// [S-roku-18 / phlix-roku-048] The extractor used to match `sub Test...`
+// ONLY, so a leg written as `function Test...` was invisible: never executed,
+// never counted, green by absence. Match both declaration keywords (BrightScript
+// treats them identically for a no-return sub). Measured at this commit: zero
+// function-form legs exist in tests/unit today (grep -cE '^\s*function\s+Test'
+// across the suites = 0), so this fix moves no counts — it closes the class.
+const testRe = /^\s*(?:sub|function)\s+(Test[A-Za-z0-9_]*)/im;
+
+// --- coverage floor (phlix-roku-048 cure) ------------------------------------
+// The harness used to PRINT its totals and assert NONE of them: a suite
+// dropped from ALLOWED (with or without its file), a deleted `sub Test...`,
+// or an EXCLUDED_TESTS entry added without re-measuring all shifted the
+// census silently and the run stayed green. The floor below asserts the
+// executed census directly, in FULL-BATTERY mode only (`--suite X` targeted
+// runs deliberately skip it — their totals are a subset by construction).
+// Values are MEASURED at this commit (baseline run before the floor existed:
+// 'HEADLESS-UNIT total=486 failed=0 excluded=50', 41 suite lines, 0 FAIL,
+// post-S-16/17/17b/19 settled exclusion set). Direction is deliberately
+// asymmetric: executed/suites/checks are MINIMUMS (coverage may only grow
+// without touching them), excluded is a MAXIMUM (exclusions may only shrink
+// for free). A breach always means coverage silently moved — re-bless the
+// floor IN THE SAME commit that legitimately changes the census (measured
+// red first), never as a standalone edit; the same rotation law the
+// route-manifest pins follow.
+const COVERAGE_FLOOR = {
+    suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
+    executed: 486,      // legs executed (test disappearance -> red)
+    excludedMax: 50,    // legs excluded (silent exclusion growth -> red)
+    checks: 22,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite
+};
 
 function extractTests(src) {
     const names = [];
@@ -515,7 +919,7 @@ async function main() {
         }
     }
 
-    let total = 0, failed = 0, excluded = 0;
+    let total = 0, failed = 0, excluded = 0, suitesRun = 0;
     const unitDir = path.join(REPO, "tests", "unit");
     const suites = (only ? [only] : ALLOWED).map((s) => {
         const file = path.join(unitDir, s + ".test.brs");
@@ -525,6 +929,7 @@ async function main() {
 
     for (const { s, file } of suites) {
         if (EXCLUDED[s]) { console.log("EXCLUDED " + s + " — " + EXCLUDED[s]); continue; }
+        suitesRun += 1;
         const src = fs.readFileSync(file, "utf8");
         const tests = extractTests(src);
         const seeds = [...referencedNames(src)].filter((n) => index.has(n));
@@ -571,7 +976,24 @@ async function main() {
                                       : "SUITE " + s + ": " + suiteFails + "/" + tests.length + note);
     }
     fs.rmSync(tmp, { recursive: true, force: true });
-    console.log("HEADLESS-UNIT total=" + total + " failed=" + failed + " excluded=" + excluded);
+    const checks = Object.keys(EXCLUSION_CHECKS).length;
+    console.log("HEADLESS-UNIT total=" + total + " failed=" + failed + " excluded=" + excluded + " suites=" + suitesRun + " exclusion-checks=" + checks);
+    // [S-roku-18 / phlix-roku-048] Coverage floor — asserted in full-battery
+    // mode only (see COVERAGE_FLOOR). A breach means coverage moved silently;
+    // the fix is to restore the lost coverage or re-bless the floor IN the
+    // commit that legitimately changed the census, never here alone.
+    if (only === null) {
+        const breaches = [];
+        if (suitesRun < COVERAGE_FLOOR.suites) breaches.push("suites " + suitesRun + " < floor " + COVERAGE_FLOOR.suites);
+        if (total < COVERAGE_FLOOR.executed) breaches.push("executed " + total + " < floor " + COVERAGE_FLOOR.executed);
+        if (excluded > COVERAGE_FLOOR.excludedMax) breaches.push("excluded " + excluded + " > ceiling " + COVERAGE_FLOOR.excludedMax);
+        if (checks < COVERAGE_FLOOR.checks) breaches.push("exclusion-checks " + checks + " < floor " + COVERAGE_FLOOR.checks);
+        if (breaches.length) {
+            console.error("HEADLESS-UNIT COVERAGE FLOOR BREACHED: " + breaches.join("; "));
+            console.error("Coverage silently moved (suite/test disappearance, exclusion growth, or a deleted gate). See COVERAGE_FLOOR above; re-bless only from a measured census in the same commit that legitimately changed it.");
+            return 1;
+        }
+    }
     return failed === 0 ? 0 : 1;
 }
 

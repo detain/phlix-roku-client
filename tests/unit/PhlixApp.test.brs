@@ -301,3 +301,787 @@ sub TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel()
     assertEqual(taken.action, "play")
     print "TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel passed"
 end sub
+
+' ===========================================
+' [S-roku-08 phlix-roku-007] WipeRuntimeChildren - the shared logout /
+' switch-server teardown. The offline leg the step's acceptance names: the
+' boot chrome children are PRESENT in the tree after the wipe handler runs
+' (pre-cure the wipe detached them with nothing re-appending, so the
+' reconnect boot surface painted onto detached nodes). Fake nodes are
+' AAs with function members recording into GetGlobalAA() - the battery's
+' established idiom; identity is carried by marker fields because AA `=`
+' is a member compare, not a reference one. CreateObject("roSGNode",
+' "Dialog")/("HomeScene") are Invalid under brs (measured, disclosed above)
+' - every object here is a hand-rolled fake, and the toast-Timer leg
+' deliberately asserts the REBUILD PRECONDITION (m.toastTimer invalid, old
+' timer stopped + unhooked + detached) instead of executing
+' EnsureToastTimer's CreateObject("roSGNode","Timer"), which is the same
+' unmocked-sgtype family; CHECK111 (scripts/verify-runtime.sh) pins that
+' sub's shape statically.
+' ===========================================
+
+sub SetupWipeFakeTree()
+    g = GetGlobalAA()
+    g.fakeChildren = CreateObject("roArray", 8, true)
+    g.wipeRemoved = CreateObject("roArray", 16, true)
+    g.holderRemoved = CreateObject("roArray", 4, true)
+    g.top = {
+        GetChildCount: function() as Integer
+            gg = GetGlobalAA()
+            return gg.fakeChildren.Count()
+        end function,
+        GetChild: function(i as Integer) as Dynamic
+            gg = GetGlobalAA()
+            return gg.fakeChildren[i]
+        end function,
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.wipeRemoved.Push(node)
+            i = gg.fakeChildren.Count() - 1
+            while i >= 0
+                if gg.fakeChildren[i].marker = node.marker then gg.fakeChildren.Delete(i)
+                i = i - 1
+            end while
+        end sub,
+        AppendChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.fakeChildren.Push(node)
+        end sub
+    }
+    ' XML chrome (two root children) + live surfaces the wipe must clear.
+    g.bootLoadingLabel = { marker: "bootLoadingLabel", visible: true }
+    g.bootErrorGroup = { marker: "bootErrorGroup", visible: true }
+    holder = {
+        marker: "settingsSceneHolder",
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.holderRemoved.Push(node.marker)
+        end sub
+    }
+    g.activeToast = {
+        marker: "toastDialog",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("toast:" + f)
+        end sub,
+        GetParent: function() as Dynamic
+            return GetGlobalAA().holder
+        end function
+    }
+    g.holder = holder
+    g.toastTimer = {
+        marker: "toastTimer",
+        control: "start",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("timer:" + f)
+        end sub
+    }
+    g.authTask = {
+        marker: "authTask",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("authTask:" + f)
+        end sub
+    }
+    g.authTimer = {
+        marker: "authTimer",
+        control: "start",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("authTimer:" + f)
+        end sub
+    }
+    g.deepLinkFetchTask = {
+        marker: "deepLinkFetchTask",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("deepLink:" + f)
+        end sub
+    }
+    ' [S-roku-41b phlix-roku-038 part 2] The boot theme-adopt leg rides the
+    ' same targeted unhook posture as the fetch above (its late response may
+    ' not write the mirror of the session that just ended).
+    g.bootThemeTask = {
+        marker: "bootThemeTask",
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hooked.Push("bootThemeTask:" + f)
+        end sub
+    }
+    g.hooked = CreateObject("roArray", 8, true)
+    g.toastQueue = CreateObject("roArray", 8, true)
+    g.toastQueue.Push({ text: "stale notice 1" })
+    g.toastQueue.Push({ text: "stale notice 2" })
+    g.toastTimerPurpose = "dismiss"
+    g.toastRetryArmed = true
+    g.toastRetryTicks = 9
+    g.screenStack = CreateObject("roArray", 16, true)
+    g.fakeChildren.Push(g.bootLoadingLabel)
+    g.fakeChildren.Push(g.bootErrorGroup)
+    g.fakeChildren.Push({ marker: "settingsScene" })
+    g.fakeChildren.Push({ marker: "oldToastHolderScene" })
+    g.fakeChildren.Push(g.toastTimer)
+    g.fakeChildren.Push(g.authTask)
+    g.fakeChildren.Push(g.authTimer)
+    g.fakeChildren.Push(g.deepLinkFetchTask)
+    g.fakeChildren.Push(g.bootThemeTask)
+end sub
+
+sub TestPhlixAppWipeRuntimeChildrenReattachesBootChrome()
+    g = GetGlobalAA()
+    SetupWipeFakeTree()
+    WipeRuntimeChildren()
+    ' The acceptance leg: after the wipe the tree holds EXACTLY the two
+    ' chrome children, in chrome order, hidden but ATTACHED (the next
+    ' ShowBootLoading/ShowBootError drives a visible surface).
+    assertEqual(g.fakeChildren.Count(), 2)
+    assertEqual(g.fakeChildren[0].marker, "bootLoadingLabel")
+    assertEqual(g.fakeChildren[1].marker, "bootErrorGroup")
+    assertEqual(g.fakeChildren[0].visible, false)
+    assertEqual(g.fakeChildren[1].visible, false)
+    ' Every scene/task child was torn down: the 5 targeted legs detach
+    ' through their real owners first, the wipe loop takes what remains
+    ' (4 more) - total 9 RemoveChild records through m.top.
+    assertEqual(g.wipeRemoved.Count(), 9)
+    print "TestPhlixAppWipeRuntimeChildrenReattachesBootChrome passed"
+end sub
+
+sub TestPhlixAppWipeRuntimeChildrenInvalidatesStaleLegs()
+    g = GetGlobalAA()
+    SetupWipeFakeTree()
+    WipeRuntimeChildren()
+    ' The rebuild preconditions, one leg each: a non-invalid reference is
+    ' exactly what made EnsureToastTimer (and the auth retry) refuse to
+    ' re-mount after the wipe.
+    assertEqual(g.toastTimer, invalid)
+    assertEqual(g.authTask, invalid)
+    assertEqual(g.authTimer, invalid)
+    assertEqual(g.deepLinkFetchTask, invalid)
+    assertEqual(g.bootThemeTask, invalid)
+    assertEqual(g.activeToast, invalid)
+    ' The timer the toast legs were watching got stopped AND unhooked
+    ' before release - a detached-but-running Timer kept firing into
+    ' OnToastTimerFire pre-cure.
+    assertEqual(g.hooked.Count(), 6)
+    assertEqual(g.hooked[0], "authTask:response")
+    assertEqual(g.hooked[1], "authTimer:fire")
+    assertEqual(g.hooked[2], "deepLink:response")
+    assertEqual(g.hooked[3], "bootThemeTask:response")
+    assertEqual(g.hooked[4], "timer:fire")
+    assertEqual(g.hooked[5], "toast:wasClosed")
+    ' Retry-window state rides the wipe: a stuck-armed flag would silence
+    ' ArmToastRetry's first probe after re-login.
+    assertEqual(g.toastRetryArmed, false)
+    assertEqual(g.toastRetryTicks, 0)
+    assertEqual(g.toastTimerPurpose, "")
+    ' The dialog rode the surface that got wiped: it must be detached
+    ' through its REAL parent (holder), not left orphaned with a live
+    ' wasClosed observer.
+    assertEqual(g.holderRemoved.Count(), 1)
+    assertEqual(g.holderRemoved[0], "toastDialog")
+    ' Ambient notices from the session that just ended must not pop over
+    ' the login surface once the rebuilt timer works.
+    assertEqual(g.toastQueue.Count(), 0)
+    print "TestPhlixAppWipeRuntimeChildrenInvalidatesStaleLegs passed"
+end sub
+
+sub TestPhlixAppWipeRuntimeChildrenToleratesFreshTree()
+    g = GetGlobalAA()
+    SetupWipeFakeTree()
+    ' First call tears everything down; a second call (e.g. switch right
+    ' after logout) runs with every reference already invalid - the guard
+    ' shape must no-op cleanly and leave the chrome exactly once.
+    WipeRuntimeChildren()
+    WipeRuntimeChildren()
+    assertEqual(g.fakeChildren.Count(), 2)
+    assertEqual(g.fakeChildren[0].marker, "bootLoadingLabel")
+    assertEqual(g.fakeChildren[1].marker, "bootErrorGroup")
+    assertEqual(g.hooked.Count(), 6)
+    print "TestPhlixAppWipeRuntimeChildrenToleratesFreshTree passed"
+end sub
+
+' ===========================================
+' S-roku-08b - Back during the boot window (phlix-roku-007 completion)
+'
+' Part 1 re-attached the chrome every wipe path needs; part 2 owns the key
+' path: while the boot window is open (empty stack + pending auth check, or
+' the error chrome visibly on screen) Back must be consumed and answered
+' with the focused retry surface - never an exit onto wiped credentials.
+' Fakes record what the app does to them; the assertions are behavior.
+' Translate is deliberately off these paths (the LoadLocaleStrings
+' function-object state is a known brs gap - recovery surfaces the label's
+' EXISTING localized text, so no catalog leg is needed or exercised).
+' ===========================================
+
+sub SetupBootBackFakeTree()
+    g = GetGlobalAA()
+    g.fakeChildren = CreateObject("roArray", 8, true)
+    g.wipeRemoved = CreateObject("roArray", 16, true)
+    g.bootBackUnhook = CreateObject("roArray", 8, true)
+    g.bootBackFocus = CreateObject("roArray", 8, true)
+    g.retryFocusCalls = 0
+    g.top = {
+        exitChannel: false,
+        GetChildCount: function() as Integer
+            return GetGlobalAA().fakeChildren.Count()
+        end function,
+        GetChild: function(i as Integer) as Dynamic
+            return GetGlobalAA().fakeChildren[i]
+        end function,
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.wipeRemoved.Push(node.marker)
+            i = gg.fakeChildren.Count() - 1
+            while i >= 0
+                if gg.fakeChildren[i].marker = node.marker then gg.fakeChildren.Delete(i)
+                i = i - 1
+            end while
+        end sub,
+        AppendChild: sub(node as Dynamic)
+            GetGlobalAA().fakeChildren.Push(node)
+        end sub
+    }
+    g.bootLoadingLabel = { marker: "bootLoadingLabel", visible: true }
+    g.bootErrorLabel = { marker: "bootErrorLabel", text: "Can't reach the server" }
+    g.bootRetryButton = {
+        marker: "bootRetryButton",
+        SetFocus: function(focus as Boolean) as Void
+            gg = GetGlobalAA()
+            gg.retryFocusCalls = gg.retryFocusCalls + 1
+        end function
+    }
+    g.bootErrorGroup = { marker: "bootErrorGroup", visible: false, children: [g.bootErrorLabel, g.bootRetryButton] }
+    g.fakeChildren.Push(g.bootLoadingLabel)
+    g.fakeChildren.Push(g.bootErrorGroup)
+    ' The window as the reconnect legs leave it: empty stack, check pending,
+    ' task + watchdog attached, spinner up, error group down.
+    g.screenStack = CreateObject("roArray", 16, true)
+    g.authCheckDone = false
+    ' The in-flight T1 check carries a LIVE response observer. The registry
+    ' models what the headless shim cannot: on device the observer rides the
+    ' node object ([W-min94 M-ROKU-25]), so RemoveChild alone never kills
+    ' delivery - only UnObserveField does. TestBootBackAbortThenRetry-
+    ' StaleResponseCannotWedge delivers exactly as the runtime does: only
+    ' while the registry says the observer is still live.
+    g.bootBackObservers = { authTask: true }
+    g.authTask = {
+        marker: "authTask",
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push("authTask:" + field)
+            gg.bootBackObservers["authTask"] = false
+        end sub
+    }
+    g.authTimer = { marker: "authTimer", control: "start" }
+    g.fakeChildren.Push(g.authTask)
+    g.fakeChildren.Push(g.authTimer)
+end sub
+
+function BootBackFakeScene(name as String) as Object
+    scene = {
+        marker: name,
+        visible: true,
+        hasFocus: false,
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push(m.marker + ":" + field)
+        end sub,
+        SetFocus: sub(focus as Boolean)
+            gg = GetGlobalAA()
+            gg.bootBackFocus.Push(m.marker)
+        end sub
+    }
+    return scene
+end function
+
+sub TestBootBackWindowPredicateMatrix()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Empty stack + pending check: the window is open.
+    assertTrue(BootBackWindowActive())
+    ' A pushed scene owns Back first: never the boot window.
+    g.screenStack.Push(BootBackFakeScene("pushed"))
+    assertEqual(BootBackWindowActive(), false)
+    g.screenStack.Pop()
+    ' Answered and chrome hidden (OnAuthResponse hides the chrome BEFORE it
+    ' routes to ShowLogin): the CHECK 31 law governs again.
+    g.authCheckDone = true
+    g.authTask = invalid
+    assertEqual(BootBackWindowActive(), false)
+    ' Error chrome visible: open again regardless of the flag - Back on the
+    ' retry surface must keep the surface, not exit.
+    g.bootErrorGroup.visible = true
+    assertTrue(BootBackWindowActive())
+    ' Degenerate pair (flag lowered but no task to abort, chrome hidden):
+    ' closed - Back behaves exactly as pre-cure outside the window.
+    g.bootErrorGroup.visible = false
+    g.authCheckDone = false
+    assertEqual(BootBackWindowActive(), false)
+    assertEqual(g.top.exitChannel, false)
+    print "TestBootBackWindowPredicateMatrix passed"
+end sub
+
+sub TestBootBackDuringPendingAuthCheckSurfacesRetry()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    ' The law: in-window Back NEVER exits.
+    assertEqual(g.top.exitChannel, false)
+    ' Pending leg aborted with the FULL OnAuthTimeout contract plus the
+    ' detach-parity law: the flag is raised, the watchdog stops, the
+    ' response observer is unhooked BEFORE the detach, and the task is
+    ' released exactly once through m.top.
+    assertEqual(g.authCheckDone, true)
+    assertEqual(g.authTimer.control, "stop")
+    assertEqual(g.bootBackUnhook.Count(), 1)
+    assertEqual(g.bootBackUnhook[0], "authTask:response")
+    assertEqual(g.bootBackObservers["authTask"], false)
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "authTask")
+    assertEqual(g.authTask, invalid)
+    ' The recovery path is VISIBLE and FOCUSED: spinner down, error chrome
+    ' up carrying its message, Retry takes focus (M-ROKU-16 law).
+    assertEqual(g.bootLoadingLabel.visible, false)
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.bootErrorLabel.text, "Can't reach the server")
+    assertEqual(g.retryFocusCalls, 1)
+    ' A late answer from the detached task is doubly dead: the raised flag
+    ' turns it at OnAuthResponse's FIRST gate - before the flag-raise and
+    ' watchdog-stop bookkeeping that runs ahead of the task-identity gate -
+    ' and the observer unhook alone would already have failed identity.
+    ' Routing, a second detach and the retry surface all stay untouched.
+    g.staleTask = { marker: "authTask" }
+    ev = {
+        GetNode: function() as Dynamic
+            return GetGlobalAA().staleTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { user: {} } }
+        end function
+    }
+    OnAuthResponse(ev)
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.screenStack.Count(), 0)
+    assertEqual(g.top.exitChannel, false)
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.authCheckDone, true)
+    assertEqual(g.authTimer.control, "stop")
+    print "TestBootBackDuringPendingAuthCheckSurfacesRetry passed"
+end sub
+
+sub TestBootBackOnRetrySurfaceKeepsSurface()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' The timeout scenario: the check is answered (flag raised), the task
+    ' and watchdog are gone, and the error chrome is what the user sees.
+    g.authCheckDone = true
+    g.authTask = invalid
+    g.authTimer = invalid
+    g.bootLoadingLabel.visible = false
+    g.bootErrorGroup.visible = true
+    g.retryFocusCalls = 0
+    h1 = OnKeyEvent("back", true)
+    h2 = OnKeyEvent("back", true)
+    assertTrue(h1)
+    assertTrue(h2)
+    assertEqual(g.top.exitChannel, false)
+    ' Nothing to abort: the pending legs never fire.
+    assertEqual(g.wipeRemoved.Count(), 0)
+    ' Each press re-asserts the focused retry surface and keeps the message.
+    assertTrue(g.bootErrorGroup.visible)
+    assertEqual(g.bootErrorLabel.text, "Can't reach the server")
+    assertEqual(g.retryFocusCalls, 2)
+    print "TestBootBackOnRetrySurfaceKeepsSurface passed"
+end sub
+
+sub TestBootBackOnHomeStillExits()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Outside the window (CHECK 31 domain): Home is appended, never pushed,
+    ' the chrome is hidden and the check is answered - one Back exits.
+    g.authCheckDone = true
+    g.authTask = invalid
+    g.authTimer = invalid
+    g.bootLoadingLabel.visible = false
+    g.bootErrorGroup.visible = false
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertTrue(g.top.exitChannel)
+    assertEqual(g.retryFocusCalls, 0)
+    assertEqual(g.bootErrorGroup.visible, false)
+    print "TestBootBackOnHomeStillExits passed"
+end sub
+
+sub TestBootBackPopsPushedSceneEvenWithBootWindow()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' Worst case: window legs all say "open" while a pushed scene sits on
+    ' the stack - PopScreen must win and no boot leg may run.
+    g.screenStack.Push(BootBackFakeScene("sceneA"))
+    g.screenStack.Push(BootBackFakeScene("sceneB"))
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertEqual(g.top.exitChannel, false)
+    assertEqual(g.bootBackUnhook.Count(), 1)
+    assertEqual(g.bootBackUnhook[0], "sceneB:requestClose")
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "sceneB")
+    assertEqual(g.bootBackFocus.Count(), 1)
+    assertEqual(g.bootBackFocus[0], "sceneA")
+    ' Boot legs untouched: Retry not focused, spinner still up (the check
+    ' really is still in flight behind the popped scene).
+    assertEqual(g.retryFocusCalls, 0)
+    assertTrue(g.bootLoadingLabel.visible)
+    assertEqual(g.authTimer.control, "start")
+    print "TestBootBackPopsPushedSceneEvenWithBootWindow passed"
+end sub
+
+' =============================================================================
+' [S-roku-22 phlix-roku-021/055] ShowHome dedup + consumer detach-after-stop.
+'
+' 021: every ShowHome call appended a FRESH HomeScene on the root with no
+' named reference and no RemoveChild, so repeated home returns piled up live
+' nodes. Cure = the M-ROKU-28 named-reference idiom (m.homeScene, exactly like
+' m.connectScene/m.loginScene/m.pickerScene): detach-then-append. 055:
+' StopHubCommandConsumer wrote the {kind:"close"} command and detached the
+' node in the same breath - the write raced the thread's port delivery, so a
+' same-turn detach could kill the consumer before the close was ever handled.
+' Cure = the M-ROKU-25 precedent formalised for this Task leg: queue the close
+' write, then the control="stop" request, and only THEN RemoveChild - the same
+' stop-before-detach shape the Timer legs in this file and PlayerScene's
+' syncTask leg use.
+'
+' HEADLESS SHAPE (measured law, see the W14L1 disclosure above): brs returns
+' Invalid for CreateObject("roSGNode","HomeScene"), so the device-only "second
+' call leaves EXACTLY ONE HomeScene child" positive leg cannot execute here -
+' the two headless-pinnable arms are (a) the dedup detach runs FIRST against a
+' seeded ref and (b) the invalid-node creation is refused VISIBLE instead of
+' appending invalid + crashing SetFocus (that refusal also makes ShowHome
+' executable headless at all). The consumer leg is fully dynamic: the fake
+' top snapshots the node's control + command AT RemoveChild time, which
+' convicts the ORDER, not just the calls.
+' =============================================================================
+
+sub SetupHomeDedupFakeTree()
+    g = GetGlobalAA()
+    g.homeTree = CreateObject("roArray", 8, true)
+    g.homeRemoved = CreateObject("roArray", 8, true)
+    g.homeAppended = CreateObject("roArray", 8, true)
+    ' The live home a previous ShowHome call left behind, tracked by name.
+    g.homeScene = { marker: "homeA" }
+    g.homeTree.Push(g.homeScene)
+    g.top = {
+        Append: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.homeAppended.Push(node)
+            gg.homeTree.Push(node)
+        end sub,
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            gg.homeRemoved.Push(node.marker)
+            i = gg.homeTree.Count() - 1
+            while i >= 0
+                if gg.homeTree[i].marker = node.marker then gg.homeTree.Delete(i)
+                i = i - 1
+            end while
+        end sub
+    }
+end sub
+
+sub TestPhlixAppShowHomeDetachesOldHomeBeforeAppend()
+    g = GetGlobalAA()
+    SetupHomeDedupFakeTree()
+    ShowHome()
+    ' Dedup arm ran FIRST: the tracked home is off the root exactly once.
+    assertEqual(g.homeRemoved.Count(), 1)
+    assertEqual(g.homeRemoved[0], "homeA")
+    assertEqual(g.homeTree.Count(), 0)
+    ' Headless CreateObject("roSGNode","HomeScene") returns invalid: the new
+    ' refusal leg must bail VISIBLE (no Append(invalid) poison, no SetFocus
+    ' crash) and drop the reference so nothing stale remains tracked.
+    assertEqual(g.homeAppended.Count(), 0)
+    assertEqual(g.homeScene, invalid)
+    print "TestPhlixAppShowHomeDetachesOldHomeBeforeAppend passed"
+end sub
+
+sub TestPhlixAppShowHomeWithoutTrackedHomeIsANoDetachNoOp()
+    g = GetGlobalAA()
+    SetupHomeDedupFakeTree()
+    ShowHome()   ' consumes the seeded ref
+    ShowHome()   ' ref now invalid: must NOT detach anything, must not crash
+    assertEqual(g.homeRemoved.Count(), 1)
+    assertEqual(g.homeAppended.Count(), 0)
+    print "TestPhlixAppShowHomeWithoutTrackedHomeIsANoDetachNoOp passed"
+end sub
+
+sub SetupConsumerStopFakeTree()
+    g = GetGlobalAA()
+    g.hubUnhooked = CreateObject("roArray", 4, true)
+    g.consumerRemoved = CreateObject("roArray", 4, true)
+    g.hubCommandTask = {
+        marker: "hubCmdTask",
+        control: "run",
+        command: invalid,
+        UnobserveField: sub(f as String)
+            GetGlobalAA().hubUnhooked.Push(f)
+        end sub
+    }
+    g.top = {
+        RemoveChild: sub(node as Dynamic)
+            gg = GetGlobalAA()
+            ' Snapshot what the node carried AT detach - the order conviction.
+            kind = invalid
+            if node.command <> invalid then kind = node.command.kind
+            gg.consumerRemoved.Push({ marker: node.marker, control: node.control, commandKind: kind })
+        end sub
+    }
+end sub
+
+sub TestPhlixAppStopHubCommandConsumerStopsBeforeDetach()
+    g = GetGlobalAA()
+    SetupConsumerStopFakeTree()
+    StopHubCommandConsumer()
+    assertEqual(g.hubUnhooked.Count(), 1)
+    assertEqual(g.hubUnhooked[0], "event")
+    rec = g.consumerRemoved[0]
+    assertEqual(rec.marker, "hubCmdTask")
+    ' The graceful-close write is still there (thread closes its own socket +
+    ' emits "closed" through Cleanup when it drains the port)...
+    assertEqual(rec.commandKind, "close")
+    ' ...AND the stop request is queued BEFORE the detach (M-ROKU-25 formal
+    ' shape): pre-fix the node still carried "run" at RemoveChild time.
+    assertEqual(rec.control, "stop")
+    assertEqual(g.hubCommandTask, invalid)
+    print "TestPhlixAppStopHubCommandConsumerStopsBeforeDetach passed"
+end sub
+
+' r1 Issue 1 (MAJOR) teeth: the user's own Retry after a Back-abort must not
+' be sabotaged by the ghost of the answer they cancelled. The old abort
+' detached the task WITHOUT unhooting its response observer and WITHOUT
+' raising the flag, so a late T1 delivery ran OnAuthResponse's bookkeeping
+' (raise authCheckDone, stop the watchdog) ahead of the identity gate: the
+' fresh T2 watchdog died with the flag burned, T2's own answer then turned
+' at the flag gate, and boot wedged on the spinner with the window closed -
+' Back exits lawfully onto the stuck state, exactly what this file exists to
+' prevent. Delivery here is observer-driven through the registry: a
+' detach-only abort leaves T1's observer live and the call runs.
+sub TestBootBackAbortThenRetryStaleResponseCannotWedge()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    handled = OnKeyEvent("back", true)
+    assertTrue(handled)
+    assertEqual(g.top.exitChannel, false)
+    ' The Retry press, modeled with OnBootRetryButton's bookkeeping minus
+    ' the CreateObject doors the headless runner excludes: a fresh task T2
+    ' with its observer live, a fresh running watchdog, the spinner back up,
+    ' the error group withdrawn, the flag lowered.
+    g.retryTask = {
+        marker: "retryTask",
+        UnObserveField: sub(field as String)
+            gg = GetGlobalAA()
+            gg.bootBackUnhook.Push("retryTask:" + field)
+            gg.bootBackObservers["retryTask"] = false
+        end sub
+    }
+    g.bootBackObservers["retryTask"] = true
+    g.authTask = g.retryTask
+    g.authTimer = { marker: "retryTimer", control: "start" }
+    g.authCheckDone = false
+    ShowBootLoading()
+    assertEqual(g.bootErrorGroup.visible, false)
+    ' Deliver T1's late answer the way the runtime can: only if its response
+    ' observer survived the abort. RemoveChild alone never kills delivery;
+    ' the cure's UnObserveField does, and its flag-raise would dead-arm the
+    ' handler's first gate as a second belt.
+    assertEqual(g.bootBackObservers["authTask"], false)
+    if g.bootBackObservers["authTask"] then
+        staleEv = {
+            GetNode: function() as Dynamic
+                return { marker: "authTask" }
+            end function,
+            GetData: function() as Dynamic
+                return { ok: true, data: { user: {} } }
+            end function
+        }
+        OnAuthResponse(staleEv)
+    end if
+    ' The law: T2's attempt survives untouched. The watchdog still runs, the
+    ' flag still belongs to T2, the fresh spinner is still up, and nothing
+    ' routed, detached or exited.
+    assertEqual(g.authTimer.control, "start")
+    assertEqual(g.authCheckDone, false)
+    assertTrue(g.bootLoadingLabel.visible)
+    assertEqual(g.screenStack.Count(), 0)
+    assertEqual(g.wipeRemoved.Count(), 1)
+    assertEqual(g.wipeRemoved[0], "authTask")
+    assertEqual(g.top.exitChannel, false)
+    print "TestBootBackAbortThenRetryStaleResponseCannotWedge passed"
+end sub
+
+' ===========================================
+' [S-roku-41b phlix-roku-038 part 2] Boot/login theme adoption.
+'
+' The verdict table is the pure judgement the mirror trusts (server-wins,
+' never-chosen is a keep, failure keeps + records); the handler legs drive
+' the shipped subs through the battery's established fake-AA idiom, and
+' Storage is the volatile headless stand-in (it announces itself loudly by
+' design - S-roku-17). No leg here PUTs: the boot path's write surface is
+' the LOCAL mirror only, which is also the loop guard, mirrored from the
+' estate theme-persist posture (ui v0.99.21 adopt-on-login).
+' ===========================================
+
+sub TestBootThemeAdoptVerdictTable()
+    ' Server truth over a differing mirror: adopt.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "jade", max_streams: 2 } } }, "midnight")
+    assertEqual(v.action, "adopt")
+    assertEqual(v.theme, "jade")
+    ' Equal mirror: keep - no NVRAM write (R1.6 write-cost law).
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "jade" } } }, "jade")
+    assertEqual(v.action, "keep")
+    assertEqual(v.theme, "")
+    ' Never-chosen (theme key ABSENT - part 1's NULL posture): keep. In v1
+    ' no server answer clears a locally mirrored pick.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { max_streams: 2 } } }, "midnight")
+    assertEqual(v.action, "keep")
+    assertEqual(v.theme, "")
+    ' Empty / non-string theme reads defensively (CHECK43 posture): keep.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: "" } } }, "midnight")
+    assertEqual(v.action, "keep")
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: { theme: 7 } } }, "midnight")
+    assertEqual(v.action, "keep")
+    ' ok but the settings map is off-contract: failed with a recorded reason.
+    v = BootThemeAdoptVerdict({ ok: true, data: { settings: "not-a-map" } }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "settings_shape")
+    v = BootThemeAdoptVerdict({ ok: true }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "settings_shape")
+    ' Not ok: failed, the wire reason meets string ops only via the
+    ' verdict-side DiagnosticText lane (CHECK43).
+    v = BootThemeAdoptVerdict({ ok: false, error: "transport_timeout" }, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "transport_timeout")
+    ' invalid result (defensive): failed no_response.
+    v = BootThemeAdoptVerdict(invalid, "midnight")
+    assertEqual(v.action, "failed")
+    assertEqual(v.reason, "no_response")
+    print "TestBootThemeAdoptVerdictTable passed"
+end sub
+
+sub SetupBootAdoptFakeTree()
+    g = GetGlobalAA()
+    g.adoptRemoved = CreateObject("roArray", 4, true)
+    g.adoptAppended = CreateObject("roArray", 4, true)
+    g.adoptUnhook = CreateObject("roArray", 4, true)
+    g.top = {
+        RemoveChild: sub(node as Dynamic)
+            GetGlobalAA().adoptRemoved.Push(node.marker)
+        end sub,
+        AppendChild: sub(node as Dynamic)
+            GetGlobalAA().adoptAppended.Push(node.marker)
+        end sub
+    }
+    ' The live leg is a real brs-mocked node (roSGNode), not a fake AA: the
+    ' identity guard reads IsSameNode, which the interpreter executes for
+    ' mocked nodes while object <> object throws (probe-measured brs 0.45).
+    ' A marker field rides on it so detach records name the leg.
+    g.bootThemeTask = CreateObject("roSGNode", "ContentNode")
+    g.bootThemeTask.marker = "bootThemeTask"
+end sub
+
+sub TestBootThemeAdoptResponseAdoptsMirrorOnServerTruth()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().bootThemeTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { theme: "jade" } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    ' The cross-device follow chord: server wins, mirror moves, the
+    ' one-shot leg detaches and invalidates so a later transition can
+    ' build a fresh one.
+    assertEqual(GetStorage().get("theme_id"), "jade")
+    assertEqual(g.bootThemeTask, invalid)
+    assertEqual(g.adoptRemoved.Count(), 1)
+    assertEqual(g.adoptRemoved[0], "bootThemeTask")
+    print "TestBootThemeAdoptResponseAdoptsMirrorOnServerTruth passed"
+end sub
+
+sub TestBootThemeAdoptResponseKeepsMirrorOnNeverChosen()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().bootThemeTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { max_streams: 2 } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    ' Never-chosen is NOT a clear (v1 law): the local pick survives...
+    assertEqual(GetStorage().get("theme_id"), "midnight")
+    ' ...and the leg still releases (one-shot posture, silent-degrade arm).
+    assertEqual(g.bootThemeTask, invalid)
+    assertEqual(g.adoptRemoved.Count(), 1)
+    print "TestBootThemeAdoptResponseKeepsMirrorOnNeverChosen passed"
+end sub
+
+sub TestBootThemeAdoptResponseIgnoresStaleLeg()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    storage = GetStorage()
+    storage.set("theme_id", "midnight")
+    storage.flush()
+    ' A late answer from a DIFFERENT node (the live ref elsewhere belongs to
+    ' a retired leg) must not route, detach the live leg, or touch the
+    ' mirror - same identity-guard family as the auth stale-response leg.
+    g.staleAdoptTask = CreateObject("roSGNode", "ContentNode")
+    g.staleAdoptTask.marker = "staleAdoptTask"
+    ev = {
+        GetNode: function() as Object
+            return GetGlobalAA().staleAdoptTask
+        end function,
+        GetData: function() as Dynamic
+            return { ok: true, data: { settings: { theme: "jade" } } }
+        end function
+    }
+    OnBootThemeAdoptResponse(ev)
+    assertEqual(GetStorage().get("theme_id"), "midnight")
+    assertEqual(g.adoptRemoved.Count(), 0)
+    assertTrue(g.bootThemeTask <> invalid)
+    print "TestBootThemeAdoptResponseIgnoresStaleLeg passed"
+end sub
+
+sub TestRequestBootThemeAdoptRefusesWhileLegLive()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    ' Boot-check-then-manual-login on one run must not stack ApiTask
+    ' nodes: the live ref short-circuits the request BEFORE any create.
+    RequestBootThemeAdopt()
+    assertEqual(g.adoptAppended.Count(), 0)
+    assertTrue(g.bootThemeTask <> invalid)
+    print "TestRequestBootThemeAdoptRefusesWhileLegLive passed"
+end sub
+
+sub TestRequestBootThemeAdoptMissingComponentIsDisclosedNoOp()
+    g = GetGlobalAA()
+    SetupBootAdoptFakeTree()
+    g.bootThemeTask = invalid
+    RequestBootThemeAdopt()
+    ' Measured on brs 0.45 (probe): CreateObject("roSGNode", "ApiTask")
+    ' answers invalid - the component type registers only against the real
+    ' channel zip. The fail-soft leg IS the conviction: ambient no-op,
+    ' nothing appended, no dangling reference, no crash. Should a future brs
+    ' mock the SG tree, this leg tightens to the dispatch shape
+    ' (request.op = "getUserSettings", control = "run").
+    assertEqual(g.adoptAppended.Count(), 0)
+    assertEqual(g.bootThemeTask, invalid)
+    print "TestRequestBootThemeAdoptMissingComponentIsDisclosedNoOp passed"
+end sub

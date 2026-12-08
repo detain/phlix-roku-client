@@ -19,9 +19,14 @@
 '   ListTask.items -> OnGuidePrograms() -> m.items = programs
 '   ListTask.ok -> OnGuideOk() -> SetStatus("")
 '
-' This is a READ-ONLY admin view: selecting a row is inert (guide programs are
-' not playable, no second op). AdminScene self-creates + focuses this scene, so
-' it has NO <interface>.
+' [S-roku-39 phlix-roku-073] Selecting a row opens the record dialog: a
+' program window schedules a recording (POST /api/v1/admin/livetv/recordings,
+' manifest-present) and, when the row carries a series_id, the same dialog
+' offers a series rule (POST /api/v1/admin/livetv/series-rules). The programs
+' themselves are NOT playable - the guide carries no media_item_id. All
+' body/judgement maths lives in source/lib/LiveTvLaws.brs; the verdict lands
+' in the status label (Translate keys, all seven catalogs). AdminScene
+' self-creates + focuses this scene, so it has NO <interface>.
 
  sub Init()
     ApplyXmlChrome()
@@ -46,6 +51,15 @@
     m.guideTask.ObserveField("ok", "OnGuideOk")
 
     m.items = []
+
+    ' [S-roku-39 phlix-roku-073] The record dialog arms createLiveTvRecording/
+    ' createLiveTvSeriesRule through this serialized task - one op at a time,
+    ' guarded by m.pendingOp exactly like LiveTvScene's stream resolution.
+    m.apiTask = CreateObject("roSGNode", "ApiTask")
+    m.apiTask.ObserveField("response", "OnApiResponse")
+    m.top.Append(m.apiTask)
+    m.pendingOp = invalid
+    m.pendingAction = invalid
 
     SetStatus(Translate("common_loading"))
 
@@ -120,10 +134,83 @@ sub OnRowFocused(event as Object)
     SetStatus(ProgramRowCaption(program))
 end sub
 
-' READ-ONLY view: selecting a program is inert (guide programs are not playable;
-' no second op fires).
+' [S-roku-39 phlix-roku-073] Row select opens the record dialog: Record this
+' program arms createLiveTvRecording with the row's own channel + window;
+' Record the series arms createLiveTvSeriesRule when the row carries a
+' series_id. Bodies are built (or refused) purely in LiveTvLaws; an
+' inadmissible row never reaches the wire. A select while an op is in flight
+' is ignored (one op at a time).
 sub OnRowSelected(event as Object)
-    return
+    if m.pendingOp <> invalid then return
+    index = event.getData()
+    if index = invalid then return
+    if index < 0 or index >= m.items.Count() then return
+
+    program = m.items[index]
+    if program = invalid then return
+
+    m.pendingAction = {
+        rec: LiveTvRecordingBody(program)
+        rule: LiveTvSeriesRuleBody(program)
+    }
+    buttons = [Translate("guide_record"), Translate("guide_record_series"), Translate("common_cancel")]
+    ShowErrorDialog(m.top, Translate("guide_actions_title"), ProgramRowCaption(program), buttons, OnRecordActionChoice)
+end sub
+
+' Dialog callback: 0 = record this program, 1 = record the series, 2 = cancel.
+' An invalid body means the row shape was inadmissible (no channel id, no
+' window, missing series id) - honest status, zero wire. The op lands in
+' m.pendingOp so OnApiResponse can classify the verdict by the SAME op.
+sub OnRecordActionChoice(index as Integer)
+    pa = m.pendingAction
+    m.pendingAction = invalid
+    if pa = invalid then return
+
+    if index = 0 then
+        if pa.rec = invalid then
+            SetStatus(Translate("guide_record_failed"))
+            return
+        end if
+        m.pendingOp = { op: "createLiveTvRecording" }
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "createLiveTvRecording", body: pa.rec }
+        m.apiTask.control = "run"
+    else if index = 1 then
+        if pa.rule = invalid then
+            SetStatus(Translate("guide_series_rule_failed"))
+            return
+        end if
+        m.pendingOp = { op: "createLiveTvSeriesRule" }
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "createLiveTvSeriesRule", body: pa.rule }
+        m.apiTask.control = "run"
+    end if
+end sub
+
+' Envelope verdict ladder (the {ok, data} single-sink contract): the pending
+' op names the ARM, so success/failure copy can never mix record and series
+' rows. The guide's upcoming window does not change materially from either
+' write, so the list is NOT re-fetched (honest - the program rows stand).
+sub OnApiResponse(resp as Object)
+    po = m.pendingOp
+    m.pendingOp = invalid
+    if po = invalid then return
+
+    ok = resp.ok and resp.data <> invalid
+
+    if po.op = "createLiveTvRecording" then
+        if ok then
+            SetStatus(Translate("guide_record_scheduled"))
+        else
+            SetStatus(Translate("guide_record_failed"))
+        end if
+    else if po.op = "createLiveTvSeriesRule" then
+        if ok then
+            SetStatus(Translate("guide_series_rule_added"))
+        else
+            SetStatus(Translate("guide_series_rule_failed"))
+        end if
+    end if
 end sub
 
 ' Pair every ObserveField with an UnObserveField so the scene does not leak.
@@ -137,6 +224,7 @@ sub Teardown()
         m.guideTask.UnObserveField("items")
         m.guideTask.UnObserveField("ok")
     end if
+    if m.apiTask <> invalid then m.apiTask.UnObserveField("response")
 end sub
 
 function OnKeyEvent(key as String, press as Boolean) as Boolean

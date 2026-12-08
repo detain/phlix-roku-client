@@ -13,11 +13,17 @@
     <interface>
         <field id="requestClose" type="boolean" alwaysNotify="true" />
         <function name="LoadProfiles" />
+        <!-- [S-roku-10 phlix-roku-010] Self-service entry: the caller appends
+             this scene and calls scene.LoadSelfService() across the component
+             boundary, so the fn MUST be declared (bsc does NOT catch a missing
+             one - it is a runtime failure). -->
+        <function name="LoadSelfService" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/lib/Storage.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/ProfileSwitchLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/ProfilesScene.brs" />
     <children>
         <Rectangle height="100" width="1280" color="#1a1a2e">
@@ -30,12 +36,38 @@
         <!-- Full-width text list of the user's profiles -->
         <LabelList height="500" width="1200" translation="[40,140]"
                    id="profileList" />
-        <Rectangle height="40" width="1280" translation="[0,680]" color="#0d0d1a">
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
             <Label height="40" width="1200" translation="[40,8]"
                    text="Loading…"
                    font="font:MediumSystemFont"
                    color="#AAAAAA"
                    id="statusLabel" />
         </Rectangle>
+        <!-- [S-roku-10 phlix-roku-010] PIN ceremony panel for self-service
+             switching. The server's switch route NEVER verifies a PIN and the
+             profile list carries no has-PIN flag, so every non-active switch is
+             PRE-GATED here; a 409 profile.no_pin verdict means "nothing to
+             verify" and proceeds straight to the switch. Attempt throttling is
+             the server's limiter (5/300s) - this panel never counts.
+             Real idiom only (CHECK74): TextEditBox rides hintText=/secureMode=
+             (the bare hint=/secure= never renders), Button labels ride text=
+             (title= does not exist on Button). -->
+        <Group id="pinCeremony" visible="false" translation="[340,200]">
+            <Rectangle height="420" width="600" color="#1a1a2e" />
+            <LayoutGroup translation="[40,36]" itemSpacings="[20]" width="520">
+                <Label width="520" wrap="true"
+                       text="Enter this profile's PIN"
+                       font="font:MediumBoldSystemFont"
+                       color="#FFFFFF"
+                       id="pinCeremonyLabel" />
+                <TextEditBox width="300" height="60"
+                             hintText="PIN"
+                             secureMode="true"
+                             maxLength="6"
+                             id="pinInput" />
+                <Button width="300" height="64" text="Verify" id="pinVerifyButton" />
+                <Button width="300" height="64" text="Cancel" id="pinCancelButton" />
+            </LayoutGroup>
+        </Group>
     </children>
 </component>

@@ -18,6 +18,20 @@ sub Init()
     m.settingsItems = [
         { title: Translate("settings_section_account"), type: "header" },
         { title: Translate("settings_item_user_email"), type: "info", description: Translate("settings_desc_user_email") },
+        ' [S-roku-10b phlix-roku-010 part 2] The user-facing entry to the
+        ' self-service profile switcher (finding: the client shipped only the
+        ' ADMIN halves of the profile API while the server has always carried
+        ' GET /profiles + POST /profiles/{id}/switch). Opens ProfilesScene in
+        ' self-service mode under Account; CHECK110 pins row position, both
+        ' catalog keys and the index table.
+        { title: Translate("settings_item_profiles"), type: "action", description: Translate("settings_desc_profiles") },
+        ' [S-roku-45b phlix-roku-075] The user-facing entry to the TV
+        ' device-session surface (finding: the estate's session-revocation
+        ' crown feature shipped server-side and hub-side with NO TV half).
+        ' Opens DeviceSessionsScene (list + confirm-revoke, current row
+        ' locally blocked) under Account; CHECK114 pins row position, both
+        ' catalog keys and the rotated index table.
+        { title: Translate("settings_item_sessions"), type: "action", description: Translate("settings_desc_sessions") },
         { title: Translate("settings_section_server"), type: "header" },
         { title: Translate("settings_item_server_url"), type: "info", description: Translate("settings_desc_server_url") },
         { title: Translate("settings_section_playback"), type: "header" },
@@ -25,6 +39,14 @@ sub Init()
         { title: Translate("settings_section_captions"), type: "header" },
         { title: Translate("settings_item_caption_mode"), type: "info", description: Translate("settings_desc_caption_mode") },
         { title: Translate("settings_item_picture_in_picture"), type: "toggle", description: Translate("settings_desc_picture_in_picture") },
+        ' [S-roku-41 phlix-roku-038 part 1] The user-facing theme picker
+        ' between Picture-in-Picture and Watch history: server truth via
+        ' GET /users/me/settings, catalogue via GET /themes, save via
+        ' PUT /users/me/settings (flat {theme}). CHECK110 pins the row
+        ' position and the law table; part 2 (S-roku-41b) applies the
+        ' adopted id at boot.
+        { title: Translate("settings_section_appearance"), type: "header" },
+        { title: Translate("settings_item_theme"), type: "action", description: Translate("settings_desc_theme") },
         { title: Translate("settings_section_watch_history"), type: "header" },
         { title: Translate("settings_item_clear_history"), type: "action", description: Translate("settings_desc_clear_history") },
         { title: Translate("settings_item_view_history"), type: "action", description: Translate("settings_desc_view_history") },
@@ -63,6 +85,23 @@ sub Init()
     ' Deliberately NOT a new Storage key - CHECK33's six-key wipe law stays
     ' whole and nothing new leaks into plaintext storage.
     m.userEmail = ""
+    ' [S-roku-10b] Live child handle for the ShowProfiles idempotence guard -
+    ' cleared when the child raises requestClose (OnChildRequestClose).
+    m.profilesScene = invalid
+    ' [S-roku-45b] Live child handle for the ShowSessions idempotence guard -
+    ' cleared when the child raises requestClose (OnChildRequestClose).
+    m.deviceSessionsScene = invalid
+    ' [S-roku-41 phlix-roku-038 part 1] Server-adopted theme id ("" while
+    ' never chosen or unread). The adopt-read chains behind getMe in
+    ' OnApiResponse, never from Init - Check 11's busy-guard census saw
+    ' exactly this function's dispatch shape and that stays true. A plain
+    ' scene member, NOT a Storage key: CHECK33's six-key wipe law stays
+    ' whole; only the saved-theme mirror ("theme_id", written on an ok
+    ' PUT verdict like pip_enabled's local toggle precedent) persists for
+    ' part 2 (S-roku-41b) to apply at boot.
+    m.serverTheme = ""
+    m.themeOptions = invalid
+    m.pendingTheme = invalid
     m.apiTask.request = { op: "getMe" }
     ' M-ROKU-16: a dead no-op field write used to sit here and was the only
     ' shape Check 11's busy-guard census saw in this function. Init runs
@@ -76,6 +115,13 @@ sub Init()
     m.settingsList.observeField("itemFocused", "OnItemFocused")
 
     BuildLabelList()
+
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the settings
+    ' LabelList so itemSelected/itemFocused fire - a scene with no focused
+    ' child never gets list selection.
+    if m.settingsList <> invalid then
+        m.settingsList.SetFocus(true)
+    end if
 end sub
 
 sub BuildLabelList()
@@ -109,21 +155,36 @@ sub OnItemSelected(event as Object)
 
     if item.type = "header" then return
 
-    if index = 1 then
+    ' [S-roku-10b phlix-roku-010 part 2] The magic-int comparison chain is
+    ' gone: inserting the profile row shifted every index behind it, and a
+    ' stale table would have kept compiling, linting and drawing the menu
+    ' fine, then opened the wrong dialog on TV. The index->action mapping
+    ' now lives in ProfileSwitchLaws.SettingsMenuActionForIndex, where the
+    ' headless harness convicts every row (CHECK110); the scene dispatches
+    ' on the returned token and "" means "this row does not act".
+    action = SettingsMenuActionForIndex(index)
+    if action = "account" then
         ShowAccount()
-    else if index = 3 then
+    else if action = "profiles" then
+        ShowProfiles()
+    else if action = "sessions" then
+        ' [S-roku-45b phlix-roku-075] Device-session list/revoke child scene.
+        ShowSessions()
+    else if action = "server" then
         ShowServer()
-    else if index = 5 then
+    else if action = "playback" then
         ShowPlayback()
-    else if index = 7 then
+    else if action = "captions" then
         ShowCaptions()
-    else if index = 8 then
+    else if action = "pip" then
         TogglePip()
-    else if index = 10 then
+    else if action = "theme" then
+        ' [S-roku-41 phlix-roku-038 part 1] Theme picker dialog (catalogue
+        ' read fresh, save through the flat PUT; server-wins posture).
+        ShowTheme()
+    else if action = "clearHistory" then
         ShowWatchHistory()
-    else if index = 15 then
-        ShowAbout()
-    else if index = 16 then
+    else if action = "about" then
         ShowAbout()
     end if
 end sub
@@ -177,6 +238,41 @@ sub OnLogoutConfirmed(index as Integer)
         ' ApiClient.logout() alone (3 keys) is not enough.
         m.top.GetParent().GetParent().OnLogout()
     end if
+end sub
+
+' [S-roku-10b phlix-roku-010 part 2] Open the SELF-SERVICE profile switcher.
+' The UserAdminActionsScene.OnProfiles idiom (child scene create + Append +
+' requestClose observe + interface-fn kick), with one addition: the child
+' handle is kept so a double-press cannot stack a second ProfilesScene over a
+' live one - opening a child scene is NOT an API op on this scene's task, so
+' the task busy guard does not cover it. The difference from the admin opener
+' is the mode: LoadSelfService() takes NO userId - ProfilesScene drives the
+' caller-scoped GET /profiles list and the verify-then-switch ceremony
+' itself (re-minted token pair persisted by ApiClient on success). CHECK110
+' pins this wiring.
+sub ShowProfiles()
+    if m.profilesScene <> invalid then return
+
+    scene = CreateObject("roSGNode", "ProfilesScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    m.profilesScene = scene
+    scene.LoadSelfService()
+end sub
+
+sub ShowSessions()
+    ' [S-roku-45b phlix-roku-075] Append + focus the device-session child
+    ' (the ShowProfiles idiom verbatim): idempotence via the live handle,
+    ' requestClose observed by the shared OnChildRequestClose, self-service
+    ' list driven across the component boundary (the XML interface fn is
+    ' what makes it callable).
+    if m.deviceSessionsScene <> invalid then return
+
+    scene = CreateObject("roSGNode", "DeviceSessionsScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    m.deviceSessionsScene = scene
+    scene.LoadSessions()
 end sub
 
 sub ShowServer()
@@ -271,6 +367,50 @@ sub OnApiResponse(event as Object)
         if m.accountDialog <> invalid then
             m.accountDialog.message = TranslateWithParams("settings_dialog_account_message", { email: CurrentAccountLabel() })
         end if
+        ' [S-roku-41 phlix-roku-038 part 1] Chain the per-user settings
+        ' adopt-read behind getMe on the same guarded task, so the theme
+        ' row knows the server's truth while the scene is open.
+        if m.apiTask.state <> "run" then
+            m.apiTask.request = { op: "getUserSettings" }
+            m.apiTask.control = "run"
+        end if
+    else if resp.op = "getUserSettings" then
+        ' [S-roku-41] Server GET /api/v1/users/me/settings -> {settings:
+        ' {...}}; the theme rides the map, omitted while never chosen. Wire
+        ' text rides the type-guarded path (CHECK43 law). A failure is
+        ' recorded, not shouted: the picker still offers the full server
+        ' catalogue and the row copy stays the truth.
+        if resp.ok and resp.data <> invalid and resp.data.DoesExist("settings") and type(resp.data.settings) = "roAssociative" then
+            if resp.data.settings.DoesExist("theme") and type(resp.data.settings.theme) = "String" and resp.data.settings.theme <> "" then
+                m.serverTheme = resp.data.settings.theme
+            else
+                m.serverTheme = ""
+            end if
+        else
+            RecordDiagnosticsError("settingsUserPrefs", "reason=" + DiagnosticText(resp.error))
+        end if
+    else if resp.op = "getThemes" then
+        ' [S-roku-41] Catalogue answer -> the picker. The dialog is built
+        ' ONLY from this fresh read (the op is never cached upstream).
+        ShowThemeDialog(resp)
+    else if resp.op = "updateUserSettings" then
+        ' [S-roku-41] PUT /api/v1/users/me/settings -> {message} on
+        ' success. Server-wins posture (the estate's theme-persist
+        ' precedent): the local mirror moves ONLY on an ok verdict, so a
+        ' rejected theme leaves the picker on the old truth.
+        if resp.ok then
+            if type(m.pendingTheme) = "String" and m.pendingTheme <> "" then
+                GetStorage().set("theme_id", m.pendingTheme)
+                GetStorage().flush()
+                m.serverTheme = m.pendingTheme
+            end if
+            m.pendingTheme = invalid
+            m.statusLabel.text = Translate("settings_status_theme_saved")
+        else
+            m.pendingTheme = invalid
+            RecordDiagnosticsError("settingsTheme", "reason=" + DiagnosticText(resp.error))
+            m.statusLabel.text = Translate("settings_status_theme_save_failed")
+        end if
     end if
 end sub
 
@@ -305,6 +445,97 @@ sub OnCaptionsModeSelected(index as Integer)
         deviceInfo.SetCaptionsMode(wireModes[index])
         m.statusLabel.text = TranslateWithParams("settings_caption_mode_set_to", { mode: CaptionsModeLabel(wireModes[index]) })
     end if
+end sub
+
+sub ShowTheme()
+    ' [S-roku-41 phlix-roku-038 part 1] Ceremony: read the server theme
+    ' catalogue fresh (getThemes is never cached - CacheShouldSkip), then
+    ' offer it as a dialog. The flat PUT is the only write path.
+    m.statusLabel.text = Translate("settings_status_loading_themes")
+
+    if m.apiTask.state = "run" then return
+    m.apiTask.request = { op: "getThemes" }
+    m.apiTask.control = "run"
+end sub
+
+sub ShowThemeDialog(resp as Object)
+    ' Build the picker from the fresh {themes:[...]} payload. Button 0 is
+    ' cancel; a Roku Dialog caps at twelve buttons, so the honest
+    ' truncation at nine catalogue rows keeps the cancel slot and never
+    ' overflows the surface. Only String id+name pairs survive (CHECK43
+    ' wire-text law); m.themeOptions indexes parallel buttons[1..].
+    themes = invalid
+    if resp.ok and resp.data <> invalid and resp.data.DoesExist("themes") then
+        if type(resp.data.themes) = "roArray" then themes = resp.data.themes
+    end if
+    if themes = invalid then
+        if not resp.ok then
+            RecordDiagnosticsError("settingsThemes", "reason=" + DiagnosticText(resp.error))
+        end if
+        m.statusLabel.text = Translate("settings_status_themes_failed")
+        return
+    end if
+
+    buttons = [Translate("settings_button_cancel")]
+    options = []
+    currentLabel = invalid
+    for each theme in themes
+        if type(theme) = "roAssociative" then
+            if theme.DoesExist("id") and theme.DoesExist("name") then
+                if type(theme.id) = "String" and theme.id <> "" and type(theme.name) = "String" and theme.name <> "" then
+                    if theme.id = m.serverTheme then currentLabel = theme.name
+                    if options.Count() < 9 then
+                        buttons.Push(theme.name)
+                        options.Push(theme.id)
+                    end if
+                end if
+            end if
+        end if
+    end for
+
+    if options.Count() = 0 then
+        m.statusLabel.text = Translate("settings_status_themes_failed")
+        return
+    end if
+    m.themeOptions = options
+
+    ' An adopted-but-vanished id (uninstalled plugin theme) shows its raw
+    ' id honestly; never-chosen shows the cataloged empty state.
+    if currentLabel = invalid then
+        if type(m.serverTheme) = "String" and m.serverTheme <> "" then
+            currentLabel = m.serverTheme
+        else
+            currentLabel = Translate("settings_theme_none_label")
+        end if
+    end if
+
+    dialog = CreateObject("roSGNode", "Dialog")
+    dialog.title = Translate("settings_theme_dialog_title")
+    dialog.message = TranslateWithParams("settings_theme_dialog_message", { theme: currentLabel })
+    dialog.buttons = buttons
+    dialog.observeField("buttonSelected", "OnThemeSelected")
+    m.top.dialog = dialog
+end sub
+
+sub OnThemeSelected(index as Integer)
+    ' [S-roku-41] Same single-fire dialog idiom as OnCaptionsModeSelected:
+    ' button 0 cancels; the rest map to the catalogue ids captured when
+    ' the dialog opened. The PUT body is the flat {theme} map the server
+    ' admits; the local mirror rides ONLY the ok verdict (OnApiResponse).
+    if m.top.dialog = invalid then return
+    m.top.dialog = invalid
+
+    if index < 1 then return
+    if type(m.themeOptions) <> "roArray" then return
+    if index > m.themeOptions.Count() then return
+    themeId = m.themeOptions[index - 1]
+
+    m.pendingTheme = themeId
+    m.statusLabel.text = Translate("settings_status_theme_saving")
+
+    if m.apiTask.state = "run" then return
+    m.apiTask.request = { op: "updateUserSettings", settings: { theme: themeId } }
+    m.apiTask.control = "run"
 end sub
 
 sub ShowWatchHistory()
@@ -485,8 +716,19 @@ end sub
 sub OnChildRequestClose(event as Object)
     child = event.GetNode()
     if child = invalid or child.GetParent() <> m.top then return
+    ' [S-roku-10b] Retire the ShowProfiles handle with its child so the
+    ' switcher can be opened again after closing (plain state, no unobserve -
+    ' the removal-arm rules above are about observers, not about fields).
+    if child = m.profilesScene then m.profilesScene = invalid
+    ' [S-roku-45b] Same handle-retire law for the device-session child.
+    if child = m.deviceSessionsScene then m.deviceSessionsScene = invalid
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-04 phlix-roku-004] With the dialog child gone, hand focus back to
+    ' a live interactive child (the settings list) so selection works again.
+    if m.settingsList <> invalid then
+        m.settingsList.SetFocus(true)
+    end if
 end sub
 
 ' Helper function to handle conditional values

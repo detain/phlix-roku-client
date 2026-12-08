@@ -146,8 +146,9 @@ truth (R3).
 
 ## Architectural Note: Nested Scenes
 
-The channel's screens `extend="Scene"` — 38 of the 48 XML components in `components/` (the
-other 10: 7 `Task`, and one each `Dialog`, `Group`, `Rectangle`). The child scenes are added
+The channel's screens `extends="Scene"` — 38 of the 47 XML components in `components/` (the
+other 9: 6 `Task`, and one each `Dialog`, `Group`, `Rectangle` — re-measured 2026-12-04 at
+tip `02bfc7f1`; supersedes the 48/10-era count). The child scenes are added
 as children of other Scene nodes via `CreateObject("roSGNode", "XScene")` +
 `m.top.Append(scene)` — some by direct call, some dynamically (the `AdminScene` menu table
 carries the six admin screens as `scene:` names instantiated through `CreateObject`).
@@ -170,8 +171,10 @@ HomeScene — Back was a no-op on every screen opened from Home, and the
 contract. The round-1 claim that the fix closed Back for every Home-opened
 screen was wrong: RecommendationsScene ("For You") swallowed Back without
 ever firing `requestClose`, so no parent machinery could close it — for that
-one screen it genuinely WAS a wiring gap, fixed in C03-r2. All 23 parent
-handlers (the 22 C03 files plus PlayerScene's pre-existing R7.2 handler) now
+one screen it genuinely WAS a wiring gap, fixed in C03-r2. All 24 parent
+handlers measured at tip `02bfc7f1` (`grep -l "sub OnChildRequestClose" components/*.brs`
+— superseding the 23-handler C03-era count of "the 22 C03 files plus PlayerScene's
+pre-existing R7.2 handler") now
 remove the requesting child locally, and LibraryScene's self-fired
 `Teardown()` no longer unobserves `requestClose` mid-dispatch (that unobserve
 could prune the parent's pending removal). `scripts/verify-runtime.sh`

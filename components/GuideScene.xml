@@ -14,6 +14,7 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/LiveTvLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/GuideScene.brs" />
     <children>
         <Rectangle height="100" width="1280" color="#1a1a2e">
@@ -26,7 +27,7 @@
         <!-- Full-width text list of upcoming programs -->
         <LabelList height="500" width="1200" translation="[40,140]"
                    id="programList" />
-        <Rectangle height="40" width="1280" translation="[0,680]" color="#0d0d1a">
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
             <Label height="40" width="1200" translation="[40,8]"
                    text="Loading…"
                    font="font:MediumSystemFont"

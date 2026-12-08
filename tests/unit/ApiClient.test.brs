@@ -199,6 +199,140 @@ sub TestRestoreSessionWipesOnVerdictsOnly()
     print "TestRestoreSessionWipesOnVerdictsOnly passed"
 end sub
 
+' [S-roku-44] Home rail path builders: the typed legs the ApiTask forwarding
+' branches call. The contract pinned is the URL itself (server routes:
+' manifest GET /api/v1/media/most-watched; GET /media sort family admits
+' sort=date_added&order=desc per the server router docs) — the request()
+' stub records what would hit the wire, whole-envelope unwrap belongs to the
+' envelope suite already.
+sub TestApiClientMostWatchedPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    client.stubEnv = { ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 }, error: invalid }
+
+    res = client.getMostWatched({})
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/most-watched?limit=20")
+    assertTrue(res.ok)
+
+    res = client.getMostWatched({ limit: 50 })
+    assertEqual(client.capturedPath, "/media/most-watched?limit=50")
+    print "TestApiClientMostWatchedPath passed"
+end sub
+
+sub TestApiClientRecentlyAddedPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    client.stubEnv = { ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 }, error: invalid }
+
+    ' The all-libraries feed: NO libraryId leg (absent = documented
+    ' all-libraries query), date_added sort descending, same default limit.
+    res = client.getRecentlyAdded({})
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media?limit=20&sort=date_added&order=desc")
+    assertTrue(res.ok)
+
+    res = client.getRecentlyAdded({ limit: 8 })
+    assertEqual(client.capturedPath, "/media?limit=8&sort=date_added&order=desc")
+    print "TestApiClientRecentlyAddedPath passed"
+end sub
+
+' [S-roku-43] The RESTORED detail-enrichment reads (phlix-roku-044 parity):
+' getItemTrailers / getItemExtras. The contract pinned is the URL itself
+' (server routes: vendored manifest GET /api/v1/media/{id}/trailers and
+' GET /api/v1/media/{id}/extras; server Router.php:947-951 ExtrasController
+' family) plus the WHOLE-ENVELOPE PASS-THROUGH law — the wrapper returns
+' exactly what request returned, no unwrap, no reshape. Request/response
+' fixtures mirror the REAL server DTOs (Trailer::toArray / Extra::toArray
+' rows): trailers ship {trailers:[...],count}; extras ship the merged
+' Trailer+Extra set as {extras:[...],count} with Extra rows carrying a
+' "type" the Trailer rows lack. UrlEncode custody is pinned by a key-id
+' leg (RT-093 path-segment law — the same limb shape as getTrickplay).
+sub TestApiClientItemTrailersPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    ' Server-truth response (ExtrasController::getTrailers): local row is a
+    ' file:// url with quality/duration ints; TMDB row is a provider link
+    ' with file_path "".
+    trailerData = {
+        trailers: [
+            { id: "t-1", media_item_id: "m-1", title: "Teaser", source: "local", url: "file:///media/teaser.mp4", duration: 95, quality: 1080, is_local: true, file_path: "/media/teaser.mp4" }
+            { id: "t-2", media_item_id: "m-1", title: "Official Trailer", source: "tmdb", url: "https://example.invalid/watch?v=1", duration: 130, quality: 720, is_local: false, file_path: "" }
+        ]
+        count: 2
+    }
+    client.stubEnv = { ok: true, status: 200, error: invalid, data: trailerData }
+
+    res = client.getItemTrailers("m-1")
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/m-1/trailers")
+    assertTrue(res.ok)
+
+    ' Whole-envelope pass-through: the caller reads resp.data.trailers after
+    ' the ApiTask choke; the wrapper adds/removes nothing.
+    assertEqual(res.data.count, 2)
+    assertEqual(res.data.trailers.Count(), 2)
+    assertEqual(res.data.trailers[0].title, "Teaser")
+    assertEqual(res.data.trailers[0].url, "file:///media/teaser.mp4")
+    assertEqual(res.data.trailers[0].is_local, true)
+    assertEqual(res.data.trailers[1].source, "tmdb")
+    assertEqual(res.data.trailers[1].file_path, "")
+
+    ' UrlEncode custody on the id limb (space and slash encode to %20/%2F).
+    res = client.getItemTrailers("a b/c")
+    assertEqual(client.capturedPath, "/media/a%20b%2Fc/trailers")
+    print "TestApiClientItemTrailersPath passed"
+end sub
+
+sub TestApiClientItemExtrasPath()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.capturedMethod = method
+        m.capturedPath = path
+        return m.stubEnv
+    end function
+    ' Server-truth response (ExtrasController::getExtras via
+    ' TrailerResolver::getAllExtras): the merged set — a Trailer row (no
+    ' "type" key) and an Extra row (type present), count = 2.
+    client.stubEnv = { ok: true, status: 200, error: invalid, data: {
+        extras: [
+            { id: "t-9", media_item_id: "m-1", title: "Teaser Cut", source: "local", url: "file:///media/teaser-cut.mp4", duration: 88, quality: 720, is_local: true, file_path: "/media/teaser-cut.mp4" }
+            { id: "x-1", media_item_id: "m-1", title: "Deleted Scene", source: "tmdb", url: "https://example.invalid/extra", duration: 210, quality: 720, is_local: false, file_path: "", type: "deleted_scene" }
+        ]
+        count: 2
+    } }
+
+    res = client.getItemExtras("m-1")
+    assertEqual(client.capturedMethod, "GET")
+    assertEqual(client.capturedPath, "/media/m-1/extras")
+    assertTrue(res.ok)
+
+    ' Pass-through pin: rows keep their shipped keys; the merged set's
+    ' Trailer row has NO type key, the Extra row does.
+    assertEqual(res.data.count, 2)
+    assertFalse(res.data.extras[0].DoesExist("type"))
+    assertEqual(res.data.extras[0].is_local, true)
+    assertEqual(res.data.extras[1].type, "deleted_scene")
+    assertTrue(res.data.extras[1].DoesExist("url"))
+
+    ' UrlEncode custody on the id limb.
+    res = client.getItemExtras("m/1")
+    assertEqual(client.capturedPath, "/media/m%2F1/extras")
+    print "TestApiClientItemExtrasPath passed"
+end sub
+
 ' S-roku-40 [phlix-roku-037] — playlist request shapes. The writer trio must
 ' hit the server's actual playlist surface: POST /playlists is the collection
 ' creator alias with the @phlix/ui body shape {name, library_id} (the server
@@ -210,37 +344,199 @@ end sub
 ' a delimiter-bearing survivor must not reshape the path).
 sub TestPlaylistRequestShapes()
     client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom): the brs emulator aborts
+    ' array + array with 'Attempting to add non-homogeneous values', so each
+    ' leg captures into fresh scalars and asserts immediately after the call.
     client.request = function(method as String, path as String, body as Object) as Object
-        m.reqLog = m.reqLog + [{ method: method, path: path, body: body }]
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
         return { ok: true, status: 200, data: {} }
     end function
-    client.reqLog = []
+    client.calls = 0
 
     client.createPlaylist("My List", "lib-1")
-    assertEqual(client.reqLog.Count(), 1)
-    assertEqual(client.reqLog[0].method, "POST")
-    assertEqual(client.reqLog[0].path, "/playlists")
-    assertEqual(client.reqLog[0].body.name, "My List")
-    assertEqual(client.reqLog[0].body.library_id, "lib-1")
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "POST")
+    assertEqual(client.capPath, "/playlists")
+    assertEqual(client.capBody.name, "My List")
+    assertEqual(client.capBody.library_id, "lib-1")
 
     client.updatePlaylist("550e8400-e29b-41d4-a716-446655440000", "Renamed")
-    assertEqual(client.reqLog.Count(), 2)
-    assertEqual(client.reqLog[1].method, "PUT")
-    assertEqual(client.reqLog[1].path, "/collections/550e8400-e29b-41d4-a716-446655440000")
-    assertEqual(client.reqLog[1].body.name, "Renamed")
+    assertEqual(client.calls, 2)
+    assertEqual(client.capMethod, "PUT")
+    assertEqual(client.capPath, "/collections/550e8400-e29b-41d4-a716-446655440000")
+    assertEqual(client.capBody.name, "Renamed")
     ' Partial-body law: a rename must not carry library_id.
-    assertFalse(client.reqLog[1].body.DoesExist("library_id"))
+    assertFalse(client.capBody.DoesExist("library_id"))
 
     client.deletePlaylist("abc-123")
-    assertEqual(client.reqLog.Count(), 3)
-    assertEqual(client.reqLog[2].method, "DELETE")
-    assertEqual(client.reqLog[2].path, "/collections/abc-123")
-    assertEqual(client.reqLog[2].body, invalid)
+    assertEqual(client.calls, 3)
+    assertEqual(client.capMethod, "DELETE")
+    assertEqual(client.capPath, "/collections/abc-123")
+    assertTrue(client.capBody = invalid)
 
     ' RT-093: a delimiter-bearing id is UrlEncode-wrapped into a single path
     ' segment (identity on admitted shapes; survivors cannot reshape).
     client.updatePlaylist("evil/../x", "Z")
-    assertEqual(client.reqLog.Count(), 4)
-    assertEqual(client.reqLog[3].path, "/collections/evil%2F..%2Fx")
+    assertEqual(client.calls, 4)
+    assertEqual(client.capPath, "/collections/evil%2F..%2Fx")
     print "TestPlaylistRequestShapes passed"
+end sub
+
+' S-roku-41 [phlix-roku-038 part 1] — per-user settings + theme catalogue
+' request shapes. The settings pair must hit the server's actual account
+' surface: GET /users/me/settings answers {settings:{...}} (theme key absent
+' until a theme is chosen) and PUT /users/me/settings takes a FLAT allowed-key
+' map — the server admits only top-level keys (max_streams, max_bitrate,
+' preferred_audio_language, preferred_subtitle_language, subtitle_mode,
+' default_content_rating, transcoding_preferences, theme) and silently drops
+' unknowns, so a {settings:{...}} wrapper body would write NOTHING. The
+' theme_id pin below is exactly that law. The catalogue read is GET /themes
+' (ThemesController::index, deterministic order, auth-gated). No path takes a
+' user-controlled segment here, so no UrlEncode limb is exercised.
+sub TestSettingsThemeRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom): the brs emulator aborts
+    ' array + array with 'Attempting to add non-homogeneous values', so each
+    ' leg captures into fresh scalars and asserts immediately after the call.
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.getUserSettings()
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/users/me/settings")
+    assertTrue(client.capBody = invalid)
+
+    client.updateUserSettings({ theme: "nocturne" })
+    assertEqual(client.calls, 2)
+    assertEqual(client.capMethod, "PUT")
+    assertEqual(client.capPath, "/users/me/settings")
+    assertEqual(client.capBody.theme, "nocturne")
+    ' Flat-map admission law: the server reads top-level keys only; a
+    ' {settings:{...}} wrapper would be dropped whole.
+    assertFalse(client.capBody.DoesExist("settings"))
+
+    client.getThemes()
+    assertEqual(client.calls, 3)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/themes")
+    assertTrue(client.capBody = invalid)
+    print "TestSettingsThemeRequestShapes passed"
+end sub
+
+' [S-roku-42, phlix-roku-045] Server-proxied subtitle search leg shape.
+' GET /media/{id}/subtitles/search?lang=<csv>. Languages come from the
+' array SubtitleSearchLanguagesFromLocale produces; the leg joins them to
+' the comma list the server splits — under the repo UrlEncode law (RFC
+' 3986 unreserved-only) the comma rides percent-encoded (%2C), which the
+' server urldecodes back to its declared separator. Non-string/empty
+' members drop; an unusable list sends NO lang param at all (the server
+' then answers its own default-language set rather than an empty filter).
+' Id segments ride UrlEncode per the RT-093 law.
+sub TestSubtitleSearchRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    ' Scalar-capture stub (the green suite idiom).
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.searchSubtitles("m-1", ["en"])
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "GET")
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en")
+    assertTrue(client.capBody = invalid)
+
+    client.searchSubtitles("m-1", ["en", "de"])
+    assertEqual(client.calls, 2)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en%2Cde")
+
+    ' Non-string and empty members never reach the query.
+    client.searchSubtitles("m-1", ["en", invalid, "", 42])
+    assertEqual(client.calls, 3)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search?lang=en")
+
+    ' Unusable list = no lang key at all (server default set).
+    client.searchSubtitles("m-1", invalid)
+    assertEqual(client.calls, 4)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search")
+    client.searchSubtitles("m-1", [])
+    assertEqual(client.calls, 5)
+    assertEqual(client.capPath, "/media/m-1/subtitles/search")
+
+    ' RT-093: delimiter-bearing id is one percent-encoded segment.
+    client.searchSubtitles("a b/c", ["en"])
+    assertEqual(client.calls, 6)
+    assertEqual(client.capPath, "/media/a%20b%2Fc/subtitles/search?lang=en")
+
+    print "TestSubtitleSearchRequestShapes passed"
+end sub
+
+' [S-roku-42, phlix-roku-045] Download leg shape. POST
+' /media/{id}/subtitles/download; provider/downloadId/language are the
+' server's required trio and ride the BODY, never the path (opaque
+' provider strings must not reshape the route). format/releaseName are
+' forwarded only when usable strings; hearingImpaired only when true —
+' the server defaults the rest, and absent keys keep its defaults intact.
+sub TestSubtitleDownloadRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.calls = m.calls + 1
+        m.capMethod = method
+        m.capPath = path
+        m.capBody = body
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.calls = 0
+
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng")
+    assertEqual(client.calls, 1)
+    assertEqual(client.capMethod, "POST")
+    assertEqual(client.capPath, "/media/m-1/subtitles/download")
+    assertEqual(client.capBody.provider, "opensubtitles")
+    assertEqual(client.capBody.downloadId, "dl-9")
+    assertEqual(client.capBody.language, "eng")
+    assertFalse(client.capBody.DoesExist("format"))
+    assertFalse(client.capBody.DoesExist("releaseName"))
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng", "srt", "Big.Buck.Bunny", "true")
+    assertEqual(client.calls, 2)
+    assertTrue(client.capBody.DoesExist("format"))
+    assertTrue(client.capBody.DoesExist("releaseName"))
+    assertTrue(client.capBody.DoesExist("hearingImpaired"))
+    assertEqual(client.capBody["format"], "srt")
+    assertEqual(client.capBody["releaseName"], "Big.Buck.Bunny")
+    assertEqual(client.capBody["hearingImpaired"], true)
+
+    ' false must NOT send the key (server would read an explicit claim).
+    client.downloadSubtitle("m-1", "opensubtitles", "dl-9", "eng", "srt", "x", false)
+    assertEqual(client.calls, 3)
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    ' invalid optionals (hostile candidate shapes) drop silently rather
+    ' than riding the body — the trio alone is a complete request.
+    client.downloadSubtitle("m-1", "p", "d", "l", invalid, invalid, invalid)
+    assertEqual(client.calls, 4)
+    assertFalse(client.capBody.DoesExist("format"))
+    assertFalse(client.capBody.DoesExist("releaseName"))
+    assertFalse(client.capBody.DoesExist("hearingImpaired"))
+
+    ' Provider strings stay in the body: the path is item-shaped only.
+    assertEqual(client.capPath, "/media/m-1/subtitles/download")
+
+    print "TestSubtitleDownloadRequestShapes passed"
 end sub

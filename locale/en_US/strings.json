@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.30.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -27,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -37,7 +39,6 @@
       "components/SeriesScene.brs",
       "components/ServerPickerScene.brs",
       "components/SettingsScene.brs",
-      "components/SyncPlayScene.brs",
       "components/UserAdminActionsScene.brs",
       "components/UserAdminScene.brs",
       "source/lib/Utilities.brs"
@@ -52,6 +53,7 @@
     "section_notifications": "Notifications",
     "section_about": "About",
     "item_user_email": "User Email",
+    "item_profiles": "Profiles",
     "item_server_url": "Server URL",
     "item_playback_preferences": "Playback Preferences",
     "item_caption_mode": "Caption Mode",
@@ -62,10 +64,24 @@
     "item_email_notifications": "Email Notifications",
     "item_version": "Version",
     "desc_user_email": "View your account email and log out",
+    "desc_profiles": "Switch your active profile",
+    "item_sessions": "Devices & sessions",
+    "desc_sessions": "See which devices are signed in and revoke ones you no longer trust",
     "desc_server_url": "View and switch the server address",
     "desc_playback_preferences": "Configure playback quality and autoplay",
     "desc_caption_mode": "Toggle captions on or off",
     "desc_picture_in_picture": "Enable PiP during playback",
+    "section_appearance": "Appearance",
+    "item_theme": "Theme",
+    "desc_theme": "Choose the theme stored on your account",
+    "status_loading_themes": "Loading themes…",
+    "status_themes_failed": "Unable to load the theme catalogue",
+    "status_theme_saving": "Saving theme…",
+    "status_theme_saved": "Theme saved to your account",
+    "status_theme_save_failed": "Unable to save the theme",
+    "theme_dialog_title": "Theme",
+    "theme_dialog_message": "Current theme: {theme}\n\nSelect a theme:",
+    "theme_none_label": "None chosen yet",
     "desc_clear_history": "Remove all watch history data",
     "desc_view_history": "Browse your watch history",
     "desc_push_notifications": "Phlix does not currently send push notifications to this device",
@@ -122,6 +138,9 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "Markers",
+    "no_markers_available": "No markers yet",
+    "error_marker_delete_message": "Could not delete marker",
     "favorite_add": "Add to Favorites",
     "favorite_remove": "Remove from Favorites",
     "watched_mark": "Mark as Watched",
@@ -145,7 +164,6 @@
     "row_extras": "Extras",
     "row_trailers": "Trailers and Promos",
     "row_crew": "Crew",
-    "no_collections_available": "No collections available.",
     "collection_no_id": "Collection has no ID"
   },
   "utilities": {
@@ -166,35 +184,21 @@
     "rating_x": "X"
   },
   "syncplay": {
+    "chat_hint": "Type a message…",
     "code_hint": "Starts with sp_…",
     "code_label": "Group Code",
     "code_missing": "Enter the group code first",
-    "create_room": "Create Room",
-    "default_group_name": "Group",
-    "default_room_name": "Roku Room",
-    "hint_group_name": "Enter group name…",
     "join": "Join",
     "join_with_code": "Join With Code",
-    "label_public_room": "Public Room",
-    "label_room_name": "Room Name",
-    "leave_room": "Leave Room",
-    "members_count": "{count} members",
-    "members_count_one": "{count} member",
-    "members_label": "Members",
+    "message_label": "Message",
     "password_label": "Password (optional)",
-    "public_rooms": "Public Rooms",
     "role_guest": "Guest",
     "role_host": "Host",
-    "status_connected": "Connected to group",
-    "status_creating_group": "Creating group…",
+    "send": "Send",
+    "send_message": "Send Message",
     "status_hash_unavailable": "This device cannot unlock a password-protected group.",
-    "status_joining_group": "Joining group…",
-    "status_loading_groups": "Loading groups…",
-    "status_no_public_groups": "No public groups available. Create one to start.",
     "status_tls_refused": "Watch Together can't use a secure (HTTPS) server address.",
-    "title": "Watch Together",
-    "visibility_private": "[private]",
-    "visibility_public": "[public]"
+    "title": "Watch Together"
   },
   "common": {
     "admin": "Admin",
@@ -238,6 +242,7 @@
     "pause": "Pause",
     "photos": "Photos",
     "play": "Play",
+    "playlists": "Playlists",
     "prev": "Prev",
     "profile": "Profile",
     "profiles": "Profiles",
@@ -317,10 +322,20 @@
     "err_transcode_timeout": "This video is taking longer than usual to get ready. Choose Retry to keep waiting.",
     "leave": "Leave",
     "mark_watched_failed": "Could not mark as watched — item may remain in Continue Watching",
+    "marker": "Marker",
+    "marker_failed": "Could not add marker",
+    "marker_saved": "Marker added at {time}",
+    "marker_title": "Add Marker",
+    "marker_type_ad": "Ad",
+    "marker_type_chapter": "Chapter",
+    "marker_type_credits": "Credits",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Outro",
     "no_audio_tracks": "No audio tracks available for this content",
     "no_chapters": "No chapters available for this content",
     "no_chapters_status": "No chapters available",
     "no_subtitle_tracks": "No subtitle tracks available for this content",
+    "party_chat": "{member}: {message}",
     "party_connected": "Connected to Watch Together",
     "party_disconnected": "Disconnected from Watch Together",
     "party_error_fallback": "Watch Together error",
@@ -330,6 +345,8 @@
     "party_host_resumed": "Host resumed",
     "party_media_mismatch": "The group is playing different content. Waiting to sync.",
     "party_member_joined": "{member} joined",
+    "party_queue_updated": "Upcoming queue changed",
+    "party_typing": "{member} is typing…",
     "party_you_are_host": "You are now host",
     "playback_error": "Playback Error",
     "playing_in": "Playing in {seconds}s",
@@ -366,6 +383,9 @@
     "sync_status_no_groups": "No groups — create one to start",
     "sync_status_select_group": "Select a group to join, or Create",
     "sync_status_unavailable": "Watch Together unavailable",
+    "sync_transfer_hint": "Press list to choose a member to hand hosting to",
+    "sync_transfer_offer": "Press info to hand hosting to {member}",
+    "sync_transfer_sent": "Asked the group to make {member} the host",
     "track_default": "Default",
     "track_forced": "Forced",
     "track_unknown": "Unknown",
@@ -373,13 +393,22 @@
     "transcode_preparing_elapsed": "Preparing… {seconds}s",
     "up_next_in": "Up Next in",
     "up_next_title": "Up Next: {title}",
-    "video_quality": "Video Quality"
+    "video_quality": "Video Quality",
+    "subtitle_search": "Search subtitles",
+    "subtitle_searching": "Searching for subtitles…",
+    "subtitle_search_no_results": "No subtitle matches found",
+    "subtitle_search_failed": "Subtitle search failed",
+    "subtitle_download_failed": "Subtitle download failed",
+    "subtitle_download_quota": "Subtitle provider download quota exceeded",
+    "subtitle_added": "Subtitle added"
   },
   "home": {
     "continue_watching": "Continue Watching",
     "select_library": "Select a library",
     "rail_failed": "Couldn't load home content — press OK to retry",
-    "start_failed": "Couldn't start playback — try again"
+    "start_failed": "Couldn't start playback — try again",
+    "most_watched": "Most Watched",
+    "recently_added": "Recently Added"
   },
   "dashboard": {
     "failed_row": "Couldn't load — press OK to retry",
@@ -467,6 +496,25 @@
   "collections": {
     "empty": "No collections"
   },
+  "playlists": {
+    "header": "Playlists",
+    "empty": "No playlists",
+    "new": "New playlist",
+    "manage": "Manage playlists",
+    "rename": "Rename playlist",
+    "delete": "Delete playlist",
+    "create": "Create",
+    "choose_library": "Choose a library",
+    "type_name": "Type a name, then select Create",
+    "delete_confirm": "Delete this playlist?",
+    "delete_hint": "Press OK to delete, Back to cancel",
+    "created": "Playlist created",
+    "renamed": "Playlist renamed",
+    "deleted": "Playlist deleted",
+    "create_failed": "Couldn't create the playlist",
+    "rename_failed": "Couldn't rename the playlist",
+    "delete_failed": "Couldn't delete the playlist"
+  },
   "recommendations": {
     "empty": "No recommendations yet"
   },
@@ -489,7 +537,11 @@
   },
   "seriesrules": {
     "title": "Series Rules",
-    "no_rules": "No series rules"
+    "no_rules": "No series rules",
+    "actions_title": "Series Rule",
+    "delete": "Delete this rule",
+    "deleted": "Series rule deleted",
+    "delete_failed": "Could not delete series rule"
   },
   "library": {
     "failed": "Couldn't load the library — press OK to retry",
@@ -511,7 +563,31 @@
   },
   "profiles": {
     "title_with_name": "Profiles — {profile}",
-    "empty": "No profiles"
+    "empty": "No profiles",
+    "verify": "Verify",
+    "verify_title": "Enter this profile's PIN",
+    "verify_failed": "That PIN is not correct.",
+    "pin_hint": "PIN",
+    "pin_missing": "Enter the PIN for this profile.",
+    "pin_length": "The PIN must be 4 or 6 digits.",
+    "pin_digits": "The PIN must contain only digits.",
+    "already_active": "This profile is already in use.",
+    "switched": "Signed in as {profile}.",
+    "switch_failed": "Could not switch profiles.",
+    "throttled": "Too many PIN attempts. Try again in a few minutes."
+  },
+  "devicesessions": {
+    "title": "Devices & Sessions",
+    "empty": "No sessions found",
+    "unknown": "Device",
+    "current": "This device",
+    "confirm_title": "Revoke session?",
+    "confirm_message": "The other device will be signed out.",
+    "revoke": "Revoke",
+    "revoked": "Session revoked",
+    "revoke_failed": "Could not revoke that session.",
+    "list_failed": "Could not load your sessions.",
+    "current_blocked": "This is the device you are using now."
   },
   "parentalcontrols": {
     "access_schedules": "Access Schedules",
@@ -592,13 +668,31 @@
     "unavailable": "Live TV unavailable",
     "no_channels": "No channels",
     "start_failed": "Couldn't start channel",
-    "tuning": "Tuning…"
+    "tuning": "Tuning…",
+    "actions_title": "Channel",
+    "record_now": "Record now",
+    "record_now_scheduled": "Recording scheduled",
+    "record_now_no_program": "Nothing is airing right now",
+    "record_now_failed": "Could not schedule recording"
   },
   "guide": {
-    "no_programs": "No programs"
+    "no_programs": "No programs",
+    "actions_title": "Program",
+    "record": "Record this program",
+    "record_series": "Record the series",
+    "record_scheduled": "Recording scheduled",
+    "record_failed": "Could not schedule recording",
+    "series_rule_added": "Series recording added",
+    "series_rule_failed": "Could not add series recording"
   },
   "recordings": {
-    "no_recordings": "No recordings"
+    "no_recordings": "No recordings",
+    "actions_title": "Recording",
+    "delete": "Delete recording",
+    "deleted": "Recording deleted",
+    "delete_failed": "Could not delete recording",
+    "not_playable": "Not ready to play yet",
+    "play_failed": "Could not start playback"
   },
   "useradmin": {
     "empty": "No users",

@@ -88,6 +88,14 @@ sub Init()
             m.usernameInput.text = savedUsername
         end if
     end if
+
+    ' [S-roku-04 phlix-roku-004] Focus doctrine: a scene must hand focus to one
+    ' of its interactive children - m.top alone receives no item-selection
+    ' events, so the grid/button wiring below would never fire from the keyboard.
+    ' The username field is the natural landing spot on a login screen.
+    if m.usernameInput <> invalid then
+        m.usernameInput.SetFocus(true)
+    end if
 end sub
 
 ' OnLoginPressed - fires login on ApiTask and returns immediately.

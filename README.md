@@ -14,16 +14,18 @@ A native Roku application for the Phlix Media Server platform. Stream your media
 
 - **Secure Authentication**: Device registration with token-based session management
 - **Library Browsing**: Browse movies, TV shows, and collections with intuitive navigation
-- **HLS Video Playback**: Stream video content with adaptive bitrate support
+- **HLS (HTTP Live Streaming) Video Playback**: Stream video content with adaptive bitrate support
 - **Full Remote Control**: Complete playback control via Roku remote (play, pause, seek, stop)
 - **Progress Synchronization**: Track and sync watch progress across sessions
 - **Multiple User Support**: Personalized libraries and watch states per user
-- **Hub / Multi-Server Mode**: Point the Connect screen at a Phlix Hub instead of a single server — after login the client detects the hub (`GET /api/v1/me/servers`), shows a server picker, and routes all media requests to the chosen server through the hub's relay proxy (the hub Bearer is the relay auth). The hub relay supports all HTTP verbs (GET, PUT, DELETE, PATCH, POST). See "Hub / multi-server mode" below.
+- **Hub / Multi-Server Mode**: Point the Connect screen at a Phlix Hub instead of a single server. After login the client detects the hub (`GET /api/v1/me/servers`), shows a server picker, and routes all media requests to the chosen server through the hub's relay proxy (the hub Bearer is the relay auth). The hub relay supports all HTTP verbs (GET, PUT, DELETE, PATCH, POST). See "Hub / multi-server mode" below.
 - **Skip Intro/Outro**: Automatically displayed skip buttons when playback enters marker ranges defined by the server (intro start/end, outro start/end)
-- **SyncPlay / Watch Together** *(device-unverifiable — see the LIMITATIONS box under "SyncPlay (Watch Together)")*: a hand-rolled RFC6455 WebSocket client (`source/lib/SyncPlayProtocol.brs` + `components/SyncPlayTask.{xml,brs}`) lets several devices watch the same content in sync. Open the **Watch Together** overlay in the player (the `*`/Options key), pick a group from the list (or Create), and playback follows the host (play/pause/seek) with NTP-style drift correction. **Direct mode only** (disabled in hub mode), and **`ws://` only** because Roku's `roStreamSocket` has no TLS.
-- **Manual quality selection** *(the transient content-swap-while-playing behavior needs an on-device smoke test — see the CHANGELOG)*: press **Up** in the player to open a quality picker listing **Auto** (server-driven ABR, the multi-variant master) plus each rung the active transcode advertises, highest first, read from the server's `variants[]` ladder. Picking a rung swaps to that rung's own signed playlist and resumes at the same position; picking Auto hands playback back to native ABR. The choice is remembered (`Storage` key `preferred_quality`) and re-applied on the next transcode. With no ladder (direct-play or a legacy job) the picker shows Auto only and no-ops gracefully.
+- **SyncPlay / Watch Together** *(device-unverifiable — see the LIMITATIONS box under "SyncPlay (Watch Together)")*: a hand-rolled RFC6455 WebSocket client (`source/lib/SyncPlayProtocol.brs` + `components/SyncPlayTask.{xml,brs}`) lets several devices watch the same content in sync. Open the **Watch Together** overlay in the player (the `*`/Options key), pick a group from the list (or Create), and playback follows the host (play/pause/seek) with Network Time Protocol (NTP)-style drift correction. **Direct mode only** (disabled in hub mode), and **`ws://` only** because Roku's `roStreamSocket` has no TLS.
+- **Manual quality selection** *(the transient content-swap-while-playing behavior needs an on-device smoke test — see the CHANGELOG)*: press **Up** in the player to open a quality picker listing **Auto** (server-driven adaptive bitrate (ABR), the multi-variant master) plus each rung the active transcode advertises, highest first, read from the server's `variants[]` ladder. Picking a rung swaps to that rung's own signed playlist and resumes at the same position; picking Auto hands playback back to native ABR. The choice is remembered (`Storage` key `preferred_quality`) and re-applied on the next transcode. With no ladder (direct-play or a legacy job) the picker shows Auto only and no-ops gracefully.
 - **Audio & subtitle track selection**: press **Down** in the player to open a **Settings** panel (Audio / Subtitles). The tracks are read from playback info (`audio_tracks` / `subtitle_tracks`); picking a subtitle track applies it to the `Video` node (`currentSubtitleTrack`, with "Off" to disable) and picking an audio track records the preference. The choice is remembered (`Storage` keys `preferred_audio_track` / `preferred_subtitle_track`). Additive: the panel is hidden by default, so the default playback path is unchanged when it is never opened, and it degrades gracefully to an empty-state message when no tracks are present.
 - **Profile Management (admin)**: View a user's profiles and adjust the parental-control rating or clear a forgotten PIN — button-driven, no keyboard. Reached via `Admin → Users → (select user) → Profiles`
+- **Profile switching (self-service)**: the signed-in user switches their own active profile on TV — `Settings → Profiles` opens `ProfilesScene` in self-service mode over `GET /api/v1/profiles` (caller-scoped rows; `is_active` marks the current binding). A non-active row opens the PIN ceremony when the profile carries a PIN (`pin/verify` pre-gate; 409 "no pin" proceeds — the switch route itself never verifies); a successful `POST /api/v1/profiles/{id}/switch` persists the re-minted token pair. Shipped at S-roku-10 / S-roku-10b (finding phlix-roku-010 — the server has always carried both routes; the client had only shipped the admin halves).
+- **Device sessions (self-service)**: `Settings → Devices & sessions` lists every live session for the signed-in user (`GET /api/v1/auth/sessions`, caller-scoped) with the current TV tagged; a non-current row opens a confirm Dialog and a POST-less `DELETE /api/v1/auth/sessions/{id}` revokes it (204 idempotent for the caller's own gone rows, 404 "Session not found" for unknown or foreign — no probe oracle); the scene never offers revoke on the current-device row. `device_type`/`device_name` are NULL on server-minted rows today, so captions fall back to the generic device label plus the session-id tail — never a fabricated device name. Shipped at S-roku-45b (finding phlix-roku-075 — the server/hub crown feature finally has its TV surface).
 
 ### Not Yet Implemented
 
@@ -91,9 +93,11 @@ Nothing is required **on the device** — BrightScript is natively supported by 
 The **development toolchain** is not: `make lint` runs `npx bsc`, and all three CI
 workflows (`lint.yml`, `test.yml`, `package.yml`) run `npm ci` against `package.json`'s
 devDependencies first. All three also run `scripts/audit-gate.mjs` (RT-088): a
-documented npm-audit allow-list — the seven allowed advisory ids all hang in the
-`brs@0.45.0` dev chain (the device-free test interpreter, superseded upstream) with
-NO reachable fix, per-entry proofs printed on every run; ANY other advisory at ANY
+documented npm-audit allow-list — seven of the eight allowed advisory ids hang in
+the `brs@0.45.0` dev chain (the device-free test interpreter, superseded upstream)
+and the eighth (glob) in the `rooibos-roku -> roku-debug -> replace-in-file` dev
+chain, all with NO reachable fix, per-entry proofs printed on every run. ANY other
+advisory at ANY
 severity reddens the gate, and a broken audit never exits green. From a fresh checkout:
 
 ```bash
@@ -110,7 +114,7 @@ screen (`ConnectScene`):
 1. Enter your server's address (a direct Phlix server **or** a Phlix Hub — both expose
    `/health` identically), e.g. `https://my.phlix.server` or `http://192.168.1.100:8096`.
 2. Press **Connect**. The URL is normalized (a missing scheme is inferred — `http://` only
-   for private/LAN address literals (RFC1918 incl. `10.x`/`172.16-31.x`/`192.168.x`,
+   for private local-area network (LAN) address literals (RFC1918 incl. `10.x`/`172.16-31.x`/`192.168.x`,
    loopback `127.x`/`::1`/`localhost`, link-local `169.254.x`), `https://` for everything
    else — and a trailing `/` is stripped) and probed via `GET {url}/health`.
 3. On a healthy probe the URL is persisted to registry storage under `server_url` and the
@@ -181,7 +185,7 @@ connect + login flow is the same for both. The client decides which it is talkin
    `roStreamSocket` — plaintext TCP. **Refusal law:** when the persisted hub origin is
    `https://`, the client **refuses** the cleartext `:8804` dial outright
    (`HubRelayCleartextRefusedForOrigin`, checked before the token is even read, at both the
-   scene and the task — CHECK55) — a credential minted over a TLS lane never rides cleartext
+   scene and the task — Check 55) — a credential minted over a TLS lane never rides cleartext
    behind the hub's own TLS identity; "Alexa, play X" stays closed on https hubs. `http://`
    and legacy scheme-less hubs keep the consumer exactly as before (their REST lane is
    already cleartext, so the dial adds no NEW exposure class). The **wss** arm via
@@ -208,12 +212,7 @@ timestamp coordination. It is a **TV-friendly, button-driven overlay inside the 
 no separate SyncPlay scene; all playback control stays in `PlayerScene`, so when the overlay is
 never opened the player path is byte-identical to a non-SyncPlay build.
 
-**Room-scene retention (dead path).** `components/SyncPlayScene.{xml,brs}` + `source/lib/SyncPlayManager.brs` (the abandoned standalone P8-S4 room UI and its REST-snapshot manager) are a **DEAD PATH — not wired into the shipped UI.** The room scene has zero instantiation sites (no `CreateObject`, no XML child, no
-route) and the manager's sole caller is that never-instantiated scene; the live watch flow is the
-`PlayerScene` overlay driving `SyncPlayTask` directly. The files still ship, retained for a possible
-room revival; the wire-vs-retire disposition is an open owner decision. Check 56
-(`scripts/verify-runtime.sh`) pins this claim to the instantiation graph, so silently wiring the room —
-or silently deleting these truth markers — reddens CI.
+**Room-scene removal (dead path retired).** `components/SyncPlayScene.{xml,brs}` + `source/lib/SyncPlayManager.brs` were a "SyncPlay DEAD PATH — not wired into the shipped UI:" — the abandoned standalone P8-S4 room UI and its REST-snapshot manager, with zero instantiation sites (no `CreateObject`, no XML child, no route). The live watch flow stays the `PlayerScene` overlay driving `SyncPlayTask` directly. The owner wire-vs-retire call (phlix-roku-072) EXECUTED in S-roku-52: the files are removed from the package and the eighteen room-chrome `syncplay.*` keys retired with them; revival is now an owner reversal — this note, Check 56, and docs/static-checks.md row 56 rotate in lockstep.
 
 > ## ⚠️ LIMITATIONS — read before relying on SyncPlay
 >
@@ -239,7 +238,7 @@ or silently deleting these truth markers — reddens CI.
 >   terminating TLS) SyncPlay connects
 >   **only if the server's plaintext `:8097` is reachable from the Roku** (same LAN, or a documented
 >   plaintext exposure). The client derives a plaintext
->   `ws://<host>:8097/syncplay` URL from the connected server origin; the JWT rides the
+>   `ws://<host>:8097/syncplay` URL from the connected server origin; the JSON Web Token (JWT) rides the
 >   two-entry bearer subprotocol handshake header, not the URL query. **Refusal law (M-ROKU-14,
 >   review roku__exploiter M3):** when the connected server origin is `https://`, the client
 >   **refuses** the plaintext `:8097` dial outright (`SyncPlayWsRefusedForOrigin`, checked before
@@ -263,9 +262,9 @@ or silently deleting these truth markers — reddens CI.
 1. **Open the overlay.** During playback, press the **`*` / Options** key to open the **Watch
    Together** overlay (direct mode only — in hub mode it shows the disabled message).
 2. **Pick, create, or join by code.** The overlay lists existing groups (a read-only snapshot from
-   `GET /api/v1/syncplay/groups`). Select one to **Join**, press **Join With Code** to type a
-   group's `sp_*` code shared from another device — plus its password when the room is protected
-   (the digest is computed on-device; the plaintext never leaves) — press **Create Group** to start a new group (named `"<device>'s Group"`, no keyboard), or **Leave** to exit. A status
+   `GET /api/v1/syncplay/groups`). Select one to **Join**, or press **Join With Code** to type a
+   group's `sp_*` code shared from another device — plus its password when the group is protected
+   (the digest is computed on-device; the plaintext never leaves). Press **Create Group** to start a new group (named `"<device>'s Group"`, no keyboard), or **Leave** to exit. A status
    line shows the connection state, group name, member count, and sync (offset/stable)
    indicator.
 3. **Watch together.** Playback follows the group **host**: inbound host `play` / `pause` / `seek`
@@ -314,12 +313,12 @@ host_transfer / queue / sync are deferred):
 | `syncplay_group_join` | Client → Server | ✅ | `group_id`, `member_name?` (sent on Join) |
 | `syncplay_group_leave` | Client → Server | ✅ | `group_id`, `member_id` (sent on Leave) |
 | `syncplay_group_list` | Client → Server | — | group browse uses the REST snapshot instead |
-| `syncplay_playback_play` | both | ✅ | `group_id`, `member_id`, `position` (ms), `server_time` (ms) |
-| `syncplay_playback_pause` | both | ✅ | same payload as `_play` |
-| `syncplay_playback_seek` | both | ✅ | `from_position`, `to_position`, `server_time` (all ms) |
-| `syncplay_playback_queue` | both | — | deferred (no queue UI) |
-| `syncplay_playback_sync` | both | — | deferred (no periodic broadcast) |
-| `syncplay_chat` / `syncplay_typing` | both | — | deferred (no chat UI) |
+| `syncplay_playback_play` | Both | ✅ | `group_id`, `member_id`, `position` (ms), `server_time` (ms) |
+| `syncplay_playback_pause` | Both | ✅ | same payload as `_play` |
+| `syncplay_playback_seek` | Both | ✅ | `from_position`, `to_position`, `server_time` (all ms) |
+| `syncplay_playback_queue` | Both | — | deferred (no queue UI) |
+| `syncplay_playback_sync` | Both | — | deferred (no periodic broadcast) |
+| `syncplay_chat` / `syncplay_typing` | Both | — | deferred (no chat UI) |
 | `syncplay_host_transfer` | Client → Server | — | deferred |
 | `syncplay_time_ping` | Client → Server | ✅ | `client_time` (ms = t1); sent on the periodic tick |
 | `syncplay_time_pong` | Server → Client | ✅ | `client_time` (echoed t1), `server_time` (t2) |
@@ -416,8 +415,9 @@ telnet 192.168.1.100 8080
 zip -r phlix.zip manifest source components images locale
 
 # Sideload via curl. The endpoint is the device's dev-mode installer — the
-# web form on port 80, /plugin_install, HTTP digest auth — NOT an ECP :8060
-# endpoint: :8060 documents only launch/keypress/query. Three laws in one
+# web form on port 80, /plugin_install, HTTP digest auth — NOT an External
+# Control Protocol (ECP) :8060 endpoint: :8060 documents only
+# launch/keypress/query. Three laws in one
 # recipe [review CR-3 + MN-30, port truth per M-ROKU-21]: no 'manifest' form
 # field (the zip's root manifest is the single source the installer must
 # see — a raw second copy re-creates the dual-source shape the C1 law
@@ -434,7 +434,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **40 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **51 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -447,24 +447,51 @@ ROKU_HOST=192.168.1.100 make test-unit
 # which executes every pure-logic suite in brs and exits non-zero on any
 # failure. Suites are excluded there with per-test reasons (function-object
 # state, roByteArray, NUL bytes…), listed in that script's EXCLUDED maps and
-# the W-min91 fixlog — one entry is NOT a device idiom but a fiction class:
-# the `Theme` suite drives theme constants that exist nowhere in the tree, so
-# those tests never ran anywhere, device included. Integration suites
-# still require a device: `make test-integration` says so and fails loudly.
+# the W-min91 fixlog. The one non-device-idiom entry that once sat in those
+# maps — the `Theme` suite, driving theme constants that exist nowhere in the
+# tree, so its tests never ran anywhere, device included — was retired at
+# S-roku-19: the file and both map entries are gone (delete-path, not a
+# re-aim), so no fictional SUITE remains. Three fictional legs still ride the
+# maps — the deviceProfile and buildWsParts legs (symbols that never existed
+# anywhere in source/ or components/) and the wipe-verdicts contract-legitimacy
+# gap — held as EXCLUDED 'test artifact' rows with delete-or-re-aim pins and
+# EXCLUSION_CHECKS teeth until that follow-up lands; the remaining exclusions
+# are real device-venue gaps. Integration suites still require a device:
+# `make test-integration` says so and fails loudly.
 ```
 
 ### Running Tests on Device
 
-1. Deploy to device: `make install`
-2. Run `make test-unit` (headless host runner, or rokuunit when `ROKU_HOST` is set); `make test-integration` is device-only
+The full runbook — credential semantics, `.env`, and what each Makefile arm
+actually dispatches — lives in [`docs/testing.md`](docs/testing.md). Short
+form (post-S-roku-03/S-roku-20 landing truth; the old "or rokuunit when
+`ROKU_HOST` is set" line named a framework this repo never wired):
+
+1. Export `ROKU_HOST` (device address) and `ROKU_PASSWORD` (the developer-mode
+   password from Installation step 1) in the shell — the rooibos CLI reads
+   exactly those two env names (or a repo-root `.env`; real env wins).
+   `ROKU_TEST_HOST` only arms the Makefile branch, never the CLI's host
+   resolution, so set `ROKU_HOST` for any leg that must actually run.
+2. Run `make test-unit`. With a host configured it first proves the device
+   plan OFFLINE (`make device-test-arm`), then rooibos builds and sideloads
+   its OWN test package (`make install` is not a prerequisite) and streams the
+   verdict over the device's telnet debug console. Without a host it is the
+   device-free headless brs gate above.
 
 ### Integration Tests
 
-Integration tests in `tests/integration/` test API client against a live server.
+Integration tests in `tests/integration/` test API client against a live
+server. They ride their own rooibos project (`bsconfig.rooibos.integration.json`,
+S-roku-20) and are never executed by the headless gate:
 
 ```bash
-# Run integration tests (requires running Phlix server)
-# Deploy tests to device and run via developer portal
+# Needs ROKU_HOST + ROKU_PASSWORD, a reachable Phlix server and a signed-in
+# device (phlix-roku-093 — the old print-and-return skip theater is extinct;
+# the leg fails loud instead):
+ROKU_HOST=192.168.1.100 ROKU_PASSWORD=devicepassword make test-integration
+
+# Offline proof of the integration plan (no device is contacted):
+make _arm_rooibos_integration
 ```
 
 ### Route Manifest Gate
@@ -491,7 +518,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 40 rooibos suites, one *.test.brs per module
+├── unit/                                   # 51 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -500,13 +527,17 @@ tests/
 │   ├── CaptionsMode.test.brs
 │   ├── CollectionSceneRoutines.test.brs
 │   ├── ContentIdGuard.test.brs
+│   ├── DetailEnrichmentLaws.test.brs  # detail-enrichment pure laws (three-leg chain order, trailers/extras envelope + title-filter truth, cast/crew render, row labels; [S-roku-43c])
 │   ├── DetailSceneCollectionPicker.test.brs  # collection picker membership/row/index laws (S-roku-37)
+│   ├── DetailScenePlaylistManage.test.brs  # playlist-manage escape laws (sentinel row, zero-collections manager route, child identity; S-roku-40b)
+│   ├── DetailSceneExtrasChain.test.brs  # DetailScene door-serialization chain laws (chain-open through the shared mutation door, refusal unwind, drain order, publish guards; [S-roku-43c])
 │   ├── DetailSceneYear.test.brs
 │   ├── Discovery.test.brs
 │   ├── FavoritesSceneRoutines.test.brs
 │   ├── HomeSceneRoutines.test.brs
 │   ├── HubRelayOriginLaw.test.brs
 │   ├── LibrarySceneRoutines.test.brs
+│   ├── LiveTvLaws.test.brs  # live-tv DVR laws: playback target, delete-id gate, schedule bodies, task write-guard, deletable table (S-roku-39)
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
 │   ├── PlayerSceneFinalizeOrder.test.brs  # final progress before completion; error dialog owns the exit (S-roku-07)
@@ -514,6 +545,12 @@ tests/
 │   ├── PlayerSceneProgressBaseline.test.brs
 │   ├── PlayerSceneSessionClassification.test.brs  # createSession failure buckets: answered 401/403 vs transport/5xx (S-roku-56)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
+│   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
+│   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
+│   ├── PlaylistSceneRoutines.test.brs  # playlist create/rename/delete request shapes + action-gate laws via the collections alias surface (S-roku-40)
+│   ├── ProfileSwitchLaws.test.brs  # self-service profile switch laws: raw PIN shape mirror, verify verdict table, task guard, adoption gate (S-roku-10)
+│   ├── DeviceSessionsLaws.test.brs  # device-session laws: id-text gate, current truthiness table, caption composition, task guard, renderer latch (S-roku-45b)
+│   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
 │   ├── QuickConnectPairing.test.brs  # pair-by-code laws: code/secret shape mirror, poll decision table, backoff, payload gates (S-roku-09)
 │   ├── RedirectCustody.test.brs
 │   ├── RemoteKeys.test.brs
@@ -523,10 +560,11 @@ tests/
 │   ├── Storage.test.brs
 │   ├── SyncPlayErrors.test.brs
 │   ├── SyncPlayJoinCode.test.brs
-│   ├── SyncPlayManager.test.brs
 │   ├── SyncPlayProtocol.test.brs
+│   ├── SyncPlayTaskInboundLaws.test.brs
+│   ├── SyncPlayTaskOutboundLaws.test.brs  # outbound chat/typing command arms: member_id custody, trim, blank no-frame drop, strict-Boolean typing law, short-write exit (S-roku-36c)
+│   ├── SyncPlayTaskTransportReplay.test.brs  # [phlix-roku-059]+[phlix-roku-061]: remembered transport intent + post-re-join replay seam custody (queue/suppress/invalidate/self-heal), playback server_time degradation flagged at the node boundary (S-roku-35)
 │   ├── SyncPlayWsTls.test.brs
-│   ├── Theme.test.brs
 │   ├── TrackSelection.test.brs
 │   ├── TranslateWithParams.test.brs
 │   ├── Utilities.test.brs
@@ -535,6 +573,7 @@ tests/
 ├── integration/
 │   └── ApiIntegration.test.brs            # API client against a live server
 ├── fixtures/
+│   ├── error-codes.json                   # vendored phlix-contracts error registry snapshot (SyncPlayErrors suite reads it on-device)
 │   └── server-route-manifest.json         # vendored phlix-server route manifest (route gate)
 └── scripts/
     ├── run-headless-unit.mjs              # the device-free CI unit gate (make test / make test-unit)
@@ -573,8 +612,8 @@ Store submission takes the **signed `.pkg`**, not the sideload `phlix.zip`:
 The full flow, the CI release vehicle (a rolling `latest` GitHub prerelease —
 no versioned releases, no GitHub-side rollback; both are open owner decisions)
 and the certificate story live in [`docs/publishing.md`](docs/publishing.md).
-Device token storage is plaintext per-channel registry NVRAM — the platform
-offers no keystore; the full disclosure lives in that document's section
+Device token storage is plaintext per-channel registry non-volatile RAM
+(NVRAM) — the platform offers no keystore; the full disclosure lives in that document's section
 "Security Notes — Device Token Storage (platform limits)".
 
 ### Private Channel Testing
@@ -582,8 +621,6 @@ offers no keystore; the full disclosure lives in that document's section
 ```bash
 # Sideload directly for testing
 make install
-
-# Or use roku's dev channel mechanism
 ```
 
 ## API Endpoints
@@ -623,7 +660,7 @@ deliberately absent from the server manifest.
 | DELETE | `/api/v1/admin/profiles/{id}/pin` | Admin-gated (AdminMiddleware). Clears (removes) the profile's PIN. Bodyless DELETE. `{message}` on success; 404 `{error}`. |
 | GET | `/api/v1/admin/livetv/channels` | Admin-gated (AdminMiddleware). Lists Live TV channels. Returns the whole `{success, channels:[...]}` envelope (admin getters do not unwrap). Each channel row carries `id` (== `channel_id`, the UUID used for `/stream`), `name`, `number` (**Integer**), `type`, `frequency` (Integer), `tuner_id`, `service_id`, `visual_id`, `description`, `icon_url`, `visibility`, `created_at`, `updated_at`. AdminMiddleware → 401 (no/invalid token) / 403 (non-admin). **If Live TV is not configured the route group is not registered → 404**; configured-but-no-tuner returns `{success, channels:[]}`. |
 | GET | `/api/v1/admin/livetv/channels/{id}/stream` | Admin-gated (AdminMiddleware, Bearer). **Returns a 302 redirect** (`Location` header) to the actual stream URL. The redirect target is an **unauthenticated** tuner/HLS URL (HDHomeRun: a direct `http://<host>:5004/auto/vN` raw MPEG-TS URL; IPTV: may be an `.m3u8`). Because the Roku `Video` node cannot carry the `Authorization` header, the client resolves this 302 with Bearer and hands the final (unauthenticated) URL to the player. See the Live TV caveat below. |
-| GET | `/api/v1/admin/livetv/guide` | Admin-gated (AdminMiddleware). Read-only EPG. Returns the whole `{success, programs:[...]}` envelope (admin getters do not unwrap). The client sends no query params → upcoming programs across **all** channels (next 7 days, capped 500 server-side). Each program row carries `id` (== `program_id`), `channel_id`, `title`, `description`, `start_time` / `end_time` (**Integer**, UNIX seconds), `duration` (Integer, seconds), `category`, `series_id`, `episode_number` (Integer\|null), `episode_title`, `rating`, `year` (Integer\|null), `is_repeat` / `is_film` (Bool), `created_at`, `updated_at`. AdminMiddleware → 401/403. **If Live TV is not configured the route group is not registered → 404** (treated as "Live TV unavailable"). |
+| GET | `/api/v1/admin/livetv/guide` | Admin-gated (AdminMiddleware). Read-only electronic program guide (EPG). Returns the whole `{success, programs:[...]}` envelope (admin getters do not unwrap). The client sends no query params → upcoming programs across **all** channels (next 7 days, capped 500 server-side). Each program row carries `id` (== `program_id`), `channel_id`, `title`, `description`, `start_time` / `end_time` (**Integer**, UNIX seconds), `duration` (Integer, seconds), `category`, `series_id`, `episode_number` (Integer\|null), `episode_title`, `rating`, `year` (Integer\|null), `is_repeat` / `is_film` (Bool), `created_at`, `updated_at`. AdminMiddleware → 401/403. **If Live TV is not configured the route group is not registered → 404** (treated as "Live TV unavailable"). |
 | GET | `/api/v1/admin/livetv/recordings` | Admin-gated (AdminMiddleware). Read-only recordings list. Returns the whole `{success, recordings:[...]}` envelope. Each recording row carries `id` (== `recording_id`), `channel_id`, `program_id`\|null, `user_id`\|null, `title`, `description`\|null, `start_time` / `end_time` (**Integer**, UNIX seconds), `duration` (Integer, seconds), `priority` (Integer), `quality`\|null, `storage_path`\|null, `storage_size` (Integer), `status` (String), `series_rule_id`\|null, `created_at`, `updated_at`. AdminMiddleware → 401/403; route group absent → 404 ("Live TV unavailable"). |
 | GET | `/api/v1/admin/livetv/series-rules` | Admin-gated (AdminMiddleware). Read-only series-recording rules. Returns the whole `{success, rules:[...]}` envelope. ⚠️ Each rule row has **no top-level `id`** — the key is `rule_id`. Rows carry `rule_id`, `series_id`, `channel_id`\|null, `title`, `priority` (**Integer**), `pre_padding_seconds` / `post_padding_seconds` (Integer), `max_recordings` (Integer\|null), `days_ahead` (Integer), `is_active` (Bool), `created_at`\|null, `updated_at`\|null. AdminMiddleware → 401/403; route group absent → 404 ("Live TV unavailable"). |
 
@@ -650,10 +687,10 @@ Per Roku's [remote control UX guidelines](https://developer.roku.com/dev/docs/re
 
 ### Home Header Navigation
 
-The Home screen header has up to seven buttons. Use Left/Right to walk them in visual x-order (stops
+The Home screen header has up to eight buttons. Use Left/Right to walk them in visual x-order (stops
 at the ends — never wraps):
 
-`Search ↔ For You ↔ Favorites ↔ Collections ↔ Settings ↔ Live TV ↔ Admin`
+`Search ↔ For You ↔ Favorites ↔ Collections ↔ Playlists ↔ Settings ↔ Live TV ↔ Admin`
 
 - **Search** — open the search screen.
 - **For You** — open the personalized Recommendations screen.
@@ -667,9 +704,13 @@ at the ends — never wraps):
   already hold the item is judged honestly before the picker opens: each collection is opened
   once (GET /collections/{id} detail fetches, a bounded sequential prefetch — the list endpoint
   carries no items) and a collection whose check failed stays an add candidate [S-roku-37].
-- **Settings** — open the settings screen: account/logout, server URL, playback preferences,
+- **Playlists** — open the playlist manager (`PlaylistScene`): browse playlists and create / rename /
+  delete them from Home [S-roku-40c, phlix-roku-037]; the same manager also opens from the item-detail
+  Collections picker (S-roku-40b, phlix-roku-037 part 2).
+- **Settings** — open the settings screen: account/logout, profile switching (`Settings → Profiles`,
+  S-roku-10b), server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
-  from both sides (Collections ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
+  from both sides (Playlists ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
   simply ends there.
 - **Live TV** — shown **only for admin users** (revealed on the same `GET /auth/me` proof of `is_admin` as
   Admin, hidden by default). Opens the Live TV channel list directly, skipping the Admin-menu hop; the Admin
@@ -726,9 +767,16 @@ at the ends — never wraps):
       not shipped. The shipped subset ("view profiles + adjust the parental-control rating + clear a
       forgotten PIN") is the genuinely useful button-driven slice for a 10-foot remote.
 
-      > **Upstream gap.** There is **no user-facing profile route** — profile management is
-      > admin-gated only (the same gap flagged for the mobile client). A self-service on-TV profile
-      > switcher would need a `/users/me/profiles` route plus a profile-context request header.
+      > **Shipped — self-service profile switching [S-roku-10 / S-roku-10b].** The older note
+      > here — claiming a missing user-facing route — described a CLIENT gap, not a server one:
+      > `ProfilesController` has always carried `GET /api/v1/profiles` (the caller's own rows)
+      > and `POST /api/v1/profiles/{id}/switch` (+ `pin` / `pin/verify` for the ceremony). The
+      > client now drives them — `Settings → Profiles` opens `ProfilesScene` in self-service
+      > mode; the switch is never optimistic (verify first, persist the re-minted token pair on
+      > success, stay on the old profile on failure) and the server limiter owns attempt policy
+      > for wrong PINs. What remains genuinely deferred is the keyboard-boundary slice named
+      > above: create / rename / set-a-PIN / delete need on-screen text entry and a destructive
+      > confirmation the 10-foot UI does not ship yet.
   - **Live TV** — a channels list + channel playback surface:
     `Admin → Live TV (LabelList of channels) → select a channel → live player`. The list is a
     one-shot `GET /api/v1/admin/livetv/channels` (AdminMiddleware-gated; the whole
@@ -737,7 +785,7 @@ at the ends — never wraps):
     stream — the client issues the Bearer-gated `GET /api/v1/admin/livetv/channels/{id}/stream`,
     reads the **302 `Location`** header (without following the redirect), and opens a dedicated
     lightweight live player (`LivePlayerScene`) on the final (unauthenticated) tuner/HLS URL. The
-    live player has **no sessions / progress / transcode / markers** — it does not reuse the VOD
+    live player has **no sessions / progress / transcode / markers** — it does not reuse the video-on-demand (VOD)
     `PlayerScene`. The status line surfaces friendly errors ("Tuning…", "Couldn't start channel",
     "Live TV unavailable", "Playback failed"). The route group is **not registered when Live TV is
     not configured** (the list then reports "Live TV unavailable").
@@ -780,7 +828,7 @@ at the ends — never wraps):
 ## Project Structure
 
 ```
-phlix-roku/
+phlix-roku-client/
 ├── source/
 │   ├── main.brs                  # Main entry point
 │   ├── lib/
@@ -789,9 +837,13 @@ phlix-roku/
 │   │   ├── AuthManager.brs       # Authentication manager
 │   │   ├── CollectionPickerLaws.brs  # DetailScene collection-picker pure laws (wire-truth row/membership/mode/verdict shapes; [S-roku-37])
 │   │   ├── QuickConnectLaws.brs  # Quick Connect pure laws (server-mint code/secret shape mirror, poll decision table, backoff cadence, payload gates; [S-roku-09])
+│   │   ├── ProfileSwitchLaws.brs  # Self-service profile-switch pure laws (GET /profiles + switch/pin/pin-verify wire mirror: raw PIN shape law, verify verdict table, task-thread guard, adoption gate; [S-roku-10])
+│   │   ├── DeviceSessionsLaws.brs  # Device-session list/revoke pure laws (GET /auth/sessions + DELETE /auth/sessions/{id} wire mirror: id-text stringify gate, current-flag truthiness, caption composition, task-thread shape guard, renderer latch; [S-roku-45b])
+│   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
+│   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
+│   ├── LiveTvLaws.brs           # Live-tv DVR pure laws (POST/DELETE /admin/livetv/recordings + /admin/livetv/series-rules wire mirror: write-shape task guard, recording_id delete gate, playback-target read, deletable table, schedule-body builders; [S-roku-39])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
-│   │   ├── SyncPlayManager.brs   # SyncPlay DEAD PATH — not wired into the shipped UI: REST group snapshot + WS session-state coordinator for the abandoned standalone room; its ONLY caller is the never-instantiated components/SyncPlayScene.brs; retained for room revival (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())
 │   │   └── Utilities.brs         # Helper functions (locale loader + Translate, SyncPlay error law)
 │   ├── player/
@@ -803,7 +855,7 @@ phlix-roku/
 │   │   └── promises.brs            # rooibos_promises implementation (framework support)
 ├── components/                   # SceneGraph nodes — each .brs pairs with its .xml (the exception is ToastScene: xml-only, no script)
 │   ├── PhlixApp.brs              # Root app controller (boot loop, scene coordination, toast queue/dismiss)
-│   ├── HomeScene.brs             # Home screen (continue-watching / next-up rails, retry recovery chrome)
+│   ├── HomeScene.brs             # Home screen (continue-watching / next-up / most-watched / recently-added rails, retry recovery chrome)
 │   ├── LibraryScene.brs          # One library's poster grid
 │   ├── SeriesScene.brs           # One series: seasons grid (flat episodes for single-season shows)
 │   ├── SeasonScene.brs           # One season's episodes grid
@@ -814,6 +866,7 @@ phlix-roku/
 │   ├── RatingBadge.brs           # Rating star/score badge (Rectangle overlay shown on poster/detail chrome)
 │   ├── CollectionsScene.brs      # Collections list (LabelList of collection names, read-only)
 │   ├── CollectionScene.brs       # One collection's items (poster grid; raw rows normalized client-side)
+│   ├── PlaylistScene.brs         # Playlists browse + CRUD (list, create with library pick + keyboard, rename, delete confirm; rides the collections alias surface via ApiTask; home header entry joins the detail-picker route (S-roku-40c))
 │   ├── SearchScene.brs           # Search keyboard + results grid (GET /media?search= via ApiTask)
 │   ├── FavoritesScene.brs        # Favorites browse (one-shot PosterGrid of GET /users/me/favorites)
 │   ├── RecommendationsScene.brs  # Recommendations list (GET /me/recommendations via ApiTask)
@@ -838,12 +891,12 @@ phlix-roku/
 │   ├── LibraryAdminActionsScene.brs # Per-library admin actions (Scan / Rescan / Match Metadata / Refresh Status + scan-status line)
 │   ├── UserAdminScene.brs        # Admin users list (LabelList of all users; drills into per-user actions)
 │   ├── UserAdminActionsScene.brs # Per-user admin actions (Approve / Disable / Make-or-Remove Admin / Reset Password / Profiles / Refresh + user detail line)
-│   ├── ProfilesScene.brs         # Per-user profile list (one-shot LabelList; read-only; drills into per-profile actions)
+│   ├── ProfilesScene.brs         # Profile list, DUAL-MODE: admin per-user list (one-shot LabelList; drills into per-profile actions) + self-service switcher (PIN ceremony, Settings entry) [S-roku-10/10b]
+│   ├── DeviceSessionsScene.brs   # TV device-session list + revoke (Settings -> Devices & sessions; current-device guard, confirm Dialog, server-truth re-list) [S-roku-45b]
 │   ├── ProfileActionsScene.brs   # Per-profile admin actions (7 Rating buttons / Clear PIN / Refresh + profile detail line)
 │   ├── ApiTask.brs               # Generic one-operation API Task — the render-thread network choke (docs/architecture-apitask.md, "The Threading Model": every scene's blocking HTTP runs here)
-│   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)
+│   ├── DiscoveryTask.brs         # One-shot LAN discovery Task (SSDP — Simple Service Discovery Protocol — via the documented socket surface, task thread; drives ConnectScene's server pick — M-ROKU-04)
 │   ├── SyncPlayTask.brs          # Long-lived Task running the SyncPlay ws:// socket off the render thread (roStreamSocket; RunSocket loop; flat syncplay_* frames)
-│   ├── SyncPlayScene.brs         # DEAD PATH — not wired into the shipped UI: abandoned P8-S4 room UI (public-room list / create / join); zero instantiation sites repo-wide; retained for a possible room revival, owner wire-vs-retire decision open (see "SyncPlay (Watch Together)" — Room-scene retention — and Check 56)
 │   ├── HubCommandTask.brs        # Long-lived Task consuming hub relay pending_command / play_media frames (mints a relay token, Bearer on the RFC6455 handshake; the plaintext :8804 dial is REFUSED behind https hubs — M-ROKU-23, wss deferred)
 │   ├── ToastScene.xml            # Toast overlay — Dialog-derived node shown via the current surface's dialog field (M-ROKU-17; queue/dismiss owned by the PhlixApp root coordinator, no script)
 │   ├── ConnectScene.brs          # First-run "Connect to server" screen (normalizes + probes /health, persists server_url, then proceeds to login)
@@ -867,7 +920,7 @@ phlix-roku/
 │   ├── it_IT/strings.json
 │   ├── ja_JP/strings.json
 │   └── pt_BR/strings.json
-├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, BLOCKED_R0.1/R0.8
+├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, testing, wire-contract-gaps, BLOCKED_R0.1/R0.8
 ├── tools/                        # gen_channel_art.py (channel-art generator)
 ├── images/                       # App icons and splash screens
 ├── manifest                      # Roku channel manifest

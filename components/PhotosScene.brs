@@ -25,6 +25,9 @@ sub Init()
     if m.albumsGrid <> invalid then
         m.albumsGrid.ObserveField("itemSelected", "OnAlbumSelected")
         m.albumsGrid.ObserveField("itemFocused", "OnAlbumFocused")
+        ' [S-roku-04 phlix-roku-004] Focus doctrine: hand focus to the grid so
+        ' itemSelected/itemFocused fire - m.top alone receives no list events.
+        m.albumsGrid.SetFocus(true)
     end if
 
     ' UI nodes.
@@ -191,6 +194,11 @@ sub OnChildRequestClose(event as Object)
     if child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-04 phlix-roku-004] With the album child gone, hand focus back to
+    ' the live grid so navigation and selection work again.
+    if m.albumsGrid <> invalid then
+        m.albumsGrid.SetFocus(true)
+    end if
 end sub
 
 function OnKeyEvent(key as String, press as Boolean) as Boolean

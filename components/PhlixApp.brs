@@ -72,6 +72,11 @@ sub Init()
     ' Bootstrap auth state tracking
     m.authCheckDone = false
     m.retryCount = 0
+    ' [S-roku-41b phlix-roku-038 part 2] Single-owner reference for the
+    ' boot/login theme-adopt leg (RequestBootThemeAdopt below). Declared
+    ' here so the guard, the response handler and WipeRuntimeChildren all
+    ' see the same leg; never anything but invalid until a session verifies.
+    m.bootThemeTask = invalid
     m.bootLoadingLabel = m.top.FindNode("bootLoadingLabel")
     m.bootErrorGroup = m.top.FindNode("bootErrorGroup")
     m.bootErrorLabel = m.top.FindNode("bootErrorLabel")
@@ -287,6 +292,67 @@ sub HideBootUI()
     end if
 end sub
 
+' =====================================================================
+' Boot-window Back law - S-roku-08b (phlix-roku-007 [high], completion)
+'
+' Part 1 (S-roku-08) made every wipe path leave the boot chrome attached
+' and drivable. This half owns the key path: after OnLogout/OnSwitchServer
+' the screen stack is EMPTY (the bootstrap scenes Connect/Login/Home are
+' appended, never pushed) while StartAuthCheck may still be in flight -
+' and PopScreen false plus an empty stack was, pre-cure, an unconditional
+' exitChannel. Exiting mid-reconnect lands the user on wiped credentials
+' with the app's own retry chrome on screen and no visible way back to it.
+'
+' Law: Back fired inside the boot window is CONSUMED and answered with the
+' visible, focusable retry surface instead of an exit. The window is
+' exactly the pre-login reconnect state: the screen stack is empty
+' (PopScreen already declined) AND either an auth check is pending
+' (authCheckDone lowered by StartAuthCheck/ShowBootLoading while the live
+' authTask gates it) or the boot error chrome is the visible surface (a
+' Back press must never destroy the retry path the user is standing on).
+' Outside the window the CHECK 31 law is untouched: Home and every other
+' stack-empty bootstrap surface still exits on Back.
+' =====================================================================
+function BootBackWindowActive() as Boolean
+    if m.screenStack = invalid then return false
+    if m.screenStack.Count() <> 0 then return false
+    if m.authCheckDone = false and m.authTask <> invalid then return true
+    if m.bootErrorGroup <> invalid and m.bootErrorGroup.visible then return true
+    return false
+end function
+
+' S-roku-08b: consume a Back press fired inside the boot window. The
+' pending leg runs the FULL abort contract - raise m.authCheckDone first
+' (OnAuthTimeout's precedent), stop the watchdog, unhook the task's response
+' observer BEFORE detaching it ([W-min94 M-ROKU-25] parity with
+' StartAuthCheck/StartHubAuthCheck/WipeRuntimeChildren), then release it.
+' The unhook and the raise are both load-bearing, not belt-and-suspenders:
+' the response observer rides the NODE object, so RemoveChild alone leaves a
+' late answer's delivery live, and OnAuthResponse/OnHubAuthResponse raise the
+' flag and stop the watchdog BEFORE their task-identity gate - a detach-only
+' ghost would silently sabotage the user's own Retry (burn the flag, kill
+' the fresh watchdog) and wedge boot on the spinner with the window closed.
+' With the raise, any delivery that slips in ahead of the unhook turns at the
+' handlers' first gate instead. Then the error chrome is surfaced visible and
+' FOCUSED on the Retry button (ShowBootError's legs at :258). The label keeps
+' the message already written on it (ApplyXmlChrome/ShowBootError localize on
+' write, so a re-surface is honest in every locale without touching the
+' catalog), and the raised flag is the honest state: the window stays open on
+' the visible surface, and the user's Retry press re-lowers it through
+' OnBootRetryButton to arm a fresh check. CHECK 112 pins this sub's shape.
+sub HandleBackDuringBoot()
+    if m.authCheckDone = false and m.authTask <> invalid then
+        m.authCheckDone = true
+        if m.authTimer <> invalid then m.authTimer.control = "stop"
+        m.authTask.UnObserveField("response")
+        m.top.RemoveChild(m.authTask)
+        m.authTask = invalid
+    end if
+    if m.bootLoadingLabel <> invalid then m.bootLoadingLabel.visible = false
+    if m.bootErrorGroup <> invalid then m.bootErrorGroup.visible = true
+    if m.bootRetryButton <> invalid then m.bootRetryButton.SetFocus(true)
+end sub
+
 ' OnAuthTimeout - scene-level 20s timeout for boot auth.
 ' Fires when ApiTask has not responded in 20s (server unreachable).
 sub OnAuthTimeout()
@@ -358,6 +424,10 @@ sub OnAuthResponse(event as Object)
     m.authTask = invalid
 
     if result <> invalid and result.ok and result.data <> invalid then
+        ' [S-roku-41b phlix-roku-038 part 2] Session verified at boot:
+        ' adopt the server's theme into the local mirror (ambient leg,
+        ' server-wins — see RequestBootThemeAdopt).
+        RequestBootThemeAdopt()
         ' Authenticated — check for a pending deep link (R6.3)
         if m.deepLinkParams <> invalid then
             ' Authenticated with a deep link: process it instead of showing home
@@ -413,6 +483,12 @@ sub OnHubAuthResponse(event as Object)
         if GetActiveServerId() <> "" then
             ' Outcome 1 & 2: server is picked
             StartHubCommandConsumer()
+            ' [S-roku-41b phlix-roku-038 part 2] Hub boot with a picked
+            ' server: the relay base is live, so the same adopt leg runs
+            ' (getUserSettings rides the media/relay base exactly like
+            ' SettingsScene's chain did in part 1 — the hub-host absence
+            ' of the route degrades silently through the failed arm).
+            RequestBootThemeAdopt()
             if m.deepLinkParams <> invalid then
                 ProcessDeepLink()
             else
@@ -692,6 +768,11 @@ sub OnServerPicked()
     StopHubCommandConsumer()
     StartHubCommandConsumer()
 
+    ' [S-roku-41b phlix-roku-038 part 2] A pick changes the user/server the
+    ' relay rides — adopt the new session's server theme so the mirror
+    ' follows the account instead of the last manual pick on this device.
+    RequestBootThemeAdopt()
+
     ' [S-roku-02 phlix-roku-082/092] Resume the deep link Outcome 3 stashed
     ' for the pick (mirror of OnLoginSuccess's post-login resume). ShowHome
     ' stays the fallback: no stash, or a garbage row Take clears once-per-run.
@@ -700,8 +781,31 @@ sub OnServerPicked()
 end sub
 
 sub ShowHome()
+    ' [S-roku-22 phlix-roku-021] ONE HomeScene on the root at a time: every
+    ' call site (auth/hub/login/server-pick legs, the deep-link fallbacks)
+    ' used to append a fresh node, so repeated home returns piled up live
+    ' HomeScenes. RemoveChild-first via the named reference - the M-ROKU-28
+    ' idiom, exactly like the connect/login/picker legs above. The wipe paths
+    ' (WipeRuntimeChildren / OnLogout) detach the root wholesale WITHOUT
+    ' touching this reference - same accepted posture as the other named
+    ' legs - so a stale ref here only ever no-ops: RemoveChild of a
+    ' non-child node is a documented no-op on-device.
+    if m.homeScene <> invalid then
+        m.top.RemoveChild(m.homeScene)
+        m.homeScene = invalid
+    end if
     homeScene = CreateObject("roSGNode", "HomeScene")
+    if homeScene = invalid then
+        ' Honest VISIBLE refusal. A named-component create failing is fatal
+        ' on-device (the scene does not exist), and under the headless brs
+        ' harness it is the MEASURED truth for every named node - without
+        ' this guard the old shape appended invalid and crashed the next
+        ' line, poisoning whole test runs (S-roku-22 red-first evidence).
+        print "ShowHome refused: HomeScene node could not be created"
+        return
+    end if
     m.top.Append(homeScene)
+    m.homeScene = homeScene
     homeScene.SetFocus(true)
 end sub
 
@@ -780,7 +884,18 @@ end sub
 sub StopHubCommandConsumer()
     if m.hubCommandTask = invalid then return
     m.hubCommandTask.UnobserveField("event")
+    ' [S-roku-22 phlix-roku-055] M-ROKU-25 formalised for this Task leg:
+    ' detach-after-stop. The close write and the control="stop" request are
+    ' queued to the node in WRITE ORDER, so the thread drains the graceful
+    ' close first (its own Cleanup: socket Close + connectionState="closed")
+    ' and the stop request stands behind it as the guaranteed teardown. The
+    ' pre-fix shape detached in the same breath as the close write - a
+    ' same-turn kill could drop the command before delivery (red-first
+    ' evidence: the node still carried control="run" at RemoveChild time).
+    ' Same order PlayerScene's syncTask leg and this file's Timer legs use;
+    ' Task control="stop" is a declared option value (vendored bsc data.json).
     m.hubCommandTask.command = { kind: "close" }
+    m.hubCommandTask.control = "stop"
     m.top.RemoveChild(m.hubCommandTask)
     m.hubCommandTask = invalid
 end sub
@@ -842,8 +957,246 @@ sub OnLoginSuccess()
     ' edge delta: a garbage row is now CLEARED on take (once-per-run law,
     ' mirroring Init) — the pre-fix inline block left corrupt rows pinned,
     ' letting them replay in front of every later successful login.
+    ' [S-roku-41b phlix-roku-038 part 2] Manual login is the adopt-on-login
+    ' chord of the estate theme-persist posture: the fresh session's server
+    ' truth wins over whatever mirror the previous account left behind.
+    RequestBootThemeAdopt()
+
     if ConsumePendingDeepLink(GetStorage()) then return
     ShowHome()
+end sub
+
+' =====================================================================
+' [S-roku-41b phlix-roku-038 part 2] Boot/login theme adoption.
+'
+' Part 1 (S-roku-41) gave SettingsScene the read + write surface: an
+' explicit dialog pick PUTs {theme} and mirrors the accepted id into
+' Storage theme_id. Nothing read the server at boot, so the mirror aged
+' to the last manual pick ON THIS DEVICE: a theme chosen on a phone never
+' followed the Roku. This leg is the client half of the estate
+' theme-persist wave (ui v0.99.21 adopt-on-login; server d37eff05
+' registry reconciliation): once a session verifies, GET /users/me/settings
+' runs and the server's theme ADOPTS into the local mirror — server-wins,
+' last-write-wins ratified. There is no palette renderer in the client
+' yet (theme_id's only reader is the picker's dialog-current logic via
+' the server re-read); adoption into the mirror IS the application, and
+' the day a renderer lands it reads a mirror that is already server-fresh.
+'
+' Posture pins (headless conviction: BootThemeAdoptVerdict + the handler
+' and guard legs in tests/unit/PhlixApp.test.brs):
+'  - never-chosen (theme key absent) is NOT a clear — the v1 no-clear law
+'    — so the existing mirror stays.
+'  - failure / 404 / malformed shapes degrade SILENTLY: the boot path
+'    owns no UI claim over settings; SettingsScene keeps the interactive
+'    row + status copy. The reason is recorded via diagnostics only.
+'  - loop guard: this leg never PUTs, so the GET->PUT echo the ui cure
+'    guards against is structurally impossible here.
+'  - debounce posture: the Roku client only ever writes settings from an
+'    explicit dialog pick (one PUT per pick — no continuous local churn
+'    to debounce); the adopt leg writes the LOCAL mirror only, and only
+'    when the value actually CHANGED (R1.6 NVRAM write-cost law).
+'  - ambient worst case: a task that never answers just leaves the mirror
+'    as-is until the next boot — no surface can paint it wrong, so unlike
+'    the auth leg this one ships no watchdog timer.
+' =====================================================================
+sub RequestBootThemeAdopt()
+    ' One leg at a time: a boot check and a later manual login on the same
+    ' run must not stack task nodes (same single-owner posture as every
+    ' named root child in this file).
+    if m.bootThemeTask <> invalid then return
+    task = CreateObject("roSGNode", "ApiTask")
+    if task = invalid then
+        ' Headless harness / absent component: the adoption is ambient, so
+        ' a missing task node is a disclosed no-op, never a crash.
+        return
+    end if
+    task.ObserveField("response", "OnBootThemeAdoptResponse")
+    m.top.AppendChild(task)
+    m.bootThemeTask = task
+    task.request = { op: "getUserSettings" }
+    task.control = "run"
+end sub
+
+' Pure adopt judgement (zero node/storage touch — the headless door's
+' clean-function shape, same family as the ProfileSwitchLaws verdict
+' tables). Reads the getUserSettings envelope the way part 1's
+' SettingsScene arm reads it (identical type-guard ladder, CHECK43).
+' @param result Object - ApiTask envelope ({ok, data:{settings:{...}}, error})
+' @param currentMirror String - Storage theme_id ("" = never written locally)
+' @return Object - {action: "adopt"|"keep"|"failed", theme: String, reason: String}
+function BootThemeAdoptVerdict(result as Object, currentMirror as String) as Object
+    if result <> invalid and result.ok then
+        data = result.data
+        if data <> invalid and data.DoesExist("settings") then
+            ' Type-spelling both ways: a JSON-decoded map on the device
+            ' reports type()="roAssociative" (part 1's ladder reads the same
+            ' thing); the headless brs interpreter reports its literal maps
+            ' "roAssociativeArray" (probe-measured). The second arm never
+            ' fires on device, so the battery convicts the real shape
+            ' instead of faking one the device would reject.
+            settingsType = type(data.settings)
+            if settingsType = "roAssociative" or settingsType = "roAssociativeArray" then
+                settings = data.settings
+                ' Never-chosen (absent key), or an empty/non-string theme read
+                ' defensively: KEEP. v1 has no clearing, so no server answer
+                ' here can wipe a locally mirrored pick.
+                if settings.DoesExist("theme") and type(settings.theme) = "String" and settings.theme <> "" then
+                    if settings.theme = currentMirror then
+                        ' Mirror already carries the server truth: no NVRAM
+                        ' write, no diagnostics, no-op keep.
+                        return { action: "keep", theme: "", reason: "" }
+                    end if
+                    return { action: "adopt", theme: settings.theme, reason: "" }
+                end if
+                return { action: "keep", theme: "", reason: "" }
+            end if
+            ' ok but the settings map is not the contract shape: a server
+            ' drift worth recording, not silently swallowed.
+            return { action: "failed", theme: "", reason: "settings_shape" }
+        end if
+        return { action: "failed", theme: "", reason: "settings_shape" }
+    end if
+    if result = invalid then
+        return { action: "failed", theme: "", reason: "no_response" }
+    end if
+    ' Wire text meets string ops only through DiagnosticText (CHECK43 law,
+    ' same posture as part 1's settingsUserPrefs arm).
+    return { action: "failed", theme: "", reason: DiagnosticText(result.error) }
+end function
+
+sub OnBootThemeAdoptResponse(event as Object)
+    ' Identity guard first (shared posture with OnAuthResponse /
+    ' OnDeepLinkItemResponse): a late answer from a leg the wipe already
+    ' retired must not route onto the fresh tree. IsSameNode is the canonical
+    ' node-identity read - device-faithful, and the only spelling the headless
+    ' brs interpreter can execute (probe-measured: object <> object throws
+    ' "Attempting to compare non-primitive values" even for the same ref, so
+    ' the auth-family guard lines stay device-only while this leg runs both).
+    if m.bootThemeTask = invalid or not m.bootThemeTask.IsSameNode(event.GetNode()) then return
+    result = event.GetData()
+    ' One-shot leg: release now so a later authenticated transition can
+    ' build a fresh one.
+    m.top.RemoveChild(m.bootThemeTask)
+    m.bootThemeTask = invalid
+
+    verdict = BootThemeAdoptVerdict(result, GetStorage().get("theme_id"))
+    if verdict.action = "adopt" then
+        ' Write the mirror exactly like SettingsScene's post-PUT chord:
+        ' set + flush, one NVRAM write, only on change (the verdict's
+        ' keep arm already absorbed the equal-value case).
+        GetStorage().set("theme_id", verdict.theme)
+        GetStorage().flush()
+    else if verdict.action = "failed" then
+        ' Ambient record only - the boot path claims no UI (see above).
+        RecordDiagnosticsError("bootThemeAdopt", "reason=" + verdict.reason)
+    end if
+end sub
+
+' [S-roku-08 phlix-roku-007] Root-scene teardown shared by OnLogout and
+' OnSwitchServer. The wipe loop used to live inline in both handlers and
+' detached EVERY child of m.top - including the static boot chrome Init
+' resolved from the component XML (bootLoadingLabel / bootErrorGroup) and the
+' root-attached toast Timer. Nothing ever re-appended the chrome, so the
+' reconnect path after a logout (OnConnected -> StartAuthCheck ->
+' ShowBootLoading/ShowBootError) wrote .visible/.text onto detached nodes:
+' black screen against a slow or dead server, an unfocusable Retry, and Back
+' exiting the channel onto wiped credentials with no visible recovery
+' surface. The toast timer died the same quiet death - EnsureToastTimer
+' early-returns whenever m.toastTimer is non-invalid, so once the stale
+' detached reference survived the wipe no auto-dismiss and no retry probe
+' fired again for the rest of the run (m.toastRetryArmed could even stay
+' stuck true, silencing the bounded probe window outright).
+' The cure follows the M-ROKU-25 precedent already living in this file
+' (unhook + detach + invalidate, let the next mount rebuild): the runtime
+' legs that hold root children or observers lose their hooks BEFORE the
+' wipe, the chrome is re-appended AFTER it, and HideBootUI normalizes
+' visibility so the chrome rides the fresh tree quietly until the next boot
+' surface needs it. The bootRetryButton observer is deliberately NOT
+' re-wired here - the hook rides the node across detach/re-attach and Init
+' remains its single owner (M-ROKU-16; CHECK111 R2 pins one wiring site).
+'
+' Order law: callers run this BEFORE appending their teardown ApiTask and
+' BEFORE the Show* transition, so the M-ROKU-03 / CurrentToastSurface
+' last-child sequence stays chrome -> task -> scene.
+sub WipeRuntimeChildren()
+    ' Boot auth leg: unhook first so a late response or timeout can never
+    ' route onto the torn-down tree (same guard order as StartAuthCheck's
+    ' stale cleanup and StopHubCommandConsumer above us).
+    if m.authTask <> invalid then
+        m.authTask.UnobserveField("response")
+        m.top.RemoveChild(m.authTask)
+        m.authTask = invalid
+    end if
+    if m.authTimer <> invalid then
+        m.authTimer.control = "stop"
+        m.authTimer.UnobserveField("fire")
+        m.top.RemoveChild(m.authTimer)
+        m.authTimer = invalid
+    end if
+    ' Deep-link fetch leg: pre-fix, a fetch in flight across a logout was
+    ' orphaned by the wipe but its reference stayed live, so its response
+    ' could still PushScreen DetailScene over the fresh login surface.
+    ' Unhook + detach + invalidate makes the late callback a no-op through
+    ' the identity guard in OnDeepLinkItemResponse instead.
+    if m.deepLinkFetchTask <> invalid then
+        m.deepLinkFetchTask.UnobserveField("response")
+        m.top.RemoveChild(m.deepLinkFetchTask)
+        m.deepLinkFetchTask = invalid
+    end if
+    ' [S-roku-41b phlix-roku-038 part 2] Boot theme-adopt leg: same unhook +
+    ' detach + invalidate posture as the deep-link fetch above (order law:
+    ' this runs BEFORE the callers append their teardown ApiTask). A logout
+    ' with an adopt in flight must not let the late response write the
+    ' theme_id mirror of the session that just ended - the identity guard
+    ' in OnBootThemeAdoptResponse only makes that callback a no-op because
+    ' the reference is invalidated HERE.
+    if m.bootThemeTask <> invalid then
+        m.bootThemeTask.UnobserveField("response")
+        m.top.RemoveChild(m.bootThemeTask)
+        m.bootThemeTask = invalid
+    end if
+    ' Toast legs: the Timer is a root child and the active toast is a dialog
+    ' mounted under whichever surface owned it (the dialog field parents
+    ' it); both must lose their hooks and references here so the next
+    ' ArmToastDismiss/ArmToastRetry rebuilds against the fresh tree. Reset
+    ' the retry-window state with the timer, and clear the queue: ambient
+    ' notices enqueued by the session that just ended must not pop over the
+    ' login surface once the rebuilt timer works again.
+    if m.toastTimer <> invalid then
+        m.toastTimer.control = "stop"
+        m.toastTimer.UnobserveField("fire")
+        m.top.RemoveChild(m.toastTimer)
+        m.toastTimer = invalid
+    end if
+    m.toastTimerPurpose = ""
+    m.toastRetryArmed = false
+    m.toastRetryTicks = 0
+    if m.toastQueue <> invalid then m.toastQueue.Clear()
+    if m.activeToast <> invalid then
+        m.activeToast.UnobserveField("wasClosed")
+        toastParent = m.activeToast.GetParent()
+        if toastParent <> invalid then toastParent.RemoveChild(m.activeToast)
+        m.activeToast = invalid
+    end if
+
+    ' Full root wipe - the ONLY occurrence in this file (CHECK111 R1 pins
+    ' it). Every scene/task a logged-in user can reach is torn down here by
+    ' design; only the hooked legs above needed the targeted pre-detach.
+    while m.top.GetChildCount() > 0
+        m.top.RemoveChild(m.top.GetChild(0))
+    end while
+
+    ' Re-attach the boot chrome captured in Init: the nodes ride back into
+    ' the tree with their localized text and the retry observer intact, so
+    ' the next StartAuthCheck -> ShowBootLoading paints a VISIBLE surface
+    ' and a focusable Retry instead of writing into detached nodes.
+    if m.bootLoadingLabel <> invalid then
+        m.top.AppendChild(m.bootLoadingLabel)
+    end if
+    if m.bootErrorGroup <> invalid then
+        m.top.AppendChild(m.bootErrorGroup)
+    end if
+    HideBootUI()
 end sub
 
 sub OnLogout()
@@ -894,12 +1247,13 @@ sub OnLogout()
     ' before credentials are cleared.
     StopHubCommandConsumer()
 
-    ' Clear the screen stack (stale references to removed nodes) and remove all
-    ' children so the next Show* call starts from a clean scene tree.
+    ' Clear the screen stack (stale references to removed nodes) and tear the
+    ' runtime children down through the shared helper, which re-attaches the
+    ' boot chrome after the wipe so the reconnect path that lands on this
+    ' surface (ShowLogin -> ... -> OnConnected -> StartAuthCheck) paints on an
+    ' attached tree ([S-roku-08] phlix-roku-007).
     m.screenStack.Clear()
-    while m.top.GetChildCount() > 0
-        m.top.RemoveChild(m.top.GetChild(0))
-    end while
+    WipeRuntimeChildren()
 
     ' Fire server-side session teardown off the render thread (fire-and-forget)
     ' BEFORE showing the login surface. M-ROKU-03 order law: the scene
@@ -946,9 +1300,7 @@ sub OnSwitchServer()
     StopHubCommandConsumer()
 
     m.screenStack.Clear()
-    while m.top.GetChildCount() > 0
-        m.top.RemoveChild(m.top.GetChild(0))
-    end while
+    WipeRuntimeChildren()
 
     ' Best-effort sign-out from the OLD server — the whole reason someone
     ' presses Switch may be that it is unreachable, so this rides the same
@@ -1322,19 +1674,32 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' fixing the pre-stack bug where the remote went dead after one Back.
             handled = PopScreen()
             if not handled then
-                ' Stack empty: we are on a bootstrap scene (Connect/Login/
-                ' ServerPicker/Home — Home is appended, never pushed). Returning
-                ' false here used to hand the key to RSG's native close, which
-                ' only closes the FOCUSED child scene and leaves the root's black
-                ' boot chrome on screen — a dead screen needing a second Back
-                ' (review roku__casualgamer M2). Honor PopScreen's contract
-                ' instead: false means "the caller must exit the channel", so we
-                ' raise exitChannel (observed by main.brs, which returns and the
-                ' channel exits cleanly — there is no roApp.Exit() in SceneGraph)
-                ' and CONSUME the key. One Back from Home exits; no black frame.
-                ' CHECK31 pins this arm.
-                m.top.exitChannel = true
-                handled = true
+                ' S-roku-08b (phlix-roku-007 completion): stack-empty does NOT
+                ' mean "exit" while the boot window is open. After
+                ' OnLogout/OnSwitchServer the bootstrap scenes are appended,
+                ' never pushed, and an auth check may be in flight - exiting
+                ' there strands the user on wiped credentials. Inside the
+                ' window Back is consumed and answered with the focused retry
+                ' surface (BootBackWindowActive/HandleBackDuringBoot above);
+                ' CHECK 112 pins the ordering, CHECK31 still owns the arm.
+                if BootBackWindowActive() then
+                    HandleBackDuringBoot()
+                    handled = true
+                else
+                    ' Stack empty: we are on a bootstrap scene (Connect/Login/
+                    ' ServerPicker/Home — Home is appended, never pushed). Returning
+                    ' false here used to hand the key to RSG's native close, which
+                    ' only closes the FOCUSED child scene and leaves the root's black
+                    ' boot chrome on screen — a dead screen needing a second Back
+                    ' (review roku__casualgamer M2). Honor PopScreen's contract
+                    ' instead: false means "the caller must exit the channel", so we
+                    ' raise exitChannel (observed by main.brs, which returns and the
+                    ' channel exits cleanly — there is no roApp.Exit() in SceneGraph)
+                    ' and CONSUME the key. One Back from Home exits; no black frame.
+                    ' CHECK31 pins this arm.
+                    m.top.exitChannel = true
+                    handled = true
+                end if
             end if
         end if
     end if

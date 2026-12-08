@@ -69,6 +69,47 @@ function CacheShouldSkip(op as String) as Boolean
     ' whose success the user must see confirmed on every press.
     if op = "getPlaybackPreferences" return true
     if op = "clearWatchHistory" return true
+    ' [S-roku-10 phlix-roku-010] Self-service profile switch is a state
+    ' machine, never a cacheable read: the list's is_active flags mark the
+    ' profile the CURRENT token is bound to (they move the instant a switch
+    ' re-mints the pair, so a cached list would show a stale active row);
+    ' the switch itself re-mints session state and must hit the network;
+    ' and a cached PIN-verify would replay a verdict past the server's own
+    ' 5-per-300s limiter, silently bypassing the ceremony every time.
+    if op = "listUserProfiles" return true
+    if op = "switchProfile" return true
+    if op = "verifyProfilePin" return true
+    if op = "setProfilePin" return true
+    ' [S-roku-47 phlix-roku-077] The marker write pair is mutation, never a
+    ' cacheable read: a cached create would replay a save toast over a request
+    ' that never hit the server, and the list read must reflect the freshest
+    ' post-write state every time the panel opens.
+    if op = "createMarker" return true
+    if op = "deleteMarker" return true
+    if op = "getItemMarkers" return true
+    ' [S-roku-45b phlix-roku-075] Self device-session state: a successful
+    ' revoke RE-LISTS for server truth, so a cached list would keep showing
+    ' the spent row; and a cached revoke would replay a spent revocation as
+    ' a fresh success toast. Both ops never cached.
+    if op = "listAuthSessions" return true
+    if op = "revokeAuthSession" return true
+    ' [S-roku-41 phlix-roku-038 part 1] The per-user settings ceremony: the
+    ' theme-carrying read must reflect the freshest server state after a PUT
+    ' (last-write-wins is ratified estate-wide), a cached updateUserSettings
+    ' would replay a spent save as a fresh success toast, and the catalogue
+    ' read rides the picker-open — a cached theme list could offer an id the
+    ' server has since uninstalled. All three never cached.
+    if op = "getUserSettings" return true
+    if op = "updateUserSettings" return true
+    if op = "getThemes" return true
+    ' [S-roku-39 phlix-roku-043/-073] The live-tv write surfaces are
+    ' MUTATIONS: a cached replay would answer a ghost success over a request
+    ' that never hit the server, and a cached DELETE would tombstone a fresh
+    ' row the next schedule re-mints. Never cached.
+    if op = "createLiveTvRecording" return true
+    if op = "deleteLiveTvRecording" return true
+    if op = "createLiveTvSeriesRule" return true
+    if op = "deleteLiveTvSeriesRule" return true
     return false
 end function
 
@@ -407,7 +448,7 @@ end sub
 function OpCarriesContentId(op as Dynamic) as Boolean
     if type(op) <> "roString" and type(op) <> "String" then return false
     o = op
-    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "updatePlaylist" or o = "deletePlaylist"
+    return o = "getItem" or o = "getItemPlaybackInfo" or o = "getTrickplay" or o = "getItemSimilar" or o = "startTranscode" or o = "favorite" or o = "unfavorite" or o = "setRating" or o = "clearRating" or o = "markWatched" or o = "markUnwatched" or o = "like" or o = "reportProgress" or o = "getCollection" or o = "addToCollection" or o = "removeFromCollection" or o = "createMarker" or o = "deleteMarker" or o = "getItemMarkers" or o = "getItemTrailers" or o = "getItemExtras" or o = "searchSubtitles" or o = "downloadSubtitle" or o = "updatePlaylist" or o = "deletePlaylist"
 end function
 
 ' The refusal token is DATA, pinned behind a named pure getter exactly like
@@ -497,6 +538,31 @@ sub ExecRequest()
             ' speaks.
             result.error = QuickConnectInvalidReason()
             print "ApiTask: quick-connect shape law refused this request"
+        else if ProfileSwitchRequestRefused(req) then
+            ' [S-roku-10 phlix-roku-010] Self-service profile shape law: a
+            ' switchProfile/verifyProfilePin/setProfilePin request without a
+            ' non-empty string profileId (or, for the PIN legs, a pin the
+            ' server could never accept) never reaches the URL concat or the
+            ' network. Same single-sink landing as the arms above.
+            result.error = ProfileSwitchInvalidReason()
+            print "ApiTask: profile-switch shape law refused this request"
+        else if DeviceSessionsRequestRefused(req) then
+            ' [S-roku-45b phlix-roku-075] Device-session shape law: a
+            ' revokeAuthSession request without a non-empty string sessionId
+            ' never reaches the URL concat or the network (the id can be
+            ' absent, boxed-wrong-typed, or whitespace - the 204-vs-404 wire
+            ' asymmetry makes a garbage concat worth a refusal, not a
+            ' request). Same single-sink landing as the arms above.
+            result.error = DeviceSessionsInvalidReason()
+            print "ApiTask: device-session shape law refused this request"
+        else if LiveTvWriteRequestRefused(req) then
+            ' [S-roku-39 phlix-roku-043/-073] Live-tv write shape law: a
+            ' createRecording/createLiveTvSeriesRule without an admissible
+            ' body, or a deleteLiveTvRecording/deleteLiveTvSeriesRule without
+            ' a non-empty trimmed string id, never reaches the URL concat or
+            ' the body send. Same single-sink landing as the arms above.
+            result.error = LiveTvWriteInvalidReason()
+            print "ApiTask: live-tv write shape law refused this request"
         else if req.op = "getLibraries" then
             ' R5.9: Cache at request level (full envelope, unwrap on both hit
             ' and miss). ENVELOPE LAW + scene contract: HomeScene/LibraryAdmin
@@ -615,6 +681,44 @@ sub ExecRequest()
             ApplyEnvelope(result, api.getTrickplay(req.itemId))
         else if req.op = "getItemSimilar" then
             ApplyEnvelope(result, api.getItemSimilar(req.itemId))
+        else if req.op = "getItemTrailers" then
+            ' [S-roku-43c phlix-roku-044] Detail enrichment read (part 2/2 of
+            ' S-roku-43; the ApiClient leg landed in part 1 f08175fe). GET
+            ' /media/{id}/trailers is a registered route in the vendored
+            ' manifest (@serverSha 413765b6); this is a FORWARDING arm — no new
+            ' m.request site here, so the request-site census (CHECK_COUNTS
+            ' 106/98/8, Check 102 R3 negative) stays UNMOVED. Uncached like
+            ' getTrickplay/getItemSimilar: per-item enrichment rows can appear
+            ' server-side between plays and a task-lifetime cache would strand
+            ' the absence. The hostile-id shape law refused bad itemIds above.
+            ApplyEnvelope(result, api.getItemTrailers(req.itemId))
+        else if req.op = "getItemExtras" then
+            ' [S-roku-43c phlix-roku-044] extras twin of the trailers arm above
+            ' (GET /media/{id}/extras, same manifest era, same forwarding-arm
+            ' and uncached laws).
+            ApplyEnvelope(result, api.getItemExtras(req.itemId))
+        else if req.op = "searchSubtitles" then
+            ' [S-roku-42 phlix-roku-045] Server-proxied subtitle search read
+            ' (GET /media/{id}/subtitles/search, both subtitle routes are
+            ' registered in the vendored manifest). FORWARDING arm — no new
+            ' m.request site here (op arms are not request sites; the legs
+            ' landed in source/lib/ApiClient.brs), and UNCACHED like
+            ' getTrickplay: candidates are provider-live results and a task-
+            ' lifetime cache would replay stale hits against a re-opened
+            ' menu. The languages array is passed through untouched — the
+            ' leg stringifies/joins; the hostile-itemId shape law refused bad
+            ' ids above before this dispatch.
+            ApplyEnvelope(result, api.searchSubtitles(req.itemId, req.languages))
+        else if req.op = "downloadSubtitle" then
+            ' [S-roku-42 phlix-roku-045] The download half. provider/
+            ' downloadId/language/format/releaseName/hearingImpaired are
+            ' server-issued opaque values from the candidate list and ride
+            ' the JSON body (never path-concatenated). A successful
+            ' download changes the item's subtitle set server-side (the
+            ' external stream row is created), so the item read-cache must
+            ' drop — same CacheInvalidateItem law createMarker follows.
+            ApplyEnvelope(result, api.downloadSubtitle(req.itemId, req.provider, req.downloadId, req.language, req.format, req.releaseName, req.hearingImpaired))
+            if result.ok then CacheInvalidateItem(api, req.itemId)
         else if req.op = "startTranscode" then
             ApplyEnvelope(result, api.startTranscode(req.itemId))
         else if req.op = "getTranscodeStatus" then
@@ -673,6 +777,25 @@ sub ExecRequest()
                     CacheStore(api, "GET", cachePath, resp)
                 end if
             end if
+        else if req.op = "getMostWatched" then
+            ' [S-roku-44] Home rail: the GLOBAL trending list. Forwarded to
+            ' the typed ApiClient leg (the path lives there, manifest route
+            ' GET /api/v1/media/most-watched) — the same forwarding idiom as
+            ' getItemSimilar/getMarkersByType, so this file's request-site
+            ' census is untouched. Uncached on purpose: trending rotates and
+            ' the rail is a boot-time fetch, not a per-detail read.
+            opts = req.options
+            if opts = invalid then opts = {}
+            ApplyEnvelope(result, api.getMostWatched(opts))
+        else if req.op = "getRecentlyAdded" then
+            ' [S-roku-44] Home rail: the all-libraries date-added feed
+            ' (GET /media?sort=date_added&order=desc — sort family proven at
+            ' phlix-server WebPortalRouter.php:1174; omitted libraryId is the
+            ' documented all-libraries query). Forwarded to the typed
+            ' ApiClient leg; uncached boot fetch, see the sibling arm.
+            opts = req.options
+            if opts = invalid then opts = {}
+            ApplyEnvelope(result, api.getRecentlyAdded(opts))
         else if req.op = "search" then
             opts = req.options
             if opts = invalid then opts = {}
@@ -719,6 +842,25 @@ sub ExecRequest()
             if result.ok then
                 CacheInvalidateItem(api, req.itemId)
             end if
+        else if req.op = "createMarker" then
+            ' [S-roku-47] Marker create at the playhead; the upsert reply is
+            ' the stored row. Invalidate the item cache so any playback-info
+            ' re-read (which carries the marker seconds) sees fresh state.
+            ApplyEnvelope(result, api.createMarker(req.itemId, req.markerType, req.startMs, req.endMs, req.label))
+            if result.ok then
+                CacheInvalidateItem(api, req.itemId)
+            end if
+        else if req.op = "deleteMarker" then
+            ' [S-roku-47] Marker delete; markerId already shape-gated by
+            ' MarkerLaws before dispatch and rides the itemId field gate here.
+            ApplyEnvelope(result, api.deleteMarker(req.itemId, req.markerId))
+            if result.ok then
+                CacheInvalidateItem(api, req.itemId)
+            end if
+        else if req.op = "getItemMarkers" then
+            ' [S-roku-47] One leg of the per-type marker listing (the scene
+            ' fans the five server MarkerType values and merges).
+            ApplyEnvelope(result, api.getMarkersByType(req.itemId, req.markerType))
         else if req.op = "getFavorites" then
             ' R5.9: Cache at request level.
             opts = req.options
@@ -914,6 +1056,46 @@ sub ExecRequest()
             ApplyEnvelope(result, api.setProfileRating(req.profileId, req.rating))
         else if req.op = "clearProfilePin" then
             ApplyEnvelope(result, api.clearProfilePin(req.profileId))
+        else if req.op = "listUserProfiles" then
+            ' [S-roku-10 phlix-roku-010] Self-service list: GET /profiles
+            ' returns the WHOLE {profiles:[...]} (same drill-your-own-reads
+            ' contract as the admin getter above; AuthMiddleware-scoped to
+            ' the CALLER, so the envelope carries exactly the signed-in
+            ' user's rows and is_active marks the profile the current token
+            ' is bound to).
+            ApplyEnvelope(result, api.listUserProfiles())
+        else if req.op = "switchProfile" then
+            ' A success RE-MINTS the token pair (profile claim lives in the
+            ' JWT) and the persistence happens INSIDE switchProfile() on a
+            ' shaped payload, the login() law verbatim. A 403
+            ' PasswordChangeRequired can arrive AFTER the switch committed -
+            ' it still rides as a plain !ok envelope with the server word;
+            ' the scene keeps the old session honestly and re-lists.
+            ApplyEnvelope(result, api.switchProfile(req.profileId))
+        else if req.op = "verifyProfilePin" then
+            ' Ceremony gate. The verdict table (verified/mismatch/no-pin/
+            ' throttled) lives in ProfileSwitchLaws.ProfileVerifyOutcome -
+            ' the scene reads result.status + result.data there, never the
+            ' human prose in result.error.
+            ApplyEnvelope(result, api.verifyProfilePin(req.profileId, req.pin))
+        else if req.op = "setProfilePin" then
+            ' Pin SET (4-or-6 digits; empty string REMOVES server-side). The
+            ' shape law convicts anything the server could never accept
+            ' before this arm is reached.
+            ApplyEnvelope(result, api.setProfilePin(req.profileId, req.pin))
+        else if req.op = "listAuthSessions" then
+            ' [S-roku-45b phlix-roku-075] Self device-session list. Auth
+            ' middleware-scoped (the caller's token names its own session
+            ' family; there is no admin shape on this route); the WHOLE
+            ' {sessions:[...]} envelope rides back and the scene drills
+            ' .data.sessions per the CHECK26 envelope law.
+            ApplyEnvelope(result, api.listAuthSessions())
+        else if req.op = "revokeAuthSession" then
+            ' [S-roku-45b phlix-roku-075] Revoke one listed session. The
+            ' shape law convicted malformed ids before this arm is reached;
+            ' 204 rides back ok with an empty data body - the scene re-lists
+            ' for server truth instead of deleting the row locally.
+            ApplyEnvelope(result, api.revokeAuthSession(req.sessionId))
         else if req.op = "getChannels" then
             ApplyEnvelope(result, api.getChannels())
         else if req.op = "getChannelStreamUrl" then
@@ -926,6 +1108,26 @@ sub ExecRequest()
             ApplyEnvelope(result, api.getRecordings())
         else if req.op = "getSeriesRules" then
             ApplyEnvelope(result, api.getSeriesRules())
+        ' [S-roku-39c phlix-roku-043] Windowed guide read for record-now.
+        ' Deliberately NOT cached: "is something airing this second" must be
+        ' answered from the server at select-time, never from a stale TTL
+        ' window - a cached hit could schedule a recording against a program
+        ' that already ended. Plain envelope passthrough, family idiom.
+        else if req.op = "getGuideWindow" then
+            ApplyEnvelope(result, api.getGuideWindow(req.channelId, req.from, req.to))
+        ' [S-roku-39 phlix-roku-043/-073] Live-tv write surfaces: the shape
+        ' law above already convicted inadmissible bodies/ids; the mutations
+        ' ride the single sink and the standard envelope unwrap. POST/DELETE
+        ' /api/v1/admin/livetv/recordings(/{id}) and /series-rules are all
+        ' manifest-present (tests/fixtures/server-route-manifest.json).
+        else if req.op = "createLiveTvRecording" then
+            ApplyEnvelope(result, api.createRecording(req.body))
+        else if req.op = "deleteLiveTvRecording" then
+            ApplyEnvelope(result, api.deleteRecording(req.id))
+        else if req.op = "createLiveTvSeriesRule" then
+            ApplyEnvelope(result, api.createSeriesRule(req.body))
+        else if req.op = "deleteLiveTvSeriesRule" then
+            ApplyEnvelope(result, api.deleteSeriesRule(req.id))
         else if req.op = "getSyncPlayGroups" then
             ApplyEnvelope(result, api.getSyncPlayGroups())
         else if req.op = "createSyncPlayGroup" then
@@ -998,6 +1200,21 @@ sub ExecRequest()
             ' Mutation: dispatched here (task thread) so the 35s-blocking
             ' transport never runs on the render thread.
             env = api.clearWatchHistory()
+            ApplyEnvelope(result, env)
+        else if req.op = "getUserSettings" then
+            ' GET /users/me/settings - server payload {settings:{...}} at
+            ' .data; the theme key is omitted while never chosen (S-roku-41).
+            env = api.getUserSettings()
+            ApplyEnvelope(result, env)
+        else if req.op = "updateUserSettings" then
+            ' PUT /users/me/settings - the FLAT allowed-key map rides on the
+            ' request as `settings` (S-roku-41: the headless ApiClient suite
+            ' owns the shape custody, the server owns key admission).
+            env = api.updateUserSettings(req.settings)
+            ApplyEnvelope(result, env)
+        else if req.op = "getThemes" then
+            ' GET /themes - server payload {themes:[...]} at .data (S-roku-41).
+            env = api.getThemes()
             ApplyEnvelope(result, env)
         else if req.op = "logout" then
             ' Fire-and-forget server-side session teardown.

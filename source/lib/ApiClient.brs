@@ -933,6 +933,74 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/media/" + UrlEncode(itemId) + "/trickplay", invalid)
         end function
 
+        ' GET /media/{id}/subtitles/search?lang=xx[,yy] -> {candidates:[...]}
+        ' [S-roku-42, phlix-roku-045] Server-proxied subtitle search
+        ' (RemoteSubtitleController::search). THE SERVER PROXY IS THE LAW:
+        ' provider accounts and quota live entirely server-side — the device
+        ' never carries opensubtitles-style credentials, only its own session
+        ' Bearer that ApiClient.request already rides. languages is the array
+        ' from SubtitleSearchLanguagesFromLocale; joined to the comma list the
+        ' server splits/validates. search consumes NO provider quota, so this
+        ' leg is safe to fire from a menu selection. Result candidates carry
+        ' downloadId/provider/language strings that feed downloadSubtitle.
+        searchSubtitles: function(itemId as String, languages as Object) as Object
+            csv = ""
+            if languages <> invalid and (type(languages) = "roArray" or type(languages) = "Array") then
+                for each code in languages
+                    if type(code) = "String" or type(code) = "roString" then
+                        if code <> "" then
+                            if csv <> "" then csv = csv + ","
+                            csv = csv + code
+                        end if
+                    end if
+                end for
+            end if
+            path = "/media/" + UrlEncode(itemId) + "/subtitles/search"
+            if csv <> "" then path = path + "?lang=" + UrlEncode(csv)
+            return m.request("GET", path, invalid)
+        end function
+
+        ' POST /media/{id}/subtitles/download -> {track:{...signed url...}} |
+        ' 429 {error,downloadsRemaining,resetTimeUtc} (camelCase keys are
+        ' load-bearing server contract) | 404/502 {error}.
+        ' [S-roku-42, phlix-roku-045] The download half of the server-proxied
+        ' subtitle flow; provider/downloadId/language ride the JSON body
+        ' (server-issued opaque strings, never path-concatenated). On success
+        ' the answer is a playbackInfo-shaped subtitle_tracks entry whose
+        ' signed url the player attaches as a sidecar. provider/downloadId/
+        ' language ride the body as the server's required trio; format/
+        ' releaseName/hearingImpaired are OBJECT-typed guards — a candidate
+        ' from hostile JSON may miss any of them, and passing invalid into a
+        ' typed String param is the silent thread-abort class. Each optional
+        ' is forwarded only when a usable value of its declared kind (server
+        ' defaults format to "srt"). The hearingImpaired key is minted IN
+        ' the literal (brs guards late non-homogeneous additions to a
+        ' string-homogeneous literal AA — a simulator-strict class the
+        ' measured TestSubtitleDownloadRequestShapes pin caught), and it is
+        ' gated on the STRING "true", not a boxed boolean: the brs harness
+        ' fails every conditional over an roBoolean passed into an Object
+        ' param (measured canary: type=roBoolean yet truthiness AND `= true`
+        ' both false — same evidence class as the S-roku-17b documented
+        ' exclusions). The scene reads the server's JSON boolean and
+        ' stringifies it at the request boundary (firmware-faithful there,
+        ' brs-invisible), the leg never transports a boxed value, and the
+        ' WIRE still carries the server's boolean: the key is minted from a
+        ' literal `true` inside the gate.
+        downloadSubtitle: function(itemId as String, provider as String, downloadId as String, language as String, format = invalid as Object, releaseName = invalid as Object, hearingImpaired = invalid as Object) as Object
+            if hearingImpaired = "true" then
+                body = { provider: provider, downloadId: downloadId, language: language, hearingImpaired: true }
+            else
+                body = { provider: provider, downloadId: downloadId, language: language }
+            end if
+            if format <> invalid and (type(format) = "String" or type(format) = "roString") then
+                if format <> "" then body.format = format
+            end if
+            if releaseName <> invalid and (type(releaseName) = "String" or type(releaseName) = "roString") then
+                if releaseName <> "" then body.releaseName = releaseName
+            end if
+            return m.request("POST", "/media/" + UrlEncode(itemId) + "/subtitles/download", body)
+        end function
+
         ' GET /media/facets?libraryId=<id> -> {genres: string[]} of distinct
         ' genres for the given library (or all libraries if no libraryId).
         getMediaFacets: function(libraryId = "" as String) as Object
@@ -1090,6 +1158,49 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' Home rails [S-roku-44]. Both answer the SAME list envelope as
+        ' GET /media — {items,total,limit,offset} with items shaped by the
+        ' server's MediaItemShaper (top-level poster_url, proven by the
+        ' SearchScene/LibraryScene readers) — so the Home scene consumes
+        ' them with the same idiom as its favorites/search grids.
+        ' ---------------------------------------------------------------------
+
+        ' GET /media/most-watched?limit=N -> {items,total,limit,offset}.
+        ' Server-side this is the GLOBAL trending aggregate (the admin Top
+        ' Media family's public twin); the limit leg rides the server's own
+        ' queryPageSize clamp, so an oversized limit is trimmed by the
+        ' server, never exhausted by the client. Returns the WHOLE object.
+        getMostWatched: function(options = {} as Object) as Object
+            limit = 20
+            if options.DoesExist("limit") then limit = options.limit
+
+            params = []
+            params.push("limit=" + str(limit).trim())
+
+            query = "?" + JoinStrings(params, "&")
+            return m.request("GET", "/media/most-watched" + query, invalid)
+        end function
+
+        ' GET /media?limit=N&sort=date_added&order=desc -> {items,...}.
+        ' The "Recently Added" rail: the server's getMedia sort family
+        ' (phlix-server WebPortalRouter.php:1174 — sort admits
+        ' name|year|rating|date_added|runtime) queried WITHOUT libraryId,
+        ' which the router documents as an all-libraries query. Returns the
+        ' WHOLE object (mirror getFavorites; the scene reads .items).
+        getRecentlyAdded: function(options = {} as Object) as Object
+            limit = 20
+            if options.DoesExist("limit") then limit = options.limit
+
+            params = []
+            params.push("limit=" + str(limit).trim())
+            params.push("sort=date_added")
+            params.push("order=desc")
+
+            query = "?" + JoinStrings(params, "&")
+            return m.request("GET", "/media" + query, invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' Favorites + ratings (per-user, account-level). [RT-093 W16L5,
         ' review roku__exploiter #2] the pre-93 era said "goes straight into
         ' the path (no UrlEncode, consistent with getItem)" — the
@@ -1116,6 +1227,43 @@ function ApiClient(baseUrl as String) as Object
         ' DELETE /media/{id}/rating (clear) -> {message} ; whole json.
         clearRating: function(itemId as String) as Object
             return m.request("DELETE", "/media/" + UrlEncode(itemId) + "/rating", invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
+        ' Markers (per-user, [S-roku-47] phlix-roku-077). The server write
+        ' pair MediaMarkerController::{createMarker,deleteMarker}; the list
+        ' read is the registered chapterSearchService route GET
+        ' /media/{id}/markers/search?type=X (the controller's own GET deliberately
+        ' stays unregistered to avoid shadowing it). Body keys are the
+        ' server-parsed camelCase names {type,startMs,endMs,label}; the type
+        ' must be one of the server MarkerType enum values or the request
+        ' 400s — MarkerLaws gates that client-side first. Every id segment is
+        ' UrlEncode-wrapped per the RT-093 law above.
+        ' ---------------------------------------------------------------------
+
+        ' POST /media/{id}/markers {type,startMs,endMs,label} -> marker
+        ' {id,type,startMs,endMs,label} at 201 (upsert: same type+startMs for
+        ' the same user replaces the previous row). ; whole json.
+        createMarker: function(itemId as String, markerType as String, startMs as Integer, endMs as Integer, label as String) as Object
+            return m.request("POST", "/media/" + UrlEncode(itemId) + "/markers", { type: markerType, startMs: startMs, endMs: endMs, label: label })
+        end function
+
+        ' GET /media/{id}/markers/search?type=X -> {markers:[{id,type,startMs,
+        ' endMs,label}]} ; whole json (Marker::toArray carries the id — the
+        ' plain /markers GET stays a skip-set/seconds view without ids, so the
+        ' SEARCH route is the only delete-capable listing). Item-scoped across
+        ' users: the server lists the media item's markers; ownership is only
+        ' enforced at delete time (403 on foreign rows).
+        getMarkersByType: function(itemId as String, markerType as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(itemId) + "/markers/search?type=" + UrlEncode(markerType), invalid)
+        end function
+
+        ' DELETE /media/{id}/markers/{markerId} -> {message} ; whole json.
+        ' 403 when the row belongs to another user or is an owner-less legacy
+        ' row (non-admin) — callers surface a generic catalog caption, never
+        ' the wire prose (M-ROKU-03 law).
+        deleteMarker: function(itemId as String, markerId as String) as Object
+            return m.request("DELETE", "/media/" + UrlEncode(itemId) + "/markers/" + UrlEncode(markerId), invalid)
         end function
 
         ' GET /users/me/favorites?limit&offset -> {items,limit,offset} ; whole
@@ -1446,6 +1594,91 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' [S-roku-10 phlix-roku-010] SELF-SERVICE profiles - the user-facing
+        ' halves that lived beside these admin routes all along (server
+        ' ProfilesController.php, AuthMiddleware only):
+        '   GET  /profiles                       -> {profiles:[...]} (own rows)
+        '   POST /profiles/{id}/switch           -> 200 re-mints the token pair
+        '   POST /profiles/{id}/pin              -> body {pin} (4-or-6 digits;
+        '                                            empty string REMOVES)
+        '   POST /profiles/{id}/pin/verify       -> body {pin}; 403 mismatch /
+        '                                            409 no_pin / 429 limiter
+        ' All return the TRANSPORT envelope. Shape judgement (id/pin/adopt)
+        ' lives in source/lib/ProfileSwitchLaws.brs where the headless suite
+        ' can pin it; these legs stay pure transport, and switchProfile alone
+        ' persists custody because the SUCCESS IS a login-shaped payload.
+        ' profileId arrives stringified by the caller (never an Integer into
+        ' the URL concat).
+        ' ---------------------------------------------------------------------
+        listUserProfiles: function() as Object
+            return m.request("GET", "/profiles", invalid)
+        end function
+
+        switchProfile: function(profileId as String) as Object
+            ' NO body - the server switches the CALLER's session to an owned
+            ' profile (denyUnlessProfileManageable collapses foreign/missing
+            ' to a plain 404, and PasswordChangeRequired can still arrive as
+            ' a 403 AFTER the switch committed - the scene just surfaces the
+            ' envelope error word, never flips state optimistically).
+            env = m.request("POST", "/profiles/" + UrlEncode(profileId) + "/switch", invalid)
+
+            ' The re-minted pair must be PERSISTED exactly like login (the
+            ' profile claim lives inside the JWT, so the old pair is dead on
+            ' arrival for the new profile). MJ-5b / CHECK43 law verbatim:
+            ' type-gate every wire lift into the as-String setters.
+            if env.ok and type(env.data) = "roAssociativeArray" and type(env.data.access_token) = "roString" then
+                m.setToken(env.data.access_token)
+                if type(env.data.refresh_token) = "roString" then
+                    m.setRefreshToken(env.data.refresh_token)
+                end if
+                m.user = invalid
+                if type(env.data.user) = "roAssociativeArray" then
+                    m.user = env.data.user
+                end if
+            end if
+
+            return env
+        end function
+
+        verifyProfilePin: function(profileId as String, pin as String) as Object
+            ' The ceremony gate. Rate-limit policy belongs to the server
+            ' (5 strikes / 300s per profile) - callers NEVER count attempts
+            ' locally; the 429 rides back as a plain !ok envelope.
+            return m.request("POST", "/profiles/" + UrlEncode(profileId) + "/pin/verify", { pin: pin })
+        end function
+
+        setProfilePin: function(profileId as String, pin as String) as Object
+            return m.request("POST", "/profiles/" + UrlEncode(profileId) + "/pin", { pin: pin })
+        end function
+
+        ' ------------------------------------------------------------------
+        ' [S-roku-45b phlix-roku-075] Self device-session surface (the TV
+        ' half of the estate's session-revocation crown feature, shipped
+        ' server-side at D-1a/CP-029 and hub-side long before). Both routes
+        ' are manifest-verified in tests/fixtures/server-route-manifest.json
+        ' (['GET','/api/v1/auth/sessions'] + ['DELETE',
+        ' '/api/v1/auth/sessions/{id}']). GET answers 200 with the WHOLE
+        ' {sessions:[...]} envelope - callers drill .data.sessions per the
+        ' CHECK26 law (never a sub-key the shaper might drop). DELETE
+        ' answers 204 on success AND on the caller's own already-gone row,
+        ' and 404 "Session not found" for unknown OR foreign ids alike
+        ' (deliberately no probe oracle). device_type/device_name are NULL
+        ' on server-minted rows today - the surface falls back to the
+        ' catalog's generic label, it never fabricates a friendly name the
+        ' wire never sent. NEITHER leg is ever cached: the ApiTask
+        ' CacheShouldSkip list pins both ops (a stale list after a revoke
+        ' would show a spent row; a cached revoke would replay a spent
+        ' revocation as a fresh toast).
+        ' ------------------------------------------------------------------
+        listAuthSessions: function() as Object
+            return m.request("GET", "/auth/sessions", invalid)
+        end function
+
+        revokeAuthSession: function(sessionId as String) as Object
+            return m.request("DELETE", "/auth/sessions/" + UrlEncode(sessionId), invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' Live TV (F9a). /admin/livetv/* require is_admin+active (AdminMiddleware).
         ' getChannels returns the WHOLE envelope {success,channels:[...]} (admin
         ' getters do not unwrap). getChannelStreamUrl resolves the Bearer-gated 302
@@ -1628,6 +1861,68 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/admin/livetv/series-rules", invalid)
         end function
 
+        ' [S-roku-39c phlix-roku-043] Windowed guide query for the record-now
+        ' chain. GET /admin/livetv/guide accepts channel_id/from/to (Unix
+        ' seconds; AdminLiveTvController::listGuide defaults from=time(),
+        ' to=+7d), so the PARAMLESS getGuide above starts its window at now
+        ' and can never contain the program that is ALREADY airing (its
+        ' start_time is in the past). Record-now therefore needs a
+        ' query-bearing fetch: the radius comes from the LiveTvGuideWindow
+        ' law (a SEARCH window, never a recording duration) and the query
+        ' string is concatenated into the path - the photo-album/dashboard
+        ' precedent (?library_id=UrlEncode / ?limit=str().trim()).
+        getGuideWindow: function(channelId as String, fromTime as Object, toTime as Object) as Object
+            query = "/admin/livetv/guide?channel_id=" + UrlEncode(channelId) + "&from=" + str(Int(fromTime)).trim() + "&to=" + str(Int(toTime)).trim()
+            return m.request("GET", query, invalid)
+        end function
+
+        ' -----------------------------------------------------------------
+        ' [S-roku-39 phlix-roku-043/-073] Live TV WRITE surfaces, manifest
+        ' pairs verified in tests/fixtures/server-route-manifest.json:
+        '   POST   /api/v1/admin/livetv/recordings
+        '   DELETE /api/v1/admin/livetv/recordings/{id}
+        '   POST   /api/v1/admin/livetv/series-rules
+        '   DELETE /api/v1/admin/livetv/series-rules/{id}
+        ' (src/Server/Http/Controllers/Admin/AdminLiveTvController.php;
+        ' Recorder::deleteRecording keys the recording_id UUID, not the
+        ' internal int id.) PLAYBACK TRUTH: completed recordings are
+        ' registered as media_items rows (RecordingMediaRegistrar), so
+        ' watching a recording rides the existing getItem/
+        ' getItemPlaybackInfo chain - the /livetv/recording/{id}/stream
+        ' route is Bearer/signed-only (SignedUrlMiddleware) and the Roku
+        ' Video component cannot carry a Bearer header, so NOTHING here
+        ' resolveLocation's that path. Bodies arrive pre-validated from
+        ' source/lib/LiveTvLaws.brs; the task-thread shape law refuses
+        ' anything inadmissible BEFORE these methods ever run.
+        ' -----------------------------------------------------------------
+
+        ' Schedule one recording. Body shape (server createRecording):
+        ' {channel_id string, start_time numeric, end_time numeric,
+        '  title?, program_id?, priority?} -> {success, recording}.
+        createRecording: function(body as Object) as Object
+            return m.request("POST", "/admin/livetv/recordings", body)
+        end function
+
+        ' Delete/cancel one recording BY ITS recording_id UUID (Recorder::
+        ' deleteRecording(string $recordingId)); 204/JSON success envelope.
+        deleteRecording: function(id as String) as Object
+            return m.request("DELETE", "/admin/livetv/recordings/" + UrlEncode(id), invalid)
+        end function
+
+        ' Add a series rule. Body shape (server createSeriesRule):
+        ' {series_id string, channel_id string, title?, priority?,
+        '  pre_padding_seconds?, post_padding_seconds?, max_recordings?,
+        '  days_ahead?} -> {success, rule}.
+        createSeriesRule: function(body as Object) as Object
+            return m.request("POST", "/admin/livetv/series-rules", body)
+        end function
+
+        ' Delete one series rule by id. (Surface built for the continuation
+        ' wave; the guide only ADDS rules today.)
+        deleteSeriesRule: function(id as String) as Object
+            return m.request("DELETE", "/admin/livetv/series-rules/" + UrlEncode(id), invalid)
+        end function
+
         ' ---------------------------------------------------------------------
         ' SyncPlay (F13 / P8-S4). REST endpoints for group management.
         '
@@ -1781,6 +2076,43 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' Per-user settings + theme selection (S-roku-41, phlix-roku-038 part
+        ' 1). GET /api/v1/users/me/settings -> {settings:{...}} (server:
+        ' WebPortalRouter::getUserSettings; @requires Authentication; 401
+        ' without a session). The `theme` key rides the same map and is
+        ' OMITTED while the user has never chosen one (NULL posture - the
+        ' server reads user_profiles.active_theme_id). Returns the transport
+        ' envelope; the ApiTask getUserSettings op unwraps .data.
+        ' ---------------------------------------------------------------------
+        getUserSettings: function() as Object
+            return m.request("GET", "/users/me/settings", invalid)
+        end function
+
+        ' PUT /api/v1/users/me/settings - the body is the FLAT allowed-key
+        ' map (NO {settings:...} wrapper): the server admits only
+        ' max_streams, max_bitrate, preferred_audio_language,
+        ' preferred_subtitle_language, subtitle_mode, default_content_rating,
+        ' transcoding_preferences and theme; unknown keys are silently
+        ' dropped, a non-object body answers 400 'The submitted settings
+        ' are not valid', and an unknown/invalid theme 400s BEFORE any
+        ' write (UserRepository::updateSettings + ThemeSourceRegistry
+        ' validation). Success answers {message:'Settings updated.'}.
+        ' Clearing is not supported (v1 law), so callers never PUT null.
+        ' Mutation - callers MUST run it on the ApiTask thread.
+        updateUserSettings: function(settings as Object) as Object
+            return m.request("PUT", "/users/me/settings", settings)
+        end function
+
+        ' GET /api/v1/themes -> {themes:[{id,name,dark,extends,tokens,
+        ' source,builtIn},...]} (server: ThemesController::index,
+        ' auth-gated). Built-ins first in colors.css declaration order,
+        ' then plugin themes sorted by id - deterministic, so the picker
+        ' renders the catalogue without sorting (S-roku-41).
+        getThemes: function() as Object
+            return m.request("GET", "/themes", invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' S280 REMOVED: getNotificationPreferences / updateNotificationPreferences
         ' (GET|PUT /users/me/notifications). The route exists on NEITHER registry —
         ' not phlix-server's ROUTE_MANIFEST (all 400 rails checked via
@@ -1806,36 +2138,88 @@ function ApiClient(baseUrl as String) as Object
 
         ' ---------------------------------------------------------------------
         ' Detail enrichment (R7.4). Fetch additional data after main item loads:
-        ' similar items, cast info, and external ratings.
+        ' similar items, trailers, and extras; cast/crew ride the detail
+        ' payload (see the getItemCast note below).
         ' ---------------------------------------------------------------------
 
         ' GET /media/{id}/similar -> {items:[{id,title,posterUrl,year,score,reason}]}
         ' ; the live enrichment wire (CR-1: its only consumer is the DetailScene
-        ' "More Like This" overlay). The getItemRatings / getItemTrailers /
-        ' getItemExtras siblings were removed in the same cure: their fetch code
-        ' parsed shapes the server never sent (the real trailers/extras DTO is
-        ' {trailers:[{title,url,source,...}]}, not {items:[{name,thumbnail_url}]}),
-        ' the ratings fetch had no UI consumer, and neither trailers nor extras
-        ' is playable on Roku (TMDB YouTube links / local file paths — no HTTP
-        ' serving route). Fetching live-but-unusable data to render nothing was
-        ' the dead chrome review CR-1 convicted; deleting the inert builders is
-        ' its tail, mirroring the S280 getItemCast verdict below.
+        ' "More Like This" overlay). Sibling status after [S-roku-43]: the CR-1
+        ' cure (4316872) deleted the getItemTrailers / getItemExtras /
+        ' getItemRatings builders for a mix of true and false reasons; this
+        ' block now recites the truth. TRUE then and now: the old docblocks
+        ' promised shapes the server never sent (trailers/extras as
+        ' {items:[{name,url,thumbnail_url}]}, ratings as {ratings:{...}}), the
+        ' DetailScene display side fabricated rows from those shapes, and the
+        ' ratings read had no UI consumer — fetching live data to render
+        ' nothing was dead chrome. FALSE, corrected: the routes ARE registered
+        ' (vendored tests/fixtures/server-route-manifest.json @ serverSha
+        ' 413765b6, 418 routes: GET /api/v1/media/{id}/trailers, /extras,
+        ' /extras/other, /ratings; server Router.php:947-951 extras() family),
+        ' and the real DTOs are quoted on the restored builders below. Trailer/
+        ' extras PLAYBACK remains url-scheme-bound (local rows ship file://
+        ' paths, TMDB rows provider links — neither is a Roku Video source
+        ' here), so these reads serve the listing/surface parity other clients
+        ' ship (phlix-ui MediaDetail.vue lists /trailers; console surfaces cast
+        ' from the detail payload); the DetailScene display halves belong to
+        ' the S-roku-43c chain, not to this file.
         getItemSimilar: function(mediaItemId as String) as Object
             return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/similar", invalid)
         end function
+
+        ' [S-roku-43] RESTORED (CR-1 over-removal tail; finding phlix-roku-044
+        ' parity). GET /media/{id}/trailers -> {trailers:[Trailer::toArray...],
+        ' count}. Server: ExtrasController::getTrailers (Router.php:947-951
+        ' registers the getExtras/getTrailers/getOtherExtras family). Row keys
+        ' as shipped: id, media_item_id, title, source ("local"|"tmdb"), url
+        ' (local rows are file:// paths — TrailerResolver.php:202 — TMDB rows
+        ' provider links), duration (int seconds, 0 = unknown), quality (int
+        ' 480/720/1080/2160, 0 = unknown), is_local, file_path ("" for TMDB
+        ' rows). Whole-envelope pass-through: callers read resp.data.trailers
+        ' after the ApiTask choke (envelope law).
+        getItemTrailers: function(mediaItemId as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/trailers", invalid)
+        end function
+
+        ' [S-roku-43] RESTORED (same cure as getItemTrailers above).
+        ' GET /media/{id}/extras -> {extras:[...], count}: the server-merged
+        ' Trailer+Extra set (ExtrasController::getExtras via
+        ' TrailerResolver::getAllExtras — array_merge ordered by type priority
+        ' then title). Row keys as shipped: the Trailer::toArray set above,
+        ' plus "type" on Extra rows ("featurette"|"behind_the_scenes"|
+        ' "interview"|"clip"|"deleted_scene"|"trailer"). /extras/other
+        ' (Extra-only rows) stays unbuilt until a consumer needs the split.
+        getItemExtras: function(mediaItemId as String) as Object
+            return m.request("GET", "/media/" + UrlEncode(mediaItemId) + "/extras", invalid)
+        end function
+
+        ' getItemRatings stays REMOVED: GET /media/{id}/ratings actually ships
+        ' a PLAIN ARRAY of {id, mediaItemId (camelCase on the wire), source,
+        ' type, score, votes} (MediaRatingsController::getRatings) — not the
+        ' {ratings:{...}} the deleted docblock promised — and the Roku still
+        ' has no external-ratings display. setRating/clearRating (the
+        ' PUT/DELETE /media/{id}/rating pair above) remain live: the writes
+        ' have a consumer, the read does not.
 
         ' ---------------------------------------------------------------------
         ' R7.4: Detail enrichment.
         ' ---------------------------------------------------------------------
 
-        ' S280 REMOVED: getItemCast (GET /media/{id}/cast). The route is on
-        ' NEITHER registry — the server's HTTP layer emits no `cast` key at any
-        ' endpoint and the hub proxy re-anchors to the same server 404. Every
-        ' detail-screen cast fetch has therefore 404'd since the feature was
-        ' written; the invalid-guarded handler rendered nothing. The whole
-        ' inert chain (op branch + scene handler + DisplayCast/DisplayCrew)
-        ' goes with it — same verdict s280ui/S285 reached for placeholders that
-        ' can never succeed. If the server ever registers a credits route
+        ' S280 REMOVED, [S-roku-43] DOC-CURRENCY: getItemCast (GET /media/
+        ' {id}/cast) stays gone — a credits ROUTE is still unregistered (the
+        ' vendored manifest carries only /cast/devices* casting-session routes,
+        ' never a per-item credits leg). The old rationale overclaimed: "the
+        ' server's HTTP layer emits no `cast` key at any endpoint" is false-
+        ' to-disk. GET /media/{id} (server MediaItemController::get ->
+        ' MediaItemShaper::shapeDetail; server MediaItemShaper.php:370-371,
+        ' :422-424) ships cast:[{name,role,profile_url}], crew:[{name,job,
+        ' profile_url}] and trailer_url/trailer_key/trailer_site right on the
+        ' detail payload the scene already holds. What S280 lawfully deleted
+        ' was the separate 404-fetch and its DisplayCast/DisplayCrew chrome;
+        ' the DATA never needed a fetch. Restoring cast/crew/trailer display
+        ' on the detail screen therefore rides the existing getItem response
+        ' (S-roku-43c chain reads the named keys client-side) — no ApiClient
+        ' builder is owed for cast, and if a credits route ever ships
         ' (W19 routes-or-removal audit), re-add from git history against the
         ' manifest entry, never from the old URL.
         ' Audiobooks (R7.6). All /audiobooks/* JSON routes are Bearer-gated and

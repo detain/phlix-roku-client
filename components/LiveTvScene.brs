@@ -8,12 +8,14 @@
 '
 ' Live TV channels list: a one-shot LabelList of the server's live-TV channels.
 ' Mirrors UserAdminScene's LabelList + ApiTask + OnApiResponse idiom - the load
-' fires once on Init via the `getChannels` op. Selecting a row fires a SECOND op
-' (`getChannelStreamUrl`) to resolve that channel's stream, then opens a dedicated
-' LivePlayerScene. The two ops are serialized through ONE ApiTask guarded by
-' m.pendingOp (mirrors LibraryAdminActionsScene), so two control="run" are never
-' outstanding. AdminScene self-creates + focuses this scene, so it has NO
-' <interface>.
+' fires once on Init via the `getChannels` op. Selecting a row opens the action
+' dialog [S-roku-39c phlix-roku-043]: Play fires `getChannelStreamUrl` to resolve
+' that channel's stream and opens a dedicated LivePlayerScene; Record now rides a
+' windowed guide read and schedules the program the EPG says is airing, on that
+' row's OWN window (no invented duration - see LiveTvLaws). All ops are serialized
+' through ONE ApiTask guarded by m.pendingOp (mirrors LibraryAdminActionsScene),
+' so two control="run" are never outstanding. AdminScene self-creates + focuses
+' this scene, so it has NO <interface>.
 '
 ' NOTE: getChannels() returns the WHOLE envelope {success,channels:[...]} (admin
 ' getters do not unwrap), so OnApiResponse reads resp.data.channels and checks
@@ -46,19 +48,24 @@ sub Init()
     m.channelListTask.ObserveField("content", "OnChannelListContent")
     m.channelListTask.ObserveField("ok", "OnChannelListOk")
 
-    ' ApiTask is reserved ONLY for getChannelStreamUrl (row selection). One op
-    ' at a time is enforced by m.pendingOp guard so a select while a request
-    ' is in flight is ignored.
+    ' ApiTask carries getChannelStreamUrl (tune) and the record-now chain
+    ' (getGuideWindow -> createLiveTvRecording). One op at a time is enforced
+    ' by m.pendingOp guard so a select while a request is in flight is ignored.
     m.apiTask = CreateObject("roSGNode", "ApiTask")
     m.apiTask.ObserveField("response", "OnApiResponse")
     m.top.Append(m.apiTask)
 
     ' State. m.pendingOp tracks the one outstanding op (invalid = idle) so a row
     ' select while a request is in flight is ignored. m.pendingTitle carries the
-    ' display name across the getChannelStreamUrl round-trip.
+    ' display name across the getChannelStreamUrl round-trip. m.pendingAction
+    ' carries the dialog choice's payload across the modal callback; m.pendingChannel
+    ' carries the channel id across record-now's TWO hops (guide-window fetch ->
+    ' createLiveTvRecording). [S-roku-39c phlix-roku-043]
     m.channels = []
     m.pendingOp = invalid
     m.pendingTitle = ""
+    m.pendingAction = invalid
+    m.pendingChannel = ""
 
     SetStatus(Translate("common_loading"))
 
@@ -68,8 +75,9 @@ sub Init()
     m.channelListTask.control = "run"
 end sub
 
-' R2.8: Channel list loads through ListTask — this handler is now
-' ONLY for getChannelStreamUrl (row selection).
+' R2.8: Channel list loads through ListTask — this handler carries the
+' tune op and the [S-roku-39c] record-now chain (windowed guide read ->
+' recording create), classified by the response's op echo.
 sub OnApiResponse(event as Object)
     resp = event.getData()
     if resp = invalid then return
@@ -89,6 +97,53 @@ sub OnApiResponse(event as Object)
             SetStatus("")
         else
             SetStatus(Translate("livetv_start_failed"))
+        end if
+    else if resp.op = "getGuideWindow" then
+        ' [S-roku-39c phlix-roku-043] Record-now hop two: the EPG answered.
+        ' The payload shape is verified through the SAME guards the channel
+        ' list uses (DoesExist + roArray); a malformed answer is the honest
+        ' "unavailable" verdict, never a blind POST. The airing pick re-reads
+        ' the clock NOW (not at window-build time) so a slow response cannot
+        ' schedule a program that ended mid-flight; nothing airing is a
+        ' truthful stop with zero wire.
+        programs = invalid
+        if resp.ok and resp.data <> invalid and resp.data.DoesExist("programs") and type(resp.data.programs) = "roArray" then
+            programs = resp.data.programs
+        end if
+        if programs = invalid then
+            SetStatus(Translate("livetv_unavailable"))
+            return
+        end if
+
+        now = CreateObject("roDateTime").Seconds()
+        airing = LiveTvAiringProgram(programs, now, m.pendingChannel)
+        if airing = invalid then
+            SetStatus(Translate("livetv_record_now_no_program"))
+            return
+        end if
+
+        body = LiveTvRecordingBody(airing)
+        if body = invalid then
+            SetStatus(Translate("livetv_record_now_failed"))
+            return
+        end if
+
+        m.pendingOp = "createLiveTvRecording"
+        ' Chain hop two re-arms the SAME single ApiTask: the pendingOp
+        ' serialization above still holds, so two control="run" are never
+        ' outstanding on this screen (mirrors the Init guard on the task).
+        SetStatus(Translate("common_loading"))
+        m.apiTask.request = { op: "createLiveTvRecording", body: body }
+        m.apiTask.control = "run"
+    else if resp.op = "createLiveTvRecording" then
+        ' [S-roku-39c] Terminal hop: the server either owns the scheduled row
+        ' now (it blind-inserted the EPG's own window) or refused; the guide
+        ' list on this screen never showed recordings, so there is nothing to
+        ' re-fetch - the status copy is the whole verdict.
+        if resp.ok and resp.data <> invalid then
+            SetStatus(Translate("livetv_record_now_scheduled"))
+        else
+            SetStatus(Translate("livetv_record_now_failed"))
         end if
     end if
 end sub
@@ -159,6 +214,10 @@ sub OnRowFocused(event as Object)
 end sub
 
 sub OnRowSelected(event as Object)
+    ' [S-roku-39c phlix-roku-043] One op at a time: a select while a tune or a
+    ' record-now chain is in flight is ignored (mirrors GuideScene's guard).
+    if m.pendingOp <> invalid then return
+
     index = event.getData()
     if index = invalid then return
     if index < 0 or index >= m.channels.Count() then return
@@ -176,7 +235,30 @@ sub OnRowSelected(event as Object)
 
     name = ChannelRowCaption(channel)
 
-    if id <> "" then PlayChannel(id, name)
+    ' [S-roku-39c phlix-roku-043] Selecting a channel now opens the action
+    ' dialog (Play / Record now / Cancel) - the GuideScene dialog idiom.
+    ' Play is the untouched S-roku-39 tune path; Record now rides the
+    ' LiveTvLaws airing chain (zero invented duration: the EPG row's own
+    ' window schedules it, or nothing airs and the scene says so).
+    if id = "" then return
+    m.pendingAction = { channelId: id, title: name }
+    buttons = [Translate("common_play"), Translate("livetv_record_now"), Translate("common_cancel")]
+    ShowErrorDialog(m.top, Translate("livetv_actions_title"), name, buttons, OnLiveTvActionChoice)
+end sub
+
+' [S-roku-39c phlix-roku-043] Dialog choice: 0 Play (S-roku-39 chain), 1 Record
+' now, 2 Cancel (no arm - the dialog closing is the answer). Payload cleared
+' first so a late second callback can never double-fire an op.
+sub OnLiveTvActionChoice(index as Integer)
+    pa = m.pendingAction
+    m.pendingAction = invalid
+    if pa = invalid then return
+
+    if index = 0 then
+        PlayChannel(pa.channelId, pa.title)
+    else if index = 1 then
+        RecordNow(pa.channelId)
+    end if
 end sub
 
 ' Resolve + tune a channel (serialized, guarded). A select while an op is in
@@ -190,6 +272,34 @@ sub PlayChannel(channelId as String, title as String)
     m.pendingTitle = title
     SetStatus(Translate("livetv_tuning"))
     m.apiTask.request = { op: "getChannelStreamUrl", channelId: channelId }
+    m.apiTask.control = "run"
+end sub
+
+' [S-roku-39c phlix-roku-043] Record-now, hop one: ask the SERVER what this
+' channel's EPG says around this second (windowed guide read, never cached -
+' an airing verdict must not ride a stale TTL window). The LiveTvGuideWindow
+' radius is a QUERY bound, never a recording duration: S-roku-39 deferred
+' this arm precisely because the server derives NO length (createRecording
+' 400s without an explicit window and blind-inserts whatever it is given),
+' and inventing one TV-side was policy invention. The answer comes back and
+' LiveTvAiringProgram picks the row whose own start/end brackets now - that
+' row's real window rides the POST. Nothing airing -> honest status, zero
+' wire. A window-law refusal (bad clock) reports as a failed schedule.
+sub RecordNow(channelId as String)
+    if m.pendingOp <> invalid then return
+    if channelId = "" then return
+
+    now = CreateObject("roDateTime").Seconds()
+    window = LiveTvGuideWindow(now)
+    if window = invalid then
+        SetStatus(Translate("livetv_record_now_failed"))
+        return
+    end if
+
+    m.pendingOp = "getGuideWindow"
+    m.pendingChannel = channelId
+    SetStatus(Translate("common_loading"))
+    m.apiTask.request = { op: "getGuideWindow", channelId: channelId, from: window.from, to: window.to }
     m.apiTask.control = "run"
 end sub
 

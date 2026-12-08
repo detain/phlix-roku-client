@@ -339,8 +339,11 @@ end function
 ' component .DoesExist() is not a clean probe there).
 ' ===========================================
 
-' Factory function for channel identity - returns cached singleton (Storage/
-' DeviceInfoData function-object-cache pattern). Only the two fields this
+' Factory function for channel identity - returns a cached singleton carried
+' on GetGlobalAA() (the R1.6 carrier idiom the Storage() factory introduced;
+' a ChannelInfo._cache function-object probe aborts the interpreter thread
+' on the unset read — that wall is what pinned the auth/session suites out
+' of headless CI, finding phlix-roku-019 / S-roku-17b). Only the two fields this
 ' client actually consumes are carried (About screen + the wire header);
 ' roAppInfo.GetTitle()/GetValue() stay unread rather than cached dead.
 ' Docs: https://developer.roku.com/dev/docs/ifappinfo
@@ -349,7 +352,8 @@ end function
 ' so the value tracks the release chain (CHECK41 R3) with no client literal.
 ' @return Object - {version, channelId} (Strings, never invalid)
 function ChannelInfo() as Object
-    if ChannelInfo._cache <> invalid then return ChannelInfo._cache
+    globals = GetGlobalAA()
+    if globals.phlixChannelInfoCache <> invalid then return globals.phlixChannelInfoCache
 
     appInfo = CreateObject("roAppInfo")
     version = appInfo.GetVersion()
@@ -362,11 +366,11 @@ function ChannelInfo() as Object
     if version = invalid then version = "unknown"
     if channelId = invalid then channelId = "unknown"
 
-    ChannelInfo._cache = {
+    globals.phlixChannelInfoCache = {
         version: version
         channelId: channelId
     }
-    return ChannelInfo._cache
+    return globals.phlixChannelInfoCache
 end function
 
 ' The channel version reported to the server on every request

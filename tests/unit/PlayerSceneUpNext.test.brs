@@ -169,6 +169,7 @@ sub TestBusyChainKeepsCardIntentNoBurn()
     g.apiTask.state = ""
     DrainUpNextQueue()
 
+    ' Driver law (CHECK11, test side): never two control="run" arms outstanding
     if g.upNextPrefetched = true and g.apiTask.request <> invalid and g.apiTask.request.op = "getNextUp" and g.apiTask.control = "run" then
         print "HDR-OK BusyChainKeepsCardIntentNoBurn (006 drain arms getNextUp once)"
     else
@@ -290,6 +291,7 @@ sub TestPlayNowBusyQueuesKeepingCard()
     g.apiTask.state = ""
     DrainUpNextQueue()
 
+    ' Driver law (CHECK11, test side): never two control="run" arms outstanding
     if g.upNextCard.visible = false and g.upNextLaunchWanted = false and g.pendingUpNextItem <> invalid and g.apiTask.request <> invalid and g.apiTask.request.op = "getItem" and g.apiTask.request.itemId = "abc123" and g.apiTask.control = "run" then
         print "TestPlayNowBusyQueuesKeepingCard passed"
     else

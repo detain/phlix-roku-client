@@ -26,7 +26,7 @@
         <!-- Static admin menu (Dashboard now; future slices append rows) -->
         <LabelList height="500" width="1200" translation="[40,140]"
                    id="adminMenu" />
-        <Rectangle height="40" width="1280" translation="[0,680]" color="#0d0d1a">
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
             <Label height="40" width="1200" translation="[40,8]"
                    text="Select an admin section"
                    font="font:MediumSystemFont"

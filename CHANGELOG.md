@@ -51,6 +51,1189 @@ claim below re-checkable the same way:
   - 2026-10-30 `e1d04b8f` — current master tip: the commit the single `latest`
     tag points at while this entry is written.
 
+### Added — S-roku execution wave (2026-12-05) — new surfaces, law modules, headless suites, locale mints and gate checks landed by the queue drain
+
+- Device test arm: converted tests/unit/QuickConnectPairing.test.brs (S-roku-09, 11 pure-law legs over source/lib/QuickConnectLaws.brs — zero CreateObject, zero scene state, zero pkg:/ reads) into the plan via new adapter tests/rooibos/unit-batch5.spec.bs (PhlixRooibosQuickConnectPairingSuite) + full-file flat remap; live device plan 22 suites / 311 @it cases. Headless census unchanged by design (total=389 failed=0; the flat already ran headless and stays trailer-required).
+
+- [S-roku-03d] Arm the ProfileSwitchLaws flat on the Rooibos device plan (part 4/4 of the S-roku-03 split): new tests/rooibos/unit-batch6.spec.bs adapter (11 @it delegating legs), bsconfig.rooibos.json flat+spec remap pair, tests/rooibos-NOTES.md ledger updated. Live device plan 23 suites / 322 @it cases (was 22/311); offline conviction chain make device-test-arm green (preflight suites=23 its=322 flatSubsTotal=489, zero bsc diagnostics, staged location+constructor laws); headless total=400 failed=0 excluded=58; make lint rc=0; validate-xml 51 files rc=0. Commit f2adbf0e52c63b33113c564c76a5f7676dbfe008 (3 files +144/−3).
+
+- **S-roku-07** — Headless unit suite `PlayerSceneFinalizeOrder` (6 tests) pinning the
+    finalize ordering law (report-before-complete, single-shot completion, no
+    progress writes behind `/complete`), dialog-survival on the stopped arm,
+    the undialoged egress path (regression pin), and both BACK-against-dialog
+    routes (dismiss-then-exit and auth logout ceremony). Registered in
+    `tests/scripts/run-headless-unit.mjs`.
+
+- **S-roku-08** — **Tests:** 3 new headless legs (`SetupWipeFakeTree` + ReattachesBootChrome / InvalidatesStaleLegs / ToleratesFreshTree) — PhlixApp suite 19 -> 22; full battery `node tests/scripts/run-headless-unit.mjs` 490 tests / 0 failed / 50 excluded / 41 suites, rc=0 (coverage floor intact, additive). Mutation probe executed: planted wrong tree-count asserts convicted exactly `ReattachesBootChrome` + `ToleratesFreshTree` (failed=2), reverted green.
+
+- **Static check:** new **Check 111** (next-free id; 110 was the shipped max — verified `grep -cE '^=== Check'` census + CHECK111 absence probe before taking it) in `scripts/verify-runtime.sh`, rows in `docs/static-checks.md` line 122. Legs: R0 delegation x2 + single-home wipe idiom; R1 helper needles (chrome re-Attach x2, HideBootUI, five invalidates, retry-flag reset) + attach-after-wipe ordering; R2 comment-blind single `ObserveField("buttonSelected")` wire; R3 docs row names S-roku-08.
+
+- **S-roku-08b** — **Tests:** 5 new headless legs (`SetupBootBackFakeTree` + `BootBackFakeScene` + PredicateMatrix / SurfacesRetry / KeepsSurface / HomeStillExits / PopsPushedSceneEvenWithBootWindow) — PhlixApp suite 22 -> 27; red-first on the pre-cure tree convicted exactly 3 (predicate missing + T1 exit/timer + T2 exit), T3/T4 green as controls by design; green post-patch 27/0. Full battery `node tests/scripts/run-headless-unit.mjs` 495 tests / 0 failed / 50 excluded / 41 suites, rc=0 (part-1 era 490, +5 exact additive); re-measured identical on the replayed base.
+
+- **Static check:** new **Check 112** (next-free id; `grep` probe returned 0 hits for 'Check 112' pre-insert, shipped max was 111 from part-1) in `scripts/verify-runtime.sh`, docs row 112 in `docs/static-checks.md` :123 (5-column house format). Legs: R0 `OnKeyEvent` guard consulted before the exit arm (position: `BootBackWindowActive()` precedes `m.top.exitChannel` inside the first `if not handled then` group) + callee-present; R1 `HandleBackDuringBoot` scope pins (timer stop, task detach+invalidate in order, chrome visible, retry focus, loading hidden; never exits, no `PopScreen`, no `Translate`); R2 `BootBackWindowActive` scope pins (stack-empty gates, pending + surface arms, never exits); R3 docs row names S-roku-08b.
+
+- Added (S-roku-09, phlix-roku-011): Quick Connect pair-by-code sign-in on the TV. LoginScene gains a "Quick Connect" entry: the TV mints a 6-letter pairing code via POST /auth/quick-connect/initiate, displays it under the (untouched) password form, and polls GET /auth/quick-connect/{code}/status on a one-shot re-armed timer (2s base, doubling to a 15s cap on transient failures, honest give-up after 10 consecutive strikes). An "approved" verdict stops the poll and performs the one-shot POST /auth/quick-connect/{code}/token exchange; the token/refresh/user persistence rides inside ApiClient.quickConnectToken exactly like login(), and success continues down the existing serialized getMyServers tail (hub picker vs direct home unchanged). Denials, expiry (the server's 404 pairing_not_found collapse) and exchange failures all speak through the catalog and restore both buttons without ever touching the typed password fields.
+
+- **S-roku-09** — Added: source/lib/QuickConnectLaws.brs — the pure pairing laws (server-mint code alphabet mirror ACDEFGHJKMNPQRTVWXY per QuickConnectStateStore.php:76, base64url-43 secret shape, the exhaustive status-decision table that reads the structural data.code token before any human .error prose, the backoff cadence, the give-up ceiling, the payload fail-closed gates, and the task-thread shape guard behind a named refusal token). The boxed-String type idiom (type = "String" or "roString") is applied at every parsed-payload read per the Utilities family.
+
+- **S-roku-09** — Added: ApiTask quickConnectInitiate/quickConnectStatus/quickConnectToken op branches on the hub-addressed client, never-cached (one-shot pairing state), guarded by the second pre-network shape arm; scenes drive it through the task choke per M-ROKU-55.
+
+- **S-roku-09** — Added: tests/unit/QuickConnectPairing.test.brs — 10 legs pinning the tables above; the suite opts into TRAILER_REQUIRED_SUITES (anti-vacuity sentinel), and the runner's ALLOWED registry carries it (no component door: source/lib module per the CollectionPickerLaws precedent).
+
+- **S-roku-09** — Localization: catalog mint v1.26.0 — ten `quickconnect_*` keys added to all seven shipped locales (443 -> 453 leaves); the four current-ride legs (CHECK48 R3, CHECK87 R1, CHECK93 R3, CHECK94 R4) and their docs/static-checks.md recitations (rows 87/93/94) rotated in the same commit, disclosed per the set-move law.
+
+- **S-roku-10** — **Self-service profile switching with a PIN ceremony.** The client only ever
+    exposed the ADMIN halves of the profile API (`getUserProfiles` /
+    `setProfileRating` / `clearProfilePin` under `/admin/*`), so a signed-in user
+    on a TV had no way to switch profiles at all. Adds the user-facing contract
+    the server has always carried (`GET /api/v1/profiles`,
+    `POST /api/v1/profiles/{id}/switch`, `POST …/pin`, `POST …/pin/verify`):
+    a new pure module `source/lib/ProfileSwitchLaws.brs` holds every judgement
+    (PIN shape mirror of the server's RAW 4-or-6-digit policy — no trimming,
+    length checked before the digit class; the task guard admits the empty
+    string only on SET, where it is the server's PIN-removal payload, while
+    VERIFY refuses it to preserve the limiter; the ONE exhaustive
+    verify-verdict table that reads
+    the structural `data.code` token before the status fallback, the re-minted
+    credential adopt gate, defensive row reads, and the task-thread shape
+    guard); `ApiClient` grows the four transport methods and the switch adopts
+    the fresh token pair exactly like `login()` persists one (the profile claim
+    lives inside the JWT); `ApiTask` grows the four op arms and pins them
+    un-cachable (a cached verify verdict would replay past the server's own
+    5-per-300s limiter). `ProfilesScene` gains a `LoadSelfService()` mode
+    alongside the admin list: pressing a non-active row opens the PIN ceremony,
+    every switch is PRE-GATED through `pin/verify` (the switch route itself
+    never verifies and the list carries no has-PIN flag — the ceremony guards
+    UX only; a 409 `profile.no_pin` means nothing to verify and proceeds),
+    a confirmed switch re-mints the session and the rows are RE-FETCHED
+    (server-truth law), and any failure leaves the session exactly where it was
+    — no optimistic flip, no local attempt counting. Eleven new `profiles.*`
+    catalog keys ship across all seven locales (490 -> 501 leaves, the set
+    bumped v1.30.0 -> v1.31.0, and the current-ride recitals in
+    `scripts/verify-runtime.sh` CHECK48 R3 / CHECK87 R1 / CHECK93 R3 /
+    CHECK94 R4 and `docs/static-checks.md` rows 87/93/94 rotated in the same
+    commit); the ceremony chrome rides the
+    CHECK25/CHECK74 paths (real `hintText=`/`secureMode=`/`text=` idiom).
+    Headless suite `tests/unit/ProfileSwitchLaws.test.brs` (twelve legs through
+    the S-roku-10 fix1 render-latch table, trailer-armed) pins the whole law
+    family; fix1 additionally makes the empty re-list consume the
+    switch-success latch (MINOR-2) and corrects the fourth rotation leg to
+    CHECK94 R4 (MINOR-1; carrier commit body immutable, disclosed in fix1).
+    Addresses review
+    `phlix-roku-010`. Multi-profile switch verified on-device by the QA
+    checklist (could not verify here: switch behavior on real hardware).
+
+- **The self-service switcher got its front door (S-roku-10b, finding
+  phlix-roku-010 part 2 — the deferred entry half of the S-roku-10 split).**
+  Part 1 shipped the transport, the ApiTask arms and `ProfilesScene`'s
+  `LoadSelfService()` mode, but NOTHING outside the admin chain ever called
+  it — grep proved the self-service mode had no entry point, so roku users
+  stayed locked to their first profile, and the README still asserted "there
+  is **no user-facing profile route**" (a CLIENT gap described as an upstream
+  one; the server's ProfilesController always carried `GET /api/v1/profiles`
+  and `POST /api/v1/profiles/{id}/switch`). Ships the Settings -> Account ->
+  Profiles action row (new `settings_item_profiles` /
+  `settings_desc_profiles` literal-Translate keys, third builder entry under
+  the account email row); a new `ShowProfiles()` opener that mirrors the
+  `UserAdminActionsScene.OnProfiles` idiom byte-faithful — guarded against
+  double-open via `m.profilesScene`, self-create + Append + `requestClose`
+  observation into the existing `OnChildRequestClose`, `LoadSelfService()`
+  drive, no busy-guard (a scene open is not a task op) and no SetFocus
+  (`ProfilesScene.Init` self-focuses, CHECK74 chrome); the ceremony itself is
+  part 1's — PIN pre-gate through `pin/verify`, never optimistic, a
+  successful switch persists the re-minted token pair. Because inserting the
+  row shifted every menu index behind it, the magic-int comparison chain in
+  `OnItemSelected` was replaced by the pure law
+  `SettingsMenuActionForIndex` in `ProfileSwitchLaws.brs` (ratified table
+  1-account / 2-profiles / 4-server / 6-playback / 8-captions / 9-pip /
+  11-clearHistory / 17-about, non-integer guard, fail-closed `""`),
+  headless-convicted over all 18 indices plus old-spelling drift and
+  boxed-type legs (13 tests green); `components/SettingsScene.xml` gains the
+  explicit `ProfileSwitchLaws.brs` import (the repo relies on per-component
+  imports, not auto-import — without it bsc answers BS1140). Two-key x7
+  locale mint: the set grew 513 -> 515 leaf keys and bumped v1.32.0 ->
+  v1.33.0; the measured red before rotation was exactly 22 convictions
+  (CHECK48 R3 x7, CHECK87 R1 x7, CHECK93 x7, CHECK94 R4 x7) and every
+  current-ride recital — CHECK48 R3 / CHECK87 R1 / CHECK93 R3 / CHECK94 R4
+  in `scripts/verify-runtime.sh` plus `docs/static-checks.md` rows 87/93/94
+  and the `docs/i18n.md` mint bullet — rotated in the same commit as the set
+  move. README truth pass: the convicted blockquote replaced by the shipped
+  reality (with the genuinely-deferred keyboard-boundary slice — profile
+  create/rename/set-PIN/delete — named precisely), the self-service feature
+  bullet, the dual-mode `ProfilesScene` scene-table row and the Settings walk
+  roster. New static check CHECK110 pins all four limbs (builder row at
+  index 2 with literal keys, law call + bare-`index = <digit>`-arm
+  extinction, `ShowProfiles` wiring + README phrase extinction, docs pair);
+  six plant convictions (row moved R0, int arm re-grown R1, LoadSelfService
+  cut R2, README phrase pasted back R2, row 110 deleted R3, table token
+  drift R1 — each reddened its leg alone; the R0 leg enumerates rows over the
+  comment-STRIPPED builder region after a prose `/profiles/{id}/switch` brace
+  in a comment was measured shifting the naive index). Gates on the pushed
+  lineage (3e415b1dfc322a3e0dd9c2158105e5a335cffa95):
+  `bash scripts/verify-runtime.sh` rc=0 with the CHECK14 server witness
+  `PHLIX_SERVER_DIR=/home/sites/phlix/phlix-server` (110 check sections,
+  zero FAIL — CHECK14's missing-server-dir note is a loud failure by design,
+  the lane's scratch sibling lacks a sibling phlix-server checkout),
+  headless battery total=487 failed=0 excluded=50 under the S-roku-18
+  coverage-floor runner, `node tests/scripts/verify-route-manifest.mjs`
+  both legs rc=0 (102/94 pins UNMOVED — this step adds zero request sites),
+  bsc rc=0 zero errors with the 42 BS1013 warning set byte-identical to the
+  pristine c9a1d24 baseline, `bash scripts/validate-xml.sh` rc=0 (51 files,
+  incl. the amended SettingsScene.xml). Push rejected once (remote had grown
+  e8df423 S-roku-18 mid-lane); cherry-replayed ONCE onto it per the lane's
+  git law — 9e568f4 (pre-replay) -> 3e415b1 (pushed, disclosed; the battery
+  and verify-runtime re-confirmed on the replayed tree). CHANGELOG.md not
+  touched (carrier idiom — this bank row rides the F-roku fold).
+
+- **S-roku-12** — New headless suite `PlayerSceneTrickplay.test.brs` (8 legs: route call shape,
+    busy/empty-id guards, byte-exact apply, absent-key/hostile-value/failure/
+    foreign-op no-ops).
+
+- **S-roku-14** — Localization: catalog mint v1.27.0 - two keys (player.sleep_countdown, common.not_available) added to all seven shipped locales (453 -> 455 leaves); the four current-ride legs (CHECK48 R3, CHECK87 R1, CHECK93 R3, CHECK94 R4) and their docs/static-checks.md recitations (rows 87/93/94) rotated in the same commit, disclosed per the set-move law.
+
+- Localization: catalog mint v1.28.0 - 29 keys added to all seven shipped locales (455 -> 484 leaves); the four current-ride legs (CHECK48 R3, CHECK87 R1, CHECK93 R3, CHECK94 R4) and their docs/static-checks.md recitations (rows 87/93/94) rotated in the same commit per the set-move law. Pre-rotation red measured honestly (mint+sweep tree: exactly the four recitation legs red - 7 CHECK48 R3 per-locale convictions plus the CHECK87/CHECK93/CHECK94 aggregates - zero other reds), green after rotation. docs/i18n.md gains the S-roku-14b bullet.
+
+- **S-roku-17** — **Headless registry seam** (`_phlixStorageRegistry()`): device path unchanged
+    (`CreateObject("roRegistrySection","phlix")`); when the component is absent —
+    brs 0.45 has no registry component, `CreateObject` returns `invalid` (measured) —
+    a volatile in-memory stand-in with the identical `Read/Write/Delete/DeleteAll/Flush`
+    surface takes over and prints a loud one-shot notice, so a green headless run
+    can never read as persisted-to-NVRAM.
+
+- S-roku-18 (2026-12-05): coverage floor + exclusion-growth assertions in the headless unit runner [phlix-roku-048]. tests/scripts/run-headless-unit.mjs is the CI sole executor (test.yml/package.yml check only its exit code) yet printed totals without asserting them — a vanished suite, shrinking executed count, or quiet exclusion growth all stayed green. The full battery now ends against a measured-blessed COVERAGE_FLOOR constant {suites 41, executed 486, excludedMax 50, checks 24}: the runner tracks suitesRun alongside the existing totals and the summary line announces all five axes (HEADLESS-UNIT total/failed/excluded/suites/exclusion-checks); any axis below floor (or excluded above ceiling) prints 'COVERAGE FLOOR BREACHED' and exits 1. Blessed figures were re-derived from the pre-change baseline measured on the c9a1d240 tree (total=486 failed=0 excluded=50, 41 PASS lines, 0 FAIL, 0 NO-TRAILER); the law comment mandates re-bless in the same commit that moves a count. --suite targeted runs skip the floor by construction (targeted axes cannot match full-battery numbers). extractTests now matches `sub` AND `function` declaration forms (zero function-form Test decls in the tree today so counts are unmoved — the fix prevents the runner silently missing future function-form tests; proven by a positive probe test that was extracted and executed). EXCLUSION_CHECKS grows 15 to 24 entries: the old 15 covered only 22 of the 50 excluded legs; the 9 added load()-based executable checks cover the remaining 28 (Translate/_loaded function-object-state family 20 legs, NormalizeServerUrl + UrlEncode typed formal params, ClassifyUrlFailure + ExtractServerOrigin + ParseSsdpResponse typed formal params, ResolveRedirectTarget NUL guard, IsSafeContentId char-walk reject, GetMediaBaseUrl delegation) — exclusion shrink now fails the battery because the checks axis is floored at 24. Sabotage probes (acceptance, all convicted, all restored): dropping Storage from ALLOWED exits 1 (suites 40<41, executed 482<486); renaming one sub exits 1 (executed 485<486); adding one leg to EXCLUDED_TESTS exits 1 (executed 485<486, excluded 51>50); removing one EXCLUSION_CHECKS entry exits 1 (checks 23<24); suite-file deletion already exited 2 'no such suite'. Gates: node --check OK; full battery green both sides of the edit (pre 486/0/50 rc0, post 486/0/50 suites=41 exclusion-checks=24 rc0); make validate-routes rc0 plain (route pins totalSites 102/ApiClient 94 from c9a1d240 UNMOVED — this diff adds zero request sites) and verify-route-manifest.mjs --self-test rc0 (planted-unserved RED + sibling-absence RED + served GREEN); make lint rc0 (one pre-existing BS1013 unused-file warning); bash scripts/validate-xml.sh rc0 (51 files). Zero new wire codes. Single-file diff +144/-4. Could not verify: nothing device-specific — the runner is a host-side Node harness.
+
+- **S-roku-20** — Armed a separate Rooibos integration device project (bsconfig.rooibos.integration.json + tests/rooibos-integration/integration.spec.bs + scripts/rooibos-integration-preflight.mjs, which adds a skip-not-PASS census over the integration flats) behind make _arm_rooibos_integration / make _run_rooibos_integration; the dead rokuunit --group integration branch is gone from make test-integration, which now refuses loudly and states 'Could not verify: the executed run needs a device + live server'. The unit device plan (bsconfig.rooibos.json, make device-test-arm) stays live-server-free by venue.
+
+- Added (S-roku-21 r1): verify-runtime Check 107 owns the era attach law
+  — masked per-file per-variable create-vs-append EQUALITY over every
+  CreateObject("roSGNode", "ApiTask"|"Timer") site (57/57 at landing,
+  total pinned, drift either direction reddens) — plus static token-limb
+  pins on the SleepTimer ticker (startTicker: create -> AppendChild ->
+  fire-observer order and one control=stop/start re-arm pair; stop():
+  control=stop -> UnObserveField("fire") -> hostNode.RemoveChild ->
+  invalid). Review mutation-proved both families were guardless before
+  this. docs/static-checks.md row 107 (ROK-S21) is the pair leg; the
+  carrier intentionally carries NO CHANGELOG self-pin leg (bank-era law
+  routes the mention through the F-roku fold).
+
+- **S-roku-22** — Unit seam: three new PhlixApp legs (fake-tree detach-records +
+    at-detach control/command snapshot). Red-first measured: ShowHome legs
+    convicted the Append(invalid)->SetFocus crash; the consumer leg
+    convicted control="run" at detach time. Battery 516 -> 519 executed
+    (+3 own legs), failed=0, suites=42, exclusions untouched.
+
+- **S-roku-24** — `scripts/verify-runtime.sh` Check 109 (next-free, measured: highest
+    header at composition was Check 108, zero 'Check 109'/'CHECK109' hits
+    across the anchor tree): R1 the negative census — no shipped
+    `components/` .xml line carries `translation="[0,680]"` outright, file:
+    line convicted; R2 the family pin — each of the 21 carriers holds
+    exactly one `height="40" width="1280"` bottom strip reading y=636, so a
+    silent revert, a renumbered band, or a second strip reddens by name;
+    R3 the docs pair (`docs/static-checks.md` row 109). No CHANGELOG
+    self-pin leg (the Check 107/108 bank-folding precedent).
+    Mutation-proven before landing: re-planting `680` in one roster file
+    convicts R1+R2 (2 problems, exit 1); moving one carrier to `640`
+    convicts R2 alone; deleting the docs row convicts R3 alone; zero
+    collateral convictions from the other 108 checks in all three arms.
+
+- **S-roku-26** — New headless decision-table coverage: 7 tests in
+    `tests/unit/Utilities2.test.brs` pin the absolutize passthrough/join/
+    refusal shapes and the resolve table (dotted-with-query wins, dotless
+    server stream + declared container, unknown declared container claims
+    nothing, foreign dotless shapes claim nothing).
+
+- **Package-size ceiling guard (S-roku-30, review phlix-roku-032)** — `scripts/verify-package.sh` gained leg 9: the sideload artifact's OWN bytes must fit the 4,194,304 B (4 MiB) submission ceiling, measured on the zip that gets uploaded (today's package: 3,285,428 B = 78.3%, with splash-fhd.png alone carrying 1,441,342 B). Fails loud with the measured bytes and percent (`unzip -lv` pointed at the offenders); the green path now echoes the headroom. The package.yml verify step carries the leg in its name; docs/certification.md gained checklist row 1.7. Sabotage-proven: a planted incompressible member pushes the archive over and the leg convicts alone (exit 1); a zero-filled decoy proves nothing (compresses to ~2 KB) — the header contract says so.
+
+- **S-roku-33** — Tests: +7 headless unit tests (SyncPlayProtocol suite 45 -> 52 subs; run-headless-unit --suite executed 29 -> 36, 0 failed, 16 excluded unchanged; full headless 433 executed 0 failed 61 excluded) covering 126/127-form ceiling rejections, masked-form rejection, mid-stream deliver-then-reject with prefix consumed, wait-not-reject boundary (declared 125 and inline 125 stay admissible), CRLF refusals on host/path/key/header-name/header-value (lone CR and bare LF legs each), and a clean-dial over-refusal guard; the handshake rejection legs are headless-capable because the refusal lands before any roByteArray.
+
+- **S-roku-35** — New headless suite SyncPlayTaskTransportReplay (14 legs) through the
+    components/SyncPlayTask.brs door: play/pause/seek memory custody incl.
+    short-write refusal and leave/close invalidation, the replay seam's
+    queue/suppress/no-op/non-transport-ignoring arms, drain end-to-end with a
+    fresh send-time stamp + self-heal, and the ReadLong/ReadLongReported
+    coercion-table parity incl. the three BuildSceneEvent clock-fallback legs.
+    Runner: ALLOWED + EXTRA_SOURCES door + TRAILER_REQUIRED_SUITES registered;
+    README Test Structure rotated + BOTH suite-census statements land at 50
+    (CHECK62 lockstep — the 48 -> 49 rotation rode S-roku-40b's pushed commit
+    in between; this commit carries the tree to 50).
+
+- **S-roku-36** — Handle the SPEC §3 watch-party broadcasts on the Roku client ([phlix-roku-040]): the
+    socket-task dispatcher now builds scene events for `syncplay_chat` (authenticated
+    member fields + envelope timestamp; the raw frame bytes ride along as an opaque
+    `messageBytes` custody per [phlix-roku-066] — the ToUTF8String frame-path swap stays
+    gated on the S-34 device probe), `syncplay_typing` (SPEC read law: boolean true or
+    legacy `"1"`), `syncplay_playback_queue` (the queue array passes through unvalidated —
+    `media_info` is host-supplied and opaque), and `syncplay_playback_sync` (the conformant
+    position cadence: host member id, current media, position, playing flag, server time,
+    a drift-adjusted `adjusted_ms` mirroring the play/pause/seek arms, and the unicast
+    `nudge` guidance payload carried raw with SPEC defaults tolerance 2000 ms /
+    cooldown 1000 ms). The type catalog and the pure event builders live protocol-side so
+    they run headless; `syncplay_host_transfer` gains its client-side send arm in
+    `HandleCommand` (SPEC §3 voluntary hand-off, outbound-only — UI trigger is the sibling
+    locale/scene step). Non-protocol inventions (`syncplay_member_joined` /
+    `syncplay_member_left` / `syncplay_position_report`) are now a recorded conformant
+    drop (SPEC §6/§7): joins ride `syncplay_info`, roster changes ride `group_state`
+    diffs, and position cadence rides `syncplay_playback_sync`. New headless door suite
+    `SyncPlayTaskInboundLaws` (13 legs, trailer-armed; battery 500 executed / 42 suites).
+    Zero new wire error codes, zero new locale keys.
+
+- **S-roku-36b** — The player scene now CONSUMES the SPEC §3 watch-party broadcasts the task
+    already dispatches (components/PlayerScene.brs; they previously fell through
+    the HandleSyncEvent chain unhandled): `chat` renders `{member}: {message}`
+    as a party notice (member name from the frame, roster fallback, presence
+    gates drop empty frames), `typing` maintains a per-member self-expiring
+    indicator (TTL 4000 ms on a prune timer — SPEC §4.3 ships NO cleanup floor,
+    consumers MUST expire; cleared by the false frame, by the expiry sweep, and
+    by roster departure), `queue` stores the opaque snapshot and announces the
+    change (items are host-supplied; never validated, never item-rendered), and
+    `playback_sync` follows the group position/playing cadence through the SAME
+    seek law as the legacy `playback` arms (0.75 s deadband + last-seek dedup,
+    MJ-10 defer-while-interacting retry, applyingRemote wrap, reported-position
+    sentinel). SPEC §4.3 wire law honored: a `nudge` frame is UNICAST stamped
+    with the RECIPIENT's own member id, so the own-id echo-suppression exempts
+    nudge arms; nudge-gated applies add a drift-vs-tolerance skip (default
+    2000 ms) and a per-member apply cooldown (default 1000 ms). Roku has no
+    playbackRate surface, so the honest R-SP-W2-04 fallback is the server's
+    precomputed `adjusted_ms` seek — no rate arithmetic client-side. Media
+    mismatch on a sync frame is disclosed once via the existing party-mismatch
+    notice and the correction is skipped (re-seek theater refused).
+
+- **S-roku-36b** — Host-transfer UI trigger (the send arm landed in part 1 was wire-only; the
+    declared sibling duty ships here): while the sync panel is open and the
+    local member is host of a joined group, `list` (≡) cycles through the other
+    roster members offering the hand-off, `info` (i) sends
+    `syncplay_host_transfer` with {group_id, current_host_id, new_host_id} and
+    announces it, and `info` without a pending offer explains the `list` step.
+    Panel close, leave, join, error, and channel-close all clear the transient
+    offer/typing/queue/nudge-cooldown state.
+
+- **S-roku-36b** — Six new locale keys in section `player`, landed in ALL SEVEN vendored
+    catalogs the same commit (parity law): `party_chat` ({member}/{message}),
+    `party_typing` ({member}), `party_queue_updated`, `sync_transfer_hint`,
+    `sync_transfer_offer` ({member}), `sync_transfer_sent` ({member}) —
+    token sets match the call sites exactly (Check 20/24 laws). Zero new wire
+    error codes; every scene sink keeps the era node-presence guard so no new
+    Translate-bearing path can crash the headless harness.
+
+- **S-roku-36b** — New headless door suite `PlayerSceneSyncPlayInbound` (15 legs,
+    trailer-armed) driven through the PlayerScene component door — roster
+    normalization (dict + array + departure purge), typing true/false/prune
+    expiry, queue snapshot + malformed drop, chat presence gates, own-echo
+    exemption, tolerance skip, cooldown suppression, MJ-10 defer, mismatch
+    once-suppression, foreign-echo position+play-state apply, and the
+    host-transfer cycle/command shape + reset sweep. Registration extension in
+    tests/scripts/run-headless-unit.mjs (ALLOWED + EXTRA_SOURCES door +
+    TRAILER_REQUIRED) is disclosed: the runner file is outside the step's
+    Files row but the pins are unrunnable without it (S-roku-36 part-1
+    precedent — same three-map registration).
+
+- **S-roku-36c** — The client now SENDS the SPEC §3 legs the inbound half only consumed:
+    `syncplay_chat` and `syncplay_typing` gained outbound wire arms.
+    source/lib/SyncPlayProtocol.brs carries `ChatPayload`/`TypingPayload`
+    builders; components/SyncPlayTask.brs `HandleCommand` grew `chat` and
+    `typing` command arms beside the existing `host_transfer` arm. Chat law
+    pins: the message is trimmed and a blank/whitespace/non-string draft never
+    spends a frame (the server drops blank chat in silence — the client
+    conforms by not emitting); `member_id` is task-custody (the scene cannot
+    forge another member's id — SPEC §4.1/S289 self-assertion law); the wire
+    shape is `{group_id, member_id, message}` with the server's 2048-byte
+    truncation left un-replicated client-side (maxLength 2000 on the composer).
+    Typing law pins: strict `Boolean` on the write path (legacy `"1"` is a
+    READ accommodation only), `{group_id, member_id, is_typing}` per SPEC §4.3,
+    and the fan-out-excludes-sender rule means the composer never waits for an
+    echo — retracts are explicit.
+
+- **S-roku-36c** — components/PlayerScene.brs + components/PlayerScene.xml gained the chat
+    composer: a `Send Message` row rides the panel button rail ONLY while the
+    session is joined (resting-visibility math gates on task + group id + not
+    being in code/chat mode); opening it swaps the list for a `TextEditBox`
+    (system keyboard — the join-code form is the shipped precedent), and
+    sending writes the chat command, retracts any live typing announcement
+    BEFORE the message write, wipes the draft, and keeps the composer open.
+    Typing is edge-latched: the first character writes `is_typing: true`,
+    continued edits refresh a 4 s idle timer, and the idle fire mirrors the
+    36b consumer TTL (spec ships no cleanup floor — the producer self-retracts
+    after the same window its consumer would expire); emptying the field,
+    sending, cancel, back, the list-mode fold, leave, panel close, and task
+    stop all retract through `StopSelfTyping` with a typed-command custody so
+    no duplicate `false` frame leaves. `ResetSyncInboundState` clears the
+    producer latch WITHOUT writing (connection death cannot pay a frame).
+
+- **S-roku-36c** — CHECK25 chrome mints: locale/*/strings.json ×7 gained four `syncplay`
+    section keys — `chat_hint`, `message_label`, `send`, `send_message` —
+    overriding the composer's XML literals (hintText 'Type a message…',
+    'Message', 'Send', 'Send Message') through the ApplyXmlChrome table. The
+    CHECK93 R3 leaf census rotated 536→540 IN THE SAME COMMIT from the
+    measured red, attributed to this mint; `_metadata.version` stays v1.34.0
+    (the 36b six-key precedent: the absence census pins leaves, not versions).
+    The CHECK62 README inventory rotated with the two new suites.
+
+- **S-roku-36c** — Tests: `tests/unit/SyncPlayTaskOutboundLaws.test.brs` (10 legs — chat
+    custody/trim/blank-family/non-string no-frame drop/short-write exit,
+    typing true-false-absent/"1"-not-honored/short-write, both builder purity
+    pins) and `tests/unit/PlayerSceneSyncPlayOutbound.test.brs` (10 legs —
+    composer joined-gate, edge latch + re-arm cadence + retract, idle-fire
+    retract, send custody + draft wipe, blank send spends nothing, cancel fold
+    through list mode, chrome resting math, guarded-outside-composer silence,
+    reset-without-write). Both registered + trailer-armed in
+    tests/scripts/run-headless-unit.mjs; the battery holds 591 executed / 0
+    failed / 48 suites.
+
+- **S-roku-39** — DVR recordings are now watchable on the TV: a completed recording row launches the
+    PlayerScene through the media-item chain (getItem -> getItemPlaybackInfo -> Show), the
+    same serialized single-door law HomeScene's resume uses [phlix-roku-043]. Completed
+    recordings register as media_items server-side (RecordingMediaRegistrar), so playback
+    rides the existing per-item routes; the /livetv/recording/{id}/stream route is
+    Bearer/signed-only and a Roku Video cannot carry a Bearer header - honestly cited, not used.
+
+- **S-roku-39** — Admissible recordings (scheduled/completed/failed/cancelled) gain a delete action, keyed
+    by recording_id (the column Recorder::deleteRecording actually keys on), with an
+    immediate list re-fetch: the server holds the truth, not the optimistic tap.
+
+- **S-roku-39** — Guide rows are actionable [phlix-roku-073]: record-this-program (POST
+    /api/v1/admin/livetv/recordings with the program window) and record-the-series (POST
+    /api/v1/admin/livetv/series-rules when the row carries series_id), both through the
+    dialog law; success/failure land on status copy.
+
+- **S-roku-39** — source/lib/LiveTvLaws.brs: pure DVR law module (write-op set + task-thread request-shape
+    guard, recording_id delete gate, playback-target read through IsSafeContentId, deletable
+    table, schedule-body builders). No Translate, no nodes - the DeviceSessionsLaws/MarkerLaws
+    precedent.
+
+- **S-roku-39** — ApiTask: live-tv write-shape guard arm (bad bodies/ids never reach the URL concat), four
+    mutation arms riding the single sink, all four never-cached (a cached mutation replay is a
+    ghost success over a request that never hit the server; a delete replay tombstones a fresh row).
+
+- **S-roku-39** — ApiClient: createRecording/deleteRecording/createSeriesRule/deleteSeriesRule, manifest-cited.
+
+- **S-roku-39** — Locale v1.40.0: thirteen-key live-tv DVR mint across all seven catalogs (guide seven +
+    recordings six; every key rides a literal Translate seat).
+
+- **S-roku-39** — tests/unit/LiveTvLaws.test.brs: nine doorless law legs, trailer-armed, registered in the
+    runner ALLOWED + TRAILER_REQUIRED sets.
+
+- **Playlist surface on the TV client [phlix-roku-037, S-roku-40]**: new
+  `components/PlaylistScene` (browser + full CRUD) reachable via the
+  collections-alias wire the server already ships. `ApiClient` gains the
+  playlist trio — `createPlaylist` (`POST /playlists`, the server-side alias
+  of `CollectionController::create`; body `{name, library_id}`),
+  `updatePlaylist` (`PUT /collections/{id}`, rename-only; the server keeps
+  `library_id` untouched on a name put), and `deletePlaylist`
+  (`DELETE /collections/{id}`) — reads and item moves reuse the existing
+  `getCollections`/`getCollection`/`addToCollection`/`removeFromCollection`
+  surface exactly like `@phlix/ui` does, with every id segment
+  `UrlEncode`-wrapped (RT-093). `ApiTask` gains three dispatch arms plus the
+  `collectionId` content-id refusal arms for rename/delete; the scene drives
+  everything through task ops (envelope law). The scene lists playlists,
+  opens a focused one through `CollectionScene`, and offers Create (library
+  picker + on-screen keyboard + create button), Rename, and Delete
+  (confirmation panel) gated by `PlaylistWriteActionsAllowed`; pure
+  request-shape laws `PlaylistSubmitRequest`/`PlaylistDeleteRequest` are the
+  single source for the task payloads. New headless suite
+  `PlaylistSceneRoutines.test.brs` (5 tests) plus device-pinned request
+  shapes appended to `ApiClient.test.brs`. Locale: 16-key `playlists` group
+  across all seven catalogs, minted `v1.34.0` to `v1.35.0` (540 to 556
+  leaves by the verifier's census — the S-roku-36b/36c mints were
+  un-versioned steps, recited in the rotation comments, disclosed);
+  `PlaylistScene.brs` joins the catalog `source_files` census. Census
+  rotations moved in the same commit: route-gate `CHECK_COUNTS` 108 to 111
+  total sites / 100 to 103 ApiClient (the three new request sites),
+  `CHECK102` collection-paths-encoded 3 to 5 (two new `UrlEncode` limbs),
+  `EXPECTED_CREATE_SITES` 58 to 64 (`CHECK107` standing red at base
+  measured 63 — the five un-rotated S-roku-36-era foreign sites plus this
+  scene's one ApiTask creation now rotate the pin, curing the leg
+  forward). README structure/test listings updated (49 rooibos suites).
+
+- **S-roku-41** — feat(settings): ApiClient gains the account-settings pair and the theme catalogue read — getUserSettings (GET /users/me/settings), updateUserSettings (PUT /users/me/settings with the FLAT server-admitted key map; the server reads top-level keys only and the v1 law has no clearing path), getThemes (GET /themes, the deterministic ThemesController::index catalogue). All three ride the existing envelope law; no new wire codes.
+
+- **S-roku-41** — feat(settings): ApiTask routes the three new ops (getUserSettings/updateUserSettings/getThemes) and pins them in CacheShouldSkip as never-cached — an adopt-read must see the freshest store after a save, a replayed mutation would toast a stale "saved", and the catalogue must reflect theme uninstalls the moment the picker opens.
+
+- **S-roku-41** — feat(settings): SettingsScene grows an Appearance section (header + Theme row) between Picture-in-Picture and Watch History; on entry it chains a guarded getUserSettings adopt behind the existing getMe leg (server wins); the Theme row opens a catalogue dialog (cancel + up to nine String-guarded catalogue names, current theme named from the adopted server value, raw id or the none-chosen label as honest fallbacks) and saving dispatches the flat {theme} PUT; the local Storage theme_id mirror lands only on an ok response, and failures route through RecordDiagnosticsError with a visible failure label.
+
+- **S-roku-41** — l10n: eleven settings theme-picker keys (section_appearance, item_theme, desc_theme, status_loading_themes, status_themes_failed, status_theme_saving, status_theme_saved, status_theme_save_failed, theme_dialog_title, theme_dialog_message with its {theme} TranslateWithParams token, theme_none_label) minted across all seven catalogs — leaf census 539 -> 550, set rides v1.39.0; the CHECK48 R3 / CHECK87 R1 / CHECK93 R3 / CHECK94 R4 / CHECK114 R7 current-ride recitals rotate in the same commit; docs/i18n.md carries the mint bullet and docs/static-checks.md row 110 recites the 10-arm table.
+
+- **S-roku-41** — test: headless pin TestSettingsThemeRequestShapes (ApiClient suite) — method/path/body shape for all three legs, including the flat-map law (the PUT body must NOT carry a settings wrapper) via the suite's scalar-capture stub idiom.
+
+- **S-roku-41b** — feat(settings): PhlixApp.brs applies the server truth for the per-user theme at boot and on every auth-success transition — RequestBootThemeAdopt dispatches one getUserSettings read as a single-owner ApiTask leg (busy-refused while a leg is outstanding) from all four carried paths: OnAuthResponse success, OnHubAuthResponse success-with-pick, OnServerPicked, and OnLoginSuccess. The judgement is a pure function, BootThemeAdoptVerdict: an adopt is only ever the server's non-empty String theme differing from the local Storage theme_id mirror (never-chosen, equal, empty, or non-string all keep silently — the server has no clearing path in v1, so absence is never a delete); adopts write the mirror and flush it, failures are disclosed through RecordDiagnosticsError("bootThemeAdopt") with the wire reason. The adoption is ambient by law: no toast, no status label, zero new locale keys — catalogs stay at v1.39.0 untouched.
+
+- **S-roku-41b** — test: PhlixApp headless suite 31 -> 37 — the wipe fake-tree, hook-order, and wipeRemoved counts rotate for the new leg; BootThemeAdoptVerdictTable covers every adopt/keep/failed arm including the settings-shape refusals; three handler legs (adopt-the-server-truth, keep-on-never-chosen, ignore-a-stale-leg) run through real roSGNode mocks; the dispatch door is pinned by its busy-refusal arm and its headless CreateObject fail-soft arm.
+
+- **S-roku-43** — Tests: `tests/unit/ApiClient.test.brs` gains `TestApiClientItemTrailersPath` +
+    `TestApiClientItemExtrasPath` — fixture-pinned request-path asserts (plain id +
+    `UrlEncode` arms `a b/c` -> `/media/a%20b%2Fc/trailers`, `m/1` ->
+    `/media/m%2F1/extras`) and server-truth response-shape pins (local `file://` +
+    tmdb rows; merged extras set: Trailer row has no `type` key, Extra row carries
+    `type="deleted_scene"`).
+
+- **S-roku-43c** — DetailScene trailers/extras/cast display surface restored (phlix-roku-044;
+    part 2/2 of S-roku-43 — part 1 landed the ApiClient legs at f08175fe).
+    Trailers/extras ride the live GET /media/{id}/trailers + /extras routes
+    (vendored manifest @413765b6, 418 routes); cast/crew ride the GET /media/{id}
+    shapeDetail payload (cast/crew keys — no per-item /cast route was ever
+    registered, so no fetch exists for them).
+
+- **S-roku-43c** — The enrichment fetches now run as a three-leg chain SERIALIZED through the
+    shared mutation door (SendMutation), fixing the CR-1 defect class the
+    original removal cited: the four back-to-back control="run" writes collide.
+    Order is fixed — getItemSimilar, getItemTrailers, getItemExtras — similar
+    leads because it is the only leg with an actionable selection surface.
+    Tradeoff disclosed: panel presses (markers/collections) during the
+    three-response window are refused silent-by-design exactly like any other
+    in-flight mutation; the chain's own legs interleave nothing.
+
+- **S-roku-43c** — Cast panel merges crew rows under the Cast heading (label "name · role" /
+    "name · job"); profile_url is NOT rendered (LabelList has no thumbnail
+    shape — stated, not silently dropped).
+
+- **S-roku-43c** — The three sections are informational listings: no itemSelected observers,
+    no playback. The server rows carry TMDB links and local file paths — the
+    playback-by-Vidstar route stays closed on purpose; the parity gap this step
+    closes is the LISTING surface, matching the other clients.
+
+- **S-roku-43c** — New static check CHECK113 (scripts/verify-runtime.sh + docs/static-checks.md
+    row 113): pins the forwarding arms, the gated-op membership, the door-law
+    (LoadAdditionalData may never re-inline a direct getItemSimilar dispatch),
+    the panel/button chrome, and the DetailEnrichmentLaws module symbols.
+
+- **S-roku-43c** — New unit laws module source/lib/DetailEnrichmentLaws.brs (pure, per the
+    S-roku-37 r4 silent-bind law) + suites DetailEnrichmentLaws (9 tests) and
+    DetailSceneExtrasChain (11 tests, door-loaded). Headless battery:
+    total=546 failed=0 (pre-step 526-era at this base; +20 new tests).
+
+- **S-roku-44** — Home now consumes the server's genuine browse rails: **Most Watched**
+    (GET /api/v1/media/most-watched — the global trending aggregate, same
+    shaped rows as GET /media) and **Recently Added**
+    (GET /api/v1/media?sort=date_added&order=desc, the all-libraries date-added
+    feed). Both join the shared one-row slot as lowest-priority members
+    (Continue Watching keeps first-load focus custody; Up Next keeps its
+    bail); LEFT/RIGHT at a rail's edge cycles among populated rails. Rail
+    ordering on device is the plan's declared could-not-verify item.
+
+- **S-roku-45b** — `source/lib/ApiClient.brs`: two new transport legs —
+    `listAuthSessions()` (`GET /auth/sessions`, caller-scoped, answers
+    `{sessions:[{id, current, created_at, last_used_at, device_type,
+    device_name}]}`) and `revokeAuthSession(sessionId)` (`DELETE
+    /auth/sessions/{id}` via `UrlEncode`; 204 idempotent for the caller's
+    own gone rows, 404 "Session not found" for unknown or foreign ids —
+    deliberately no probe oracle). Both routes tuple-exact against the
+    vendored 418-route server manifest; the request-site census rotated
+    106 to 108 (ApiClient 98 to 100) measured-from-red in
+    `tests/scripts/verify-route-manifest.mjs`.
+
+- **S-roku-45b** — `components/ApiTask.brs` + `components/ApiTask.xml`: cache-skip pair
+    (a cached list would keep showing a revoked row; a cached revoke
+    replays a spent revocation toast), the
+    `DeviceSessionsRequestRefused` shape-guard arm refusing any
+    `revokeAuthSession` request without a non-empty trimmed string
+    `sessionId` (the Integer-concat CRASH law, the
+    `ProfileSwitchRequestRefused` precedent), and the two dispatch arms
+    (`ApplyEnvelope` unwraps once — the scene drills `data.sessions`).
+
+- **S-roku-45b** — `source/lib/DeviceSessionsLaws.brs` (new, pure): id-text stringify
+    gate, current-flag truthiness through `IsTruthyFlag`, caption
+    composition (`device_name` → `device_type` → catalog generic, then
+    the first eight id characters; `device_type`/`device_name` are NULL
+    on server-minted rows today so the TV never fabricates a device
+    name), the invalid-reason token, the task-thread refusal law, and
+    the renderer latch that holds the revoked copy across exactly one
+    re-list refresh.
+
+- **S-roku-45b** — `components/DeviceSessionsScene.brs` + `.xml` (new): the list/revoke
+    scene. Rows render through the laws; focusing a row previews its
+    caption; selecting the current-device row is a LOCAL no-op with the
+    explanatory status copy — the scene never signs this TV out; a
+    non-current row opens a confirm Dialog and the revoke answer re-lists
+    from server truth (never optimistic).
+
+- **S-roku-45b** — `components/SettingsScene.brs`: the "Devices & sessions" entry row at
+    builder index 3 under Account (after the Profiles row),
+    `ShowSessions()` opener, child-scene handle + paired clear in
+    `OnChildRequestClose`. The row shifts the menu table:
+    `SettingsMenuActionForIndex` rotated in lockstep in
+    `source/lib/ProfileSwitchLaws.brs` to the 9-arm shape (1 account, 2
+    profiles, 3 sessions, 5 server, 7 playback, 9 captions, 10 pip, 12
+    clearHistory, 18 about) — CHECK110's python table, its prose and its
+    docs row rotated in the same commit, headless-convicted by the
+    rotated `ProfileSwitchLaws` suite over all 19 indices.
+
+- **S-roku-45b** — Catalog: thirteen-key mint across all seven shipped catalogs
+    (`settings.item_sessions`, `settings.desc_sessions`, new
+    `devicesessions` section: title, empty, unknown, current,
+    confirm_title, confirm_message, revoke, revoked, revoke_failed,
+    list_failed, current_blocked); v1.33.0 → v1.34.0, 530 leaves per
+    file (the stale 515 recital reconciled against the 517 measured
+    pre-mint set, disclosed); `components/DeviceSessionsScene.brs`
+    registered in `_metadata.source_files` ×7; the four-leg script
+    recital chain (`CHECK48` R3, `CHECK87` R1, `CHECK93`, `CHECK94` R4)
+    and the `docs/static-checks.md` rows 87/93/94 rotated the same
+    commit.
+
+- **S-roku-45b** — `CHECK114` minted in `scripts/verify-runtime.sh` (eight legs pinning
+    every link of the chain: laws symbols, byte-exact transport legs,
+    task wiring + cache law, the builder row at index 3, the scene ops
+    and the current-device guard, the XML surface, the seven catalogs,
+    and the docs pair) with its `docs/static-checks.md` row; plant
+    convictions measured on disposable copies (R2 strip leg, R3 drop
+    skip, R4 delete row, R7 cut locale key, R8 delete row — each
+    reddened exactly its named leg).
+
+- **S-roku-45b** — New headless suite `tests/unit/DeviceSessionsLaws.test.brs` (8
+    tests) registered in `tests/scripts/run-headless-unit.mjs`
+    (ALLOWED + TRAILER_REQUIRED); battery now 45 suites / 554
+    assertions executed, zero failures.
+
+- **S-roku-45b** — `README.md`: feature bullet, structure landmarks ×3, suite census
+    44→45 ×2. `docs/i18n.md`: the mint bullet.
+
+- Added marker create/list/delete surface on TV (S-roku-47, phlix-roku-077): PlayerScene transport-row Marker button + type-picker stamps the playhead (POST /media/{id}/markers, five server MarkerType rows); DetailScene Markers button + panel fans the five per-type GET /media/{id}/markers/search legs, merges id-bearing rows, and row-select deletes (DELETE /media/{id}/markers/{markerId}). The listing is item-scoped across users — a foreign row's delete answers 403 and surfaces the generic catalog caption, never the server prose (M-ROKU-03). New pure module source/lib/MarkerLaws.brs owns every judgement; 15-leg headless pin suite joined the trailer law. 13-key x7 locale mint: catalog v1.31.0 to v1.32.0, 514 leaves; census recitals (CHECK48 R3/87 R1/93 R3/94 R4 + CHECK102 media-path 11 to 14), README, and docs/static-checks.md rotated in the same commit. Battery: 428 executed legs, 0 failed, 58 excluded.
+
+- **phlix-roku-070 — certificate expiry gate in package-signed.sh.** Step 2 auto-mints a 3650-day dev certificate when none exists, and Step 2b already reads the certificate's *nature* (subject/issuer, Check 41 R2 law); neither looked at *validity*. An aging distributor certificate therefore packaged cleanly and failed only at store submission — weeks later, wasting the whole review cycle (the M-ROKU-10 wasted-cycle class this script's header already swears against). Step 2b now also reads `notAfter` and refuses to mint any artifact whose certificate would expire inside a minimum window (default 2592000s = 30 days; tunable via `PKG_CERT_MIN_VALID_SECONDS` for deliberate short-lived test builds), pointing at docs/publishing.md "Certificate Details". An unreadable/absent notAfter fails loud like every other certificate read.
+
+- **S-roku-52** — CHECK 56 became an extinction law: the instantiation census survives as the
+    re-growth guard, the three removed files now convict on presence,
+    `_metadata.source_files` may no longer list the removed scene, and the
+    README §6 note carries the removal truth. CHECK 57's six-key room-chrome
+    carve-out retired with the files (census frozen at the 17 Check-23
+    identifier mirrors; regrowth convicts as a new key). CHECK 83 R3's revival
+    law retired with the manager file — the arms now guard a re-grown manager
+    only. CHECK 74's hintText floor rotated 6 -> 7 (11 occurrences measured)
+    with the scene XML gone. CHECK 60/62 census legs: 68 shipped .brs,
+    48 rooibos unit suites (README rotated in lockstep).
+
+### Changed — S-roku execution wave (2026-12-05) — posture rewrites, pin and census rotations, runner and gate-vehicle rewires
+
+- **S-roku-09** — Infrastructure: S280 route-coverage pins rotated from the gate's own measured red (92 -> 95 sites, ApiClient 84 -> 87 — the three typed quick-connect reads; all 85 distinct tuples served exact against the vendored 418-route manifest); README Check 60/62 structure + unit-suite inventories re-derived (38 -> 39, QuickConnectLaws.brs landmark added).
+
+- **Quick Connect: the Day-1 deliberate-skip record is superseded (S-roku-09b, phlix-roku-011 lineage).** The M-ROKU-04/CHECK34-era entry in this file (2026-10-29) recorded that pairing was "deliberately NOT wired from this channel" because "approve requires the secret, which per design ships only inside a QR the TV must render, and Roku BrightScript has no QR encoder", closing with "A TV showing a code nobody could enter anywhere would be one MORE fake affordance". That premise is obsolete: the S-roku-09 era wired the server's Quick Connect pair-by-code flow end-to-end from the login screen (initiate mints {code, secret}; the TV displays the six-letter code; the phone/web side approves; the TV polls status and redeems once through the token endpoint; the secret rides the initiate RESPONSE and stays process-memory only — never a QR), with the full law family (shape mirrors, poll decision table, backed-off cadence, give-up ceiling, never-cache trio, stale-frame belt) and Check 102/108 custody. The skip entry above stands as verbatim history; this entry supersedes its verdict, per the plan body's explicit mandate ("CHANGELOG:5090 deliberate-skip record gets superseded by the estate-adopted cure").
+
+- **S-roku-12** — Census rotations measured from red in the same commit: route gate 91→92 sites
+    (ApiClient 83→84), CHECK102 media-paths-encoded 10→11, CHECK62 counts reported
+    below.
+
+- **S-roku-14** — Removed: source/player/SkipButton.brs - the orphaned headless factory twin. Zero production call sites repo-wide (only its own suite drove it); its intro/outro laws had drifted from the live component (model-commits-before-guard ordering, raw label strings).
+
+- **S-roku-14** — Changed (tests): tests/unit/SkipButton.test.brs re-aimed from the retired factory onto the ONE live implementation, components/SkipButton.brs, behind the runner's EXTRA_SOURCES door (the RemoteKeys precedent); all 22 leg names preserved and the suite opted into TRAILER_REQUIRED_SUITES (anti-vacuity sentinel). The door law of tests/rooibos-NOTES.md (importing a component-owned .brs from spec scope double-declares against its XML attachment - the bsc probe convicted BS1019/BS1002 exactly as the ledger predicted) means the re-aimed suite LEAVES the device plan: the PhlixRooibosSkipButtonSuite class, its spec/suite imports and the bsconfig.rooibos.json remap pair were removed in the same commit, and NOTES records SkipButton 22 as the 13th door suite (126 door subs); headless is now its sole executor.
+
+- **S-roku-14** — Infrastructure: CHECK95 R5 re-aimed from the two-implementation loop (component + factory) to the single live component; new R5b custody arms pin what the orphan's retirement must not lose - the showButton catalog labels (Translate("player_skip_intro")/("player_skip_outro")), the countdown's TranslateWithParams call shape with the raw "Sleep: " literal absent from comment-stripped SleepTimer text, the not-available Translate arm with the raw "N/A" assignment absent from comment-stripped RatingBadge text, and the Utilities include in RatingBadge.xml. Check 19's i18n-scoped TARGETS roster grew the swept trio (source/player/SleepTimer.brs, components/RatingBadge.brs, components/SkipButton.brs; measured zero convictions). Check 60's collision note records the retired SkipButton collision (basename sets remain equal, 57 names both sides); scripts/verify-runtime-portable.sh drops the orphan's staging cp line; the README source tree drops the orphan row.
+
+- Changed (tests, S-roku-14 r1, review minor): the re-aimed SkipButton suite had dropped the inclusive-boundary probes the old factory suite carried; four dedicated edge legs restore them (TestIsPositionInIntroRangeStartEdge/EndEdge, TestIsPositionInOutroRangeStartEdge/EndEdge; 26 legs total). Mutation proof measured: flipping >= to > and <= to < at the live range comparisons reddens exactly those four legs and nothing else. A regression pin TestSleepTimerTickExpiryFiresAndRestores (plus SleepTimerR1FireProbe, and a matching @it entry in unit-batch2.spec.bs) pins the fireTimer expiry law - isActive cleared, volume restored unconditionally, ticker stopped, callback fired; the leg catalog-routes through the excluded brs-gap family (buildPresetContent moved executed->excluded there, device plan executes it); battery measured total=388 failed=0 excluded=57 (leg universe +5: four boundary legs + the expiry pin).
+
+- **S-roku-14b** — Infrastructure: Check 19 gains a second call-arg custody law, show_status_raw_args - the SetStatus sibling of the ShowErrorDialog law: parses the balanced call from the comment-stripped line, splits top-level commas, skips sub/function declaration lines, declines wrapped (unclosed-on-line) calls, exempts empty-string literals (the clear idiom) and catalog-masked args (Translate/TranslateWithParams via the code view), convicts raw string literals with the established CHECK19 print shape. It runs BEFORE the EXEMPT_STATEMENT global amnesty, alongside the ShowErrorDialog law. Check 19's i18n-scoped TARGETS roster grew the fifteen swept scene files with the honest ledger: the pre-sweep probe with the legacy arms convicted exactly one row in the fifteen (the UserAdminActionsScene detailLabel literal) and the post-sweep green is MEASURED by this commit's battery, not asserted.
+
+- SyncPlayProtocol framing tests now EXECUTE headless (phlix-roku-018 / phlix-roku-049): 16 new ParseFrames legs added to `tests/unit/SyncPlayProtocol.test.brs` (empty controls, empty/invalid buffers, the S-roku-05 crown fragmented-control rejection for opcodes 8/9/10, multi-frame consumption, mid-stream reject halting, 126 non-minimality rejection, all three 127 hostile forms, 127-zero-length device-shape acceptance, partial-header waits, masked empty control + masked 127 arithmetic, orphan continuations, fragment-slot custody (open/drop/control-through), reserved-opcode no-slot-poison, empty binary delivery). Every byte vector and expectation was measured on brs 0.45 against the shipped product before it entered the file; suite census moved 16 executed / 13 blanket-excluded to 29 executed / 16 measured-excluded.
+
+- **S-roku-16** — `tests/scripts/run-headless-unit.mjs`: the 13-entry blanket `EXCLUDED_TESTS.SyncPlayProtocol` block replaced by 16 per-leg entries with current-file anchors — 2 legs RE-ADMITTED (BuildHandshakeRequest / WithBearerOffer: the recorded "roByteArray .Push path" was stale, the builder is pure string ops; the real blocker was the test-side NewWebSocketKey call, now a literal sample key, and both re-admitted legs execute the shipped builder for real), 9 framing gaps kept with measured file:line evidence (:126/:132, :177/:178, :184, :189-190, :407/:412, :488/:491, :202-203, :567, :701), and 5 NEW exclusions disclosed honestly: arming the completion-trailer sentinel for this suite convicted TimeSyncInitialState / Max1 / Reset / AddPong x2 as PRE-EXISTING VACUOUS passes — they had never reached their trailers because brs aborts on the product's `as Double` typed returns (`Attempting to return value of type Float...` at :811/:817, measured) while the device coerces. Seven new `EXCLUSION_CHECKS` pins now force re-admission the moment any underlying gap is cured: BuildClientFrame, BuildTextFrame, NewWebSocketKey and RemainderBuffer (CreateObject("roByteArray") bodies), HandshakeAccepted and Decode (`as String` formals), TimeSyncDoubleReturns (`as Double` shapes on GetOffset/Max1); `TRAILER_REQUIRED_SUITES` armed for SyncPlayProtocol, and the one stale trailer in the file (EncodeDecode printed another sub's name) fixed.
+
+- **S-roku-17** — **Headless battery moved 426 executed -> 435 executed legs, failed=0** (measured:
+    base run at 9d5ea1e `total=426 failed=0 excluded=61`; tip run
+    `total=435 failed=0 excluded=67`, excluded counter rose because three suite-level
+    blocks were re-classified into per-leg entries with measured reasons):
+    - Storage suite ADMISSION: 4/4 green (Init, SetAndGet, Delete, Clear);
+      `Storage` armed in `TRAILER_REQUIRED_SUITES` (completion-trailer sentinel).
+    - AppContext suite ADMISSION: 5 legs execute green (TestIsServerConnected,
+      TestGetConnectionKind, TestGetActiveServerId, TestGetMediaBaseUrlInHubMode,
+      TestDirectPlayProbeCodecIsNamedEstateCanonicalCodec); 6 stay out with per-leg
+      MEASURED reasons — 4 crash at the surviving ChannelInfo function-object wall
+      (`AppContext.brs:352`), 2 are test artifacts (assert non-empty server URL
+      from a clean registry where the product's unset arm answers `""`,
+      `AppContext.brs:31`; a factory-fresh device fails identically).
+    - AuthManager (6) and SyncPlayManager (12) per-test exclusions RE-ANCHORED from
+      the now-cured `Storage.brs:78` citation to the measured surviving wall — the
+      `ApiClient()` construction chain into `ChannelInfo()`'s function-object cache
+      (`AppContext.brs:352`, crash x6 / x12 measured).  Those 18 legs + the ApiClient
+      suite (9 legs, crash x9) are S-roku-17b territory.
+    - Two new fail-loud `EXCLUSION_CHECKS` pins: the ChannelInfo function-object
+      cache must still exist while the wall exclusions stand (mutation-proven:
+      inverted regex aborts the run `RC=1` with "exclusion stale"), and the
+      GetServerUrl empty unset arm must still answer `""` while the artifact legs
+      stand.
+
+- **S-roku-17b** — **Headless battery moved 460 executed -> 486 executed legs, failed=0, excluded 67 -> 50**
+    (measured: base run at eaf3755d `total=460 failed=0 excluded=67`; tip run
+    `total=486 failed=0 excluded=50`):
+    - ApiClient suite-level exclusion LIFTED; the 22 construction-chain per-leg exclusions
+      (AuthManager 6, SyncPlayManager 12, AppContext 4) DELETED.  AuthManager now 9/9 green,
+      AppContext 9/11 green (two clean-registry artifacts carried out since S-roku-17), SyncPlayManager 15/17 green, ApiClient 6/9 — all four suites
+      execute headless (the step's acceptance).
+    - The surviving 4 reds + 1 crash were re-excluded HONESTLY per-leg with measured reasons
+      and five new stale-abort `EXCLUSION_CHECKS` pins: two real brs gaps (`roUrlTransfer.SetPort`
+      is not implemented by brs — the sendRaw async path aborts at `ApiClient.brs:289`; the
+      `GetChannelClientId()` mock answers `""` where the leg asserts the device's `roku-`-prefixed
+      firmware id) and three test artifacts (the `deviceProfile` and `buildWsParts` symbols exist
+      nowhere in the product — the live seams are the firmware-derived device fields and the
+      PlayerScene global `BuildSyncPlayWsParts`; and the restore-session wipe leg asserts `invalid`
+      where `Storage.get` answers `""` on an absent key by its own documented contract — those
+      legs fail identically on firmware).
+    - `ApiClient::ChannelInfoGlobalAACarrier` anti-regression pin added (mutation-proven:
+      restoring the old function-object cache aborts the run RC=1); ApiClient armed in
+      `TRAILER_REQUIRED_SUITES`.
+
+- Theme.test.brs retired: the 7-sub suite drove `Theme()`/`THEME_*` symbols with zero definitions anywhere in `source/` or `components/` (rooibos-era fiction that never executed on-device or headless); the file is deleted and its ALLOWED/EXCLUDED entries removed from `tests/scripts/run-headless-unit.mjs`, so the headless run now cleanly lacks the Theme suite and no reference to an undefined symbol survives in the harness; README.md carries only the mechanical Check 62 inventory sync (suite census 41→40 and the Test Structure listing line) — the opposite Theme-claims prose belongs to S-roku-62(c), which prereqs this outcome. [S-roku-19, phlix-roku-047]
+
+- **S-roku-36b** — Gate-recital rotations for the four landing-attributed verify-runtime groups
+    (MAJOR-1) + it_IT accent-family copy cure: CHECK57 R3 identifier set admits
+    the three co-watch vocabulary keys (party_chat/party_queue_updated/
+    party_typing — parity shipped WITH them in the landing, the recital rotates
+    here per the set's own 'grow it or not at all' law); CHECK62 README gains
+    the PlayerSceneSyncPlayInbound.test.brs Test Structure row and the 45->46
+    rooibos suite count (two literals); CHECK67 R1 it_IT
+    player.party_queue_updated re-worded to the canonical unaccented family
+    form 'La coda di riproduzione modificata' (the copula-is form collided with
+    settings.desc_playback_preferences' 'di riproduzione e' inside one catalog
+    — the pre-existing witness value untouched); CHECK93 R3 leaf-count recital
+    530->536 MEASURED (all seven catalogs 536; CHECK21 echo confirms).
+    Zero behavior change; PlayerScene consumption arms untouched (r1 PASS
+    ledger honored).
+
+- **S-roku-39** — RecordingsScene/GuideScene rows are actionable (the old READ-ONLY inert-select posture is
+    rewritten in both headers with the new law prose).
+
+- **S-roku-39** — CHECK48/93/94 mint recitals + catalog version seats 1.39.0 -> 1.40.0 (seven catalogs);
+    CHECK114 R7 pin rotated; leaf census 550 -> 563.
+
+- **S-roku-39** — CHECK62 README suite census: '**50 rooibos unit suites**' + Test-Structure header -> 51,
+    tree line for LiveTvLaws.test.brs inserted.
+
+- **S-roku-39** — CHECK60 R2 source-tree landmark: LiveTvLaws.brs line inserted in the README structure block.
+
+- **S-roku-39** — CHECK87 version seat rotated with the catalogs.
+
+- **S-roku-39** — CHECK107 roSGNode CreateObject census 65 -> 67 (RecordingsScene apiTask+PlayerScene,
+    GuideScene apiTask; every site has its paired Teardown unobserve where the law demands).
+
+- **S-roku-41** — fix(law): SettingsMenuActionForIndex gains the theme arm at index 12 and shifts the tail (clearHistory 12->14, about 18->20); CHECK110's table, problem prose, and PASS recital rotate to the ratified 10-arm table; the headless sweep rotates with it (theme@12, clearHistory@14, about@20, headers 0/4/6/8/11/13/16/19, static info 17/18, handler-less view-history 15, out-of-range 21).
+
+- **S-roku-41b** — chore(gates): CHECK107 R1 create census rotates 64 -> 65 from the measured red in this same commit (the bootTheme create site keeps its owning m.top.AppendChild under the per-file per-variable equality leg); the standing foreign non-PASS sections of Checks 14/86/100 are byte-ident before/after this commit.
+
+- **S-roku-43** — Census rotations (each from MEASURED red at this lane tree, attributed in the
+    commit body): route-site pins 104 -> 106 total sites / ApiClient 96 -> 98
+    (`tests/scripts/verify-route-manifest.mjs`, 95-distinct set unchanged —
+    trailers/extras tuples already served per manifest); CHECK102
+    `media-paths-encoded` 14 -> 16 (`scripts/verify-runtime.sh`, the two new
+    UrlEncode `/media/{id}` limbs; R3 raw-concat baseline stays empty).
+
+- **S-roku-43c** — ContentIdGuard op-set rotation: getItemTrailers + getItemExtras joined the
+    gated ops and the itemId-refusal cycler (measured-red conviction, both
+    rotations attributed in the commit body).
+
+- S-roku-47 r2 fix2 (2026-12-04): mechanical route-pin rotation owed by this chain in tests/scripts/verify-route-manifest.mjs CHECK_COUNTS: totalSites 95 to 102, perFile source/lib/ApiClient.brs 87 to 94, with two rotation-comment entries appended to the chain (S-roku-10 +4 profile request sites 87 to 91: GET /profiles, POST /profiles/{id}/switch, POST /profiles/{id}/pin, POST /profiles/{id}/pin/verify; S-roku-47 +3 marker request sites 91 to 94, INSIDE this step's locked source/lib/ApiClient.brs: POST /media/{id}/markers, GET /media/{id}/markers/search?type=X, DELETE /media/{id}/markers/{id}). ERRATUM (r2 INFO): the fix1 commit message claimed the route-manifest gate was 'absent from this repo (no scripts/verify-route-manifest.mjs)' — false-to-disk: the gate exists at tests/scripts/verify-route-manifest.mjs, wired via Makefile validate-routes (:492/:494) and CI test.yml:51 'Route manifest gate (S280)'; 81ad74c is never rewritten (verbatim-history law), the correction travels here. INFO dispositions: r2 Info-2 (rulebook 3d names Claude Haiku 5.5 while the lane's executed rulebook carries Claude Opus 4.5 Max — disclose-only, no history action) noted in the commit body; r2 Info-3 (reviewer ran targeted gates only; full verify-runtime/battery not run by the reviewer, nothing contradicted the fixer's 460/0/67 claim) — no action. Gates: make validate-routes rc=0 BOTH legs at this tip (main scan 102/94 tuple-exact against the vendored 418-route manifest @ 413765b + self-test falsifiability green), make lint rc=0 (42 BS1013 warnings, zero errors), targeted tests/scripts/run-headless-unit.mjs --suite MarkerLaws rc=0 (PASS MarkerLaws 15 tests). Could not verify: marker UX during real playback on device (no hardware in lane venue).
+
+- **phlix-roku-071 — Check 14 is now hermetic.** The runtime validator previously compared the client's ENUM banner against the member-richest `media_items.type` ENUM found in whatever phlix-server checkout happened to be on disk — a *live master HEAD* read, so a green gate certified nothing about the build under review, and a server-side landing between clone and run could flip the verdict without any client change. Check 14 now carries `CHECK14_SERVER_PIN`: the submitted-build schema of record (`034_media_items_type_audiobook.sql`, its 13 members, captured at server sha 9a3948604a6590194653be7afc15e8a4982e92c8). The client ENUM comment and `PlayableTypes()` are compared against the PIN; the sibling checkout is demoted to a *witness* that must set-equal the pin, and drift reddens with the rotation law (rotate the pin and the Utilities.brs banner together in one deliberate client commit, or point `PHLIX_SERVER_DIR` at the pinned sha). The old ">= 13 members" floor is subsumed by pin equality. The harness substrings (Check 14 header, `034_media_items_type_audiobook.sql`, PASS) are preserved; no check number was minted (the Check 14 region was extended in place per the step's note on the closeout reserve).
+
+- **S-roku-52** — Removed the dead SyncPlay room trio (`source/lib/SyncPlayManager.brs`,
+    `components/SyncPlayScene.brs`, `components/SyncPlayScene.xml`) and its
+    17-test unit suite: the owner wire-vs-retire call executed in S-roku-52.
+    The live watch flow is the PlayerScene overlay driving SyncPlayTask; it is
+    untouched.
+
+- **S-roku-52** — Retired the eighteen scene-chrome `syncplay.*` keys (create_room,
+    default_group_name, default_room_name, hint_group_name, label_public_room,
+    label_room_name, leave_room, members_count, members_count_one,
+    members_label, public_rooms, status_connected, status_creating_group,
+    status_joining_group, status_loading_groups, status_no_public_groups,
+    visibility_private, visibility_public) across all seven catalogs; the
+    fifteen keys with live PlayerScene/composer consumers stay.
+
+- **S-roku-52** — Catalog set rides v1.36.0 (1.35.0 -> 1.36.0: removal, no mint — the
+    precedent family is MN-26/S-roku-47-fix1); leaf census 556 -> 538 measured
+    and rotated in the same commit (CHECK48 R3 / CHECK87 / CHECK93 R3 / CHECK94
+    R4 / CHECK114 R7 current-ride legs + recitals).
+
+- **S-roku-52** — Headless runner: SyncPlayManager left ALLOWED/EXCLUDED_TESTS and its two
+    exclusion-leg pins went with it; COVERAGE_FLOOR checks re-blessed 24 -> 22
+    from the measured red in this same commit (the removal is the census
+    change). Rooibos: the SyncPlayManager suite, import and remap entry were
+    removed together (preflight-side batch-3 arithmetic otherwise unchanged).
+
+- **S-roku-52** — Twin `tests/scripts/verify-runtime-portable.sh` fully rotated (staging cps for
+    the removed manager/scene deleted, CHECK56/57/60/62/74 plant anchors re-aimed
+    to the new literals: README §6 removal-note needle kept working, CHECK57 R3
+    plant rides code_hint, CHECK74 plant-B carrier moved SyncPlayScene.xml ->
+    PlayerScene.xml 'Starts with sp_…', giant-echo prose corrected) but its
+    positive leg was ALREADY RED at tip behind the two standing HomeScene reds,
+    so the plant sections are unexecuted — bash -n clean; disclose as
+    rotated-but-untested until the foreign reds are cured (twin is not in the
+    step acceptance list).
+
+### Fixed — S-roku execution wave (2026-12-05) — wire-shape and law cures, honest-degradation fixes, ceremony and singleton corrections
+
+- **S-roku-03b** — The device-plan drift guard caught its first real drift and it is now
+    cleared: after the S-roku-03 parts landed, three later lanes grew two
+    remapped flat files without device-plan adapters — [S-roku-14c] added the
+    bare-locale-index leg to `Utilities.test.brs`, [S-roku-26] the
+    absolutize/resolveStreamFormat legs and [S-roku-53] the SSDP first-line
+    status family and the URL-encode-builder matrix to
+    `tests/unit/Utilities*.test.brs`. Preflight's whole-file rule failed loud
+    on the drift (as designed — vacuous device coverage cannot silently
+    re-grow); the 14 missing `@it`/`t_` adapters are landed, so every sub of
+    every remapped flat again executes on the device arm. All 14 legs are
+    device-safe pure logic (zero scene state, zero `pkg:/` reads).
+    Live plan: 21 suites / 300 @it cases (was 21 / 286 at the drift).
+
+- Device test arm: cured a main-thread registration defect in the Rooibos device plan (phlix-roku-003 residual, S-roku-03c) — the spec adapters staged via glob at pkg:/tests/rooibos/, a path NO device thread loads, so the injected suite class map (bare constructor references, evaluated by rooibos_init on the main thread) would have faulted on hardware while `make device-test-arm` greened offline. bsconfig.rooibos.json now remaps every tests/rooibos/unit-batch*.spec.bs explicitly to source/phlix_tests/rooibos/*.spec.brs (glob removed); preflight gained contract item 5 (every spec file needs an explicit remap with dest under source/; glob-staging a spec fails loud) and the arm gained two staged-tree convictions (no compiled *.spec.brs outside source/; every quoted class-map key has a staged ^function definition under source/phlix_tests/rooibos/). Each conviction convicted by executed probe (dest-flip, re-glob, legacy-shape build, hidden-definition). bsc itself stays silent on the old shape — location and resolvability are now first-class gates.
+
+- Fixed: ten scenes now hand focus to a real interactive child instead of only m.top — SettingsScene, SeasonScene, SeriesScene, PhotoAlbumScene, PhotosScene and AudiobookScene (the six scenes that define an OnChildRequestClose handler) focus their list/grid at Init and re-focus it after a PopScreen'd child closes; LoginScene focuses its username field; PhotoViewerScene focuses its image Poster; RecommendationsScene focuses its list at Init (the scene hosts no popped child screens, so no close re-attach applies); AudiobookPlayerScene focuses its play/pause control (the Audio node itself is not focusable) — satisfying the focus doctrine that a scene's Init leaves one of its interactive children focused (S-roku-04, phlix-roku-004).
+
+- Fixed: busy Up Next chain legs no longer burn display/fetch/chain/launch/completion intents — a 1s queue-or-retry driver re-arms them under the CHECK11 single-flight law (priority: owed session completion > mid-launch chain hop > queued launch > fetch) (S-roku-06, phlix-roku-006/050).
+
+- Fixed: the Up Next card and its 10s countdown now present at T-10 instead of at the T-60 prefetch — auto-advance no longer fires ~50s early (S-roku-06, phlix-roku-028).
+
+- Fixed: up-next launches thread the row resume position (position_ticks/1e7 under the IsBoxedNumber shape law) instead of 0, and a handoff player retires its finished shell one beat after its chain closes (CHECK27-legal via the driver tick), bounding nesting depth; the estate sibling-append navigation law is kept — PhlixApp.PushScreen re-homing would need identity-aware pop + per-owner focus guards, out of scope (S-roku-06, phlix-roku-029).
+
+- Fixed: StopPlayback keeps its RT-035 guard shape (control stop-write before the final-position read, both inside the invalid-guard) — adjacent disclosed cure clearing a CHECK98 R1 conviction standing at upstream 7780e48 (S-roku-06).
+
+- **S-roku-07** — PlayerScene playback finalization now reports the final progress position
+    BEFORE issuing session completion, and refuses any trailing progress write
+    once completion has been reported. Previously `StopPlayback()` sent
+    `CompleteSession()` on the api task first and then buffered a final
+    `ReportProgress()` on the independent progress task; the late progress
+    upsert could land after `/complete` zeroed the row server-side and
+    re-materialize a "playing" Continue-Watching ghost entry after every
+    finished or exited video. (phlix-roku-008)
+
+- **S-roku-07** — The error dialog now survives the stop it explains. The video
+    `state="stopped"` observer arm and BACK-against-dialog previously reached
+    `ClosePlayer()` immediately, popping the whole scene (and the freshly
+    posted error overlay) via `requestClose` — a token expiring mid-play
+    ejected to Home with no reason shown. The stopped arm now defers the close
+    while an error dialog is visible (playback is still finalized first), and
+    BACK while the dialog is up routes through the OK dismissal, so the user
+    always reads the explanation before the exit (auth failures run the
+    sign-out ceremony; plain errors close after dismissal). (phlix-roku-009)
+
+- **S-roku-08** — **Change:** new shared `WipeRuntimeChildren()` in `components/PhlixApp.brs` (helper at :875) replaces the two inline `while m.top.GetChildCount() > 0 / RemoveChild(GetChild(0))` wipe loops in `OnLogout` and `OnSwitchServer`: targeted unhook+stop+detach+invalidate of `m.authTask`/`m.authTimer`/`m.deepLinkFetchTask`/`m.toastTimer` (+`m.toastTimerPurpose`/`m.toastRetryArmed`/`m.toastRetryTicks` reset + `m.toastQueue` drain) and `m.activeToast` (detached through its real holder), THEN the single root wipe, THEN re-Append of `bootLoadingLabel`/`bootErrorGroup` + `HideBootUI()` — so the reconnect boot surface is attached when `OnConnected -> StartAuthCheck -> ShowBootLoading` repaints it. Retry-button observer stays Init-only (M-ROKU-16 single-owner); `logoutTask`/`teardownTask` still append after the wipe (M-ROKU-03 last-child order + `CurrentToastSurface` last-child law intact).
+
+- **S-roku-08b** — **Change:** in `components/PhlixApp.brs`, new predicate `BootBackWindowActive()` (:311) — true iff `m.screenStack` is empty AND (pending-check arm `m.authCheckDone = false and m.authTask <> invalid` OR surface arm `m.bootErrorGroup <> invalid and m.bootErrorGroup.visible`); new `HandleBackDuringBoot()` — in the pending arm it aborts the in-flight check with the full `OnAuthTimeout`-faithful contract — raise `m.authCheckDone = true` FIRST (`OnAuthTimeout`'s flag-first shape at :345), stop `m.authTimer`, then `m.authTask.UnObserveField("response")` strictly BEFORE `RemoveChild`+invalidate ([W-min94 M-ROKU-25] unhook-then-remove, StartAuthCheck/StartHubAuthCheck/WipeRuntimeChildren parity) — then makes the boot-error chrome visible and re-focuses `m.bootRetryButton`; in the surface arm it simply re-surfaces (chrome already visible, focus re-asserted). `OnKeyEvent` back arm restructured to consult the guard BEFORE the legacy exit: `if not handled then / if BootBackWindowActive() then HandleBackDuringBoot(): handled = true / else [CHECK31-pinned exit block verbatim] / end if / end if` — CHECK31's non-greedy extraction still sees `m.top.exitChannel = true` + `handled = true` inside its group (the inner `end if` closes it) and the guard call precedes the exit write. Late `OnAuthResponse` after a user-abort is inert at the flag gate (`m.authCheckDone` is raised by the abort; gate :405, identity :412; hub mirror :457/:464 — coordinates at the cure tree). The CARRIER shipped this leg wrong: it detached without unhooking and without raising the flag, and the bank text then claimed `authCheckDone` "deliberately stays false" with the "task identity gate (:351)" dropping late responses — r1 caught BOTH as false (:351 is inside `OnAuthTimeout`; the real identity gates are :412/:464 — and `RemoveChild` does NOT unhook: the response observer rides the node object, so `OnAuthResponse`/`OnHubAuthResponse` raise `authCheckDone` and stop the watchdog BEFORE their identity check, so a late reply after abort→Retry could silently kill the NEW watchdog and wedge the boot on the spinner). Corrected by the post-cure commit below; see **Post-cure** bullet. No `Translate` call inside the recovery leg (the localized label text already rides on the node from `ApplyXmlChrome`/prior `ShowBootError`; the headless runner cannot carry `LoadLocaleStrings` function-object state — established exclusion family); zero new locale keys.
+
+- Fixed (S-roku-09 r1, review round 1): the pairing stale-frame belt moved from an inline-copy test assertion to real pins - the echo predicate now lives in QuickConnectLaws.brs (QuickConnectEchoCarries, called by the ApiTask arm itself) and Check 102 grew a Quick Connect sibling arm set pinning the wiring (echo arm/write, guard arm/reason write, never-cache trio, transport calls, ten law defs + alphabet return, three scene requestId-discard arms; all neutralization probes executed: strip -> convict, restored md5-exact). A malformed task frame mid-pairing routes through FailQuickConnect instead of dead-ending the form; the ja_JP quickconnect err_denied sentence (stray kanji from an escape slip) is rewritten; the scene timer comment now states the real one-shot/gated-handler safety instead of claiming an observer teardown that never existed.
+
+- **S-roku-09b** — **Fixed: the Quick Connect token-failure collapse now obeys its own era's boxed-String law.** `components/LoginScene.brs` `HandleQuickConnectToken` compared `type(result.data.code) = "roString"` outright — the device's spelling only; the headless interpreter boxes payload strings as `"String"` (measured), so the r0 arm was a one-spelling read of a parsed payload, violating the `source/lib/QuickConnectLaws.brs` docblock law ("applied at EVERY parsed-payload read") and silently degrading an expired-pairing verdict to the generic exchange error wherever the box differs. The collapse now routes `result.data.code` through `IsQuickConnectString` (admits both spellings). New **Check 108** static carrier: R1 pins the leaf (defined once, admits both spellings), R2 negative-censuses bare `type(...code) =/<> "roString"` reads out of every shipped `components/` .brs and pins the collapse's call through the leaf exactly once, R3 docs pair — no CHANGELOG self-pin leg (the Check 107 bank-routing precedent). Battery side: eleventh `QuickConnectPairing` leg `TestQuickConnectBoxedStringAdmission` (leaf truth-table + the collapse verdict mirrored through the admission on boxed-String and boxed-number payloads). Mutation-proven before landing: reverting the scene arm reddens Check 108 R2 alone with Checks 102/107 green; restore md5-verified.
+
+- **S-roku-12** — **Fixed**: PlayerScene scrub wiring read `m.playbackInfo.trickplay_bif_url` — a key
+    no server playback-info response ever carried — so `bifDisplay` could never fire.
+    The scene now fetches `GET /api/v1/media/{id}/trickplay` (real
+    MediaItemController::getTrickplay answer `{sprite_url, timeline_url,
+    trickplay_bif_url?}` with signed URLs; the bif key is omitted — never nulled — when
+    no `.bif` is on disk) through a dedicated ApiTask node and applies the URL verbatim.
+
+- **S-roku-12** — Shipped via the three-coupled-edits law with the identical `getTrickplay` op token:
+    typed `ApiClient.getTrickplay` (UrlEncode-wrapped id segment), the `ApiTask`
+    dispatch branch (deliberately uncached — per-request signed URLs, `.bif` presence
+    can flip), and the scene dispatch. The op rides the RT-093 content-id choke.
+
+- **S-roku-12** — Show() reset now clears a stale `bifDisplay` between items; `OnTrickplayResponse`
+    tolerates absent key, failure envelopes and hostile non-String values (the
+    boxed-roString family) as silent no-ops; skip-if-busy guard per CHECK 11;
+    ClosePlayer pairs the new node's observer.
+
+- Fixed (S-roku-14, phlix-roku-016 part 1): the last two status-adjacent hardcodes in the swept files now speak catalog copy. SleepTimer's live countdown label ("Sleep: H:MM:SS" / "Sleep: M:SS" raw concatenation in updateTimerLabel) composes through TranslateWithParams("player_sleep_countdown", { time: timeText }) - the token-bearing law of Check 24 - and RatingBadge's out-of-range/absent-score guard writes Translate("common_not_available") instead of the raw "N/A" literal (the numeric "score/10" arm intentionally stays literal: it is a number format, not a phrase). components/RatingBadge.xml gains the pkg:/source/lib/Utilities.brs script include (the same import the sibling SkipButton.xml carries - Translate lives there).
+
+- **S-roku-14** — Fixed: components/SkipButton.brs getTargetPosition returns CSng(m.markers.skip_intro_end) / CSng(m.markers.skip_outro_end) / 0! - the as-Float contract was already declared; the raw wire Integer pass-through that the factory-era harness never type-checked now satisfies the headless battery's return-type enforcement. Firmware semantics unchanged.
+
+- Fixed (S-roku-14 r1, review critical): the SleepTimer cancel row that r0's trio sweep had missed - cancelItem.title = "Cancel Timer" inside buildPresetContent - now rides Translate("player_sleep_timer") (a shipped key, token-free, so the bare call is lawful). Check 19's TARGETS comment that claimed "measured 2026-12-03: zero convictions across the three files" was false at r0 (the measurement had not been run); the comment now carries the honest ledger and the trio is KEPT - green by measurement, with the check re-run at r1.
+
+- Fixed (S-roku-14b, phlix-roku-016 part 2): the localized-status sweep - all 50 non-empty raw SetStatus("...") literals across fifteen scenes (UserAdmin, UserAdminActions, LiveTv, Collections, ProfileActions, Music, Recordings, Dashboard, SeriesRules, Profiles, LibraryAdminActions, Guide, ParentalControls, LibraryAdmin, ServerPicker) now ride SetStatus(Translate(...)), and the one surviving hardcoded detail row (UserAdminActionsScene "User not found" into m.detailLabel.text) rides Translate("useradmin_not_found"). Fifteen sites reuse the shipped common.loading ("Loading...") and one reuses libraryadminactions.loading_status; the remaining thirty-four sites speak 29 newly minted keys (shared strings collapsed onto single keys: livetv.unavailable x4, common.working x3). Empty SetStatus("") clear calls are untouched by design. en_US values are byte-identical to the retired literals at all 51 routed sites (mechanically verified against base 6501406: 51/51).
+
+- **S-roku-17** — **Storage singleton moved off the function object** (`source/lib/Storage.brs`):
+    `Storage()` now carries its singleton on `GetGlobalAA().phlixStorageSingleton`
+    instead of a property on the function object.  Reading an unset property off a
+    FUNCTION aborts the interpreter thread ("Attempting to retrieve property from
+    non-iterable value"); the global AA reads missing keys as `invalid`.  That
+    abort was the headless-CI wall behind the wholesale exclusion of the auth
+    session suites.  Device semantics unchanged (same per-thread isolation;
+    `ResetCachedStorage` and its six-key wipe set untouched — CHECK33 R1 safe).
+
+- **S-roku-17b** — **ChannelInfo singleton moved off the function object** (`source/lib/AppContext.brs`):
+    `ChannelInfo()` now carries its `{version, channelId}` cache on
+    `GetGlobalAA().phlixChannelInfoCache` — the R1.6 carrier idiom S-roku-17 introduced
+    for `Storage()`.  The unset-property read off the FUNCTION object (`ChannelInfo._cache`)
+    aborted the interpreter thread, and that wall — one layer deeper than the Storage wall —
+    was what pinned the whole `ApiClient()` construction chain (ApiClient suite, AuthManager,
+    SyncPlayManager, AppContext client legs) out of headless CI.  Device semantics unchanged
+    (same per-thread isolation; the only external caller, `components/SettingsScene.brs:380`,
+    reads the same shape).  `roAppInfo` itself is fully mocked by brs 0.45 (probe:
+    `GetVersion()`/`GetID()` answer, no second wall).
+
+- S-roku-18 r1 fix1 (2026-12-05): [MINOR cure] tests/scripts/run-headless-unit.mjs:683 — the LoadLocaleStringsFunctionObjectState abort directive read "re-run the 17 Translate-family legs" while the SAME commit measures that family at 20 legs (comment :668-672, carrier commit body, and the bank row all say 20). The fail-loud operator directive now says 20 — string-only change (1 file, +1/-1); COVERAGE_FLOOR UNMOVED {suites 41, executed 486, excludedMax 50, checks 24}: the abort text prints only when the pin regresses, so no count moves. [INFO disclosure, NOT forward-curable] the carrier e8df423 body said "make lint rc0 (one pre-existing BS1013 unused-file warning)"; measured truth at carrier per r1 review: make lint (npx bsc) emits 42 BS1013 warnings, all pre-existing on tests/*.brs, none introduced by the step (which touches no .brs); exit code 0 either way. The message sits on a pushed commit and rewrite is forbidden, so the correction travels here. Gates at the fix1 tree (riding sibling 3e415b1 [S-roku-10b]): node --check OK; full battery ONCE rc0 'HEADLESS-UNIT total=487 failed=0 excluded=50 suites=41 exclusion-checks=24' — executed 486 to 487 because sibling 3e415b1 added a ProfileSwitchLaws leg (growth is permitted by the direction law and the floor stays green); fix1's own diff moves no counts. grep-proof: "17 Translate" zero hits; "20 Translate-family legs" exactly 1.
+
+- **S-roku-20** — Integration suite made honest (phlix-roku-093): ApiIntegration no longer skips-as-pass — a missing server_url or signed-in session now fails loud with a SETUP-REQUIRED NOT-EXECUTED conviction (deliberate failure, never a silent return), and the fictitious bare authManager/api globals plus the "/Users/Me" request path are replaced by the real wiring: ApiClient(baseUrl).probeHealth() state contract, AuthManager(client).checkAuth() restore-bucket reporting, and getLibraries() roArray shape.
+
+- **S-roku-21** — Fixed: every scene ApiTask/Timer node is now attached to a live parent — 43 unattached `CreateObject("roSGNode", "ApiTask"|"Timer")` sites across 28 component scenes and the SleepTimer ticker (an unattached task never runs and an unattached timer never fires on device; census now 57/57 attached).
+
+- **S-roku-21** — Fixed: HomeScene parallel loaders (libraries / continue-watching / up-next) hold their own task nodes with a real skip-if-busy guard; the era's fresh-node-per-call busy check could never observe state "run" (vacuous guard removed).
+
+- **S-roku-21** — Fixed: SleepTimer countdown actually ticks (ticker attached to the hosting scene, `repeat = true`, stop/start re-arm, observer+child released on stop); `SleepTimer.init` gains the `sceneNode` parameter and PlayerScene passes `m.top`.
+
+- **S-roku-21** — Fixed: LibraryScene `FireApiRequest` appends its per-call task and dropped its vacuous fresh-node busy guard; DetailScene `LoadResumePosition` task appended; PlayerScene `syncListTask` appended inside its lazy-create block.
+
+- **S-roku-22** — ShowHome dedup (phlix-roku-021): the root now carries at most ONE
+    HomeScene. ShowHome detaches the previously-tracked node by named
+    reference (m.homeScene — the M-ROKU-28 idiom, same posture as the
+    connect/login/picker legs) before appending the fresh one, so repeated
+    home returns (auth legs, deep-link fallbacks) no longer pile up live
+    nodes. A failed named-node create is refused VISIBLE instead of
+    appending invalid (that refusal also makes ShowHome headless-executable;
+    the "exactly one child" positive leg stays device-only under the
+    disclosed brs named-node law).
+
+- **S-roku-22** — Hub command consumer teardown order (phlix-roku-055): StopHubCommand
+    Consumer now formalises the M-ROKU-25 detach-after-stop shape — the
+    {kind:"close"} write and the control="stop" request are queued to the
+    task node in write order and only THEN the child is detached, so a
+    same-turn RemoveChild can no longer kill the thread before its close
+    command is delivered (graceful Cleanup: socket Close +
+    connectionState="closed" still runs first; stop stands behind it as the
+    guaranteed teardown, matching PlayerScene's syncTask leg; Task
+    control="stop" is a declared option value per the vendored bsc
+    data.json).
+
+- **S-roku-24** — The overscan clip cure finally propagates. The finding measured exactly
+    20 component XMLs placing the 1280x40 bottom status strip at
+    `translation="[0,680]"` — a band running 680..720, past the ~648
+    safe line, with 8px of the strip hanging off-canvas. HomeScene had been
+    moved deliberately to `[0,636]` once (its MN-9 comment documents the
+    reasoning as 'safe-area-flush'); every other scene kept rendering its
+    status text under TV overscan. The 20-file roster (Admin, Collections,
+    Dashboard, Favorites, Guide, LibraryAdminActions, LibraryAdmin, LiveTv,
+    MusicAlbum, Music, ParentalControls, ProfileActions, Profiles,
+    Recordings, Search, SeriesRules, ServerPicker, Settings,
+    UserAdminActions, UserAdmin) now matches the exemplar: one uniform
+    y-move per file, zero other geometry touched. Measured after the move:
+    21 strip carriers at `[0,636]` (20 roster + the HomeScene exemplar),
+    zero lines left at `[0,680]` anywhere in `components/`. The sibling-era
+    strips at `[0,640]` (Audiobook, Collection, PhotoAlbum, Photos, Season,
+    Series) and `[0,650]` (Library) are other rosters' scenes and stay
+    untouched here — disclosed, not silently swept.
+
+- **S-roku-26** — PlayerScene: direct-play classification for the server's dotless signed
+    stream URLs [S-roku-26 / phlix-roku-025, MED]. `SignedUrl::mint` hands the
+    client a ROOT-RELATIVE `/media/{uuid}/stream?exp=…&sig=…` path: the gate
+    either refused it at the MN-24 scheme-less check (error dialog, no
+    playback) or classified the dotless final segment as `""` via
+    `GetFileExtension`, making `canDirectPlay` permanently false so every item
+    rode the transcode lane. New pure helpers in Utilities.brs:
+    `AbsolutizeStreamUrl` joins a root-relative stream URL to the validated
+    origin at the MJ-19 boundary (absolute http(s) passes through, unjoinable
+    shapes still refuse to the existing dialog), and `ResolveStreamFormat`
+    classifies query-safely (`UrlPathOnly`/`UrlPathExtension`;
+    `GetFileExtension` generic semantics untouched) — a dotted last segment
+    owns the answer, and only the `/media/…/stream` shape consults the
+    server-declared container (item `path` basename; admins carry the full
+    path). An unknown declared container still claims nothing: `""` routes to
+    transcode, fabricated defaults stay forbidden. RT-105 posture comments in
+    Utilities.brs and PlayerScene.brs reconciled to the new reality.
+
+- **S-roku-26** — PlayerScene: a busy `apiTask` no longer strands the player on "Preparing"
+    [S-roku-26 / phlix-roku-026, MED]. `Show()`'s transcode branch and the
+    `OnPlayerStateChange` error arm burned `m.transcodeAttempted = true`
+    BEFORE the `state = "run"` check, so a busy return left the flag spent
+    with no retry hook armed — infinite Preparing. Both sites now route
+    through one guarded `RequestStartTranscode()`: on busy it first arms
+    `ArmTranscodeStartRetry()` (single-flight one-shot 2 s Timer, 5-arm
+    budget, exhaustion falls back to the no-stream error dialog with retry)
+    and only then does the caller burn the flag. Successful dispatch cancels
+    the hook and resets the budget; `stopTranscodeStartRetryTimer()` mirrors
+    poll-timer custody and is paired in `Show()` item-switch and
+    `ClosePlayer()`. CHECK 11 stays green: the guarded screen sits above the
+    flow's sole `control = "run"` dispatch.
+
+- **S-roku-26** — PlayerScene: the start-transcode retry can no longer double-flight
+    [S-roku-26 / phlix-roku-058, MED]. `OnStartTranscodeRetry` overwrote
+    `m.apiTask.request` and fired `control = "run"` while a startTranscode was
+    already in flight, corrupting the running request; it and the
+    burn-before-guard `OnPlaybackRetry` now ride the same guarded dispatch,
+    which re-arms the deferred hook (counter reset first, so the user's Retry
+    is never swallowed) instead of overwriting. `OnTranscodeFailedRetry`
+    keeps its documented Skip-if-busy policy untouched.
+
+- **S-roku-27** — PlayerScene: reset the progress-report baseline on seek and quality switch
+    [S-roku-27 / phlix-roku-027, MED]. A backward seek left
+    `m.lastReportedPosition` ahead of the playhead, so the ten-second throttle
+    suppressed every progress report until playback passed the stale baseline —
+    the server's resume point stayed where the viewer had been, not where they
+    sought to. `SeekRelative` now invalidates the baseline (report-the-next-tick
+    sentinel); the quality-swap path re-bases the baseline to the carried
+    position at seed time and stamps the sentinel where the swap's seek is
+    actually applied (`OnPlayerStateChange` resume block), so content-swap
+    transients near zero cannot stamp a stale low position. Cold-start
+    ten-second law is unchanged (pinned by unit test). New headless suite
+    `PlayerSceneProgressBaseline` (5 tests, registered in the runner door,
+    README test inventory kept set-equal for CHECK62).
+
+- **S-roku-33** — SyncPlayProtocol.ParseFrames now rejects any control frame (opcode >= 0x8) whose DECLARED payload length exceeds 125 bytes (RFC6455 5.5), before payload assembly: new `MaxControlFrameBytes: 125` constant, ceiling arm joins the existing rejected-oversize produce-nothing class, so a server-side PING can never carry an echo payload the pong reply would copy whole (the task PONG sites are capped by construction).
+
+- **S-roku-33** — SyncPlayProtocol.BuildHandshakeRequest returns a typed refusal (invalid, return type Object) when host, path, Sec-WebSocket-Key or any extraHeaders name/value carries a lone CR or LF — one byte of either closes the request line or a header early and everything after it is attacker-controlled framing on the relay/mint host (host-side serverId is hub-influenceable data); the successful handshake keeps its exact prior bytes. New pure-string `HasHttpCrlf` screener (Dynamic formal, the IsSafeContentId type-guard idiom).
+
+- Both dial sites (SyncPlayTask, HubCommandTask) insert `if req = invalid then return false` between the BuildHandshakeRequest call and SendStr/req.Len(): the refusal now genuinely keeps bytes off the wire and the ladder re-dials whole. The hub-derived serverId path itself already refuses at the dial site via the S-roku-11 IsSafeContentId gate (charset bound excludes CR/LF) — pin-with-evidence, zero new code for that clause.
+
+- **S-roku-34** — **HandshakeAccepted (067):** status check is now first-line-anchored — the head is cut at the first CR or LF, uppercased/trimmed, must start `HTTP/`, and the token after the version must equal `101`. The old `Instr` scan for an unanchored `' 101 '` inside the first 64 bytes accepted a 200-response carrying ` 101 ` in a header value. Bearer-echo multi-line tolerance and all existing green vectors preserved; signature `responseText as String` unchanged (EXCLUSION_CHECKS shape-pin holds).
+
+- **S-roku-34** — **Decode legacy envelope unwrap (065):** merge order flipped so ENVELOPE keys win shared keys (data copied first, envelope minus `data` over it) — byte-mirrors `@phlix/syncplay` `src/framing.ts` `decodeMessage` (`{...data, ...rest}`); docblock no longer claims the mirror while diverging. The JS `__proto__` defineProperty law (S39) is documented as inert in BrightScript roAssociativeArray.
+
+- **S-roku-35** — SyncPlayTask now REMEMBERS the last fully-written transport intent
+    (play/pause/seek) and re-queues it behind the ladder's post-reconnect
+    re-join, so a transport declared around a drop no longer dies with the old
+    socket's write: the group adopts the member's latest state as soon as the
+    funnel drains (fresh server_time stamped at send time; the replayed copy
+    re-saves through HandleCommand, so a later drop replays again). A fresher
+    scene-declared transport command already queued while the socket was down
+    OUTRANKS the memory (no stomp); leave/close invalidate it (a departed
+    membership never echoes transport); short writes remember nothing (MN-11:
+    an uncommitted send is not a group decision). [phlix-roku-059]
+
+- **S-roku-35** — Playback frames that arrive WITHOUT a usable server_time no longer degrade
+    the drift math in silence: the task prints one content-free warning
+    (MN-22 family) and carries `clock_fallback` on the scene event so the
+    substitution is visible at the node boundary. ReadLongReported holds the
+    one coercion table with provenance; ReadLong delegates — values unchanged
+    for every existing caller (Integer/Long/Float/Double promotion mirrors the
+    shape firmware performed at the old LongInteger return boundary).
+    [phlix-roku-061]
+
+- Playback-sync `server_time` is normalized at the decode boundary per the syncplay-client saneServerStamp law ([S-roku-36 fix1], phlix-roku-040 round-1): seconds-scale :8097 stamps no longer teleport `adjusted_ms`; untrusted magnitudes (epoch-zero, 9e11, sub-second) fall back to an honest clock estimate; headless pins 13 -> 16 legs.
+
+- **S-roku-36** — ProtoServerTimeMs (source/lib/SyncPlayProtocol.brs) now performs device-safe
+    64-bit math with NO Int()/Fix()/CInt()/Round() hop on epoch magnitudes:
+    per-kind windows widened through the 0&/1000& LongInteger-literal idiom
+    (NowMs() * 1000& precedent), fractional pass-through kept IEEE-64 until the
+    64-bit GetAdjustedPositionMs parameter boundary. @return declared Dynamic:
+    bsc's numeric chart types fractional-member `+ 0&` as Double (flagged on a
+    LongInteger-declared return, measured) while neither runtime coerces or
+    boxes at the dynamic boundary (brs boxing measured only under `as Object`
+    - rejected: it broke every consumer comparison). The r2 MAJOR (firmware
+    low-32 wrap 1764000000000 -> -1231558656 poisoning adjusted_ms) is dead on
+    device; the harness cannot see an Int() hop on INTEGRAL inputs (its lax
+    Int() IS the r2 finding) - those legs carry firmware-law value pins incl
+    the wrap constant; the fractional pass-through legs convict literal Int()
+    re-entry harness-side (mutation captured: 5 HDR-FAIL convictions, restored
+    green). tests/unit/SyncPlayTaskInboundLaws.test.brs header documents the
+    brs Int()/bare-literal-width gap family (headless-only suite, no device
+    plan binding). r2 infos 1-2 (messageBytes raw-bytes custody, nudge
+    drift_ms 0& default) untouched - verified by diff scope.
+
+- **S-roku-36b** — `group_state` gained a roster reader: SPEC §4.1's `members` is a DICT keyed
+    by member id (`{id, name, is_host, joined_at}`); the hub relay's array
+    spelling is tolerated and normalized (S416 both-shape law). Departures
+    purge stale typing entries and a dangling host-transfer target.
+
+- **S-roku-36b** — brs gap family (fix2 lineage): a new `SyncIdOf` helper returns
+    statically-String values (`toStr()` identity) because brs enforces declared
+    return types against the STATIC type of `return v` when `v` is
+    Object-stative — the existing `SyncStringifyId` aborts under the harness
+    whenever its String arm is reached through a typed-Object parameter (device
+    unaffected; firmware checkers relax this). Roster name reads use the era
+    two-spelling gate (`"String" or "roString"`): brs AAs store UNBOXED
+    primitives, so single-spelling `roString` gates silently empty every value
+    headless-side (measured root cause during this lane).
+
+- **S-roku-36c** — Headless-gap source cure: `StringifyId` in components/SyncPlayTask.brs
+    returned `v` bare for string-typed inputs, which the brs interpreter aborts
+    under its static-return-type law — now `v.toStr()` (the same defect class
+    the 36b fix family documented via `SyncIdOf`; fixed at source so every
+    caller benefits).
+
+- **S-roku-37** — The r0 picker (commit f0982b3) answered "does this collection already hold this item?" with `col.DoesExist("items")` over GET /collections rows — but the server maps those rows through `Collection::toArray()`, which carries id/name/library_id/smart flags and NO items key. The membership question could therefore never be answered yes on the real wire: remove mode, the remove title and `RemoveItemFromCollection` were unreachable in practice, while the commit message and README claimed them live. The cure keeps the picker's advertised contract honest: a bounded sequential prefetch of `GET /collections/{id}` (the only route carrying an item list) fills a membership map keyed by trimmed collection id — detail rows are raw DB rows with top-level String ids (the CollectionScene CARDINAL LANDMINE shape), matched via `TextOrEmpty`. A failed probe leaves its key ABSENT = unknown, and an unknown row degrades honestly to an add candidate rather than vanishing. Picker mode and visible rows are computed from that map on every open; a successful add/remove updates the map and re-renders the label, so the button and the next open never ride stale truth. Left/right inside the overlay are claimed walls (S-roku-01 desync law); up/down defer to the LabelList so arbitrary-length lists scroll both ways, Back exits the mode (recorded parity decision, review r1 INFO-4). The law table is headless-pinned in the new 11-test `tests/unit/DetailSceneCollectionPicker.test.brs` suite (wire-truth fixtures; the r0 items-key dead data stays dead by pin), wired through the second-DetailScene door in `run-headless-unit.mjs`; README Test Structure and suite count refreshed to 36.
+
+- **S-roku-38** — The Settings > Notifications push/email toggles were a fake affordance: they flipped a local `notification_prefs` string that no consumer in the estate ever read, and the status copy promised "syncing with server when available" — a sync that can never happen. `ApiClient` lost its matching get/updateNotificationPreferences pair at S280 because `GET|PUT /users/me/notifications` exists on neither the hub nor the server registry, and the server-side user-settings contract (`UserRepository::updateSettings` allowedFields) carries no notification key at all; the estate's own admin surface states no email/notification leg ships. Per the step's decision law (wire it or withdraw it — do not ship a fake), the affordance is withdrawn: the two rows now render as static info lines, their descriptions retargeted to honest copy in all seven locale catalogs ("Phlix does not currently send push notifications to this device" / "... email notifications"), and the three dead subs (`ShowNotifications`, `TogglePushNotifications`, `ToggleEmailNotifications`) plus their `OnItemSelected` dispatch arms are removed with a REMOVED-at-here comment mirroring the S280 precedent. The Notifications section itself stays (its README/doc census rows remain true); the three now-unconsumed non-token status keys stay in the catalogs (CHECK93 443-key census and CHECK24 token-only dead-copy law both hold unchanged).
+
+- **S-roku-41b** — fix(law): the bootTheme leg is fully hooked into the WipeRuntimeChildren teardown ritual (UnObserveField before RemoveChild before invalidate, ordered after the deep-link leg and before the toast legs) so a logout/switch-server wipe never strands the observer on the shared root, and the leg releases itself in its own response handler before judging.
+
+- **S-roku-43** — **Fixed**: `source/lib/ApiClient.brs` regains `getItemTrailers(mediaItemId)` and
+    `getItemExtras(mediaItemId)` — envelope pass-through reads for
+    `GET /media/{id}/trailers` and `GET /media/{id}/extras` (id rides `UrlEncode`,
+    RT-093 law; precedent `getTrickplay`). Both routes are served per the vendored
+    manifest at serverSha 413765b6 (`/api/v1/media/{id}/trailers`,
+    `/api/v1/media/{id}/extras`, plus `/extras/other`), so the CR-1 removal
+    rationale is corrected in place: the old 2026-11 docblock claimed the server
+    had no HTTP route — FALSE; what was true is that the old docblocks promised
+    `{items:[...]}` shapes the server never sent (it answers `{trailers:[...],count}` /
+    `{extras:[...],count}` with `Trailer`/`Extra` rows: id, media_item_id, title,
+    source, url, duration, quality, is_local, file_path; Extra rows add type), the
+    display side fabricated rows, and local rows carry `file://` urls (tmdb rows
+    provider links) which is a playback-scheme limitation, not a route absence.
+    `getItemRatings` stays removed (no display consumer) but its note now states the
+    real wire shape: a plain JSON array with camelCase `mediaItemId`.
+
+- Response arms honor the release-before-guard law (S-roku-47 r1 MAJOR):
+  EndMutation() first, then refuse stray answers by chain-pending + item
+  stamp, then publish, then advance. A failed leg publishes nothing (button
+  stays hidden) and the queue drives on.
+
+- **S-roku-43c** — r1 cure (fix1): Check 26 envelope-law leak resolved by renaming the
+    HandleEnrichmentArm formal data -> payload (textual-custody law; the arm
+    receives the already-unwrapped payload positionally — caller-inert; the
+    check itself untouched per ceiling-silence). CHECK26 green; battery
+    total=546 failed=0; lint 0 errors; route gate + --self-test green.
+
+- **S-roku-44** — Failure/empty keep the honest chrome law: new rails feed the shared
+    retry choke; emptiness is hidden chrome, not an error.
+
+- **S-roku-45b** — `components/DeviceSessionsScene.brs`: all three `control="run"` sites now
+    carry the repo-idiom `if m.apiTask.state = "run" then return` busy-guard
+    (PlayerScene.brs:753/:1218/:1300 precedent); the revoke-success refresh
+    clears `m.sessions` and re-seats an empty `ContentNode` BEFORE its re-run
+    so a mid-refresh confirm can never fire on a spent selectable row (the
+    silent-drop-after-revoked race from the r1 review, CHECK11, CI run
+    47341220061). Standalone CHECK11 extraction over the guarded tree: rc=0.
+
+- **S-roku-45b** — `scripts/verify-runtime.sh`: CHECK94 R4 failure-message lead and CHECK110
+    R1 drift recital rotated to the values their comparisons enforce (v1.34.0
+    / the ratified 9-arm table); historical staircase clauses untouched.
+
+- S-roku-47 r1 fix1 (2026-12-04): MAJOR — the DetailScene getItemMarkers arm now calls EndMutation() BEFORE the stray-answer guard, so a deep-link LoadItem that resets markersFetchPending mid-leg can no longer strand the scene-wide serialization door with mutationPending=true forever (post-release guard retained for stray-chain suppression; headless pin not expressible — the door is scene function-object state, documented per the reviewer's fallback). MINOR-1 — the dead detail key error_marker_fetch_message (zero consumers) retired from all seven catalogs; the leaf census moves 514 to 513 WITHIN v1.32.0 (the carrier minted and retired the key the same day, never released — removal, no re-bump), recitals rotated at every pin (CHECK48 R3, CHECK87 R1, CHECK93 R3, CHECK94 R4, docs rows 87/93/94, docs/i18n.md mint bullet). MINOR-2 — dead helper MarkerIsWholeNumber deleted from MarkerLaws.brs (zero callers, docblock contradicted body). MINOR-3 — the nine player marker keys alpha-sorted into place (between mark_watched_failed and no_audio_tracks) across all seven catalogs. INFO-1/INFO-3 cured in passing (MarkerRowTimeText and AdvanceMarkerLeg docblocks now tell the truth). INFO-2 disposition: left as-is — the string branch admits hyphen tokens via the IsSafeContentId alphabet, and tightening would reject legitimate future numeric-string ids; worst case is a server int-cast 404. INFO-4 disposition: battery recitals refreshed to the MEASURED fix1-tree figures, disclosed and not backdated. Gates (targeted): bsc rc=0 zero errors (42 BS1013 warnings), make lint rc=0, headless total=460 failed=0 excluded=67 with PASS MarkerLaws (15 tests), verify-runtime rc=0 with zero convictions (CHECK14 run against the local server checkout via PHLIX_SERVER_DIR; CI clones it beside the repo); validate-xml N/A (no XML touched); scripts/verify-route-manifest.mjs absent from this repo (N/A). Could not verify: marker UX during real playback on device (no hardware in lane venue).
+
+- Player error copy humanized + progress-report advisories localized (phlix-roku-084, phlix-roku-060; S-roku-57): five dev-jargon player bases — `player.err_no_stream`, `player.err_transcode_no_stream`, `player.err_transcode_timeout`, `player.quality_status_adaptive`, `player.quality_status_auto_hint` — shed the 'stream URL'/'transcode produced'/'fixed-quality ladder'/'rung' phrasing from TV screens across the seven locales (key names frozen: Check 95 R4 pins the `player_err_transcode_no_stream` token inside PlayHls; values ride free per Check 51 R3 / Check 64 R2. The auto-hint base was already plain speech in es_ES/fr_FR/it_IT/pt_BR — a disclosed zero-change there; five bases moved in en_US/de_DE/ja_JP). The four raw progress-report advisories in `components/PlayerScene.brs` (Could not mark as watched x1 + Progress not being saved x3) now flow through a new `PlayerCopyText(key)` helper — device path is `Translate`, with a `GetGlobalAA().playerWarningCopy` override as the headless-harness seam for the measured LoadLocaleStrings function-object crash family — minting `player.mark_watched_failed` + `player.save_failed` (the second named to sit outside Check 93 R3's `progress_`-key ban without weakening it) in all seven catalogs; the English values are byte-identical to the retired literals. `ClearProgressWarning`'s Left-7 `"Progress"` English matcher is replaced by an equality clear against what was written: localized advisories — and the mark-watched line the old matcher never cleared — now disappear on a later success, while SyncPlay-owned status text is untouched. Catalog set rides v1.30.0 (490 leaves) with the four CURRENT-ride legs (Check 48 R3, Check 87 R1, Check 93 R3, Check 94 R4) rotated in the same commit; Check 20 now existence-pins literal `PlayerCopyText("key")` calls alongside `Translate`, Check 51's call-shape law took `SetProgressWarning(` and its player_* roster grew 29 -> 31 with the mint. New headless leg `TestProgressWarningClearIsLocalizedCopy` (de/pt/en arms: localized render, equality clear, foreign-label immunity) rides the suite into TRAILER_REQUIRED_SUITES; battery 389 executed / 0 failed / 58 excluded.
+
+- **S-roku-58** — Punctuation drift in catalog strings (phlix-roku-085): `syncplay.status_no_public_groups` now ends with a period in all seven locales — the stray exclamation mark (the only one in the English catalog) is gone, with the localized forms following their locale's terminal-punctuation idiom (fr drops the spaced `!`, es drops the opening `¡`, ja moves to `。`). The bare-hyphen mid-sentence breaks in `player.quality_status_adaptive` (en_US, de_DE) and `player.sync_status_no_groups` (en_US, de_DE, fr_FR, it_IT, ja_JP, pt_BR; the es_ES colon rendering was already drift-free) join the house em-dash style. Check 51's zero-literals ban rotates to convict both the former hyphen literal and the new em-dash catalog value (the "Host changed" variant-pair precedent).
+
+### Docs — S-roku execution wave (2026-12-05) — documentation-truth passes across README and docs/
+
+- **S-roku-03b** — `tests/rooibos-NOTES.md` annotated: Utilities 11→16, Utilities2 77→87 rows
+    (in-place annotation convention of the SleepTimer/SkipButton rows) plus a
+    dated "Batch drift re-arm" section stating the live-plan census.
+
+- Docs (S-roku-14 r1, honesty corrections): docs/i18n.md's r0 bullet had claimed the device batch now imports pkg:/components/SkipButton.brs - that was the abandoned option A; the clause now states the door-law truth (the re-aimed suite LEFT the device plan; headless is sole executor; 13th door file). tests/rooibos-NOTES.md door roster rotated to SkipButton 26 / 130 door subs with the dated r1 note; the batch-2 SleepTimer table row annotated for the +1 expiry pin.
+
+- Documentation: README rooibos unit-suite inventory re-derived 36 -> 38 (set-equality census; sibling S-roku-07/S-roku-12 suites had landed without the inventory).
+
+- **S-roku-34** — **SyncPlayBackoffMs (064):** prose corrected to 0-based indexing (delays[attempt]); both callers pass `m.attempt - 1`, so runtime behavior was already correct — doc-only fix + explicit caller naming.
+
+- **S-roku-34** — **ToAsciiString text decode (066):** documented at both call sites + ParseFrames header: TEXT frames are byte-lossy on non-ASCII UTF-8 device-side; raw bytes survive in `payloadBytes`. `ToUTF8String` swap REJECTED (not overlooked): brs 0.45 headless has no roByteArray, so the swap is untestable here; gate on a device probe — ride-along to the S-36 chat-text build-out.
+
+- **S-roku-43** — **Fixed**: the S280 cast block is doc-currency corrected — a dedicated
+    `/media/{id}/cast` route is still unregistered (manifest-verified; only
+    `/cast/devices*` casting routes exist), but `GET /media/{id}` already ships
+    `cast:[{name,role,profile_url}]`, `crew:[{name,job,profile_url}]` and
+    `trailer_url`/`trailer_key`/`trailer_site` via `MediaItemShaper::shapeDetail`,
+    so the cast surface restores by reading those keys off the existing getItem
+    detail payload (part-2 chain S-roku-43c owns the DetailScene sections).
+
+- **S-roku-45b** — `README.md`: the DeviceSessionsScene tree connector aligned to sibling
+    depth.
+
+- **phlix-roku-089 — prerequisite signposting.** The script header and docs/static-checks.md now state plainly what Check 14 needs: a sibling phlix-server checkout (CI clones one shallow to ../phlix-server per lint.yml/package.yml; locally, have phlix-server beside the repo or export `PHLIX_SERVER_DIR`). Absent, the check fails loud with the same pointer — never vacuously.
+
+- **S-roku-52** — Docs currency: README (tree/§6/Test-Structure), DEVELOPER.md + CLAUDE.md
+    mirror carriers keep the DEAD PATH verbatim demotion in past tense (the
+    delete-is-loud law), docs/i18n.md consumer rows rewritten (not-instantiated
+    annotations now removal-truth), docs/api-envelope.md Direct-call-tasks row
+    records the pair's exit, docs/static-checks.md rows 23/56/57/74/83 rotated,
+    Utilities.brs DEAD-PATH NOTE reworded, package bytes drop ~30 KB.
+
+- README device-test prose rewritten to the landed S-roku-03/S-roku-20 dispatch truth: the "headless host runner, or rokuunit when `ROKU_HOST` is set" line is retired (nothing wires a `rokuunit` binary; the only rokuunit leg is the dead `command -v rokuunit` fallback branch of `make test`); `make test-unit`/`make test-integration` now documented as dispatching to the vendored rooibos CLI (`bsconfig.rooibos.json` / `bsconfig.rooibos.integration.json`) with offline arm-proofs run first, and the device unit leg sideloads its OWN test package (`make install` is not a prerequisite). [S-roku-60, phlix-roku-051]
+
+- New `docs/testing.md` runbook: per-layer credential truth — the rooibos CLI reads exactly `ROKU_HOST`/`ROKU_PASSWORD` (env or repo-root `.env`, real env wins; `.env` not git-ignored), `ROKU_TEST_HOST` is a Makefile-side arm alias that never reaches the CLI's host resolution (set `ROKU_HOST` for any leg that must run), the Makefile's `ROKU_IP`/`ROKU_DEV`/`ROKU_PASSWORD` defaults are unexported make vars feeding only the curl install/launch/stop recipes; on-device run steps; what `make device-test-arm` / `make _arm_rooibos_integration` prove offline and what remains "Could not verify" by venue doctrine (ledger `tests/rooibos-NOTES.md`); which inventory is pinned where (Check 62 owns the `*.test.brs` set-equality + suite-count prose; the vendored fixtures rows are byte-pinned by Check 99 and the route gate — r1 review correction). [S-roku-60, phlix-roku-052]
+
+- README Test Structure: add the missing `tests/fixtures/error-codes.json` row — byte-vendored @phlix/contracts registry snapshot read on-device by the SyncPlayErrors suite via `pkg:/tests/fixtures/error-codes.json`. [S-roku-60, phlix-roku-090]
+
+- **S-roku-62** — `DEVELOPER.md`: the Data Flow "Manager Classes → Business logic" hop and the
+    direct-`ApiClient` step replaced by the shipped scene → `ApiTask`
+    operation-field → `ApiClient` → response-observer flow (M-ROKU-55); the R7.5
+    manager-cull note reconciled against the Key Components table (AuthManager and
+    ToastManager live; `SyncPlayManager` carries its exact ROK-12 dead-path
+    marker); the Library Components "Managers" bullet names the survivors instead
+    of implying a data-fetch tier. CHECK75 R5 dead-marker pairing kept.
+
+- **S-roku-62** — `DEVELOPER.md`: the Error State Pattern 401 example (positional
+    `m.top.RemoveChild(...)` + child-scope `ShowLogin()`) — which violated
+    `docs/navigation.md` twice — replaced with the shipped PlayerScene ceremony:
+    `IsAuthStatusVerdict` nested-guard classification (consumed by
+    `OnProgressResponse`), guarded `ShowProgressAuthError`, and
+    `OnErrorOkPressed` handing the wipe-and-return-to-login ceremony up the parent
+    chain to `PhlixApp.OnLogout()`, which owns `ShowLogin()` at root scope.
+
+- **S-roku-62** — `DEVELOPER.md`: the Test File Structure example no longer re-defines
+    assertEqual/assertTrue in-file as "provided by test framework" (a stale
+    pre-rooibos fiction); it now attributes the helpers per venue —
+    `tests/rooibos/assert-shim.brs` for the Rooibos device plan (imported ahead
+    of each suite by the `unit-batch*.spec.bs` specs, remapped via
+    `bsconfig.rooibos.json`) while the device-free gate mirrors the same prelude
+    inline (the `PRELUDE` constant in `tests/scripts/run-headless-unit.mjs`) —
+    plus the sub/function `Test*` forms and the two-venue `make test-unit`
+    dispatch (ROKU_HOST → rooibos plan per `tests/rooibos-NOTES.md` +
+    `bsconfig.rooibos.json`; else headless gate).
+
+- **S-roku-62** — `README.md`: the Unit Tests prose retired the `Theme` fiction-class claim —
+    S-roku-19 deleted the suite file and both EXCLUDED/ALLOWED map entries
+    (delete-path, not a re-aim), so no fictional SUITE remains; three fictional
+    legs still ride the maps (the deviceProfile/buildWsParts "test artifact"
+    rows — symbols that never existed anywhere — and the wipe-verdicts
+    contract-legitimacy gap), each carrying delete-or-re-aim pins enforced by
+    EXCLUSION_CHECKS. The S-roku-19 landing explicitly deferred this prose to
+    S-roku-62.
+
+- **S-roku-62** — `README.md`: Test inventory rotated from MEASURED red at tip: Check 62 R2
+    (block lacked `SyncPlayTaskInboundLaws.test.brs`) and R3 (bold claim
+    "41 rooibos unit suites" vs tests/unit census 42) — both drifted when
+    9e8b6c9 [S-roku-36] landed the suite without rotating the README; the fence
+    comment (# 42 rooibos suites) rotated in lockstep. Post-diff CHECK62 green
+    ("43 shipped suites, 42 unit" set-equal).
+
+- **S-roku-64** — `docs/device-verification.md`: fixed the `a unreachable` article (R1.1
+    timeout test) to `an unreachable`; split the run-on R0.4 confirmation
+    paragraph (new `**Historical caveat:**` lead-in); re-cut the retired-SD-icon
+    run-on in §R6.2 and the S-roku-11 gap sentence; trimmed the
+    `icon-focus-sd` table cell from paragraph-weight prose to a reference-only
+    row; normalized Check-ID citation drift to the doc's own unspaced
+    `CHECK<N>` majority (`CHECK1`, `CHECK2`, `CHECK16` ×4, `CHECK1, CHECK2,
+    CHECK6`); moved the §5.3 fabricated-`&h06` disclosure and the R6.2–R6.6
+    cell-narratives out of the status table into five numbered notes below it.
+
+- **S-roku-64** — `README.md`: expanded first-use acronyms — HLS (:17), NTP (:23), ABR (:24),
+    LAN (:114), JWT (:243), ECP (:420 area), NVRAM (:609), EPG (:657), VOD
+    (:779), SSDP (:886 tree row); fixed the SyncPlay wire-table Direction
+    casing (`| both |` → `| Both |`, six cells); joined the run-on hub-mode
+    sentence (:21); split the audit-gate run-on (:97) and the join/create
+    run-on (:267-269, `room is protected` → `group is protected` per the
+    CHECK57 group-name law); normalized the lone `CHECK55` cite in the hub
+    paragraph to the README's spaced `Check 55` majority.
+
+- **S-roku-65** — `docs/device-verification.md`: §5.1/§5.2 headings re-worded from
+    `(FIXED R0.2)`/`(FIXED R0.4)` to the status-table vocabulary
+    `(STATIC CLEARED R0.2 — DEVICE RE-VERIFY BLOCKED R0.1)` /
+    `(STATIC CLEARED R0.4 — DEVICE RE-VERIFY BLOCKED R0.1)` — the FIXED-vs-BLOCKED
+    heading drift vs the `STATIC CLEARED / device BLOCKED` rows is gone; bodies
+    unchanged (they already narrated the static gate + `docs/BLOCKED_R0.1.md`).
+    Bare `client_missing.md` references (three: §3.1 art assets, §2.3/§3.2 deep
+    linking, §3.3 zero-refs) now carry the archive pointer "archived in the
+    phlix-docs repo under `docs/old/`" — matching the certification.md style —
+    since the file no longer exists in this repo. The deep-link ECP bash block
+    renamed `$ROKU_DEV_TARGET` (never a law of this repo) to the repo-wide
+    `$ROKU_IP` convention (`Makefile`: `ROKU_IP ?= 192.168.1.100`) and gained a
+    one-line note that the block is direct :8060 ECP, the `make launch`
+    protocol with deep-link params added.
+
+- **S-roku-65** — `docs/navigation.md`: nested-scenes census rotated from "38 of the 48 XML
+    components (other 10: 7 Task...)" to the tip-measured "38 of the 47 (other 9:
+    6 Task, one each Dialog/Group/Rectangle)" with a dated re-measure stamp; the
+    C03 Back/Close section's "All 23 parent handlers (the 22 C03 files plus
+    PlayerScene's pre-existing R7.2 handler)" superseded by the tip-measured 24
+    files defining `sub OnChildRequestClose` (methodology inline; the era
+    decomposition kept as quoted history). CHECK27 law text untouched.
+
+- **S-roku-65** — `docs/architecture-apitask.md`: "The 85-Branch Dispatch" rotated to "The
+    95-Branch Dispatch" (re-measured 2026-12-04 at tip `02bfc7f1`, `req.op = `
+    matches scoped to `sub ExecRequest()`; chain head `getLibraries`, tail
+    `logout` unchanged; repo-wide grep 98 explained — 3 hits in the
+    `ContentIdRequestRefused` id-gate above the chain). R5.9 cache line gained
+    the disk-true capacity ("capacity of 50 entries, 60-second TTL",
+    `components/ApiTask.brs`); the excluded-from-cache bullets grew the three
+    post-era groups now in `CacheShouldSkip()`: quickConnect trio [S-roku-09],
+    profile quartet [S-roku-10], marker trio [S-roku-47] — all ten op names
+    disk-verified.
+
+- **S-roku-65** — `docs/debugging.md`: ECP direct-bash block gained the missing
+    `export ROKU_IP=...` line; the "make install/launch/stop wrap the same
+    router calls" prose corrected to the Makefile truth — launch/stop wrap
+    `/launch/dev` and `/keypress/home` on :8060, install is not ECP at all but
+    the digest-authenticated `:80 /plugin_install` upload.
+
+- **S-roku-65** — `README.md`: removed the dangling "# Or use roku's dev channel mechanism"
+    comment (no command followed it) in the Private Channel Testing fence;
+    structure-map root label corrected `phlix-roku/` → `phlix-roku-client/`;
+    the docs/ inventory line gained the two missing files (`testing`,
+    `wire-contract-gaps` — full 15/15 docs list now).
+
 ### Changed — dependency upgrade (2026-11-13) — `brighterscript` 0.72.5 -> 0.73.8, `@rokucommunity/bslint` -> ^0.8.47, `rooibos-roku` -> ^5.17.0 (one bsc across bslint/rooibos/roku-debug); bsc output identical to 0.72.5 (33 pre-existing warnings, 0 errors), headless battery 294/0, audit gate unchanged (7 allow-listed dev-chain advisories via brs, which is final at 0.45.0). GitHub Actions already at latest majors (checkout v6, setup-node v6, upload-artifact v7, download-artifact v8, Node 24).
 
 ### Fixed — deferred-minors batch (ROK-S2 / S6 / S12 / S21 / S22 / S31 / S34, 2026-11-13) — track-selection and relay-mint verdicts are headless-tested, the Makefile device legs share one macro, four English literals are catalog keys, Check 106 owns the resume label

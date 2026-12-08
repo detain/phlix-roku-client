@@ -13,9 +13,10 @@
  * `npm audit --audit-level=moderate` step it would replace, which silently
  * passed sub-threshold findings.
  *
- * THE MEASURED TRUTH ABOUT THE SEVEN ALLOWED IDS (all numbers from this lane,
- * 2026-11-10, NPM_CONFIG_USERCONFIG=/dev/null npm 12): every flagged package
- * hangs under brs@0.45.0 ALONE —
+ * THE MEASURED TRUTH ABOUT THE EIGHT ALLOWED IDS — two dev chains, both
+ * tooling-only (all numbers from these lanes): seven advisories hang under
+ * brs@0.45.0 ALONE (measured 2026-11-10, NPM_CONFIG_USERCONFIG=/dev/null
+ * npm 12) —
  *
  *   brs@0.45.0
  *   ├── decompress@4.2.1              (4 advisories, 2 critical)
@@ -28,7 +29,7 @@
  * and brs@0.45.0 is the FINAL release the upstream ever published (registry
  * version list verified 2026-11-10 — the project was superseded by the
  * brighterscript package that already sits in devDependencies). There is no
- * in-range clear for any of the seven: `npm update decode-uri-component
+ * in-range clear for any of the seven chain-1 ids: `npm update
  * source-map-resolve --package-lock-only` produced a BYTE-IDENTICAL lockfile
  * (measured this lane — the diff of the sorted package map is empty), because
  * 0.2.2 is the newest 0.2.x ever published and 0.5.3 the newest 0.5.x. npm's
@@ -41,7 +42,30 @@
  * boundary — and there is no patched decompress release to override TO
  * (4.2.1 is the newest version ever published AND inside every flagged range).
  *
- * REACH: all seven chains sit in dev tooling only. The Roku app itself is
+ * CHAIN 2 (measured 2026-12-08, CI-sweep-1208): one advisory, GHSA-c6wh
+ * (moderate, flags glob <=14.0.5, first_patched 14.0.6) hangs under a SECOND
+ * dev chain the original sweep never had:
+ *
+ *   rooibos-roku@5.17.0            (newest-ever, verified 2026-12-08)
+ *   └── roku-debug@0.24.7          (newest-ever, verified 2026-12-08)
+ *       └── replace-in-file@6.3.5
+ *           └── glob@7.2.3         (the ONLY glob instance among 371 pkgs)
+ *
+ * Same zero-clear arithmetic: replace-in-file@6.3.5 declares ^7.2.0 and 7.2.3
+ * is the newest 7.x ever published; moving replace-in-file to its CURRENT
+ * 9.0.0 does not help — it declares ^13.0.6, still inside the flagged range
+ * (both parent ranges read from the registry 2026-12-08). The only reachable
+ * clear is a parent declaring 14.0.6+, which none does. npm audit fix --force
+ * proposes a semver-major DOWNGRADE rooibos-roku 5.17.0 -> 5.13.0 — rejected,
+ * the same regression theater as the brs downgrade above. A cross-major
+ * override glob ^7.2.0 -> 14.0.6 is rejected twice over: S430 discipline,
+ * AND it is not API-compatible — replace-in-file@6.3.5 calls the legacy
+ * default-export surface (glob.sync at lib/helpers/get-paths-sync.js:31 and
+ * callback glob(pattern, cfg, cb) at lib/helpers/glob-async.js:18, both read
+ * from node_modules this lane) which glob v9+ removed in favour of named
+ * exports.
+ *
+ * REACH: all eight chains sit in dev tooling only. The Roku app itself is
  * BrightScript source; `make package` zips .brs/.xml/.png through the distro
  * zip tool — no artifact on the device ever contains bytes from this tree.
  * None of these parsers handles untrusted input at runtime: decompress only
@@ -188,6 +212,39 @@ export const ALLOWED_ADVISORIES = new Map([
         'with a modern uuid (or a never-listed 8.3.3 backport ships), REMOVE this ' +
         'entry, its justification, and the w5hq fixture in tests/audit-gate.test.mjs. ' +
         'Re-verify by 2027-02-10: https://github.com/advisories/GHSA-w5hq-g745-h8pq',
+    },
+  ],
+  [
+    'GHSA-c6wh-w8c3-cv3g',
+    {
+      package: 'glob',
+      justification:
+        'dev-chain-only, SECOND carrier chain (rooibos-roku@5.17.0 -> ' +
+        'roku-debug@0.24.7 -> replace-in-file@6.3.5 -> glob@7.2.3; the rooibos ' +
+        'language-server dev tooling — nothing of it reaches the device, the ' +
+        'sideload zip is BrightScript source and glob@7.2.3 is the ONLY glob ' +
+        'instance among the 371 locked packages, measured 2026-12-08). The ' +
+        'advisory flags glob <=14.0.5 for an absolute-ignore-pattern bypass ' +
+        'when a root/cwd path contains braces — no hostile-input path exists ' +
+        'here (globs expand repo-local patterns this repo author itself). NO ' +
+        'in-range clear: replace-in-file@6.3.5 declares ^7.2.0 (7.2.3 is the ' +
+        'newest 7.x ever published) and even the CURRENT replace-in-file@9.0.0 ' +
+        'declares ^13.0.6 — still inside the flagged range (both parent ' +
+        'ranges read from the registry 2026-12-08); only 14.0.6+ clears. npm ' +
+        'audit fix --force proposes a semver-major DOWNGRADE rooibos-roku ' +
+        '5.17.0 -> 5.13.0 — rejected as regression theater (5.17.0 and ' +
+        'roku-debug 0.24.7 are newest-ever, verified 2026-12-08). A ' +
+        'cross-major override ^7.2.0 -> 14.0.6 is rejected under S430 AND is ' +
+        'API-breaking: replace-in-file calls the legacy default-export ' +
+        'surface (glob.sync at lib/helpers/get-paths-sync.js:31, callback ' +
+        'glob(pattern, cfg, cb) at lib/helpers/glob-async.js:18 — both read ' +
+        'from node_modules this lane) which glob v9+ removed for named ' +
+        'exports. UPSTREAM WATCH (the removal plan): the moment ' +
+        'replace-in-file ships a glob range admitting 14.0.6+ (or the ' +
+        'rooibos-roku/roku-debug chain re-pins onto one), REMOVE this entry, ' +
+        'its justification, and the c6wh fixture in tests/audit-gate.test.mjs. ' +
+        'Re-verify by 2027-02-10: ' +
+        'https://github.com/advisories/GHSA-c6wh-w8c3-cv3g',
     },
   ],
 ]);
@@ -366,12 +423,12 @@ export const SELF_TEST_SCENARIOS = [
   {
     name: 'allowed-only-exits-0',
     input: { exitCode: 1, stdout: reportWith([...ALLOWED_ADVISORIES.keys()]) },
-    expect: { code: EXIT_OK, allowedCount: 7, unknownCount: 0, clean: false },
+    expect: { code: EXIT_OK, allowedCount: 8, unknownCount: 0, clean: false },
   },
   {
     name: 'unknown-id-exits-1',
     input: { exitCode: 1, stdout: reportWith([...ALLOWED_ADVISORIES.keys(), 'GHSA-0000-0000-0000']) },
-    expect: { code: EXIT_VIOLATION, allowedCount: 7, unknownCount: 1, clean: false },
+    expect: { code: EXIT_VIOLATION, allowedCount: 8, unknownCount: 1, clean: false },
   },
   {
     name: 'bare-unknown-exits-1',
@@ -401,7 +458,7 @@ export const SELF_TEST_SCENARIOS = [
   {
     name: 'case-insensitive-allow-matching',
     input: { exitCode: 1, stdout: reportWith([...ALLOWED_ADVISORIES.keys()].map((id) => id.toLowerCase())) },
-    expect: { code: EXIT_OK, allowedCount: 7, unknownCount: 0, clean: false },
+    expect: { code: EXIT_OK, allowedCount: 8, unknownCount: 0, clean: false },
   },
   {
     name: 'legacy-v2-advisories-shape-parses',

@@ -1,0 +1,35 @@
+{
+    "rootDir": ".",
+    "outDir": "build/rooibos-integration",
+    "stagingDir": "build/rooibos-integration-staging",
+    "files": [
+        "manifest",
+        "source/**/*.brs",
+        "components/**/*.brs",
+        "components/**/*.xml",
+        "images/**/*",
+        "locale/**/*",
+        "!source/roku_modules/**",
+        "!components/rooibos/**",
+        "!components/roku_modules/**",
+        {
+            "src": "tests/integration/ApiIntegration.test.brs",
+            "dest": "source/phlix_tests/integration/ApiIntegration.test.brs"
+        },
+        {
+            "src": "tests/rooibos-integration/integration.spec.bs",
+            "dest": "source/phlix_tests/rooibos/integration.spec.brs"
+        },
+        {
+            "src": "tests/rooibos/assert-shim.brs",
+            "dest": "source/phlix_tests/rooibos/assert-shim.brs"
+        }
+    ],
+    "createPackage": false,
+    "copyToStaging": true,
+    "plugins": [
+        "rooibos-roku",
+        "./scripts/rooibos-needs-transpile.js"
+    ],
+    "rooibos": {}
+}

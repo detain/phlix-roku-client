@@ -327,10 +327,79 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * set ALL tuple-exact against the vendored 418-route manifest (the three
  * pairing tuples ship in it — status was already a manifest member at the
  * prereq read).
+ * S-roku-10: 95→99 / ApiClient 87→91 — the four typed profile sites this
+ * step adds (GET /profiles, POST /profiles/{id}/switch, POST
+ * /profiles/{id}/pin, POST /profiles/{id}/pin/verify — all UrlEncode-built
+ * m.request limbs) are the only new request sites; ApiTask stays 8 (op arms
+ * are not sites, same law), and the four tuples ship in the vendored
+ * 418-route manifest (the gate's red at d5f844bb measured 89 distinct with
+ * this step's delta on top of the 85-set).
+ * S-roku-47: 99→102 / ApiClient 91→94 — the three typed marker sites this
+ * chain adds INSIDE THE STEP'S OWN LOCKED FILE (POST /media/{id}/markers,
+ * GET /media/{id}/markers/search?type=X, DELETE /media/{id}/markers/{id}
+ * — UrlEncode-built m.request limbs in source/lib/ApiClient.brs) are the
+ * only new request sites; ApiTask stays 8 (op arms are not sites, same
+ * law), and the gate's own green measures the 92-distinct set ALL
+ * tuple-exact against the vendored 418-route manifest. The rotation was
+ * owed at the carrier commit and travels in fix2: a locked-file site left
+ * unrotated reads as full coverage while the pin lies.
+ * S-roku-44: 102→104 / ApiClient 94→96 — the two typed Home-rail reads this
+ * step adds (getMostWatched GET /media/most-watched?limit=, getRecentlyAdded
+ * GET /media?limit=&sort=date_added&order=desc — m.request limbs in
+ * source/lib/ApiClient.brs) are the only new request sites; ApiTask stays 8
+ * (its two op branches forward to the typed methods, same non-site law as
+ * S-roku-46), and the gate's own green measures the 93-distinct set ALL
+ * tuple-exact against the vendored 418-route manifest (both tuples ship in
+ * it: GET /api/v1/media/most-watched and the GET /api/v1/media sort family).
+ * S-roku-43: 104→106 / ApiClient 96→98 — the two RESTORED detail-enrichment
+ * reads this step adds (getItemTrailers GET /media/{id}/trailers,
+ * getItemExtras GET /media/{id}/extras — UrlEncode-built m.request limbs in
+ * source/lib/ApiClient.brs, the CR-1 over-removal tail) are the only new
+ * request sites; ApiTask stays 8 (part 1 ships no op-branch; when the
+ * S-roku-43c chain adds them, op arms are not sites, same law as S-roku-46).
+ * The rotation was measured from this gate's own red at the S-roku-43 tree
+ * (got exactly {ApiClient:98, ApiTask:8}, total 106), and the gate's own
+ * green re-run measures the 95-distinct set ALL tuple-exact against the
+ * vendored 418-route manifest (both tuples ship in it: GET
+ * /api/v1/media/{id}/trailers and /extras at serverSha 413765b6; the two
+ * restorations are precisely the tuples the CR-1 row above retired from the
+ * builder set — ratings stays unbuilt, its route is manifest-served but has
+ * no consumer).
+ * S-roku-45b: 106->108 / ApiClient 98->100 - the two device-session legs
+ * this step adds (listAuthSessions GET /auth/sessions, revokeAuthSession
+ * DELETE /auth/sessions/{id} - UrlEncode-built m.request limbs in
+ * source/lib/ApiClient.brs) are the only new request sites; ApiTask stays 8
+ * (its two new op branches forward to the typed methods, same non-site law
+ * as S-roku-46). The rotation was measured from this gate's own red at the
+ * S-roku-45b tree (got exactly {ApiClient:100, ApiTask:8}, total 108), and
+ * the gate's own green re-run measures the 97-distinct set ALL tuple-exact
+ * against the vendored 418-route manifest (both tuples ship in it: GET
+ * /api/v1/auth/sessions and DELETE /api/v1/auth/sessions/{id} at serverSha
+ * 413765b6 - the server-side crown feature's routes, which the TV finally
+ * drives).
+ * S-roku-42: 111->121 / ApiClient 103->113 - this step adds exactly TWO
+ * request sites (searchSubtitles GET /media/{id}/subtitles/search and
+ * downloadSubtitle POST /media/{id}/subtitles/download, UrlEncode-built
+ * m.request limbs in source/lib/ApiClient.brs); ApiTask stays 8 (the two
+ * subtitle op arms forward to the typed methods, same non-site law as
+ * S-roku-46). The remaining +8 delta is ABSORBED PRE-EXISTING DRIFT,
+ * disclosed per the gate's own reason mandate: three earlier lanes landed
+ * eight request legs without rotating this pin - +3 S-roku-41 (e6f6971,
+ * settings/theme picker), +4 S-roku-39 (600ddb2, live-tv client-4), +1
+ * S-roku-39c (c7183860, record-now leg) - and a
+ * pristine checkout of the baseline c718386 fails this gate with got
+ * {ApiClient:111, total:119} against the same pin (measured in-lane,
+ * clean clone, exit=1). Re-pinned from this gate's own red at the S-roku-42
+ * tree (got exactly {ApiClient:113, ApiTask:8}, total 121); the green
+ * re-run measures the whole set tuple-exact against the vendored 418-route
+ * manifest (both subtitle tuples ship in it: GET /api/v1/media/{id}/
+ * subtitles/search and POST /api/v1/media/{id}/subtitles/download at
+ * serverSha 413765b6 - the server-proxied subtitle surface the TV finally
+ * drives).
  */
 const CHECK_COUNTS = {
-  totalSites: 98,
-  perFile: { 'source/lib/ApiClient.brs': 90, 'components/ApiTask.brs': 8 },
+  totalSites: 121,
+  perFile: { 'source/lib/ApiClient.brs': 113, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

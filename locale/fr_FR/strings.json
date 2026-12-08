@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.30.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -27,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -37,7 +39,6 @@
       "components/SeriesScene.brs",
       "components/ServerPickerScene.brs",
       "components/SettingsScene.brs",
-      "components/SyncPlayScene.brs",
       "components/UserAdminActionsScene.brs",
       "components/UserAdminScene.brs",
       "source/lib/Utilities.brs"
@@ -52,6 +53,7 @@
     "section_notifications": "Notifications",
     "section_about": "À propos",
     "item_user_email": "E-mail de l'utilisateur",
+    "item_profiles": "Profils",
     "item_server_url": "URL du serveur",
     "item_playback_preferences": "Préférences de lecture",
     "item_caption_mode": "Mode de sous-titres",
@@ -62,10 +64,24 @@
     "item_email_notifications": "Notifications par e-mail",
     "item_version": "Version",
     "desc_user_email": "Afficher l'e-mail de votre compte et vous déconnecter",
+    "desc_profiles": "Changer de profil actif",
+    "item_sessions": "Appareils et sessions",
+    "desc_sessions": "Voir les appareils connectés et révoquer ceux auxquels vous ne faites plus confiance",
     "desc_server_url": "Afficher et changer l'adresse du serveur",
     "desc_playback_preferences": "Configurer la qualité de lecture et la lecture automatique",
     "desc_caption_mode": "Activer ou désactiver les sous-titres",
     "desc_picture_in_picture": "Activer l'image dans l'image pendant la lecture",
+    "section_appearance": "Apparence",
+    "item_theme": "Thème",
+    "desc_theme": "Choisissez le thème enregistré sur votre compte",
+    "status_loading_themes": "Chargement des thèmes…",
+    "status_themes_failed": "Impossible de charger le catalogue de thèmes",
+    "status_theme_saving": "Enregistrement du thème…",
+    "status_theme_saved": "Thème enregistré sur votre compte",
+    "status_theme_save_failed": "Impossible d'enregistrer le thème",
+    "theme_dialog_title": "Thème",
+    "theme_dialog_message": "Thème actuel : {theme}\n\nSélectionnez un thème :",
+    "theme_none_label": "Aucun",
     "desc_clear_history": "Supprimer toutes les données de l'historique",
     "desc_view_history": "Parcourir votre historique de lecture",
     "desc_push_notifications": "Phlix n'envoie pas actuellement de notifications push vers cet appareil",
@@ -122,6 +138,9 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s) : {detail}"
   },
   "detail": {
+    "markers": "Marqueurs",
+    "no_markers_available": "Aucun marqueur",
+    "error_marker_delete_message": "Impossible de supprimer le marqueur",
     "favorite_add": "Ajouter aux favoris",
     "favorite_remove": "Retirer des favoris",
     "watched_mark": "Marquer comme vu",
@@ -145,7 +164,6 @@
     "row_extras": "Bonus",
     "row_trailers": "Bandes-annonces et promos",
     "row_crew": "Équipe",
-    "no_collections_available": "Aucune collection disponible.",
     "collection_no_id": "La collection n’a pas d’ID"
   },
   "utilities": {
@@ -166,35 +184,21 @@
     "rating_x": "X"
   },
   "syncplay": {
+    "chat_hint": "Écrivez un message…",
     "code_hint": "Commence par sp_…",
     "code_label": "Code du groupe",
     "code_missing": "Saisissez d'abord le code du groupe",
-    "create_room": "Créer un salon",
-    "default_group_name": "Groupe",
-    "default_room_name": "Salon Roku",
-    "hint_group_name": "Nom du groupe…",
     "join": "Rejoindre",
     "join_with_code": "Rejoindre avec un code",
-    "label_public_room": "Salon public",
-    "label_room_name": "Nom du salon",
-    "leave_room": "Quitter le salon",
-    "members_count": "{count} membres",
-    "members_count_one": "{count} membre",
-    "members_label": "Membres",
+    "message_label": "Message",
     "password_label": "Mot de passe (facultatif)",
-    "public_rooms": "Salons publics",
     "role_guest": "Invité",
     "role_host": "Hôte",
-    "status_connected": "Connecté au groupe",
-    "status_creating_group": "Création du groupe…",
+    "send": "Envoyer",
+    "send_message": "Envoyer un message",
     "status_hash_unavailable": "Cet appareil ne peut pas déverrouiller un groupe protégé par mot de passe.",
-    "status_joining_group": "Connexion au groupe…",
-    "status_loading_groups": "Chargement des groupes…",
-    "status_no_public_groups": "Aucun groupe public disponible. Créez-en un pour commencer.",
     "status_tls_refused": "Regarder ensemble ne peut pas utiliser une adresse de serveur sécurisée (HTTPS).",
-    "title": "Regarder ensemble",
-    "visibility_private": "[privé]",
-    "visibility_public": "[public]"
+    "title": "Regarder ensemble"
   },
   "common": {
     "admin": "Admin",
@@ -238,6 +242,7 @@
     "pause": "Pause",
     "photos": "Photos",
     "play": "Lecture",
+    "playlists": "Listes de lecture",
     "prev": "Précédent",
     "profile": "Profil",
     "profiles": "Profils",
@@ -317,10 +322,20 @@
     "err_transcode_timeout": "Cette vidéo met plus de temps que prévu à se préparer. Réessayez pour continuer à attendre.",
     "leave": "Quitter",
     "mark_watched_failed": "Impossible de marquer comme vu — le titre reste peut-être dans Reprendre la lecture",
+    "marker": "Marqueur",
+    "marker_failed": "Impossible d'ajouter le marqueur",
+    "marker_saved": "Marqueur ajouté à {time}",
+    "marker_title": "Ajouter un marqueur",
+    "marker_type_ad": "Public",
+    "marker_type_chapter": "Chapitre",
+    "marker_type_credits": "Générique",
+    "marker_type_intro": "Intro",
+    "marker_type_outro": "Fin",
     "no_audio_tracks": "Aucune piste audio disponible pour ce contenu",
     "no_chapters": "Aucun chapitre disponible pour ce contenu",
     "no_chapters_status": "Aucun chapitre disponible",
     "no_subtitle_tracks": "Aucune piste de sous-titres disponible pour ce contenu",
+    "party_chat": "{member}: {message}",
     "party_connected": "Connecté à la soirée d'écoute",
     "party_disconnected": "Soirée d'écoute déconnectée",
     "party_error_fallback": "Erreur SyncPlay",
@@ -330,6 +345,8 @@
     "party_host_resumed": "L'hôte a repris",
     "party_media_mismatch": "Le groupe lit un autre contenu. En attente de synchronisation.",
     "party_member_joined": "{member} a rejoint",
+    "party_queue_updated": "La file d'attente a changé",
+    "party_typing": "{member} est en train d'écrire…",
     "party_you_are_host": "Vous êtes maintenant l'hôte",
     "playback_error": "Erreur de lecture",
     "playing_in": "Démarrage dans {seconds} s",
@@ -366,6 +383,9 @@
     "sync_status_no_groups": "Aucun groupe — créez-en un pour commencer",
     "sync_status_select_group": "Sélectionnez un groupe à rejoindre ou créez-en un",
     "sync_status_unavailable": "SyncPlay indisponible",
+    "sync_transfer_hint": "Appuyez sur liste pour choisir un membre à passer l'hébergement",
+    "sync_transfer_offer": "Appuyez sur infos pour donner l'hébergement à {member}",
+    "sync_transfer_sent": "Le groupe a été invité à nommer {member} hôte",
     "track_default": "Par défaut",
     "track_forced": "Forcé",
     "track_unknown": "Inconnu",
@@ -373,13 +393,22 @@
     "transcode_preparing_elapsed": "Préparation… {seconds}s",
     "up_next_in": "À suivre dans",
     "up_next_title": "À suivre : {title}",
-    "video_quality": "Qualité vidéo"
+    "video_quality": "Qualité vidéo",
+    "subtitle_search": "Rechercher des sous-titres",
+    "subtitle_searching": "Recherche de sous-titres…",
+    "subtitle_search_no_results": "Aucun sous-titre trouvé",
+    "subtitle_search_failed": "Échec de la recherche de sous-titres",
+    "subtitle_download_failed": "Échec du téléchargement du sous-titre",
+    "subtitle_download_quota": "Quota de téléchargements du fournisseur de sous-titres dépassé",
+    "subtitle_added": "Sous-titre ajouté"
   },
   "home": {
     "continue_watching": "Reprendre la lecture",
     "select_library": "Sélectionnez une bibliothèque",
     "rail_failed": "Échec du chargement du contenu d'accueil — appuyez sur OK pour réessayer",
-    "start_failed": "Impossible de démarrer la lecture — réessayez"
+    "start_failed": "Impossible de démarrer la lecture — réessayez",
+    "most_watched": "Les plus vus",
+    "recently_added": "Ajoutés récemment"
   },
   "dashboard": {
     "failed_row": "Échec du chargement — appuyez sur OK pour réessayer",
@@ -467,6 +496,25 @@
   "collections": {
     "empty": "Aucune collection"
   },
+  "playlists": {
+    "header": "Listes de lecture",
+    "empty": "Aucune liste de lecture",
+    "new": "Nouvelle liste de lecture",
+    "manage": "Gérer les listes de lecture",
+    "rename": "Renommer la liste de lecture",
+    "delete": "Supprimer la liste de lecture",
+    "create": "Créer",
+    "choose_library": "Choisir une bibliothèque",
+    "type_name": "Saisissez un nom, puis sélectionnez Créer",
+    "delete_confirm": "Supprimer cette liste de lecture ?",
+    "delete_hint": "Appuyez sur OK pour supprimer, sur Retour pour annuler",
+    "created": "Liste de lecture créée",
+    "renamed": "Liste de lecture renommée",
+    "deleted": "Liste de lecture supprimée",
+    "create_failed": "Impossible de créer la liste de lecture",
+    "rename_failed": "Impossible de renommer la liste de lecture",
+    "delete_failed": "Impossible de supprimer la liste de lecture"
+  },
   "recommendations": {
     "empty": "Pas encore de recommandations"
   },
@@ -489,7 +537,11 @@
   },
   "seriesrules": {
     "title": "Règles de série",
-    "no_rules": "Aucune règle de série"
+    "no_rules": "Aucune règle de série",
+    "actions_title": "Règle de série",
+    "delete": "Supprimer cette règle",
+    "deleted": "Règle de série supprimée",
+    "delete_failed": "Impossible de supprimer la règle de série"
   },
   "library": {
     "failed": "Impossible de charger la bibliothèque — appuyez sur OK pour réessayer",
@@ -511,7 +563,31 @@
   },
   "profiles": {
     "title_with_name": "Profils — {profile}",
-    "empty": "Aucun profil"
+    "empty": "Aucun profil",
+    "verify": "Vérifier",
+    "verify_title": "Saisissez le code PIN de ce profil",
+    "verify_failed": "Ce code PIN est incorrect.",
+    "pin_hint": "PIN",
+    "pin_missing": "Saisissez le code PIN de ce profil.",
+    "pin_length": "Le code PIN doit comporter 4 ou 6 chiffres.",
+    "pin_digits": "Le code PIN ne doit contenir que des chiffres.",
+    "already_active": "Ce profil est déjà utilisé.",
+    "switched": "Connecté en tant que {profile}.",
+    "switch_failed": "Impossible de changer de profil.",
+    "throttled": "Trop de tentatives de code PIN. Réessayez dans quelques minutes."
+  },
+  "devicesessions": {
+    "title": "Appareils et sessions",
+    "empty": "Aucune session trouvée",
+    "unknown": "Appareil",
+    "current": "Cet appareil",
+    "confirm_title": "Révoquer la session ?",
+    "confirm_message": "L'autre appareil sera déconnecté.",
+    "revoke": "Révoquer",
+    "revoked": "Session révoquée",
+    "revoke_failed": "Impossible de révoquer cette session.",
+    "list_failed": "Impossible de charger vos sessions.",
+    "current_blocked": "Ceci est l'appareil que vous utilisez actuellement."
   },
   "parentalcontrols": {
     "access_schedules": "Planifications d'accès",
@@ -592,13 +668,31 @@
     "unavailable": "Télé en direct indisponible",
     "no_channels": "Aucune chaîne",
     "start_failed": "Impossible de démarrer la chaîne",
-    "tuning": "Réglage…"
+    "tuning": "Réglage…",
+    "actions_title": "Chaîne",
+    "record_now": "Enregistrer maintenant",
+    "record_now_scheduled": "Enregistrement programmé",
+    "record_now_no_program": "Aucun programme diffusé actuellement",
+    "record_now_failed": "Impossible de programmer l'enregistrement"
   },
   "guide": {
-    "no_programs": "Aucun programme"
+    "no_programs": "Aucun programme",
+    "actions_title": "Programme",
+    "record": "Enregistrer ce programme",
+    "record_series": "Enregistrer la série",
+    "record_scheduled": "Enregistrement programmé",
+    "record_failed": "Échec de la programmation de l'enregistrement",
+    "series_rule_added": "Enregistrement de série ajouté",
+    "series_rule_failed": "Échec de l'ajout de l'enregistrement de série"
   },
   "recordings": {
-    "no_recordings": "Aucun enregistrement"
+    "no_recordings": "Aucun enregistrement",
+    "actions_title": "Enregistrement",
+    "delete": "Supprimer l'enregistrement",
+    "deleted": "Enregistrement supprimé",
+    "delete_failed": "Échec de la suppression de l'enregistrement",
+    "not_playable": "Pas encore prêt à être lu",
+    "play_failed": "Échec du démarrage de la lecture"
   },
   "useradmin": {
     "empty": "Aucun utilisateur",

@@ -18,125 +18,16 @@
 ' SyncPlayErrors reads pkg:/tests/fixtures/error-codes.json, which ships
 ' via a matching full-file remap so the cross-registry pin is real bytes
 ' on device, not a fixture-absent vacuous pass.
-' Files: SyncPlayManager / AppContext / RedirectCustody / AuthManager / ApiClient / CaptionsMode
+' Files: AppContext / RedirectCustody / AuthManager / ApiClient / CaptionsMode
 ' ===========================================================================
 
 import "pkg:/source/rooibos/BaseTestSuite.bs"
 import "pkg:/source/phlix_tests/rooibos/assert-shim.brs"
-import "pkg:/source/phlix_tests/unit/SyncPlayManager.test.brs"
 import "pkg:/source/phlix_tests/unit/AppContext.test.brs"
 import "pkg:/source/phlix_tests/unit/RedirectCustody.test.brs"
 import "pkg:/source/phlix_tests/unit/AuthManager.test.brs"
 import "pkg:/source/phlix_tests/unit/ApiClient.test.brs"
 import "pkg:/source/phlix_tests/unit/CaptionsMode.test.brs"
-
-@suite
-class PhlixRooibosSyncPlayManagerSuite extends rooibos.BaseTestSuite
-    sub new()
-        super()
-        this.name = "SyncPlayManager"
-    end sub
-
-    protected override function beforeEach()
-        __brsHdrReset()
-    end function
-
-    protected override function afterEach()
-        fails = __brsHdrCount()
-        if fails > 0
-            m.fail("assert harness recorded " + fails.toString() + " failed assertion(s)")
-        end if
-    end function
-
-    @describe("flat unit")
-    sub flatUnit()
-    end sub
-
-    @it("TestSyncPlayManagerInit")
-    sub t_TestSyncPlayManagerInit()
-        TestSyncPlayManagerInit()
-    end sub
-
-    @it("TestSyncPlayManagerInitWithInvalidApi")
-    sub t_TestSyncPlayManagerInitWithInvalidApi()
-        TestSyncPlayManagerInitWithInvalidApi()
-    end sub
-
-    @it("TestSyncPlayManagerGetGroupsWithInvalidApi")
-    sub t_TestSyncPlayManagerGetGroupsWithInvalidApi()
-        TestSyncPlayManagerGetGroupsWithInvalidApi()
-    end sub
-
-    @it("TestSyncPlayManagerGetGroupsWithNonArrayResult")
-    sub t_TestSyncPlayManagerGetGroupsWithNonArrayResult()
-        TestSyncPlayManagerGetGroupsWithNonArrayResult()
-    end sub
-
-    @it("TestSyncPlayManagerCreateGroupWithInvalidApi")
-    sub t_TestSyncPlayManagerCreateGroupWithInvalidApi()
-        TestSyncPlayManagerCreateGroupWithInvalidApi()
-    end sub
-
-    @it("TestSyncPlayManagerJoinGroupWithInvalidApi")
-    sub t_TestSyncPlayManagerJoinGroupWithInvalidApi()
-        TestSyncPlayManagerJoinGroupWithInvalidApi()
-    end sub
-
-    @it("TestSyncPlayManagerLeaveGroupWithInvalidApi")
-    sub t_TestSyncPlayManagerLeaveGroupWithInvalidApi()
-        TestSyncPlayManagerLeaveGroupWithInvalidApi()
-    end sub
-
-    @it("TestSyncPlayManagerLeaveGroupWithNoSession")
-    sub t_TestSyncPlayManagerLeaveGroupWithNoSession()
-        TestSyncPlayManagerLeaveGroupWithNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerIsInGroup")
-    sub t_TestSyncPlayManagerIsInGroup()
-        TestSyncPlayManagerIsInGroup()
-    end sub
-
-    @it("TestSyncPlayManagerIsHostWhenNoSession")
-    sub t_TestSyncPlayManagerIsHostWhenNoSession()
-        TestSyncPlayManagerIsHostWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerGetGroupIdWhenNoSession")
-    sub t_TestSyncPlayManagerGetGroupIdWhenNoSession()
-        TestSyncPlayManagerGetGroupIdWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerGetSessionIdWhenNoSession")
-    sub t_TestSyncPlayManagerGetSessionIdWhenNoSession()
-        TestSyncPlayManagerGetSessionIdWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerGetServerUrlWhenNoSession")
-    sub t_TestSyncPlayManagerGetServerUrlWhenNoSession()
-        TestSyncPlayManagerGetServerUrlWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerGetGroupNameWhenNoSession")
-    sub t_TestSyncPlayManagerGetGroupNameWhenNoSession()
-        TestSyncPlayManagerGetGroupNameWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerGetMemberCountWhenNoSession")
-    sub t_TestSyncPlayManagerGetMemberCountWhenNoSession()
-        TestSyncPlayManagerGetMemberCountWhenNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerBuildWsPartsWithNoSession")
-    sub t_TestSyncPlayManagerBuildWsPartsWithNoSession()
-        TestSyncPlayManagerBuildWsPartsWithNoSession()
-    end sub
-
-    @it("TestSyncPlayManagerUpdateFromGroupStateWithNoSession")
-    sub t_TestSyncPlayManagerUpdateFromGroupStateWithNoSession()
-        TestSyncPlayManagerUpdateFromGroupStateWithNoSession()
-    end sub
-end class
 
 @suite
 class PhlixRooibosAppContextSuite extends rooibos.BaseTestSuite
@@ -246,6 +137,7 @@ class PhlixRooibosRedirectCustodySuite extends rooibos.BaseTestSuite
     @it("TestIsPrivateHostAddressTruthTable")
     sub t_TestIsPrivateHostAddressTruthTable()
         TestIsPrivateHostAddressTruthTable()
+
     end sub
 
     @it("TestCleartextRemoteGateTruthTable")

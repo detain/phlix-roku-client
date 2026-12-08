@@ -42,7 +42,7 @@
                font="font:MediumSystemFont"
                color="#FFFFFF"
                id="detailLabel" />
-        <Rectangle height="40" width="1280" translation="[0,680]" color="#0d0d1a">
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
             <Label height="40" width="1200" translation="[40,8]"
                    text="Loading…"
                    font="font:MediumSystemFont"

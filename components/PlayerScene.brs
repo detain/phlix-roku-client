@@ -101,6 +101,17 @@ sub Init()
     m.sleepButton = m.top.FindNode("sleepButton")
     if m.sleepButton <> invalid then m.sleepButton.ObserveField("buttonSelected", "OnSleepButtonPressed")
 
+    ' [S-roku-47 phlix-roku-077] Marker create surface: same additive shape
+    ' as the sleep trio - a transport-row button opening a type-picker panel
+    ' whose rows stamp the playhead at open time (see ToggleMarkerPanel).
+    m.markerButton = m.top.FindNode("markerButton")
+    if m.markerButton <> invalid then m.markerButton.ObserveField("buttonSelected", "OnMarkerButtonPressed")
+    m.markerPanel = m.top.FindNode("markerPanel")
+    m.markerTypeList = m.top.FindNode("markerTypeList")
+    if m.markerTypeList <> invalid then m.markerTypeList.ObserveField("itemSelected", "OnMarkerTypeSelected")
+    m.markerCancelButton = m.top.FindNode("markerCancelButton")
+    if m.markerCancelButton <> invalid then m.markerCancelButton.ObserveField("buttonSelected", "OnMarkerCancelPressed")
+
     ' ============================================================= '
     ' P3-S4 Picture-in-Picture: PiP snapshot overlay. Additive -      '
     ' default playback path is byte-unchanged when never used.        '
@@ -144,6 +155,13 @@ sub Init()
     m.trickplayTask = CreateObject("roSGNode", "ApiTask")
     m.trickplayTask.ObserveField("response", "OnTrickplayResponse")
     m.top.Append(m.trickplayTask)
+    ' [S-roku-42, phlix-roku-045] Dedicated one-shot node for the server-
+    ' proxied subtitle search/download legs — separate node per the same
+    ' conjoining law trickplayTask records: a menu-triggered provider round
+    ' trip must never share a task with session/transcode/scrub ops.
+    m.subtitleTask = CreateObject("roSGNode", "ApiTask")
+    m.subtitleTask.ObserveField("response", "OnSubtitleResponse")
+    m.top.Append(m.subtitleTask)
 
     m.itemId = ""
     m.item = invalid
@@ -213,6 +231,31 @@ sub Init()
     m.lastRemoteSeekSec = invalid     ' MJ-10: duplicate-seek suppression memory
     m.userSeekInteractMs = 0&         ' last LOCAL seek press (NowMs base - Check 89)
     m.syncGroupIds = []             ' parallel array of group ids for syncGroupList rows
+    ' S-roku-36b [phlix-roku-040]: SPEC §3 inbound render state. The roster
+    ' feeds member names (chat/typing display + the host-transfer target
+    ' cycle); typing entries self-expire (SPEC §4.3: the wire carries NO
+    ' cleanup floor); syncQueue keeps the latest opaque snapshot;
+    ' syncNudgeApplyMs is the directed-nudge cooldown memory; the transfer
+    ' pair is the crown-relay UI state; syncPbsMismatchNotified mirrors the
+    ' S-roku-28 once-per-join notice discipline on the playback_sync gate.
+    m.syncRoster = {}               ' member id -> display name (group_state.members)
+    m.syncTyping = {}               ' member id -> expiry L& (NowMs base)
+    m.syncTypingTimer = invalid     ' self-expiry sweep timer
+    m.syncQueue = []                ' latest queue broadcast snapshot (opaque)
+    m.syncNudgeApplyMs = invalid    ' last DIRECTED nudge apply (cooldown gate)
+    m.syncTransferTargetId = ""     ' pending host-transfer pick
+    m.syncTransferIdx = 0           ' roster cycle cursor
+    m.syncPbsMismatchNotified = false
+    ' S-roku-36c [phlix-roku-040]: SPEC §3 OUTBOUND sender state. The chat
+    ' composer is a second mutually-exclusive swap inside syncPanel (mirror
+    ' of MJ-2's code mode); syncTypingSent is the announcement latch (we
+    ' only ever flip the wire when the latch moves), and syncTypingIdleTimer
+    ' self-retracts an announcement the peers will expire anyway — SPEC
+    ' carries NO cleanup floor, so a producer that vanishes mid-typing must
+    ' still not strand the banner past its TTL on every consumer.
+    m.syncChatMode = false
+    m.syncTypingSent = false
+    m.syncTypingIdleTimer = invalid
 
     m.syncPanel = m.top.FindNode("syncPanel")
     m.syncGroupList = m.top.FindNode("syncGroupList")
@@ -230,6 +273,12 @@ sub Init()
     m.syncCodePasswordInput = m.top.FindNode("syncCodePasswordInput")
     m.syncCodeJoinButton = m.top.FindNode("syncCodeJoinButton")
     m.syncCodeCancelButton = m.top.FindNode("syncCodeCancelButton")
+    ' [S-roku-36c] chat composer nodes (same one-swap-in-panel idiom).
+    m.syncChatButton = m.top.FindNode("syncChatButton")
+    m.syncChatGroup = m.top.FindNode("syncChatGroup")
+    m.syncChatInput = m.top.FindNode("syncChatInput")
+    m.syncChatSendButton = m.top.FindNode("syncChatSendButton")
+    m.syncChatCancelButton = m.top.FindNode("syncChatCancelButton")
 
     ' M-ROKU-19: scene-level attribution banner (visible while the sync panel is
     ' closed) + its auto-hide timer. syncUserStopped suppresses the "disconnected"
@@ -246,6 +295,12 @@ sub Init()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.ObserveField("buttonSelected", "OnSyncJoinCodePressed")
     if m.syncCodeJoinButton <> invalid then m.syncCodeJoinButton.ObserveField("buttonSelected", "OnSyncCodeJoinPressed")
     if m.syncCodeCancelButton <> invalid then m.syncCodeCancelButton.ObserveField("buttonSelected", "OnSyncCodeCancelPressed")
+    ' [S-roku-36c] the chat trio + the composer text feed (typing flips ride
+    ' the same field-change idiom the player uses everywhere).
+    if m.syncChatButton <> invalid then m.syncChatButton.ObserveField("buttonSelected", "OnSyncChatPressed")
+    if m.syncChatSendButton <> invalid then m.syncChatSendButton.ObserveField("buttonSelected", "OnSyncChatSendPressed")
+    if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.ObserveField("buttonSelected", "OnSyncChatCancelPressed")
+    if m.syncChatInput <> invalid then m.syncChatInput.ObserveField("text", "OnSyncChatTextChanged")
 
     ' REST group-list snapshot task is created LAZILY on first panel open (see
     ' ToggleSyncPanel) so the default playback path is truly byte-unchanged - no
@@ -289,6 +344,9 @@ sub Init()
     m.masterUrl = ""                ' the multi-variant master url (Auto / native ABR)
     m.qualityPanelOpen = false      ' true while the picker overlay is visible
     m.sleepTimerPanelOpen = false   ' true while the sleep-timer panel is visible
+    m.markerPanelOpen = false       ' [S-roku-47] true while the marker panel is visible
+    m.markerPositionSeconds = 0     ' [S-roku-47] playhead captured when the panel opened
+    m.pendingMarkerStartMs = 0      ' [S-roku-47] startMs of the in-flight create (toast text)
     m.pipActive = false            ' true while PiP snapshot overlay is active
     m.qualityIds = []               ' parallel id array for qualityList rows ("auto" + rung ids)
     m.switchingQuality = false      ' one-shot guard: a content swap is in flight (see OnPlayerStateChange)
@@ -312,6 +370,11 @@ sub Init()
     m.settingsPanelOpen = false      ' true while the settings overlay is visible
     m.trackListPanelOpen = false     ' true while the audio/subtitle sub-list is open
     m.trackListType = ""             ' "audio" or "subtitle" or "captionMode"
+    ' [S-roku-42, phlix-roku-045] Server-proxied subtitle search state: the
+    ' candidate list is session-scoped (re-searched on demand, never
+    ' persisted — downloadIds are provider-live and go stale), and the
+    ' panel type "subtitleSearch" routes selection through it.
+    m.subtitleCandidates = []
 
     m.settingsPanel = m.top.FindNode("settingsPanel")
     m.settingsList = m.top.FindNode("settingsList")
@@ -534,6 +597,22 @@ sub Show(itemId as String, args as Object)
     stream = CreateObject("roSGNode", "ContentNode")
     stream.url = streamUrl
     stream.streamformat = streamFormat
+    ' [S-roku-42, phlix-roku-039] Sidecar subtitle tracks. The server ships
+    ' EVERY subtitle playback-info advertises as an external signed URL
+    ' (StreamTrackShaper S507/AD-8 — nothing is muxed into the container the
+    ' TV plays), so the Video node sees zero in-stream tracks and the menu
+    ' was selection theater for any non-embedded language. Attach the
+    ' admissible sidecars onto the SAME content node that owns the stream
+    ' url: the signed ?exp&sig rides the query (no Bearer on device fetches)
+    ' and the entry `name` is the stringified server id, so selection can
+    ' round-trip through NodeSidecarTrackName below. Tracks failing the TLS/
+    ' admissibility law drop one-by-one — a lone bad sidecar never sinks
+    ' playback. Whether the firmware renders these mid-session is the
+    ' device-verification arm the plan names; the attach is the documented
+    ' ContentNode mechanism, the honest next-play guarantee is the rebuilt
+    ' list on every fresh content assignment.
+    sidecars = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+    if sidecars.Count() > 0 then stream.subtitleTracks = sidecars
     m.videoPlayer.content = stream
 
     ' R6.5: Read device caption mode and apply to Video node.
@@ -820,6 +899,17 @@ sub OnApiResponse(event as Object)
         if m.pendingUpNextItem <> invalid then
             OnUpNextPlaybackInfoResponse(resp)
         end if
+    else if resp.op = "createMarker" then
+        ' [S-roku-47 phlix-roku-077] The create reply rides the transient
+        ' warning channel (SetProgressWarning): success names the stored
+        ' start time (captured at dispatch - the envelope echoes op only,
+        ' and the upsert key IS this value), failure speaks the catalog
+        ' caption, never the server's prose (M-ROKU-03).
+        if resp.ok then
+            SetProgressWarning(TranslateWithParams("player_marker_saved", { time: FormatMarkerTime(m.pendingMarkerStartMs) }))
+        else
+            SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        end if
     end if
     ' Note: getTranscodeStatus is now handled by OnTranscodePollResponse on
     ' m.transcodePollTask (separate node to avoid conjoining poll and start ops).
@@ -889,6 +979,12 @@ sub PlayHls(url as Object)
     stream = CreateObject("roSGNode", "ContentNode")
     stream.url = url
     stream.streamformat = "hls"
+    ' [S-roku-42, phlix-roku-039] Same sidecar law as the direct-play build:
+    ' the external subtitle set is stream-format agnostic (server signs the
+    ' sidecar URLs for the item, not the rendition), so the transcode/HLS
+    ' lane and every PlayHls-driven quality swap carry the identical menu.
+    sidecars = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+    if sidecars.Count() > 0 then stream.subtitleTracks = sidecars
     m.videoPlayer.content = stream
     m.videoPlayer.control = "play"
     m.isPlaying = true
@@ -1056,11 +1152,12 @@ sub HideControls()
     ShowControls(false)
 end sub
 
-' C20: true when any player sub-surface (sleep/PiP/sync/quality/settings/
-' track-list) is open. Those surfaces own focus while visible; the control
-' overlay reveal/hide must not steal it from them.
+' C20: true when any player sub-surface (sleep/marker/PiP/sync/quality/
+' settings/track-list) is open. Those surfaces own focus while visible; the
+' control overlay reveal/hide must not steal it from them.
 function AnyPlayerPanelOpen() as Boolean
     if m.sleepTimerPanelOpen then return true
+    if m.markerPanelOpen then return true
     if m.pipActive then return true
     if m.syncPanelOpen then return true
     if m.qualityPanelOpen then return true
@@ -1136,6 +1233,12 @@ sub StopPlayback()
         ' below contradicted that premise — on a nil player it faults the
         ' sub right after the stop write (or, where the firmware tolerates
         ' the member miss, reports a bogus position to ReportProgress).
+        ' [S-roku-06 adjacent cure, disclosed]: the era's own CHECK98 R1
+        ' shape law orders the stop write BEFORE the final-position read
+        '(guard < control < read < end if); a later edit had re-flattened
+        ' the read above the write and the upstream leg missed it. Control
+        ' writes are async on SceneGraph, so the read value is unchanged.
+        m.videoPlayer.control = "stop"
         position = m.videoPlayer.position
         if position > 0 then
             ' Finalize write #1: the trailing report (buffered when the API
@@ -1143,7 +1246,6 @@ sub StopPlayback()
             ' same connection, still ahead of any completion on the other).
             ReportProgress(position)
         end if
-        m.videoPlayer.control = "stop"
     end if
 
     ' Finalize write #2 - LAST one issued, per the ordering law above.
@@ -1676,6 +1778,17 @@ sub ClosePlayer()
         m.sleepButton.UnObserveField("buttonSelected")
     end if
 
+    ' --- [S-roku-47] marker panel trio: pair every Observe above ---
+    if m.markerButton <> invalid then
+        m.markerButton.UnObserveField("buttonSelected")
+    end if
+    if m.markerTypeList <> invalid then
+        m.markerTypeList.UnObserveField("itemSelected")
+    end if
+    if m.markerCancelButton <> invalid then
+        m.markerCancelButton.UnObserveField("buttonSelected")
+    end if
+
     ' --- P3-S4 PiP cleanup: hide overlay and reset state ---
     if m.pipSnapshotContainer <> invalid then
         m.pipSnapshotContainer.visible = false
@@ -1758,6 +1871,11 @@ sub ClosePlayer()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.UnObserveField("buttonSelected")
     if m.syncCodeJoinButton <> invalid then m.syncCodeJoinButton.UnObserveField("buttonSelected")
     if m.syncCodeCancelButton <> invalid then m.syncCodeCancelButton.UnObserveField("buttonSelected")
+    ' [S-roku-36c]: pairs the chat trio + composer text feed wired in Init.
+    if m.syncChatButton <> invalid then m.syncChatButton.UnObserveField("buttonSelected")
+    if m.syncChatSendButton <> invalid then m.syncChatSendButton.UnObserveField("buttonSelected")
+    if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.UnObserveField("buttonSelected")
+    if m.syncChatInput <> invalid then m.syncChatInput.UnObserveField("text")
     if m.syncListTask <> invalid then m.syncListTask.UnObserveField("response")
 
     ' --- G4 Quality picker teardown (pairs the ObserveField from Init). ---
@@ -1981,6 +2099,15 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             startControlsHideTimer()
         end if
 
+        ' --- [S-roku-47] Marker panel: back closes it, exactly like sleep. ---
+        if m.markerPanelOpen then
+            if key = "back" then
+                CloseMarkerPanel()
+                handled = true
+            end if
+            return handled
+        end if
+
         ' --- P3-S4 Sleep Timer panel handling. ---
         if m.sleepTimerPanelOpen then
             if key = "back" then
@@ -2006,13 +2133,49 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
         '     whole panel from mid-form would strand the typed code. ---
         if m.syncPanelOpen then
             if key = "back" or key = "options" then
-                if m.syncCodeMode then
+                ' [S-roku-36c] one more unwind step: while the chat composer
+                ' is showing, "back"/"options" return to the list (ShowSyncListMode
+                ' retracts the typing announcement + wipes typed text — the same
+                ' stranded-input law MJ-2 bound to the code form).
+                if m.syncChatMode then
+                    ShowSyncListMode()
+                    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
+                else if m.syncCodeMode then
                     ShowSyncListMode()
                     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
                 else
                     CloseSyncPanel()
                 end if
                 handled = true
+            else if m.syncIsHost and m.syncGroupId <> "" and m.syncTask <> invalid then
+                ' S-roku-36b [phlix-roku-040]: crown handoff while the panel is
+                ' open. "list" (=) cycles the transfer target through the
+                ' roster, "info" confirms it; the host_transfer wire arm landed
+                ' in part 1 (SyncPlayTask.HandleCommand) and the part-1 body
+                ' declared this scene trigger as its sibling duty. A member who
+                ' owns nothing to hand over never enters this branch.
+                if key = "list" then
+                    target = CycleSyncTransferTarget()
+                    if target <> "" and m.syncStatusLabel <> invalid then
+                        SetSyncStatus(TranslateWithParams("player_sync_transfer_offer", { member: SyncRosterName(target) }))
+                    end if
+                    handled = true
+                else if key = "info" then
+                    if m.syncTransferTargetId <> "" then
+                        name = SyncRosterName(m.syncTransferTargetId)
+                        if name <> "" then
+                            SendSyncHostTransfer(m.syncTransferTargetId)
+                            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                                NotifyPartyEvent(TranslateWithParams("player_sync_transfer_sent", { member: name }), 5.0!)
+                            end if
+                        end if
+                        m.syncTransferTargetId = ""
+                        m.syncTransferIdx = 0
+                    else if m.syncStatusLabel <> invalid then
+                        SetSyncStatus(Translate("player_sync_transfer_hint"))
+                    end if
+                    handled = true
+                end if
             end if
             return handled
         end if
@@ -2431,6 +2594,10 @@ sub CloseSyncPanel()
     ' the next open behind ToggleSyncPanel's own reset focus).
     ShowSyncListMode()
     m.top.SetFocus(true)
+    ' S-roku-36b: the crown relay is per-open UI state - a folded panel
+    ' drops any half-picked transfer target.
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
 
     ' Stop the SyncPlayTask when the panel is closed. The user may re-open
     ' the panel and reconnect (OnSyncGroupSelected / OnSyncCreatePressed will
@@ -2693,6 +2860,10 @@ sub ShowSyncCodeMode()
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = false
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
+    ' [S-roku-36c] the chat trigger SHARES the y-400 row with Join With Code
+    ' and the code form's button pair rides over that row — same reason the
+    ' trio above goes invisible, so it goes invisible too.
+    if m.syncChatButton <> invalid then m.syncChatButton.visible = false
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = true
 end sub
 
@@ -2703,11 +2874,21 @@ sub ShowSyncListMode()
     ' the next glance (secureMode hides rendering, not the .text field).
     if m.syncCodeInput <> invalid then m.syncCodeInput.text = ""
     if m.syncCodePasswordInput <> invalid then m.syncCodePasswordInput.text = ""
+    ' [S-roku-36c] the chat composer folds under the SAME custody law: the
+    ' typing announcement is retracted BEFORE the wipe (so the idle timer
+    ' cannot fire a stale retraction behind a fresh session, and the clear
+    ' below cannot look like a user-driven "stop typing"), the input goes
+    ' empty, and the trigger row is re-derived from join state.
+    StopSelfTyping()
+    m.syncChatMode = false
+    if m.syncChatInput <> invalid then m.syncChatInput.text = ""
     if m.syncGroupList <> invalid then m.syncGroupList.visible = true
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = true
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = true
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = true
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = false
+    if m.syncChatGroup <> invalid then m.syncChatGroup.visible = false
+    UpdateSyncChatChrome()
 end sub
 
 ' Create a new group (no on-screen keyboard - name is derived from the device).
@@ -2728,10 +2909,16 @@ end sub
 ' the leave + close frames are flushed before it dies.
 sub OnSyncLeavePressed()
     if m.syncTask = invalid then return
+    ' [S-roku-36c] retract an outstanding typing announcement FIRST (still a
+    ' member, so peers get the explicit false rather than waiting on the
+    ' group_state purge), then the goodbye. The clear of m.syncGroupId below
+    ' makes any later composer write structurally impossible.
+    StopSelfTyping()
     m.syncTask.command = { kind: "leave", group_id: m.syncGroupId }
     m.syncFollowing = false
     m.syncIsHost = false
     m.syncGroupId = ""
+    UpdateSyncChatChrome()
     SetSyncStatus(Translate("player_sync_status_left"))
 
     ' M-ROKU-19: intentional stop — suppress the disconnect banner (we just said
@@ -2768,6 +2955,23 @@ sub StopSyncTaskNow()
         m.syncSeekRetryTimer = invalid
     end if
     m.pendingRemoteSeekSec = invalid
+    ' S-roku-36b: the typing sweep dies with the task, and every SPEC §3
+    ' inbound render state is per-connection - cleared here too (the
+    ' open/error/closed arms mirror this reset).
+    if m.syncTypingTimer <> invalid then
+        m.syncTypingTimer.control = "stop"
+        m.syncTypingTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.syncTypingTimer)
+        m.syncTypingTimer = invalid
+    end if
+    ' [S-roku-36c] the producer-side idle retraction dies with the task too.
+    if m.syncTypingIdleTimer <> invalid then
+        m.syncTypingIdleTimer.control = "stop"
+        m.syncTypingIdleTimer.UnObserveField("fire")
+        m.top.RemoveChild(m.syncTypingIdleTimer)
+        m.syncTypingIdleTimer = invalid
+    end if
+    ResetSyncInboundState()
     if m.syncTask <> invalid then
         ' F13 pairing: the ObserveFields from ConnectSyncTask end here too
         ' (event + MN-20's connectionState).
@@ -2776,6 +2980,8 @@ sub StopSyncTaskNow()
         m.syncTask.control = "stop"
         m.syncTask = invalid
     end if
+    ' [S-roku-36c] no task, no send, no trigger row.
+    UpdateSyncChatChrome()
 end sub
 
 ' MJ-7: give the task a bounded grace window to flush the leave + close frames
@@ -2868,6 +3074,8 @@ sub HandleSyncEvent(ev as Object)
         ' adoptable again once the task re-reads group_state on it.
         m.syncAnchorApplied = false
         m.syncAnchorMismatchNotified = false
+        ' S-roku-36b: fresh connection, fresh SPEC §3 render state.
+        ResetSyncInboundState()
 
     else if kind = "group_state" then
         group = invalid
@@ -2895,7 +3103,15 @@ sub HandleSyncEvent(ev as Object)
             role = Translate("syncplay_role_guest")
             if m.syncIsHost then role = Translate("syncplay_role_host")
             SetSyncStatus(TranslateWithParams("player_sync_status_group", { group: gname, members: count, role: role }))
+            ' S-roku-36b: normalise the roster from this frame - SPEC §4.1
+            ' ships members as a dict keyed by member id; the TS reference
+            ' layer mirrors it AND tolerates the array spelling (S416), so we
+            ' accept both.
+            SyncParseRoster(group)
         end if
+        ' [S-roku-36c] join state just moved (id learned, roster parsed) —
+        ' the chat trigger appears exactly when a send could succeed.
+        UpdateSyncChatChrome()
 
         ' MJ-9: SPEC §4 declares group.playback_position "what a joiner adopts
         ' as its starting point"; it carries no as-of stamp (§10.2 join catch-up
@@ -3010,6 +3226,8 @@ sub HandleSyncEvent(ev as Object)
         NotifyPartyEvent(msg, 6.0!)
         m.syncFollowing = false
         m.syncIsHost = false
+        ' S-roku-36b: a wired error ends the directed-nudge/roster story too.
+        ResetSyncInboundState()
 
     else if kind = "closed" then
         SetSyncStatus(Translate("player_sync_status_disconnected"))
@@ -3023,6 +3241,20 @@ sub HandleSyncEvent(ev as Object)
         ' MJ-7: an intentional leave/close reaches this terminal event only AFTER
         ' the task flushed the leave + close frames - stop the thread now.
         if m.syncUserStopped then StopSyncTaskNow()
+        ' S-roku-36b: a dead connection cannot render stale transients.
+        ResetSyncInboundState()
+
+    else if kind = "chat" then
+        HandleSyncChat(ev)
+
+    else if kind = "typing" then
+        HandleSyncTyping(ev)
+
+    else if kind = "queue" then
+        HandleSyncQueue(ev)
+
+    else if kind = "playback_sync" then
+        HandleSyncPlaybackSync(ev)
     end if
 end sub
 
@@ -3253,6 +3485,22 @@ function SyncStringifyId(v as Object) as String
     return ""
 end function
 
+' S-roku-36b: same id-stringify law as SyncStringifyId, but reachable under brs.
+' Measured brs gap (fix2's documented family): brs enforces a function's DECLARED
+' return type against the STATIC type of the returned expression, so SyncStringifyId's
+' `return v` arm (parameter declared Object) aborts headless with "Attempting to
+' return value of type Object" whenever a boxed string flows through it; firmware
+' coerces and runs it. toStr() is the identity on strings and declares String, so
+' the numeric arm delegates to SyncStringifyId - identical values on both engines,
+' and brs also demands statically-String AA indexes. §3 legs normalize here.
+function SyncIdOf(v as Object) as String
+    if v <> invalid then
+        tv = type(v)
+        if tv = "String" or tv = "roString" then return v.toStr()
+    end if
+    return SyncStringifyId(v)
+end function
+
 ' Truthy guard for a possibly-bool/numeric JSON flag (never an Integer<>String
 ' compare). Accepts Boolean true, a non-zero number, or the string "true"/"1".
 function SyncIsTruthy(container as Object, key as String) as Boolean
@@ -3266,6 +3514,447 @@ function SyncIsTruthy(container as Object, key as String) as Boolean
     if tp = "String" or tp = "roString" then return (v = "true" or v = "1")
     return false
 end function
+
+' ---------------------------------------------------------------------
+' S-roku-36b [phlix-roku-040 part 2/3]: consume the SPEC §3 broadcasts the
+' SyncPlayTask began forwarding in 9e8b6c9 (chat/typing/queue/playback_sync)
+' and the host-transfer trigger UI for the part-1 wire arm. The task layer
+' normalised the frames; the scene renders and acts. NOTICE DISCIPLINE (era
+' law, ApplyRemotePlayback seek arm): every Translate-bearing sink sits behind
+' the node-presence guard so the off-device harness never evaluates the
+' argument - brs carries no function-object state for LoadLocaleStrings.
+' ---------------------------------------------------------------------
+
+' Per-(re)join transient render state; the open/error/closed arms and
+' StopSyncTaskNow call this so no stale member name or nudge memory survives
+' a connection.
+sub ResetSyncInboundState()
+    m.syncRoster = {}
+    m.syncTyping = {}
+    m.syncQueue = []
+    m.syncNudgeApplyMs = invalid
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
+    m.syncPbsMismatchNotified = false
+    ' [S-roku-36c] producer side of the same per-connection discipline: the
+    ' announcement latch DIES SILENT here (no retraction write - the socket
+    ' is what just broke, and the consumer sweep self-expires the banner on
+    ' its TTL anyway). The armed idle timer is left to fire into the cleared
+    ' latch exactly like the consumer prune timer above: the handler checks
+    ' the latch, so a dead session cannot emit a ghost retraction.
+    m.syncTypingSent = false
+end sub
+
+' SPEC §4.1: group.members is a DICT keyed by member id whose entries carry
+' {id, name, is_host, joined_at}; the TS reference layer mirrors it AND
+' tolerates the array spelling (S416 law) - normalise BOTH to id->name, then
+' enforce the §4.3 cleanup the wire omits: typing indicators and a dangling
+' transfer target for departed members die with the roster, not a frame.
+sub SyncParseRoster(group as Object)
+    if group = invalid then return
+    roster = {}
+    if group.DoesExist("members") then
+        members = group.members
+        tm = type(members)
+        if tm = "roAssociativeArray" then
+            for each mid in members
+                entry = members[mid]
+                if type(entry) = "roAssociativeArray" then
+                    name = ""
+                    if entry.DoesExist("name") and (type(entry.name) = "String" or type(entry.name) = "roString") then name = entry.name
+                    roster[SyncIdOf(mid)] = name
+                end if
+            end for
+        else if tm = "roArray" then
+            for each entry in members
+                if type(entry) = "roAssociativeArray" then
+                    id = ""
+                    if entry.DoesExist("id") then id = SyncIdOf(entry.id)
+                    if id <> "" then
+                        name = ""
+                        if entry.DoesExist("name") and (type(entry.name) = "String" or type(entry.name) = "roString") then name = entry.name
+                        roster[id] = name
+                    end if
+                end if
+            end for
+        end if
+    end if
+    m.syncRoster = roster
+
+    staleTyping = []
+    for each tid in m.syncTyping
+        if not roster.DoesExist(tid) then staleTyping.Push(tid)
+    end for
+    for each tid in staleTyping
+        m.syncTyping.Delete(tid)
+    end for
+
+    if m.syncTransferTargetId <> "" and not roster.DoesExist(m.syncTransferTargetId) then
+        m.syncTransferTargetId = ""
+        m.syncTransferIdx = 0
+    end if
+end sub
+
+function SyncRosterName(id as String) as String
+    if id = "" or m.syncRoster = invalid then return ""
+    if m.syncRoster.DoesExist(id) then
+        v = m.syncRoster[id]
+        if type(v) = "String" or type(v) = "roString" then return v
+    end if
+    return ""
+end function
+
+' SPEC §4.2 chat: the fan-out INCLUDES the sender, so every frame renders -
+' the echo is the receipt that the line landed server-side.
+sub HandleSyncChat(ev as Object)
+    if ev = invalid then return
+    msg = ""
+    if ev.DoesExist("message") and (type(ev.message) = "String" or type(ev.message) = "roString") then msg = ev.message
+    if msg = "" then return
+    who = ""
+    if ev.DoesExist("member_name") and (type(ev.member_name) = "String" or type(ev.member_name) = "roString") then who = ev.member_name
+    if who = "" and ev.DoesExist("member_id") and ev.member_id <> invalid then who = SyncRosterName(SyncIdOf(ev.member_id))
+    if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+        NotifyPartyEvent(TranslateWithParams("player_party_chat", { member: who, message: msg }), 6.0!)
+    end if
+end sub
+
+' SPEC §4.3 typing: the broadcast EXCLUDES the sender and the wire carries NO
+' cleanup floor - every consumer must expire stale indicators itself. Each
+' true stamps a 4 s expiry and re-shows the banner (a live typer refreshes it,
+' a silent one lets both die); false deletes the entry outright.
+sub HandleSyncTyping(ev as Object)
+    if ev = invalid then return
+    mid = ""
+    if ev.DoesExist("member_id") and ev.member_id <> invalid then mid = SyncIdOf(ev.member_id)
+    if mid = "" then return
+    if SyncIsTruthy(ev, "is_typing") then
+        m.syncTyping[mid] = NowMs() + 4000&
+        ArmSyncTypingPrune()
+        if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+            NotifyPartyEvent(TranslateWithParams("player_party_typing", { member: SyncRosterName(mid) }), 4.0!)
+        end if
+    else
+        if m.syncTyping.DoesExist(mid) then m.syncTyping.Delete(mid)
+    end if
+end sub
+
+' Keep m.syncTyping bounded even if a member vanishes without a false frame
+' (roster departure covers known drops; this covers every other). One-shot,
+' re-armed while anyone is still live.
+sub ArmSyncTypingPrune()
+    if m.syncTypingTimer = invalid then
+        m.syncTypingTimer = CreateObject("roSGNode", "Timer")
+        m.top.AppendChild(m.syncTypingTimer)
+        m.syncTypingTimer.ObserveField("fire", "OnSyncTypingPruneFired")
+    end if
+    m.syncTypingTimer.control = "stop"
+    m.syncTypingTimer.duration = 4
+    m.syncTypingTimer.repeat = false
+    m.syncTypingTimer.control = "start"
+end sub
+
+sub OnSyncTypingPruneFired(event as Object)
+    nowL& = NowMs()
+    stale = []
+    for each tid in m.syncTyping
+        e = m.syncTyping[tid]
+        if not IsBoxedNumber(e) or e <= nowL& then stale.Push(tid)
+    end for
+    for each tid in stale
+        m.syncTyping.Delete(tid)
+    end for
+    if m.syncTyping.Count() > 0 then ArmSyncTypingPrune()
+end sub
+
+' SPEC §4.2 queue: items are opaque client-side (media_id plus optional
+' media_info the hub relay may narrow). Store the latest snapshot for the
+' sibling surfaces; the disclosure here is the change itself.
+sub HandleSyncQueue(ev as Object)
+    if ev <> invalid and ev.DoesExist("queue") and type(ev.queue) = "roArray" then
+        m.syncQueue = ev.queue
+    else
+        m.syncQueue = []
+    end if
+    if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+        NotifyPartyEvent(Translate("player_party_queue_updated"), 4.0!)
+    end if
+end sub
+
+' SPEC §4.3 playback_sync: the GROUP echo is broadcast (sender included) and
+' stamped with the HOST id; a NUDGE is unicast to the drifting member and
+' carries THAT MEMBER'S OWN id - so the echo-suppression that
+' ApplyRemotePlayback runs on member_id must NOT gate nudges. Roku exposes no
+' playback-rate control; the spec's rate-first law leaves the rate-less
+' fallback unruled (R-SP-W2-04), so the honest consumer path is the task-
+' precomputed adjusted_ms through the era's full seek law: deadband, MJ-10
+' duplicate memory + defer-while-interacting, applyingRemote wrap, S-roku-27
+' sentinel - plus the frame's own tolerance/cooldown declarations.
+sub HandleSyncPlaybackSync(ev as Object)
+    if ev = invalid then return
+    if not m.syncFollowing then return
+    if m.videoPlayer = invalid then return
+
+    nudge = invalid
+    if ev.DoesExist("nudge") and type(ev.nudge) = "roAssociativeArray" then nudge = ev.nudge
+
+    mid = ""
+    if ev.DoesExist("member_id") and ev.member_id <> invalid then mid = SyncIdOf(ev.member_id)
+    ' Our own report flowed back unstamped-by-others and we ARE its
+    ' reference frame; a directed nudge (own id by SPEC design) proceeds.
+    if nudge = invalid and mid <> "" and mid = m.yourId then return
+
+    ' S-roku-28 discipline: a definite different-title frame suppresses the
+    ' correction ONCE per (re)join - visible, not silent.
+    gmedia = ""
+    if ev.DoesExist("current_media_id") then
+        tm = type(ev.current_media_id)
+        if tm = "String" or tm = "roString" then gmedia = ev.current_media_id
+    end if
+    lmedia = ""
+    if m.itemId <> invalid then
+        tl = type(m.itemId)
+        if tl = "String" or tl = "roString" then lmedia = m.itemId
+    end if
+    if gmedia <> "" and lmedia <> "" and gmedia <> lmedia then
+        if not m.syncPbsMismatchNotified then
+            m.syncPbsMismatchNotified = true
+            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                NotifyPartyEvent(Translate("player_party_media_mismatch"), 4.0!)
+            end if
+        end if
+        return
+    end if
+
+    seconds# = 0.0
+    hasAdj = false
+    if ev.DoesExist("adjusted_ms") and IsBoxedNumber(ev.adjusted_ms) then
+        seconds# = ev.adjusted_ms / 1000.0
+        if seconds# < 0 then seconds# = 0.0
+        hasAdj = true
+    end if
+
+    doSeek = false
+    if hasAdj then
+        doSeek = seconds# <> m.lastRemoteSeekSec and Abs(seconds# - m.videoPlayer.position) >= 0.75
+        if doSeek and nudge <> invalid then
+            ' A nudge inside its own declared tolerance is not a correction.
+            drift# = 0.0
+            tol# = 2000.0
+            if nudge.DoesExist("drift_ms") and IsBoxedNumber(nudge.drift_ms) then drift# = nudge.drift_ms
+            if nudge.DoesExist("tolerance_ms") and IsBoxedNumber(nudge.tolerance_ms) then tol# = nudge.tolerance_ms
+            if drift# <= tol# then doSeek = false
+        end if
+        if doSeek and nudge <> invalid then
+            ' Server-declared nudge cooldown (default 1000 ms): a frame that
+            ' lands inside the window never re-seeks.
+            cd& = 1000
+            if nudge.DoesExist("cooldown_ms") and IsBoxedNumber(nudge.cooldown_ms) then cd& = Int(nudge.cooldown_ms)
+            if m.syncNudgeApplyMs <> invalid and (NowMs() - m.syncNudgeApplyMs) < cd& then doSeek = false
+        end if
+    end if
+
+    playing = SyncIsTruthy(ev, "is_playing")
+    m.applyingRemote = true
+    if playing <> m.isPlaying then
+        if playing then
+            m.videoPlayer.control = "play"
+            m.isPlaying = true
+        else
+            m.videoPlayer.control = "pause"
+            m.isPlaying = false
+        end if
+    end if
+    if doSeek then
+        if NowMs() - m.userSeekInteractMs < 1500& then
+            ' MJ-10: the local thumb is mid-burst; defer and retry instead of
+            ' fighting it frame-for-frame.
+            m.pendingRemoteSeekSec = seconds#
+            ArmSyncSeekRetry()
+        else
+            m.videoPlayer.seek = seconds#
+            ' S-roku-27 r1: applied follower seeks stamp the baseline
+            ' sentinel (OnSyncSeekRetryFired carries the law).
+            m.lastReportedPosition = invalid
+            m.lastRemoteSeekSec = seconds#
+            if nudge <> invalid then m.syncNudgeApplyMs = NowMs()
+            if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+                NotifyPartyEvent(Translate("player_party_host_position"), 2.5!)
+            end if
+        end if
+    end if
+    m.applyingRemote = false
+end sub
+
+' Crown relay: "list" cycles the transfer target through the roster minus
+' ourselves; returns the fresh pick ("" when there is nobody to hand to).
+function CycleSyncTransferTarget() as String
+    ids = []
+    if m.syncRoster <> invalid then
+        for each rid in m.syncRoster
+            if rid <> m.yourId then ids.Push(rid)
+        end for
+    end if
+    n = ids.Count()
+    if n = 0 then
+        m.syncTransferTargetId = ""
+        m.syncTransferIdx = 0
+        return ""
+    end if
+    m.syncTransferIdx = (m.syncTransferIdx + 1) mod n
+    m.syncTransferTargetId = ids[m.syncTransferIdx]
+    return m.syncTransferTargetId
+end function
+
+' The command shape is exactly what SyncPlayTask.HandleCommand forwards to
+' the wire (HostTransferPayload stringifies the ids; part 1 law).
+sub SendSyncHostTransfer(targetId as String)
+    if m.syncTask = invalid or m.syncGroupId = "" or targetId = "" then return
+    m.syncTask.command = { kind: "host_transfer", group_id: m.syncGroupId, current_host_id: m.yourId, new_host_id: targetId }
+end sub
+
+' ======================================================================
+' S-roku-36c [phlix-roku-040]: SPEC §3 OUTBOUND sender half — chat +
+' typing. The finding's core charge was one-way watch-party UX: 36 wired
+' the protocol catalog, 36b the inbound consumption, this is the side the
+' estate library has always had (sendChat/sendTyping, M-SYNCPLAY-11 "the
+' missing sender half") and this client never did.
+'
+' Wire law (syncplay SPEC §3 is the authority):
+'  - chat {group_id, member_id, message}: member_id is server-derived
+'    (a self-asserted one is IGNORED — S289), the echo comes back
+'    THROUGH the chat inbound leg including our own message (that echo
+'    IS the receipt; 36b's party_chat caption renders it), so the
+'    composer sends and trusts the round-trip — no optimistic append.
+'  - typing {group_id, member_id, is_typing}: fan-out EXCLUDES the
+'    sender, so this is an announcement, and the spec carries NO
+'    cleanup floor: our composer self-retracts on a 4 s idle (mirrors
+'    the consumer-side TTL 36b expires foreign indicators on), plus a
+'    retract on send/cancel/fold.
+'  - Queue client->server is a HOST REPLACE-whole-queue operation this
+'    build has no editing UX for: conformant NON-PRODUCER decision,
+'    recorded in the step bank (not silently skipped).
+' Blank messages never reach the wire (the server drops them IN
+' SILENCE; a client that spends a frame for a guaranteed nothing just
+' wastes the socket). The structural join gate (task alive + learned
+' group id) guards EVERY outbound leg, so a composer that outlives its
+' connection can only idle, never misfire.
+' ======================================================================
+
+' True while a send could actually reach the relay.
+function SyncJoined() as Boolean
+    return m.syncTask <> invalid and m.syncGroupId <> ""
+end function
+
+' Chat trigger visibility: only while joined and showing the list (the
+' chat form and the code form own the swap themselves; every mode-entry
+' hides it anyway — this recomputes the RESTING state). Node-guarded for
+' headless doors and pre-panel-init calls.
+sub UpdateSyncChatChrome()
+    if m.syncChatButton = invalid then return
+    chatRowVisible = SyncJoined() and not m.syncChatMode and not m.syncCodeMode
+    m.syncChatButton.visible = chatRowVisible
+end sub
+
+' Swap: list widgets out, composer in. Focus landing is the caller's.
+sub ShowSyncChatMode()
+    m.syncChatMode = true
+    if m.syncGroupList <> invalid then m.syncGroupList.visible = false
+    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = false
+    if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
+    if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
+    if m.syncChatButton <> invalid then m.syncChatButton.visible = false
+    if m.syncChatGroup <> invalid then m.syncChatGroup.visible = true
+end sub
+
+' The trigger row itself: opens the composer and pops the system
+' keyboard (the join-code TextEditBox is the in-repo precedent that this
+' panel's focus plumbing drives the keyboard).
+sub OnSyncChatPressed()
+    if not SyncJoined() then return
+    ShowSyncChatMode()
+    if m.syncChatInput <> invalid then m.syncChatInput.SetFocus(true)
+end sub
+
+' Send law: trim, refuse-blank silently (never spend the frame), retract
+' the typing announcement BEFORE the message write (peers clear "is
+' typing…" then render the echo — the readable order), and leave the
+' composer open for the next line. Receipt is the server echo rendered
+' by 36b's HandleSyncChat caption, not a local optimistic push.
+sub OnSyncChatSendPressed()
+    if not SyncJoined() then return
+    text = ""
+    if m.syncChatInput <> invalid then text = m.syncChatInput.text.Trim()
+    if text = "" then return
+    StopSelfTyping()
+    m.syncTask.command = { kind: "chat", group_id: m.syncGroupId, message: text }
+    if m.syncChatInput <> invalid then m.syncChatInput.text = ""
+end sub
+
+' Cancel folds through ShowSyncListMode: typing retract + input wipe +
+' chrome recompute all ride the SAME custody path back/the-panel/leave
+' use — one fold, one law.
+sub OnSyncChatCancelPressed()
+    ShowSyncListMode()
+    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
+end sub
+
+' The composer text feed drives the typing flip edge-only: false->true
+' rides the first non-blank change, true->false rides a blank edit or
+' the idle timer. Every keystroke RE-ARMS the 4 s idle so a continuously
+' typing member never has their banner expire mid-thought (consumer TTL
+' is 4 s; ours renews inside it).
+sub OnSyncChatTextChanged(event as Object)
+    if not m.syncPanelOpen or not m.syncChatMode then return
+    if not SyncJoined() then return
+    text = ""
+    if m.syncChatInput <> invalid then text = m.syncChatInput.text
+    if text = "" then
+        if m.syncTypingSent then StopSelfTyping()
+        return
+    end if
+    if not m.syncTypingSent then
+        SendSyncTypingFlag(true)
+        m.syncTypingSent = true
+    end if
+    ArmSyncTypingIdle()
+end sub
+
+' Outbound typing write (shape law lives in the protocol builder).
+sub SendSyncTypingFlag(flag as Boolean)
+    if not SyncJoined() then return
+    m.syncTask.command = { kind: "typing", group_id: m.syncGroupId, is_typing: flag }
+end sub
+
+' 4 s self-retract window, one-shot and re-armed on every keystroke —
+' same lazy Timer node idiom as the inbound prune (ArmSyncTypingPrune).
+sub ArmSyncTypingIdle()
+    if m.syncTypingIdleTimer = invalid then
+        m.syncTypingIdleTimer = CreateObject("roSGNode", "Timer")
+        m.top.AppendChild(m.syncTypingIdleTimer)
+        m.syncTypingIdleTimer.ObserveField("fire", "OnSyncTypingIdleFired")
+    end if
+    m.syncTypingIdleTimer.control = "stop"
+    m.syncTypingIdleTimer.duration = 4
+    m.syncTypingIdleTimer.repeat = false
+    m.syncTypingIdleTimer.control = "start"
+end sub
+
+sub OnSyncTypingIdleFired(event as Object)
+    ' StopSelfTyping checks the latch AND join state: a timer that fires
+    ' into a dead/reset session writes nothing (the latch is cleared by
+    ' ResetSyncInboundState the moment the connection goes).
+    StopSelfTyping()
+end sub
+
+' Retract: disarm the idle, and spend the false frame ONLY when an
+' announcement is actually outstanding on a live join. Never called from
+' ResetSyncInboundState (there the connection is the thing that broke).
+sub StopSelfTyping()
+    if m.syncTypingIdleTimer <> invalid then m.syncTypingIdleTimer.control = "stop"
+    if m.syncTypingSent and SyncJoined() then SendSyncTypingFlag(false)
+    m.syncTypingSent = false
+end sub
 
 ' ===================================================================== '
 ' G4 Quality picker (multi-variant ABR). Additive: nothing here runs     '
@@ -3542,11 +4231,19 @@ sub OpenSubtitleTrackList()
     if m.trackListTitle <> invalid then m.trackListTitle.text = Translate("player_subtitle_tracks")
 
     if m.subtitleTracks.Count() = 0 then
+        ' [S-roku-42, phlix-roku-045] An empty delivered set is exactly when
+        ' the server-proxied search is worth running — items WITHOUT
+        ' subtitles are the ones a viewer wants to fix. The status line
+        ' stays truthful; the panel now carries the one actionable row and
+        ' focus goes to it (previously the empty panel focused Back only).
         SetTrackListStatus(Translate("player_no_subtitle_tracks"))
-        if m.trackList <> invalid then m.trackList.content = CreateObject("roSGNode", "ContentNode")
-        if m.trackListBackButton <> invalid then m.trackListBackButton.SetFocus(true)
+        m.subtitleTrackIds = [SubtitleSearchRowId()]
+        emptyContent = CreateObject("roSGNode", "ContentNode")
+        emptyContent.AddChild({ title: Translate("player_subtitle_search") })
+        if m.trackList <> invalid then m.trackList.content = emptyContent
         m.trackListPanelOpen = true
         if m.trackListPanel <> invalid then m.trackListPanel.visible = true
+        if m.trackList <> invalid then m.trackList.SetFocus(true)
         return
     end if
 
@@ -3569,6 +4266,13 @@ sub OpenSubtitleTrackList()
             content.AddChild({ title: caption })
         end if
     end for
+
+    ' [S-roku-42, phlix-roku-045] Trailing command row: fetch a subtitle the
+    ' item does not already ship. Provider credentials never live on the
+    ' device — the search/download legs are server-proxied (ApiClient
+    ' docblocks carry the law).
+    m.subtitleTrackIds.Push(SubtitleSearchRowId())
+    content.AddChild({ title: Translate("player_subtitle_search") })
 
     if m.trackList <> invalid then m.trackList.content = content
     SetTrackListStatus(PlayerSubtitleTrackCountText(m.subtitleTracks.Count()))
@@ -3734,6 +4438,10 @@ sub OnTrackSelected(event as Object)
         OnAudioTrackSelected(index)
     else if m.trackListType = "subtitle" then
         OnSubtitleTrackSelected(index)
+    else if m.trackListType = "subtitleSearch" then
+        ' [S-roku-42, phlix-roku-045] Candidate rows index m.subtitleCandidates
+        ' directly (positional, never persisted).
+        OnSubtitleCandidateSelected(index)
     else if m.trackListType = "captionMode" then
         OnCaptionModeSelected(index)
     else if m.trackListType = "chapter" then
@@ -3795,6 +4503,14 @@ sub OnSubtitleTrackSelected(index as Integer)
     if index < 0 or index >= m.subtitleTrackIds.Count() then return
     id = m.subtitleTrackIds[index]
 
+    ' [S-roku-42, phlix-roku-045] The search row is a COMMAND, not a track:
+    ' it never reaches the node and must never persist as a preference —
+    ' dispatch before anything else and return.
+    if id = SubtitleSearchRowId() then
+        RequestSubtitleSearch()
+        return
+    end if
+
     subtitleApplied = false
 
     ' R6.6: Apply subtitle track using the correct Video node API.
@@ -3805,7 +4521,12 @@ sub OnSubtitleTrackSelected(index as Integer)
     ' The node's own subtitleTracks list is authoritative — the server's
     ' playbackInfo.subtitle_tracks reflects what was requested, but the node
     ' may have a different (or no) actual track available. If the two disagree,
-    ' the node wins. Sidecar subtitles from the server are R7-scope.
+    ' the node wins. [S-roku-42, phlix-roku-039] The former "R7-scope"
+    ' sidecar deferral is LIFTED: every server subtitle track now arrives as
+    ' a signed external sidecar attached to the content node (attach sites
+    ' beside both content builds), and the node still arbitrates — a sidecar
+    ' the firmware has not surfaced yet misses both matchers below and keeps
+    ' the honest unavailable path (no persist, visible refusal).
     if m.videoPlayer <> invalid then
         nodeTracks = m.videoPlayer.subtitleTracks
         if id = "off" then
@@ -3815,6 +4536,12 @@ sub OnSubtitleTrackSelected(index as Integer)
             ' Find the track in the node's own track list by matching the
             ' stringified server-side id to find the node's TrackName string.
             trackName = NodeSubtitleTrackName(nodeTracks, id)
+            if trackName = "" then
+                ' [S-roku-42, phlix-roku-039] Sidecar entries surface on the
+                ' node under the name we attached them with — the stringified
+                ' server id (NodeSidecarTrackName).
+                trackName = NodeSidecarTrackName(nodeTracks, id)
+            end if
             if trackName <> "" then
                 m.videoPlayer.currentSubtitleTrack = trackName
                 subtitleApplied = true
@@ -3847,6 +4574,141 @@ sub OnSubtitleTrackSelected(index as Integer)
 
     CloseTrackListPanel()
     CloseSettingsPanel()
+end sub
+
+' ---------------------------------------------
+' [S-roku-42, phlix-roku-045] Server-proxied subtitle search + download
+' ---------------------------------------------
+' THE PROXY LAW, restated where it is exercised: provider accounts, quota,
+' and the search index all live on the server (RemoteSubtitleController).
+' The Roku client holds ONE credential — its session Bearer, already
+' carried by every ApiClient request — and never learns an opensubtitles-
+' style key. The device locale is passed as the search language hint
+' because it is the user's own preference, not a secret.
+
+' Kick off a search for the current item. One task node, one pending
+' question: a second selection while the provider round trip is live is a
+' BUSY refusal (status line), not a duplicated request — same law the
+' progress/heartbeat lanes follow.
+sub RequestSubtitleSearch()
+    if m.subtitleTask = invalid then return
+    if m.subtitleTask.state = "run" then
+        SetTrackListStatus(Translate("player_subtitle_searching"))
+        return
+    end if
+    languages = SubtitleSearchLanguagesFromLocale(CreateObject("roDeviceInfo").GetLocale())
+    m.subtitleTask.request = { op: "searchSubtitles", itemId: m.itemId, languages: languages }
+    m.subtitleTask.control = "run"
+    SetTrackListStatus(Translate("player_subtitle_searching"))
+end sub
+
+' Rebuild the shared track-list panel as the candidate view. Selection is
+' positional (m.subtitleCandidates[index]) and the view lives only until
+' the panel closes — candidates are provider-live and are never persisted.
+sub OpenSubtitleSearchResults()
+    m.trackListType = "subtitleSearch"
+    if m.trackListTitle <> invalid then m.trackListTitle.text = Translate("player_subtitle_search")
+    content = CreateObject("roSGNode", "ContentNode")
+    for each candidate in m.subtitleCandidates
+        caption = SubtitleCandidateCaption(candidate)
+        if caption = "" then caption = Translate("player_track_unknown")
+        content.AddChild({ title: caption })
+    end for
+    if m.trackList <> invalid then m.trackList.content = content
+    SetTrackListStatus(PlayerSubtitleTrackCountText(m.subtitleCandidates.Count()))
+    m.trackListPanelOpen = true
+    if m.trackListPanel <> invalid then m.trackListPanel.visible = true
+    if m.trackList <> invalid then m.trackList.SetFocus(true)
+end sub
+
+sub OnSubtitleCandidateSelected(index as Integer)
+    if index < 0 or index >= m.subtitleCandidates.Count() then return
+    candidate = m.subtitleCandidates[index]
+    if candidate = invalid or type(candidate) <> "roAssociativeArray" then return
+    provider = TextOrEmpty(candidate.provider)
+    downloadId = TextOrEmpty(candidate.downloadId)
+    language = TextOrEmpty(candidate.language)
+    if provider = "" or downloadId = "" or language = "" then
+        ' A candidate missing the server's required trio cannot be
+        ' requested honestly — refuse locally rather than fire a 400.
+        SetTrackListStatus(Translate("player_subtitle_download_failed"))
+        return
+    end if
+    if m.subtitleTask = invalid then return
+    if m.subtitleTask.state = "run" then
+        SetTrackListStatus(Translate("player_subtitle_searching"))
+        return
+    end if
+    m.subtitleTask.request = { op: "downloadSubtitle", itemId: m.itemId, provider: provider, downloadId: downloadId, language: language, format: candidate.format, releaseName: candidate.releaseName, hearingImpaired: SubtitleFlagToken(candidate) }
+    m.subtitleTask.control = "run"
+    SetTrackListStatus(Translate("player_subtitle_searching"))
+end sub
+
+' Single response sink for both subtitle legs (dedicated node — nothing
+' else routes here). Envelope law: resp.ok + resp.data (server payload)
+' + resp.status (present when the transport answered; the 429 quota arm
+' needs it and NOTHING may infer quota from error prose).
+sub OnSubtitleResponse(event as Object)
+    resp = event.getData()
+    if resp = invalid or type(resp) <> "roAssociativeArray" then return
+    if resp.op = "searchSubtitles" then
+        if resp.ok then
+            payload = resp.data
+            candidates = []
+            if payload <> invalid and type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("candidates") then
+                    if type(payload.candidates) = "roArray" or type(payload.candidates) = "Array" then
+                        candidates = payload.candidates
+                    end if
+                end if
+            end if
+            m.subtitleCandidates = candidates
+            if candidates.Count() > 0 then
+                OpenSubtitleSearchResults()
+            else
+                SetTrackListStatus(Translate("player_subtitle_search_no_results"))
+            end if
+        else
+            SetTrackListStatus(Translate("player_subtitle_search_failed"))
+        end if
+    else if resp.op = "downloadSubtitle" then
+        if resp.ok then
+            payload = resp.data
+            track = invalid
+            if payload <> invalid and type(payload) = "roAssociativeArray" then
+                if payload.DoesExist("track") and type(payload.track) = "roAssociativeArray" then
+                    if payload.track.DoesExist("url") then track = payload.track
+                end if
+            end if
+            if track <> invalid then
+                ' [S-roku-42, phlix-roku-039] The downloaded row has the
+                ' SAME signed-sidecar shape playbackInfo hands (attachedTrack
+                ' / StreamTrackShaper parity), so it joins the in-session
+                ' track set and rides the identical attach path. The live
+                ' content node gets the rebuilt set WITHOUT a stream restart;
+                ' whether the firmware picks it up mid-play is the device-
+                ' verification arm of the plan — the next fresh content
+                ' assignment (quality swap, re-open, next item) carries it
+                ' for certain.
+                m.subtitleTracks.Push(track)
+                if m.videoPlayer <> invalid and m.videoPlayer.content <> invalid then
+                    m.videoPlayer.content.subtitleTracks = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+                end if
+                SetTrackListStatus(Translate("player_subtitle_added"))
+            else
+                SetTrackListStatus(Translate("player_subtitle_download_failed"))
+            end if
+        else if resp.status = 429 then
+            ' QUOTA_EXCEEDED — the server's camelCase downloadsRemaining/
+            ' resetTimeUtc ride resp.data for callers that can render them;
+            ' the TV status line keeps the honest localized refusal (the
+            ' numbers vary by provider and must not be re-assembled from
+            ' prose).
+            SetTrackListStatus(Translate("player_subtitle_download_quota"))
+        else
+            SetTrackListStatus(Translate("player_subtitle_download_failed"))
+        end if
+    end if
 end sub
 
 ' R6.5: Handle caption mode selection from the channel-level toggle.
@@ -4075,6 +4937,96 @@ end sub
 ' R2.6: Handle the Sleep button press - opens the sleep timer panel.
 sub OnSleepButtonPressed(event as Object)
     ToggleSleepTimerPanel()
+end sub
+
+' ===================================================================== '
+' [S-roku-47 phlix-roku-077] Marker create surface - additive in the    '
+' exact shape of the sleep trio: default playback path is               '
+' byte-unchanged when never opened. Rows carry the server MarkerType    '
+' enum labels through the catalog (MarkerLaws owns every judgement);    '
+' the playhead is captured at OPEN so the value stamped matches the     '
+' second the user saw on screen.                                        '
+' ===================================================================== '
+
+' Handle the Marker button press - opens the type-picker panel.
+sub OnMarkerButtonPressed(event as Object)
+    ToggleMarkerPanel()
+end sub
+
+' Open/close the marker panel.
+sub ToggleMarkerPanel()
+    if m.markerPanelOpen then
+        CloseMarkerPanel()
+        return
+    end if
+
+    ' Capture BEFORE building rows: the content rows stamp this value, so a
+    ' pause/seek while the panel sits open cannot move the stamped time.
+    if m.videoPlayer <> invalid then
+        m.markerPositionSeconds = m.videoPlayer.position
+    else
+        m.markerPositionSeconds = 0
+    end if
+
+    m.markerPanelOpen = true
+    if m.markerPanel <> invalid then
+        m.markerPanel.visible = true
+        m.markerTypeList.content = BuildMarkerTypeContent()
+    end if
+    if m.markerTypeList <> invalid then m.markerTypeList.SetFocus(true)
+end sub
+
+sub CloseMarkerPanel()
+    m.markerPanelOpen = false
+    if m.markerPanel <> invalid then m.markerPanel.visible = false
+    m.top.SetFocus(true)
+end sub
+
+' The five enum rows, in MarkerLaws display order. Titles are catalog
+' prose through Translate(); the custom markerType field is what the
+' selection handler sends - never the visible label.
+function BuildMarkerTypeContent() as Object
+    root = CreateObject("roSGNode", "ContentNode")
+    for each t in MarkerTypeValues()
+        item = root.CreateChild("ContentNode")
+        item.Title = Translate(MarkerTypeLabelKey(t))
+        item.markerType = t
+    end for
+    return root
+end function
+
+' Row selection: build the create request under the pure laws, dispatch
+' through the single ApiTask sink, and close the panel first-hand (the
+' selection always resolves - keeping it open would imply a retry the
+' response arm does not offer).
+sub OnMarkerTypeSelected(event as Object)
+    list = event.getRoSGNode()
+    index = list.itemSelected
+    content = list.content
+    if content = invalid or index < 0 then return
+
+    item = content.getChild(index)
+    if item = invalid then return
+
+    req = BuildMarkerCreateRequest(m.itemId, item.markerType, m.markerPositionSeconds)
+    CloseMarkerPanel()
+    if req = invalid then
+        SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        return
+    end if
+
+    m.pendingMarkerStartMs = req.startMs
+    if m.apiTask = invalid or m.apiTask.state = "run" then
+        SetProgressWarning(PlayerCopyText("player_marker_failed"))
+        return
+    end if
+    m.apiTask.request = req
+    m.apiTask.control = "run"
+end sub
+
+' Handle the Cancel button press on the marker panel.
+sub OnMarkerCancelPressed(event as Object)
+    CloseMarkerPanel()
 end sub
 
 ' Called when the Sleep Timer fires (playback stops).
@@ -4730,6 +5682,12 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("common_chapters")
     n = m.top.findNode("sleepButton")
     if n <> invalid then n.text = Translate("player_sleep")
+    n = m.top.findNode("markerButton")
+    if n <> invalid then n.text = Translate("player_marker")
+    n = m.top.findNode("markerPanelHeaderLabel")
+    if n <> invalid then n.text = Translate("player_marker_title")
+    n = m.top.findNode("markerCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
     n = m.top.findNode("syncHeaderLabel")
     if n <> invalid then n.text = Translate("syncplay_title")
     n = m.top.findNode("syncCreateButton")
@@ -4749,6 +5707,18 @@ sub ApplyXmlChrome()
     n = m.top.findNode("syncCodeJoinButton")
     if n <> invalid then n.text = Translate("syncplay_join")
     n = m.top.findNode("syncCodeCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
+    ' [S-roku-36c] the chat composer chrome rides the same override path
+    ' (CHECK25's net; the XML literals are en-fallback).
+    n = m.top.findNode("syncChatButton")
+    if n <> invalid then n.text = Translate("syncplay_send_message")
+    n = m.top.findNode("syncChatLabel")
+    if n <> invalid then n.text = Translate("syncplay_message_label")
+    n = m.top.findNode("syncChatInput")
+    if n <> invalid then n.hintText = Translate("syncplay_chat_hint")
+    n = m.top.findNode("syncChatSendButton")
+    if n <> invalid then n.text = Translate("syncplay_send")
+    n = m.top.findNode("syncChatCancelButton")
     if n <> invalid then n.text = Translate("common_cancel")
     n = m.top.findNode("qualityHeaderLabel")
     if n <> invalid then n.text = Translate("player_video_quality")

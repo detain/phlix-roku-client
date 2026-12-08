@@ -33,6 +33,20 @@ sub Init()
         m.upNextGrid.ObserveField("visibleRect", "OnUpNextVisibleRectChange")
     end if
 
+    ' [S-roku-44] The two global Home rails: Most Watched (server trending
+    ' list, GET /media/most-watched) and Recently Added (all-libraries
+    ' date-added feed, GET /media?sort=date_added&order=desc). Built in code
+    ' with the SAME slot geometry as the XML continue rail because the 720p
+    ' layout keeps exactly one rail row on screen (the shared-slot law under
+    ' OnContinueWatchingResponse): they join the slot as its lowest-priority
+    ' members and are reachable through the horizontal carousel below.
+    m.mostWatchedItems = []
+    m.recentlyAddedItems = []
+    m.mostWatchedContent = invalid
+    m.recentlyAddedContent = invalid
+    BuildSlotRail("mostWatched")
+    BuildSlotRail("recentlyAdded")
+
     ' Search entry (header). Opens the SearchScene.
     m.searchButton = m.top.FindNode("searchButton")
     if m.searchButton <> invalid then
@@ -49,6 +63,14 @@ sub Init()
     m.collectionsButton = m.top.FindNode("collectionsButton")
     if m.collectionsButton <> invalid then
         m.collectionsButton.ObserveField("buttonSelected", "OnCollectionsPressed")
+    end if
+
+    ' Playlists entry (header, beside Collections) - S-roku-40c. Opens the
+    ' PlaylistScene manager (S-roku-40): browse playlists and create/rename/
+    ' delete them from Home, no detail-page hop required.
+    m.playlistsButton = m.top.FindNode("playlistsButton")
+    if m.playlistsButton <> invalid then
+        m.playlistsButton.ObserveField("buttonSelected", "OnPlaylistsPressed")
     end if
 
     ' For You entry (header). Opens the RecommendationsScene.
@@ -92,6 +114,8 @@ sub Init()
     ' the sub pair below are the single source of that truth.
     m.librariesFailed = false
     m.continueFailed = false
+    m.mostWatchedFailed = false
+    m.recentlyAddedFailed = false
     m.retryButton = m.top.FindNode("retryButton")
     if m.retryButton <> invalid then
         m.retryButton.ObserveField("buttonSelected", "OnRetryPressed")
@@ -198,6 +222,76 @@ sub LoadUpNextAsync()
     m.upNextTask.control = "run"
 end sub
 
+' [S-roku-44] Rail loads: the same held/attached task-node law as the trio
+' above (S-roku-21) - lazy-create once, never re-fire while running, one
+' dedicated observer per rail so the serialized resume chain on m.apiTask
+' stays untouched. Uncached on purpose: these are boot-time global feeds.
+sub LoadMostWatchedAsync()
+    m.mostWatchedFailed = false
+    if m.mostWatchedTask = invalid then
+        m.mostWatchedTask = CreateObject("roSGNode", "ApiTask")
+        m.mostWatchedTask.ObserveField("response", "OnMostWatchedResponse")
+        m.top.Append(m.mostWatchedTask)
+    end if
+    if m.mostWatchedTask.state = "run" then return
+    m.mostWatchedTask.request = { op: "getMostWatched" }
+    m.mostWatchedTask.control = "run"
+end sub
+
+sub LoadRecentlyAddedAsync()
+    m.recentlyAddedFailed = false
+    if m.recentlyAddedTask = invalid then
+        m.recentlyAddedTask = CreateObject("roSGNode", "ApiTask")
+        m.recentlyAddedTask.ObserveField("response", "OnRecentlyAddedResponse")
+        m.top.Append(m.recentlyAddedTask)
+    end if
+    if m.recentlyAddedTask.state = "run" then return
+    m.recentlyAddedTask.request = { op: "getRecentlyAdded" }
+    m.recentlyAddedTask.control = "run"
+end sub
+
+' Build one code-created slot rail: heading Label + PosterGrid carrying the
+' exact XML continue-rail geometry (label [40,104], grid [0,144] 5x1 with
+' [220,280] posters), hidden until its load answers. Observers point at the
+' rail's explicit subs (BrightScript observers address global subs by name).
+sub BuildSlotRail(which as String)
+    label = CreateObject("roSGNode", "Label")
+    label.id = which + "Label"
+    label.width = 1200
+    label.height = 36
+    label.translation = [40, 104]
+    label.font = "font:MediumBoldSystemFont"
+    label.color = "#FFFFFF"
+    label.visible = false
+    m.top.Append(label)
+
+    grid = CreateObject("roSGNode", "PosterGrid")
+    grid.id = which + "Grid"
+    grid.width = 1280
+    grid.height = 300
+    grid.translation = [0, 144]
+    grid.numColumns = 5
+    grid.numRows = 1
+    grid.itemSpacing = [20, 15]
+    grid.basePosterSize = [220, 280]
+    grid.visible = false
+    m.top.Append(grid)
+
+    if which = "mostWatched" then
+        m.mostWatchedLabel = label
+        m.mostWatchedGrid = grid
+        grid.ObserveField("itemSelected", "OnMostWatchedItemSelected")
+        grid.ObserveField("itemFocused", "OnMostWatchedItemFocused")
+        grid.ObserveField("visibleRect", "OnMostWatchedVisibleRectChange")
+    else
+        m.recentlyAddedLabel = label
+        m.recentlyAddedGrid = grid
+        grid.ObserveField("itemSelected", "OnRecentlyAddedItemSelected")
+        grid.ObserveField("itemFocused", "OnRecentlyAddedItemFocused")
+        grid.ObserveField("visibleRect", "OnRecentlyAddedVisibleRectChange")
+    end if
+end sub
+
 sub OnApiResponse(event as Object)
     resp = event.getData()
     if resp = invalid then return
@@ -262,6 +356,10 @@ sub OnMeResponse(resp as Object)
     LoadContinueWatchingAsync()
     ' R7.2: Also fetch the Up Next item for the rail.
     LoadUpNextAsync()
+    ' [S-roku-44] The two global rails join the same parallel boot fan-out;
+    ' each owns its task node, so m.apiTask stays free for the resume chain.
+    LoadMostWatchedAsync()
+    LoadRecentlyAddedAsync()
 end sub
 
 sub OnLibrariesResponse(resp as Object)
@@ -334,6 +432,7 @@ end sub
 ' caption the user focused meanwhile both stand untouched.
 sub HideHomeRailFailureIfHealthy()
     if m.librariesFailed or m.continueFailed then return
+    if m.mostWatchedFailed or m.recentlyAddedFailed then return
     if m.retryButton <> invalid then m.retryButton.visible = false
     if m.descriptionLabel = invalid then return
     strip = m.descriptionLabel.text
@@ -349,6 +448,8 @@ sub OnRetryPressed(event as Object)
     if m.descriptionLabel <> invalid then m.descriptionLabel.text = Translate("common_loading")
     if m.librariesFailed then LoadLibrariesAsync()
     if m.continueFailed then LoadContinueWatchingAsync()
+    if m.mostWatchedFailed then LoadMostWatchedAsync()
+    if m.recentlyAddedFailed then LoadRecentlyAddedAsync()
 end sub
 
 ' Shared-slot law (review roku__casualgamer M6): the Continue Watching and
@@ -361,6 +462,309 @@ end sub
 function ContinueRailVisible() as Boolean
     return m.continueGrid <> invalid and m.continueGrid.visible
 end function
+
+' [S-roku-44 fix1 review r1 MAJOR] The shared-slot exclusion must be
+' symmetric: the pre-existing continue/upNext reveal paths only ever knew
+' about each other, so a late continue could stack ON TOP of a new global
+' rail that had claimed the slot (same translation, two visible grids), and
+' a late upNext only yielded to continue. This is the retract-half of the
+' M6 law for every slot member: hide every OTHER rail's pair. No focus is
+' touched (the W-min93 first-load focus custody stays where it was - only
+' continue's guarded first-load arm ever calls SetFocus), so calling this
+' from a response handler cannot yank focus from the user.
+sub HideSlotRailSiblings(name as String)
+    for each other in SlotRailOrder()
+        if other <> name then
+            ogrid = SlotRailGrid(other)
+            olabel = SlotRailLabelNode(other)
+            if ogrid <> invalid then ogrid.visible = false
+            if olabel <> invalid then olabel.visible = false
+        end if
+    end for
+end sub
+
+' --- [S-roku-44] shared-slot rail machinery -------------------------------
+' The slot members in priority order, highest first: Continue Watching wins
+' the row, Up Next surfaces only when it is absent, and the two global rails
+' (which never steal focus) fill the slot when neither owner is on screen.
+function SlotRailOrder() as Object
+    return ["continue", "upnext", "mostwatched", "recentlyadded"]
+end function
+
+function SlotRailGrid(name as String) as Object
+    if name = "continue" then return m.continueGrid
+    if name = "upnext" then return m.upNextGrid
+    if name = "mostwatched" then return m.mostWatchedGrid
+    if name = "recentlyadded" then return m.recentlyAddedGrid
+    return invalid
+end function
+
+function SlotRailLabelNode(name as String) as Object
+    if name = "continue" then return m.continueLabel
+    if name = "upnext" then return m.upNextLabel
+    if name = "mostwatched" then return m.mostWatchedLabel
+    if name = "recentlyadded" then return m.recentlyAddedLabel
+    return invalid
+end function
+
+function SlotRailItemCount(name as String) as Integer
+    items = invalid
+    if name = "continue" then items = m.continueItems
+    if name = "upnext" then items = m.upNextItems
+    if name = "mostwatched" then items = m.mostWatchedItems
+    if name = "recentlyadded" then items = m.recentlyAddedItems
+    if items = invalid then return 0
+    return items.Count()
+end function
+
+function SlotRailIsVisible(name as String) as Boolean
+    grid = SlotRailGrid(name)
+    return grid <> invalid and grid.visible
+end function
+
+' True when focus sits on one of the slot rails (not the header zone, not
+' the library grid) - the carousel arms below key on this.
+function IsSlotRailFocus() as Boolean
+    return m.currentRail = "continue" or m.currentRail = "upnext" or m.currentRail = "mostwatched" or m.currentRail = "recentlyadded"
+end function
+
+' Horizontal carousel: from the focused rail, walk the slot order in the
+' pressed direction and land on the NEXT rail that actually has items;
+' empty rails stay invisible so the cycle skips them. Returns "" when there
+' is nowhere to go (single-rail homes) - the caller then leaves the key
+' unhandled, which is identical to pre-S-roku-44 behavior.
+function NextSlotRail(current as String, forward as Boolean) as String
+    order = SlotRailOrder()
+    n = order.Count()
+    start = -1
+    for i = 0 to n - 1
+        if order[i] = current then start = i
+    end for
+    if start < 0 then return ""
+    for d = 1 to n - 1
+        idx = start + d
+        if not forward then idx = start - d
+        if idx < 0 then idx = idx + n
+        if idx >= n then idx = idx - n
+        name = order[idx]
+        if SlotRailItemCount(name) > 0 then return name
+    end for
+    return ""
+end function
+
+' Claim the slot for one rail: retract every sibling pair, reveal this
+' rail's pair, and focus its first tile. Caption chrome stays the focused
+' item's own handler's job (the first-load focus yank law belongs to
+' Continue Watching alone; the carousel is user-driven).
+sub ShowSlotRail(name as String)
+    grid = SlotRailGrid(name)
+    if grid = invalid then return
+    for each other in SlotRailOrder()
+        if other <> name then
+            ogrid = SlotRailGrid(other)
+            olabel = SlotRailLabelNode(other)
+            if ogrid <> invalid then ogrid.visible = false
+            if olabel <> invalid then olabel.visible = false
+        end if
+    end for
+    label = SlotRailLabelNode(name)
+    if label <> invalid then label.visible = true
+    grid.visible = true
+    grid.SetFocus(true)
+    m.currentRail = name
+end sub
+
+' Shaped-media tiles (both rails answer the GET /media list envelope; the
+' server's most-watched controller docblock proves its rows are shaped
+' exactly like GET /media, so top-level name/poster_url are the truth).
+' The name triple mirrors the Continue rail's RT-092 lift law: one
+' TextOrEmpty read, fed to Title/accessibleLabel/ShortDescriptionLine1.
+function RailTileFields(item as Object, railType as String) as Object
+    nm = TextOrEmpty(item.name)
+    return { Title: nm, accessibleLabel: nm, ShortDescriptionLine1: nm, Type: railType }
+end function
+
+' Selection custody (ContentIdGuard family): only a shape-legal top-level
+' id may start a detail launch; a missing/boxed/non-string id is refused.
+function DetailLaunchId(item as Object) as String
+    if item = invalid then return ""
+    if not IsSafeContentId(item.id) then return ""
+    return item.id
+end function
+
+' Detail launch mirrors SearchScene.ShowItemDetail: a child DetailScene
+' observed through the existing OnChildRequestClose teardown.
+sub ShowItemDetail(itemId as String)
+    scene = CreateObject("roSGNode", "DetailScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    scene.LoadItem(itemId)
+end sub
+
+sub OnMostWatchedResponse(resp as Object)
+    ' [S-roku-21] Dual path: the attached node's observer delivers the raw
+    ' roSGNodeEvent; unwrapped frames would arrive via a dispatcher.
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
+    if resp = invalid or not resp.ok or resp.data = invalid then
+        m.mostWatchedFailed = true
+        ShowHomeRailFailure()
+        return
+    end if
+    m.mostWatchedFailed = false
+
+    items = resp.data.items
+    if items = invalid or items.Count() = 0 then
+        ' A young library genuinely has no trending list: emptiness is this
+        ' rail's designed hidden state (the M6 failure-vs-emptiness law),
+        ' retracting the pair only if this rail had claimed the slot.
+        m.mostWatchedItems = []
+        if m.mostWatchedGrid <> invalid and m.mostWatchedGrid.visible then
+            m.mostWatchedGrid.visible = false
+            if m.mostWatchedLabel <> invalid then m.mostWatchedLabel.visible = false
+        end if
+        HideHomeRailFailureIfHealthy()
+        return
+    end if
+
+    m.mostWatchedItems = items
+    content = CreateObject("roSGNode", "ContentNode")
+    for each item in items
+        contentItem = content.AddChild(RailTileFields(item, "mostwatched"))
+        SetLazyPosterUrl(contentItem, item, "poster_url")
+    end for
+    m.mostWatchedContent = content
+    if m.mostWatchedGrid <> invalid then m.mostWatchedGrid.content = content
+
+    ' Slot custody: never stack on a visible owner (Continue, else Up Next)
+    ' and never yank a rail the user cycled to. Loaded-but-hidden is honest:
+    ' the carousel still counts this rail as populated and will surface it.
+    ' [S-roku-44 fix1 review r1 MINOR] A custody bail is a HEALTHY exit:
+    ' the old early-returns skipped HideHomeRailFailureIfHealthy(), so a
+    ' boot-failed rail that retried successfully behind a visible owner
+    ' stranded the strip on "Loading..." (the M-ROKU-21f class the continue
+    ' handler's every-healthy-exit Hide avoids). Compute custody, reveal
+    ' only when the slot is free, and always hand the strip back healthy.
+    claims = true
+    if ContinueRailVisible() then claims = false
+    if SlotRailIsVisible("upnext") then claims = false
+    if SlotRailIsVisible("mostwatched") then claims = false
+    if SlotRailIsVisible("recentlyadded") then claims = false
+    if claims then
+        if m.mostWatchedLabel <> invalid then m.mostWatchedLabel.visible = true
+        if m.mostWatchedGrid <> invalid then m.mostWatchedGrid.visible = true
+    end if
+    HideHomeRailFailureIfHealthy()
+end sub
+
+sub OnRecentlyAddedResponse(resp as Object)
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
+    if resp = invalid or not resp.ok or resp.data = invalid then
+        m.recentlyAddedFailed = true
+        ShowHomeRailFailure()
+        return
+    end if
+    m.recentlyAddedFailed = false
+
+    items = resp.data.items
+    if items = invalid or items.Count() = 0 then
+        m.recentlyAddedItems = []
+        if m.recentlyAddedGrid <> invalid and m.recentlyAddedGrid.visible then
+            m.recentlyAddedGrid.visible = false
+            if m.recentlyAddedLabel <> invalid then m.recentlyAddedLabel.visible = false
+        end if
+        HideHomeRailFailureIfHealthy()
+        return
+    end if
+
+    m.recentlyAddedItems = items
+    content = CreateObject("roSGNode", "ContentNode")
+    for each item in items
+        contentItem = content.AddChild(RailTileFields(item, "recentlyadded"))
+        SetLazyPosterUrl(contentItem, item, "poster_url")
+    end for
+    m.recentlyAddedContent = content
+    if m.recentlyAddedGrid <> invalid then m.recentlyAddedGrid.content = content
+
+    ' Lowest slot priority: any visible rail wins the row over this one.
+    ' [S-roku-44 fix1 review r1 MINOR] Bail-then-Hide like the sibling
+    ' handler above: healthy-but-displaced still retracts the failure
+    ' chrome once every read is healthy again.
+    claims = true
+    for each other in SlotRailOrder()
+        if other <> "recentlyadded" and SlotRailIsVisible(other) then claims = false
+    end for
+    if claims then
+        if m.recentlyAddedLabel <> invalid then m.recentlyAddedLabel.visible = true
+        if m.recentlyAddedGrid <> invalid then m.recentlyAddedGrid.visible = true
+    end if
+    HideHomeRailFailureIfHealthy()
+end sub
+
+sub OnMostWatchedItemFocused(event as Object)
+    m.currentRail = "mostwatched"
+
+    index = event.getData()
+    if index < 0 or index >= m.mostWatchedItems.Count() then return
+
+    item = m.mostWatchedItems[index]
+    if item = invalid then return
+
+    if m.descriptionLabel <> invalid then
+        nm = TextOrEmpty(item.name)
+        if nm <> "" then m.descriptionLabel.text = nm
+    end if
+end sub
+
+sub OnRecentlyAddedItemFocused(event as Object)
+    m.currentRail = "recentlyadded"
+
+    index = event.getData()
+    if index < 0 or index >= m.recentlyAddedItems.Count() then return
+
+    item = m.recentlyAddedItems[index]
+    if item = invalid then return
+
+    if m.descriptionLabel <> invalid then
+        nm = TextOrEmpty(item.name)
+        if nm <> "" then m.descriptionLabel.text = nm
+    end if
+end sub
+
+sub OnMostWatchedItemSelected(event as Object)
+    index = event.getData()
+    if index < 0 or index >= m.mostWatchedItems.Count() then return
+
+    itemId = DetailLaunchId(m.mostWatchedItems[index])
+    if itemId = "" then
+        print "[HomeScene] most-watched selection refused: missing or unsafe item id"
+        return
+    end if
+    ShowItemDetail(itemId)
+end sub
+
+sub OnRecentlyAddedItemSelected(event as Object)
+    index = event.getData()
+    if index < 0 or index >= m.recentlyAddedItems.Count() then return
+
+    itemId = DetailLaunchId(m.recentlyAddedItems[index])
+    if itemId = "" then
+        print "[HomeScene] recently-added selection refused: missing or unsafe item id"
+        return
+    end if
+    ShowItemDetail(itemId)
+end sub
+
+sub OnMostWatchedVisibleRectChange(event as Object)
+    if m.mostWatchedContent = invalid then return
+    vr = event.getData()
+    ActivateVisibleRange(m.mostWatchedContent, vr, 5, 230, 280)
+end sub
+
+sub OnRecentlyAddedVisibleRectChange(event as Object)
+    if m.recentlyAddedContent = invalid then return
+    vr = event.getData()
+    ActivateVisibleRange(m.recentlyAddedContent, vr, 5, 230, 280)
+end sub
 
 sub OnContinueWatchingResponse(resp as Object)
     ' [S-roku-21] Dual path: the attached node's observer delivers the raw
@@ -416,6 +820,11 @@ sub OnContinueWatchingResponse(resp as Object)
     ' the up/down chain arms still navigate from there) [review M6].
     if m.upNextLabel <> invalid then m.upNextLabel.visible = false
     if m.upNextGrid <> invalid then m.upNextGrid.visible = false
+    ' [S-roku-44 fix1 review r1 MAJOR] Highest priority means retract ALL
+    ' other slot members, not just Up Next: a most-watched/recently-added
+    ' rail that answered first and claimed the free slot must step aside
+    ' here exactly like upNext does (the pair retracts are idempotent).
+    HideSlotRailSiblings("continue")
 
     m.continueLabel.visible = true
     m.continueGrid.visible = true
@@ -479,6 +888,10 @@ sub OnUpNextResponse(resp as Object)
     ' the rail slot - rendering here would stack on a visible rail
     ' [review roku__casualgamer M6].
     if ContinueRailVisible() then return
+    ' [S-roku-44 fix1 review r1 MAJOR] Second priority: yield to continue
+    ' above (unchanged law), then displace the two global rails if either
+    ' had taken the free slot - exclusion holds in both directions now.
+    HideSlotRailSiblings("upnext")
     if m.upNextLabel <> invalid then m.upNextLabel.visible = true
     if m.upNextGrid <> invalid then m.upNextGrid.visible = true
 end sub
@@ -874,6 +1287,21 @@ sub OnCollectionsPressed(event as Object)
     scene.SetFocus(true)
 end sub
 
+' Open the playlist manager (PlaylistScene) from the home header - the third
+' entry of the S-roku-40 playlist-surface family [phlix-roku-037, S-roku-40c].
+' Available to all users (no isAdmin gate - the hidden family stays {tv,
+' admin}). The launch mirrors the OnTvPressed scene-launch pattern - create,
+' append, wire the close, focus - so the child rides HomeScene's existing
+' OnChildRequestClose removal custody (a scene must never unobserve the field
+' from an arm registered before its own Teardown - the CHECK27 R6 law that
+' very custody docblock states). CHECK115 pins the whole entry chain.
+sub OnPlaylistsPressed(event as Object)
+    scene = CreateObject("roSGNode", "PlaylistScene")
+    m.top.Append(scene)
+    scene.ObserveField("requestClose", "OnChildRequestClose")
+    scene.SetFocus(true)
+end sub
+
 sub OnForYouPressed(event as Object)
     scene = CreateObject("roSGNode", "RecommendationsScene")
     m.top.Append(scene)
@@ -921,6 +1349,8 @@ sub FocusHeaderZone()
         m.favoritesButton.SetFocus(true)
     else if m.headerCol = "collections" and m.collectionsButton <> invalid then
         m.collectionsButton.SetFocus(true)
+    else if m.headerCol = "playlists" and m.playlistsButton <> invalid then
+        m.playlistsButton.SetFocus(true)
     else if m.headerCol = "settings" and m.settingsButton <> invalid then
         m.settingsButton.SetFocus(true)
     ' MN-3: the tv arm carries the SAME post-demotion .visible gate as the
@@ -999,7 +1429,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.settingsButton.SetFocus(true)
                 m.headerCol = "settings"
                 handled = true
-            else if m.headerCol = "settings" and m.collectionsButton <> invalid then
+            else if m.headerCol = "settings" and m.playlistsButton <> invalid then
+                m.playlistsButton.SetFocus(true)
+                m.headerCol = "playlists"
+                handled = true
+            else if m.headerCol = "playlists" and m.collectionsButton <> invalid then
                 m.collectionsButton.SetFocus(true)
                 m.headerCol = "collections"
                 handled = true
@@ -1029,7 +1463,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.collectionsButton.SetFocus(true)
                 m.headerCol = "collections"
                 handled = true
-            else if m.headerCol = "collections" and m.settingsButton <> invalid then
+            else if m.headerCol = "collections" and m.playlistsButton <> invalid then
+                m.playlistsButton.SetFocus(true)
+                m.headerCol = "playlists"
+                handled = true
+            else if m.headerCol = "playlists" and m.settingsButton <> invalid then
                 m.settingsButton.SetFocus(true)
                 m.headerCol = "settings"
                 handled = true
@@ -1057,6 +1495,12 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 else if m.upNextGrid <> invalid and m.upNextGrid.visible then
                     m.upNextGrid.SetFocus(true)
                     m.currentRail = "upnext"
+                else if m.mostWatchedGrid <> invalid and m.mostWatchedGrid.visible then
+                    m.mostWatchedGrid.SetFocus(true)
+                    m.currentRail = "mostwatched"
+                else if m.recentlyAddedGrid <> invalid and m.recentlyAddedGrid.visible then
+                    m.recentlyAddedGrid.SetFocus(true)
+                    m.currentRail = "recentlyadded"
                 else
                     m.libraryGrid.SetFocus(true)
                     m.currentRail = "library"
@@ -1070,6 +1514,14 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.libraryGrid.SetFocus(true)
                 m.currentRail = "library"
                 handled = true
+            else if m.currentRail = "mostwatched" then
+                m.libraryGrid.SetFocus(true)
+                m.currentRail = "library"
+                handled = true
+            else if m.currentRail = "recentlyadded" then
+                m.libraryGrid.SetFocus(true)
+                m.currentRail = "library"
+                handled = true
             end if
         else if key = "up" then
             if m.currentRail = "library" then
@@ -1079,6 +1531,12 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 else if m.upNextGrid <> invalid and m.upNextGrid.visible then
                     m.upNextGrid.SetFocus(true)
                     m.currentRail = "upnext"
+                else if m.mostWatchedGrid <> invalid and m.mostWatchedGrid.visible then
+                    m.mostWatchedGrid.SetFocus(true)
+                    m.currentRail = "mostwatched"
+                else if m.recentlyAddedGrid <> invalid and m.recentlyAddedGrid.visible then
+                    m.recentlyAddedGrid.SetFocus(true)
+                    m.currentRail = "recentlyadded"
                 else
                     FocusHeaderZone()
                 end if
@@ -1088,6 +1546,22 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 handled = true
             else if m.currentRail = "upnext" then
                 FocusHeaderZone()
+                handled = true
+            else if m.currentRail = "mostwatched" then
+                FocusHeaderZone()
+                handled = true
+            else if m.currentRail = "recentlyadded" then
+                FocusHeaderZone()
+                handled = true
+            end if
+        else if (key = "right" or key = "left") and IsSlotRailFocus() then
+            ' [S-roku-44] slot carousel: a rail grid consumes LEFT/RIGHT only
+            ' while it can move its selection, so at the horizontal edge the
+            ' key bubbles (the very law the down/up chain already rides). The
+            ' bubbled edge key cycles to the next populated rail.
+            nxt = NextSlotRail(m.currentRail, key = "right")
+            if nxt <> "" then
+                ShowSlotRail(nxt)
                 handled = true
             end if
         end if
@@ -1111,6 +1585,8 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("common_favorites")
     n = m.top.findNode("collectionsButton")
     if n <> invalid then n.text = Translate("common_collections")
+    n = m.top.findNode("playlistsButton")
+    if n <> invalid then n.text = Translate("common_playlists")
     n = m.top.findNode("settingsButton")
     if n <> invalid then n.text = Translate("common_settings")
     n = m.top.findNode("adminButton")
@@ -1137,4 +1613,14 @@ sub ApplyXmlChrome()
     if n <> invalid then n.accessibleLabel = Translate("common_up_next")
     n = m.top.findNode("libraryGrid")
     if n <> invalid then n.accessibleLabel = Translate("common_libraries")
+    ' [S-roku-44] code-created rails: same law (findNode reaches the appended
+    ' nodes; the MJ-13 mirror keeps spoken and visible labels identical).
+    n = m.top.findNode("mostWatchedLabel")
+    if n <> invalid then n.text = Translate("home_most_watched")
+    n = m.top.findNode("recentlyAddedLabel")
+    if n <> invalid then n.text = Translate("home_recently_added")
+    n = m.top.findNode("mostWatchedGrid")
+    if n <> invalid then n.accessibleLabel = Translate("home_most_watched")
+    n = m.top.findNode("recentlyAddedGrid")
+    if n <> invalid then n.accessibleLabel = Translate("home_recently_added")
 end sub

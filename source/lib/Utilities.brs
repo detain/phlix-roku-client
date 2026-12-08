@@ -2358,8 +2358,8 @@ end function
 '
 ' The setup failures in components/SyncPlayTask.brs (config/host/socket/
 ' connect/handshake-accept) and the REST-path failures in components/
-' SyncPlayScene.brs (create/join/leave/invalid) are produced ON THIS DEVICE
-' and ride no frame.
+' SyncPlayScene.brs (create/join/leave/invalid — retired with the file in
+' S-roku-52) are produced ON THIS DEVICE and ride no frame.
 ' They are not "unrecognized server codes", so they must not squat in the
 ' wire census SyncPlayKnownErrorCodes() (Check 22 pins that list by content
 ' to exactly the 20 emitted-verified wire codes - 17 current + 3
@@ -2367,11 +2367,12 @@ end function
 ' (none today), and that honesty is the point).
 '
 ' DEAD-PATH NOTE (M-ROKU-26, Check 56): the SyncPlayScene.brs sites named above
-' are retained but not instantiated - that half of the family currently never
-' fires on a device (only the SyncPlayTask half does). The census law still
+' were retired with the file in S-roku-52 - that half of the family no longer
+' ships (only the SyncPlayTask half fires on a device). The census law still
 ' scans components/, so the registry (and its rule that these literals never
-' regress to raw display strings) stays complete for a room revival; wiring the
-' scene must re-cut the README §6 retention note in the same commit.
+' regress to raw display strings) stays complete for a room revival; CHECK 56's
+' extinction arms convict any re-growth, and a revival re-cuts the README §6
+' removal note in the same commit.
 '
 ' They DO reuse the W5 MAPPING LAW verbatim (SyncPlayErrorCodeToKey) under a
 ' reserved "local." mint prefix: law("local.connect_failed") =
@@ -2617,6 +2618,174 @@ function NodeSubtitleTrackName(nodeTracks as Object, id as String) as String
             end if
         end if
     end for
+    return ""
+end function
+
+' ---------------------------------------------
+' [S-roku-42, phlix-roku-039] Sidecar subtitle tracks
+' ---------------------------------------------
+' Server playbackInfo.subtitle_tracks[] entries every carry a SIGNED
+' root-relative `url` (StreamTrackShaper: every subtitle the server hands
+' the player is delivered externally — the sig rides the query, so the
+' device fetches the WebVTT without any Bearer). The Roku Video node
+' consumes exactly this shape through its content node's subtitleTracks
+' field: an array of {url, language, name}. This pure leaf turns wire
+' tracks into that array under the SAME admissibility law the stream URL
+' rides (IsStreamUrlAdmissible: no cleartext sidecar on an https session,
+' no foreign-origin walk), absolutizing root-relative URLs against the
+' server origin (AbsolutizeStreamUrl, the S-roku-26 join law).
+' Hostile shapes are skipped, never thrown: a non-AA entry, a missing/
+' non-string url, an inadmissible url, or an empty absolutization drops
+' that ONE track — every other sidecar still lands. name/id are the
+' stringified server id so the selection path (NodeSidecarTrackName) can
+' round-trip an id the firmware echoes back on the read-only node field.
+function SidecarSubtitleTrackList(subtitleTracks as Object, originUrl as Dynamic) as Object
+    result = []
+    if subtitleTracks = invalid then return result
+    if type(subtitleTracks) <> "roArray" and type(subtitleTracks) <> "Array" then return result
+    for each track in subtitleTracks
+        if track <> invalid and type(track) = "roAssociativeArray" and track.DoesExist("url") then
+            rawUrl = track.url
+            if type(rawUrl) = "String" or type(rawUrl) = "roString" then
+                if IsStreamUrlAdmissible(originUrl, rawUrl) then
+                    finalUrl = AbsolutizeStreamUrl(originUrl, rawUrl)
+                    if finalUrl <> "" then
+                        entry = { url: finalUrl }
+                        if track.DoesExist("language") and track.language <> invalid then
+                            if type(track.language) = "String" or type(track.language) = "roString" then
+                                entry.language = track.language
+                            end if
+                        end if
+                        entry.name = TrackStringifyId(track.id)
+                        entry.id = TrackStringifyId(track.id)
+                        result.Push(entry)
+                    end if
+                end if
+            end if
+        end if
+    end for
+    return result
+end function
+
+' Sidecar twin of NodeSubtitleTrackName: after content.subtitleTracks is
+' attached, the READ-ONLY Video-node field reports these tracks keyed by
+' the `name` we supplied (the stringified server id), NOT by a TrackName
+' the server invented. Match on TrackName/name equality against the id
+' the selection row carries; "" means the node has no such track yet
+' (still parsing, or the attach was refused) and the caller keeps its
+' honest unavailable path.
+function NodeSidecarTrackName(nodeTracks as Object, name as String) as String
+    if nodeTracks = invalid then return ""
+    for i = 0 to nodeTracks.Count() - 1
+        track = nodeTracks[i]
+        if track <> invalid then
+            if track.DoesExist("TrackName") then
+                if TrackStringifyId(track.TrackName) = name then return TrackStringifyId(track.TrackName)
+            end if
+            if track.DoesExist("name") then
+                if TrackStringifyId(track.name) = name then return TrackStringifyId(track.name)
+            end if
+        end if
+    end for
+    return ""
+end function
+
+' The subtitle-menu search row's sentinel id — a value NO server subtitle
+' stream row can ever carry (media_stream ids are UUIDs; the comparison is
+' exact equality), yet delimiter-free and persistence-safe: the selection
+' path dispatches on it BEFORE any read/persist, so it never becomes a
+' stored preference.
+function SubtitleSearchRowId() as String
+    return "subtitle-search"
+end function
+
+' The subtitle-search language hint from the device locale. Roku locales
+' are "xx_YY" (or "xx-YY"); the server search contract takes comma-
+' separated ISO-639 region-less codes. One code is all this client ever
+' sends (the device speaks exactly one UI language); anything unusable
+' falls back to "en" — the server treats an unusable lang as a plain
+' empty-drop and would answer zero candidates, which is worse UX than
+' the honest default of the platform's own fallback language.
+function SubtitleSearchLanguagesFromLocale(deviceLocale as Dynamic) as Object
+    codes = []
+    code = ""
+    if deviceLocale <> invalid then
+        if type(deviceLocale) = "String" or type(deviceLocale) = "roString" then
+            code = LocaleLanguageCode(TextOrEmpty(deviceLocale))
+        end if
+    end if
+    if code <> "" then codes.Push(code)
+    if codes.Count() = 0 then codes.Push("en")
+    return codes
+end function
+
+' The request-boundary gate for a candidate's hearing-impaired flag.
+' Firmware reads the server's JSON boolean normally; the brs harness fails
+' every conditional over a boxed roBoolean (measured canary class shared
+' with the S-roku-17b exclusions), so the scene converts the claim to the
+' STRING token the download leg gates on ("true" / "") and no boxed value
+' is ever transported across the task boundary. Exact `= true`
+' comparison — string "true"/1/other hostile values claim nothing.
+function SubtitleFlagToken(candidate as Object) as String
+    if candidate <> invalid and type(candidate) = "roAssociativeArray" then
+        if candidate.DoesExist("hearingImpaired") then
+            if candidate.hearingImpaired = true then return "true"
+        end if
+    end if
+    return ""
+end function
+
+' Types the locale string into a String formal (the brs static check
+' demands concretely-typed arguments for string builtins; a Dynamic-union
+' local is the class — Mid/Len over an explicit loop walks the separator
+' instead of InStr to keep the call surface minimal and fully typed),
+' then strips the region suffix: "xx_YY"/"xx-YY" -> "xx"; bare "xx" ->
+' "xx"; separator-leading ("_US") -> "" (the caller falls back to "en").
+function LocaleLanguageCode(loc as String) as String
+    sep = 0
+    i = 1
+    n = Len(loc)
+    while i <= n
+        ch = Mid(loc, i, 1)
+        if ch = "_" or ch = "-" then
+            sep = i
+            i = n + 1
+        else
+            i = i + 1
+        end if
+    end while
+    if sep > 1 then return Mid(loc, 1, sep - 1)
+    if sep = 0 then return loc
+    return ""
+end function
+
+' Row caption for a search candidate (RemoteSubtitleController::
+' shapeCandidate: {provider,language,downloadId,releaseName,format,...}).
+' releaseName is the human line; language rides behind it when present.
+' Missing pieces fall back down the ladder releaseName -> language ->
+' provider; everything empty returns "" and the CALLER renders its own
+' localized unknown-track label (this leaf stays headless-pure: no
+' Translate, no PlayerScene-only helper).
+function SubtitleCandidateCaption(candidate as Object) as String
+    if candidate = invalid or type(candidate) <> "roAssociativeArray" then return ""
+    release = ""
+    language = ""
+    provider = ""
+    if candidate.DoesExist("releaseName") and candidate.releaseName <> invalid then
+        if type(candidate.releaseName) = "String" or type(candidate.releaseName) = "roString" then release = candidate.releaseName
+    end if
+    if candidate.DoesExist("language") and candidate.language <> invalid then
+        if type(candidate.language) = "String" or type(candidate.language) = "roString" then language = candidate.language
+    end if
+    if candidate.DoesExist("provider") and candidate.provider <> invalid then
+        if type(candidate.provider) = "String" or type(candidate.provider) = "roString" then provider = candidate.provider
+    end if
+    if release <> "" then
+        if language <> "" then return release + " (" + language + ")"
+        return release
+    end if
+    if language <> "" then return language
+    if provider <> "" then return provider
     return ""
 end function
 

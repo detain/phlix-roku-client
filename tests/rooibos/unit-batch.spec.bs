@@ -124,6 +124,29 @@ class PhlixRooibosUtilitiesSuite extends rooibos.BaseTestSuite
     sub t_TestBuildBareLocaleIndexParity()
         TestBuildBareLocaleIndexParity()
     end sub
+
+    ' [S-roku-53] first-line status family (batch drift re-arm [S-roku-03b]):
+    ' the SSDP parser's 200-line contract legs live in Utilities.test.brs,
+    ' distinct from the Discovery-side notify/answer legs in unit-batch2.
+    @it("TestParseSsdpResponseAcceptsWellFormed200Shapes")
+    sub t_TestParseSsdpResponseAcceptsWellFormed200Shapes()
+        TestParseSsdpResponseAcceptsWellFormed200Shapes()
+    end sub
+
+    @it("TestParseSsdpResponseRejectsTwenty00OutsideFirstLine")
+    sub t_TestParseSsdpResponseRejectsTwenty00OutsideFirstLine()
+        TestParseSsdpResponseRejectsTwenty00OutsideFirstLine()
+    end sub
+
+    @it("TestParseSsdpResponseRejectsLooseCodeText")
+    sub t_TestParseSsdpResponseRejectsLooseCodeText()
+        TestParseSsdpResponseRejectsLooseCodeText()
+    end sub
+
+    @it("TestParseSsdpResponseRejectsForeignStatusLines")
+    sub t_TestParseSsdpResponseRejectsForeignStatusLines()
+        TestParseSsdpResponseRejectsForeignStatusLines()
+    end sub
 end class
 
 @suite

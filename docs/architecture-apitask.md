@@ -80,11 +80,13 @@ Each scene that dispatches through `ApiTask` must observe this rule. R1.4 added 
 
 ---
 
-## The 85-Branch Dispatch (Known Scaling Problem)
+## The 95-Branch Dispatch (Known Scaling Problem)
 
-The `req.op` chain inside `ExecRequest()` (`components/ApiTask.brs`, from the `getLibraries` branch to the `logout` branch) is an 85-branch if/else
-chain (re-measured 2026-11-12 at `b364bd2` via `grep -c 'req.op = '`; the cache-helper layer above `ExecRequest()` is not the
-dispatch). A table dispatch would be better:
+The `req.op` chain inside `ExecRequest()` (`components/ApiTask.brs`, from the `getLibraries` branch to the `logout` branch) is a 95-branch if/else
+chain (re-measured 2026-12-04 at tip `02bfc7f1` by counting `req.op = ` matches scoped to `sub ExecRequest()`; the cache-helper layer above
+`ExecRequest()` is not the dispatch — a `grep -c 'req.op = '` over `components/ApiTask.brs` returns 98, the 3 extra hits sit in the
+`ContentIdRequestRefused` id-gate above the chain, not in it; a repo-wide grep across all `.brs` returns 103, the further 5 being
+`ProfileSwitchLaws.brs`/`QuickConnectLaws.brs` guard arms, not dispatch ops). A table dispatch would be better:
 
 ```brightscript
 ' Better: table-based dispatch
@@ -105,7 +107,7 @@ The shipped chain stays as-is: this document records the problem only. Any move 
 
 ## R5.9 Response Cache
 
-`ApiTask` maintains a bounded LRU cache (60-second TTL) scoped to the Task's `m.api` instance. Cache hits avoid redundant network round-trips when re-entering the same library within a short window.
+`ApiTask` maintains a bounded LRU cache (capacity of 50 entries, 60-second TTL) scoped to the Task's `m.api` instance. Cache hits avoid redundant network round-trips when re-entering the same library within a short window.
 
 **Excluded from cache** (always fetch fresh):
 - `getItemPlaybackInfo` — highly dynamic with position/user seek
@@ -115,6 +117,9 @@ The shipped chain stays as-is: this document records the problem only. Any move 
 - `saveAudiobookProgress` — progress mutation
 - `getPlaybackPreferences` — must reflect the freshest server state after a PUT
 - `clearWatchHistory` — mutation whose success the user must see confirmed on every press
+- `quickConnectInitiate`, `quickConnectStatus`, `quickConnectToken` — connection ceremony state ([S-roku-09])
+- `listUserProfiles`, `switchProfile`, `verifyProfilePin`, `setProfilePin` — profile/auth state ([S-roku-10])
+- `createMarker`, `deleteMarker`, `getItemMarkers` — marker mutations and their immediate read-back ([S-roku-47])
 
 (Authoritative list: `CacheShouldSkip()` in `components/ApiTask.brs`.)
 

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @copyright 2026 Joe Huss <detain@interserver.net> -->
+<!-- @license   MIT -->
+
+<!-- copyright 2026 Joe Huss -->
+
+<component name="DeviceSessionsScene" extends="Scene">
+    <!-- [S-roku-45b phlix-roku-075] SettingsScene appends + focuses this
+         scene and calls scene.LoadSessions() across the component boundary,
+         so the LoadSessions interface fn MUST be declared (bsc does NOT
+         catch a missing one - it is a runtime failure). Transitive closure:
+         a component scope does NOT auto-include pkg:/source. -->
+    <interface>
+        <field id="requestClose" type="boolean" alwaysNotify="true" />
+        <function name="LoadSessions" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Storage.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/DeviceSessionsLaws.brs" />
+    <script type="text/brightscript" uri="pkg:/components/DeviceSessionsScene.brs" />
+    <children>
+        <Rectangle height="100" width="1280" color="#1a1a2e">
+            <Label height="60" width="1152" translation="[64,36]"
+                   text="Devices &amp; Sessions"
+                   font="font:LargeBoldSystemFont"
+                   color="#FFFFFF"
+                   id="titleLabel" />
+        </Rectangle>
+        <!-- Full-width list of the caller's live auth sessions -->
+        <LabelList height="500" width="1200" translation="[40,140]"
+                   id="deviceSessionsList" />
+        <Rectangle height="40" width="1280" translation="[0,636]" color="#0d0d1a">
+            <Label height="40" width="1200" translation="[40,8]"
+                   text="Loading…"
+                   font="font:MediumSystemFont"
+                   color="#AAAAAA"
+                   id="statusLabel" />
+        </Rectangle>
+    </children>
+</component>

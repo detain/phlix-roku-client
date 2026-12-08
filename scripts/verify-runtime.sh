@@ -1707,8 +1707,9 @@ echo "$PYOUT"
 echo "=== Check 23: client local.* error family stays separate from the wire census ==="
 # The W5 wire census (Check 22) must remain an honest list of codes the SERVER
 # can put on the wire. This build also MINTS local error codes - "local.*"
-# strings produced on-device by SyncPlayTask setup failures and SyncPlayScene
-# REST-path failures, which never ride a frame. They deliberately share the
+# strings produced on-device by SyncPlayTask setup failures (and, until the
+# S-roku-52 removal, the dead SyncPlayScene's REST-path failures), which never ride
+# a frame. They deliberately share the
 # mapping law (SyncPlayErrorCodeToKey -> errors_local_* in the same errors
 # section) but keep a SEPARATE census. Law (mirrored from the CLIENT-GENERATED
 # ERROR FAMILY docblock in Utilities.brs):
@@ -6567,8 +6568,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.30.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.30.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.42.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.42.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), then by the S-roku-40b batch with the one playlist-manage key beside the retired dead detail_no_collections_available copy (v1.37.0, net 538 leaves held - a moved keyset is a moved set), then by the S-roku-40c batch with the one common_playlists home-entry key (v1.38.0, 539 leaves), then by the S-roku-41 batch with the eleven settings theme-picker keys (v1.39.0, 550 leaves), then by the S-roku-39 batch with the thirteen live-tv DVR keys (v1.40.0, 563 leaves), then by the S-roku-39c batch with the nine live-tv record-now and series-rule-delete keys (v1.41.0, 572 leaves), then by the S-roku-42 batch with the seven subtitle search/download keys (v1.42.0, 579 leaves), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -8017,19 +8018,23 @@ echo "=== Check 56: the dead SyncPlay room files stay truthfully dead — docs-c
 #   R1 (code truth): the room scene stays uninstantiated and the manager stays called
 #      only by the dead pair. If a lane ever wires the room, this arm goes RED on
 #      purpose — the docs' dead-path claims must be re-cut in the same commit.
-#   R2 (docs truth): the demotion markers ("DEAD PATH — not wired into the shipped
-#      UI", the README retention note, the per-file banners, the CHECK 23 /
-#      api-envelope annotations, the i18n.md consumer rows — positive survive-
-#      delete on the `syncplay` row plus a dead-marker law over EVERY table row
-#      naming the scene, r2 cure of review M-ROKU-26 r1 MAJOR-1 — , the Utilities
-#      law note) must be PRESENT — a cure that can be silently deleted is the same
+#   R2 (removal truth, rotated at S-roku-52): the room trio (the scene pair and
+#      its manager) was REMOVED from the package — S-roku-52 executed the owner
+#      wire-vs-retire call (phlix-roku-072); re-growth of any removed file now
+#      convicts. The removal markers must stay: the README §6 removal note (whose
+#      line carries the "SyncPlay DEAD PATH — not wired into the shipped UI" text
+#      for the retired trio), the CHECK 23 / api-envelope annotations, the i18n.md
+#      consumer rows — positive survive-delete on the `syncplay` row plus a
+#      dead-marker law over EVERY table row naming the scene (r2 cure of review
+#      M-ROKU-26 r1 MAJOR-1) — , the DEVELOPER/CLAUDE mirror lines, and the
+#      Utilities law note; a cure that can be silently deleted is the same
 #      misinformation as the old false claim (CHECK 54 R2's survival idiom).
-#   R3 (provenance truth): every locale's _metadata.source_files keeps listing
-#      components/SyncPlayScene.brs. The field means "source files that OWN the
-#      strings" (docs/i18n.md), the scene ships, and its keys are physically extracted
-#      from it (Check 24 stages SyncPlayScene.brs as the sole consumer of
-#      syncplay_members_count). Deleting the entry would falsify provenance; retiring
-#      the files/key-sets must rotate this arm in the same commit (disclosed rotation).
+#   R3 (provenance truth, INVERTED at S-roku-52): NO locale's _metadata.source_files
+#      may still list components/SyncPlayScene.brs — the field means "source files
+#      that OWN the strings" (docs/i18n.md) and the scene no longer ships, so a
+#      surviving listing would falsify provenance. The seven-directory floor
+#      stands; a re-grown file is an owner reversal that rotates this arm back in
+#      the same commit (disclosed rotation).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -8130,16 +8135,14 @@ if r is not None:
             problems.append(f"  {README} - CHECK56 R2: the SyncPlayManager.brs tree row lost its {DEAD_MARKER!r} demotion — the row described dead machinery in live-tense for a whole era (review roku__writer M2) and must not silently revert: {line.strip()!r}")
         if "components/SyncPlayScene" in line and "DEAD PATH" not in line:
             problems.append(f"  {README} - CHECK56 R2: a README row names components/SyncPlayScene without a DEAD PATH marker — the shipped-UI-architecture law is 'no separate SyncPlay scene'; name the retention explicitly: {line.strip()!r}")
-    require(r, README, "**Room-scene retention (dead path).**",
-            "the §6 retention note is the user-visible truth that the room files are unreachable from the shipped UI (owner wire-vs-retire stays open; the docs may not claim live)")
+    require(r, README, "**Room-scene removal (dead path retired).**",
+            "the §6 removal note is the user-visible truth that the room files left the package in S-roku-52 (the owner wire-vs-retire call executed; revival is an owner reversal)")
     require(r, README, "Check 56",
             "README must cite the gate that keeps these claims honest")
 
 for path in (SCENE_BRS, SCENE_XML, MANAGER):
-    t = read(path)
-    if t is not None:
-        require(t, path, DEAD_MARKER,
-                "the reader who opens a dead file must learn it is dead THERE — this is the file a contributor reads before 'fixing a bug in the SyncPlay scene' (the day-waster the review named)")
+    if os.path.exists(path):
+        problems.append(f"  {path} - CHECK56 R2: the removed room file {path} re-grew — S-roku-52 executed the owner wire-vs-retire call (phlix-roku-072) and retired it with the eighteen room-chrome keys; re-growth is an owner reversal, rotate this leg in the same commit")
 
 d = read(DOCS)
 if d is not None:
@@ -8199,7 +8202,7 @@ u = read(UTILS)
 require(u, UTILS, "DEAD-PATH NOTE (M-ROKU-26, Check 56)",
         "the local-error family docblock says these codes are 'produced ON THIS DEVICE' — half of them (the room REST path) are produced by code that never runs; the law note keeps that honest")
 
-# ---- R3 provenance kept: catalogs still list the dead scene as owner ------
+# ---- R3 (INVERTED at S-roku-52): provenance may NOT list the removed scene ----
 locale_root = "locale"
 try:
     locales = sorted(d for d in os.listdir(locale_root) if os.path.isdir(os.path.join(locale_root, d)))
@@ -8219,8 +8222,10 @@ for loc in locales:
         problems.append(f"  {path} - CHECK56 R3: unparsable or shape-broken catalog: {err}")
         continue
     src = meta.get("source_files")
-    if not isinstance(src, list) or SCENE_BRS not in src:
-        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files no longer lists {SCENE_BRS} — the field means 'source files that own the strings' and the scene ships and owns the syncplay/*_room keys (Check 24 proves the consumer); retiring the files/key-sets must rotate this arm and the i18n.md row in the SAME commit")
+    if not isinstance(src, list):
+        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files is not a list — the pin cannot run vacuously")
+    elif SCENE_BRS in src:
+        problems.append(f"  {path} - CHECK56 R3: _metadata.source_files still lists {SCENE_BRS} — the scene was removed from the package in S-roku-52; provenance of a removed file would be falsified (a re-grown file is an owner reversal — rotate this arm and the i18n.md row back in the SAME commit)")
 
 if problems:
     for prob in problems:
@@ -8229,13 +8234,13 @@ if problems:
     sys.exit(1)
 
 print("  CHECK56: the SyncPlay room scene has zero instantiation sites and its manager")
-print("           is called only by the dead pair; the README tree/retention note, the")
-print("           three per-file DEAD PATH banners, the CHECK 23 row, the api-envelope")
-print("           row, the i18n.md consumer rows (positive survive-delete on the")
-print("           `syncplay` row plus the table dead-marker law) and the Utilities law")
-print("           note all carry the demotion truth, and all seven catalogs keep the scene as a")
-print("           provenance owner — the dead path can neither be silently wired nor")
-print("           silently re-claimed as live")
+print("           was only ever called by it; the room trio (scene pair + manager) is")
+print("           now REMOVED — S-roku-52 executed the owner wire-vs-retire call, and")
+print("           re-growth of any file, an instantiation site, or a catalog still")
+print("           listing the scene convicts. The README §6 removal note, the CHECK 23")
+print("           row, the api-envelope row, the i18n.md consumer rows (positive")
+print("           survive-delete on the `syncplay` row plus the table dead-marker law),")
+print("           the mirror carriers and the Utilities note all carry the removal truth")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -8254,9 +8259,9 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 # start a new room") — cured here; docs/i18n.md's "Watch-party room UI" —
 # cured here. Carve-outs are ruling-anchored, not drift: CON-07 — catalog KEY
 # names are code identifiers (they mirror wire/client codes through Check 23)
-# and never rename; the six syncplay.*_room chrome keys+values belong to the
-# DEAD SyncPlayScene ("keep the *_room keys only if the dead scene survives";
-# wire-vs-retire is an owner call, docs/i18n.md). Non-en_US locales are the
+# and never rename; the six syncplay.*_room chrome keys belonged to the
+# DEAD SyncPlayScene and were RETIRED with it in S-roku-52 (the owner
+# wire-vs-retire call executed — do not re-grow them; docs/i18n.md). Non-en_US locales are the
 # sibling i18n lane's domain (key parity is Check 19/20/24/25's law, all
 # unchanged here); auth-context "session" (player.err_session_expired etc.)
 # is a different concept — the law kills the word as a co-watch NAME. The
@@ -8270,8 +8275,9 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 #       create_group/leave): no value carries a convicted name;
 #   R2  the create command defaults deviceName + "'s Group" and the old "'s
 #       Room" spelling is extinct across components/ + source/;
-#   R3  the room/party KEY census is frozen at exactly the 6 carve-out + 14
-#       identifier mirrors — silent growth or rename reddens;
+#   R3  the room/party KEY census is frozen at exactly the 17 identifier mirrors
+#       (the six dead-scene room-chrome carve-outs retired with the files in
+#       S-roku-52 — owner wire-vs-retire executed); silent growth or rename reddens;
 #   R4  README + docs/i18n.md never spell "watch party", and the Create Group
 #       step says you start a new group.
 PYRET=0
@@ -8287,13 +8293,6 @@ README = "README.md"
 I18N = "docs/i18n.md"
 PLAYER = "components/PlayerScene.brs"
 
-# Dead-scene carve-out (SyncPlayScene chrome; keys AND values stay per the
-# M1 ruling + owner-gated wire-vs-retire. R3 freezes this exact set.)
-DEAD_ROOM = {
-    "syncplay.default_room_name", "syncplay.label_room_name",
-    "syncplay.label_public_room", "syncplay.create_room",
-    "syncplay.public_rooms", "syncplay.leave_room",
-}
 # Key names mirroring wire/client codes or the banner function family
 # (CON-07: identifiers ride forever; values above already speak group/Watch
 # Together).
@@ -8305,6 +8304,7 @@ IDENTIFIER_KEYS = {
     "player.party_host_paused", "player.party_host_position",
     "player.party_host_resumed", "player.party_media_mismatch", "player.party_member_joined",
     "player.party_you_are_host",
+    "player.party_chat", "player.party_queue_updated", "player.party_typing",  # S-roku-36b co-watch vocabulary (chat caption, queue-change notice, typing indicator) - 7-family parity shipped WITH the keys; recital rotated per this set's own law
 }
 CONVICTED = re.compile(r"(?i)\broom\b|\bpart(y|ies)\b|\bsession\b|sync server|\bSyncPlay\b")
 DOC_PARTY = re.compile(r"(?i)watch[- ]part")
@@ -8334,8 +8334,6 @@ if isinstance(data, dict):
     scope = {}
     for sec in ("errors", "syncplay"):
         for k, v in (data.get(sec) or {}).items():
-            if f"{sec}.{k}" in DEAD_ROOM:
-                continue
             scope[f"{sec}.{k}"] = v
     for k, v in (data.get("player") or {}).items():
         if k.startswith(("party_", "sync_")) or k in ("create_group", "leave"):
@@ -8373,11 +8371,11 @@ if isinstance(data, dict):
             for k in vals:
                 if re.search(r"(?i)room|party", k):
                     found.add(f"{sec}.{k}")
-    pinned = DEAD_ROOM | IDENTIFIER_KEYS
+    pinned = IDENTIFIER_KEYS
     for key in sorted(found - pinned):
         problems.append(f"  {CAT} - CHECK57 R3: new room/party key {key} — the co-watch identifier set is closed; grow it (with 7-family parity) or not at all")
     for key in sorted(pinned - found):
-        problems.append(f"  {CAT} - CHECK57 R3: pinned identifier key {key} vanished — key renames break the Check 23 code-mirror law; retire only with the owner's SyncPlayScene wire-vs-retire call")
+        problems.append(f"  {CAT} - CHECK57 R3: pinned identifier key {key} vanished — key renames break the Check 23 code-mirror law; retire only with the owner's SyncPlayScene wire-vs-retire call (EXECUTED in S-roku-52 — the six dead-scene room-chrome keys retired with the files; this frozen 17 is the whole set)")
 
 # ---- R4 the docs speak the one name -------------------------------------------
 for doc in (README, I18N):
@@ -8403,7 +8401,8 @@ if problems:
 print("  CHECK57: the co-watch feature speaks with one name — no convicted room/party/")
 print("           session/'sync server'/SyncPlay spelling survives in the scoped en_US")
 print("           values, the created group defaults to \"<device>'s Group\", the")
-print("           room/party key census is frozen at the 6 dead-scene carve-outs + 14")
+print("           room/party key census is frozen at the 17 (the six dead-scene")
+print("           room-chrome carve-outs retired with the files in S-roku-52)")
 print("           Check-23 identifier mirrors, and README + docs/i18n.md name the")
 print("           feature Watch Together only")
 PYEOF
@@ -9330,11 +9329,13 @@ for path in brs_files:
             problems.append(f"  {path} - CHECK64 R1: raw dialog copy {lit} is back outside the catalog - these states are SPEAKABLE in seven locales (review roku__casualgamer m4/M-ROKU-04, m2/M-ROKU-02)")
 
 # ---- R2 the SPEAKABLE roster x7 -----------------------------------------------
+# The eighth detail.no_collections_available row retired with its dead-end
+# dialog when S-roku-40b routed the zero-collections state into the playlist
+# manager escape - the catalog copy is gone and the R1 raw-copy ban keeps it out.
 ROSTER = (
     ("serverpicker", "load_failed"),
     ("serverpicker", "no_servers"),
     ("collections", "empty"),
-    ("detail", "no_collections_available"),
     ("detail", "collection_no_id"),
     ("player", "err_no_stream"),
     ("app", "content_unavailable_title"),
@@ -11504,10 +11505,11 @@ for bpath in sorted(glob.glob("components/**/*.brs", recursive=True)):
                 f"  {bpath}:{i} - CHECK74 R5: .title write on a Button ref — "
                 "the Button label field is text [ROK-1]")
 
-if hint_count < 6:
+if hint_count < 7:
     problems.append(
         f"  CHECK74 R3: the hintText scan observed {hint_count} occurrences "
-        "(floor 6, set by measurement at ship time) — the scan or the markup "
+        "(floor 7 — rotated 6->7 in S-roku-52 when the room scene's hint left the scan) "
+            "— the scan or the markup "
         "changed shape; rotate the floor in lockstep with disclosure, never "
         "let this leg go vacuous")
 
@@ -11518,7 +11520,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK74: hint=/secure= extinct, hintText rides the translate net")
-print(f"           ({hint_count} occurrences scanned, floor 6), and every")
+print(f"           ({hint_count} occurrences scanned, floor 7), and every")
 print("           XML tag is a curated built-in or a project component —")
 print("           the CR-2 phantom-node class cannot regrow silently")
 PYEOF
@@ -12550,10 +12552,12 @@ if laws:
         + " (a root-relative survivor of the MJ-19 gate cannot be fetched by a "
         "playback node - refuse at the boundary, never silence - MN-24)")
 
-# --- R3: revival law (MN-16) ---
+# --- R3: revival law (MN-16) — S-roku-52 removed the file, so absence IS the
+# lawful state (CHECK56 R2 convicts re-growth); the arms below guard a re-grown
+# manager and would convict it if it revived without the background-task law.
 mgr = read("source/lib/SyncPlayManager.brs")
 if mgr is None:
-    problems.append("  CHECK83 R0: cannot read SyncPlayManager - the pin cannot run vacuously")
+    pass
 else:
     laws = []
     if "REVIVAL LAW (MN-16" not in mgr:
@@ -12999,12 +13003,16 @@ for rel, (token, want) in BUILDER_CENSUS.items():
     if got < want:
         problems.append("  %s - CHECK86 R1: %d accessibleLabel builder mirror(s), expected %d (MJ-13 cure lost)" % (rel, got, want))
 
-# R2: the HomeScene rail trio carries container labels from the catalog.
+# R2: the HomeScene rail set carries container labels from the catalog.
+# Census rotated 3 -> 5 (CI-sweep-1208, 2026-12-08, MEASURED from disk):
+# 8dad871 [S-roku-44] landed home_most_watched + home_recently_added rail
+# labels in the same `n.accessibleLabel = Translate(` law shape without
+# rotating this count — the era-wide Package red this lane cures.
 with open("components/HomeScene.brs", encoding="utf-8") as f:
     home = f.read()
 n = home.count("n.accessibleLabel = Translate(")
-if n != 3:
-    problems.append("  components/HomeScene.brs - CHECK86 R2: expected 3 rail labels (continueGrid/upNextGrid/libraryGrid), found %d (MJ-13)" % n)
+if n != 5:
+    problems.append("  components/HomeScene.brs - CHECK86 R2: expected 5 rail labels (continueGrid/upNextGrid/libraryGrid/mostWatchedGrid/recentlyAddedGrid), found %d (MJ-13)" % n)
 
 # R3: no-literal law — accessibleLabel values are data or Translate, never raw English.
 for path in glob.glob("components/*.xml"):
@@ -13062,7 +13070,8 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       S-roku-14b twenty-nine-key scene status-label mint
 #       (2026-12-03), then v1.29.0 with the S-roku-14c four-key
 #       singular-family mint (2026-12-03), then v1.30.0 with the S-roku-57
-#       two-key progress-advisory mint (2026-12-04); R1's
+#       two-key progress-advisory mint (2026-12-04), then v1.31.0 with the
+#       S-roku-10 eleven-key profiles switch-ceremony mint (2026-12-04); R1's
 #       own version literal below is the CURRENT ride, not a historical
 #       claim.
 #   R2  the manifest ships only documented, hd-relevant keys: splash_width,
@@ -13097,7 +13106,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.30.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.42.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13115,8 +13124,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.30.0":
-        r1.append(f"{path} _metadata.version is not 1.30.0")
+    if cat.get("_metadata", {}).get("version") != "1.42.0":
+        r1.append(f"{path} _metadata.version is not 1.42.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13177,10 +13186,10 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.30.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.42.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
-print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint and the S-roku-57 two-key progress-advisory mint;")
+print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint, the S-roku-57 two-key progress-advisory mint, through the S-roku-40/40b/40c playlist mints and the S-roku-41 eleven-key settings theme-picker mint;")
 print("           see R1's provenance note).")
 PYEOF
 ) || PYRET=$?
@@ -13839,7 +13848,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.30.0 and all seven ships hold exactly 490 leaf keys
+#      en_US rides v1.42.0 and all seven ships hold exactly 579 leaf keys (556
+#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement; the S-roku-40b one-key playlist-manage mint beside the retired dead detail_no_collections_available copy moved the set net-held at 538, disclosed; the S-roku-40c one-key common_playlists home-entry mint raised it to 539; the S-roku-41 eleven-key settings theme-picker mint raised it to 550; the S-roku-39 thirteen-key live-tv DVR mint raised it to 563; the S-roku-39c nine-key live-tv record-now/series-rule-delete mint raised it to 572; the S-roku-42 seven-key subtitle search/download mint raised it to 579)
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -13852,7 +13862,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      mint (v1.27.0), 484 after the S-roku-14b twenty-nine-key scene
 #      status-label mint (v1.28.0), 488 after the S-roku-14c four-key
 #      singular-family mint (v1.29.0), 490 after the S-roku-57 two-key
-#      progress-advisory mint (v1.30.0) -
+#      progress-advisory mint (v1.30.0), 501 after the S-roku-10 eleven-key
+#      profiles switch-ceremony mint (v1.31.0) -
 #      this era-pass retires the pre-rotation 387 that
 #      the docblock and the PASS narration recited while the pin enforced 384;
 #      the audit's OBS-1 drift, fixed at its true home), common.live_tv is
@@ -13929,7 +13940,7 @@ else:
     row = [(int(m.group(1)), m.group(2)) for m in
            re.finditer(r'<Button[^>]*?translation="\[(\d+),36\]"[^>]*?id="(\w+)"', XMLS)]
     cols = [nid[:-len("Button")] for _, nid in sorted(row)]
-    if cols != ["search", "forYou", "favorites", "collections", "settings", "tv", "admin"]:
+    if cols != ["search", "forYou", "favorites", "collections", "playlists", "settings", "tv", "admin"]:
         missing2.append("the header x-order is %s, not search/forYou/favorites/collections/settings/tv/admin" % cols)
     tag = re.search(r'<Button[^>]*?id="tvButton"[^>]*/?>', XMLS)
     if tag is None:
@@ -13992,9 +14003,9 @@ README = read("README.md")
 if README is None:
     missing2.append("README.md unreadable")
 else:
-    if "`Search ↔ For You ↔ Favorites ↔ Collections ↔ Settings ↔ Live TV ↔ Admin`" not in README:
-        missing2.append("the README header chain line does not walk the real seven-title x-order")
-    if "up to seven buttons" not in README:
+    if "`Search ↔ For You ↔ Favorites ↔ Collections ↔ Playlists ↔ Settings ↔ Live TV ↔ Admin`" not in README:
+        missing2.append("the README header chain line does not walk the real eight-title x-order")
+    if "up to eight buttons" not in README:
         missing2.append("the README header section still counts the row wrong")
 if missing2:
     problems.append("  components/HomeScene + README - CHECK93 R2: " + "; ".join(missing2) + " (the admin hop must exist, speak, and stay gated - MN-3)")
@@ -14012,8 +14023,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 490:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 490 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys) - the keyset moved")
+    if len(leaves) != 579:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 579 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed), S-roku-40b +1 playlists_manage key with -1 dead detail_no_collections_available key (the zero-collections dialog retired into the playlist-manager escape) net-holding the 538 leaves while the set moved to v1.37.0, disclosed), S-roku-40c +1 common_playlists home-entry key (v1.38.0, 539 leaves, disclosed), S-roku-41 +11 settings theme-picker keys (v1.39.0, 550 leaves, disclosed), S-roku-39 +13 live-tv DVR keys (v1.40.0, 563 leaves, disclosed), S-roku-39c +9 live-tv record-now/series-rule-delete keys (v1.41.0, 572 leaves, disclosed), S-roku-42 +7 subtitle search/download keys (v1.42.0, 579 leaves, disclosed) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14025,8 +14036,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.30.0":
-    missing3.append("en_US _metadata.version is not 1.30.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0; batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.42.0":
+    missing3.append("en_US _metadata.version is not 1.42.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned), S-roku-40b at v1.37.0 (the one-key playlist-manage mint net-held the 538 leaves by retiring the dead detail_no_collections_available copy beside it), S-roku-40c at v1.38.0 (the one-key common_playlists home-entry mint raising the census to 539 leaves), S-roku-41 at v1.39.0 (the eleven-key settings theme-picker mint raising the census to 550 leaves), S-roku-39 at v1.40.0 (the thirteen-key live-tv DVR mint raising the census to 563 leaves), S-roku-39c at v1.41.0 (the nine-key live-tv record-now + series-rule-delete mint raising the census to 572 leaves), S-roku-42 at v1.42.0 (the seven-key subtitle search/download mint raising the census to 579 leaves); batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14046,7 +14057,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 490-key v1.30.0 absence census, and the docs pair")
+print("  sides, the 579-key v1.42.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14102,8 +14113,18 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.30.0 since the S-roku-57 two-key progress-advisory
-#      mint (the S-roku-14c four-key singular-family mint rode v1.29.0; the
+#      ride is v1.42.0 since the S-roku-42 seven-key subtitle search/download
+#      mint raised the census to 579 leaves (S-roku-39c rode v1.41.0 at 572; S-roku-39 rode v1.40.0 at 563), after the S-roku-41 eleven-key theme-picker mint (550), after the S-roku-40c one-key home-entry mint (539), after
+#      the S-roku-40b one-key playlist-manage mint beside
+#      the retired dead detail_no_collections_available copy (net 538 leaves
+#      held); the ride was v1.36.0 since the S-roku-52 eighteen-key dead-scene removal (no
+#      mint; the ride was v1.35.0 since the S-roku-40 sixteen-key playlist-surface
+#      mint, the S-roku-45b thirteen-key device-session mint rode v1.34.0, the
+#      un-versioned S-roku-36b/36c mints riding it too; the S-roku-10b two-key settings
+#      profile-entry mint rode v1.33.0;
+#      the S-roku-47 twelve-key marker switch-ceremony mint rode
+#      v1.32.0; the S-roku-57 two-key progress-advisory mint
+#      rode v1.30.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the
 #      S-roku-14b twenty-nine-key scene status-label sweep mint
 #      rode v1.28.0; the S-roku-14 two-key sleep-countdown/not-available
 #      mint rode v1.27.0; the S-roku-09 ten-key quickconnect pairing mint
@@ -14338,8 +14359,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.30.0":
-        r4.append(f"{path}: _metadata.version is not 1.30.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rides it")
+    if cat.get("_metadata", {}).get("version") != "1.42.0":
+        r4.append(f"{path}: _metadata.version is not 1.42.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rode v1.36.0 (removal, no mint); the S-roku-40b one-key playlist-manage mint beside the dead detail_no_collections_available retirement rode v1.37.0 (net-held the 538 leaves); the S-roku-40c one-key common_playlists home-entry mint rides v1.38.0 (539 leaves); the S-roku-41 eleven-key settings theme-picker mint rode v1.39.0 (550 leaves); the S-roku-39 thirteen-key live-tv DVR mint rode v1.40.0 (563 leaves); the S-roku-39c nine-key live-tv record-now + series-rule-delete mint rode v1.41.0 (572 leaves); the S-roku-42 seven-key subtitle search/download mint rides v1.42.0 (579 leaves)")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14384,7 +14405,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.30.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.42.0 via v1.36.0 through v1.41.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -15670,8 +15691,14 @@ ARMS = [
      r'if streamFormat = "" then', 2),
     ("components/HomeScene.brs", "S4-home-position-ticks", "re",
      r'IsBoxedNumber\(cw\.position_ticks\)', 1),
+    # H-nm-item rotated 3 -> 6 (CI-sweep-1208, 2026-12-08, MEASURED from disk):
+    # commit 8dad871 [S-roku-44] consume server rails on Home landed three more
+    # same-idiom RT-092 boxed lifts (rail/descriptionLabel rows). All six sites
+    # re-inspected at tip 7058b12 — every one is the canonical
+    # `nm = TextOrEmpty(item.name)` lift; this census rotated here, not in the
+    # shipping commit (the era-wide red this lane cures).
     ("components/HomeScene.brs", "H-nm-item", "re",
-     r'nm = TextOrEmpty\(item\.name\)', 3),
+     r'nm = TextOrEmpty\(item\.name\)', 6),
     ("components/HomeScene.brs", "H-nm-library", "re",
      r'nm = TextOrEmpty\(library\.name\)', 1),
     ("components/HomeScene.brs", "H-nm-cw-name", "re",
@@ -15964,12 +15991,25 @@ ARMS = [
      r'"/media/" \+ UrlEncode\(req\.itemId\)', 1),
     ("components/ApiTask.brs", "task-cache-inval-keys",
      r'"GET:/media/" \+ UrlEncode\(itemId\)', 2),
+    # [S-roku-43] media-paths-encoded 14 -> 16, measured red at the lane tree:
+    # the restored detail-enrichment reads getItemTrailers + getItemExtras each
+    # add one UrlEncode-built /media/{id} limb (phlix-roku-044 surface parity,
+    # routes served per manifest@413765b6 — GET /api/v1/media/{id}/trailers +
+    # /extras). RT-093 law: ids ride UrlEncode; the R3 raw-concat refusal below
+    # stays empty-baseline clean with these two additions.
+    # [S-roku-42 phlix-roku-045] media-paths-encoded 16 -> 18, measured red at
+    # the lane tree: the server-proxied subtitle searchSubtitles +
+    # downloadSubtitle legs each add one UrlEncode-built /media/{id} limb
+    # (routes served per manifest — GET /api/v1/media/{id}/subtitles/search +
+    # POST /api/v1/media/{id}/subtitles/download). RT-093 law holds.
     ("source/lib/ApiClient.brs", "media-paths-encoded",
-     r'"/media/" \+ UrlEncode\(', 11),
+     r'"/media/" \+ UrlEncode\(', 18),
     ("source/lib/ApiClient.brs", "history-path-encoded",
      r'"/users/me/history/" \+ UrlEncode\(', 1),
+    # [S-roku-40] the playlist trio adds PUT + DELETE /collections/ + UrlEncode(id)
+    # limbs (RT-093): the encoded-limb count moves 3 -> 5 with this commit.
     ("source/lib/ApiClient.brs", "collection-paths-encoded",
-     r'"/collections/" \+ UrlEncode\(', 3),
+     r'"/collections/" \+ UrlEncode\(', 5),
     ("source/lib/ApiClient.brs", "transcode-status-encoded",
      r'"/transcode/" \+ UrlEncode\(', 1),
     # [S-roku-09 r1 M1] The Quick Connect parallel family, same doctrine:
@@ -16641,7 +16681,25 @@ def mask(text):
 
 
 CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode"\s*,\s*"(?:ApiTask|Timer)"')
-EXPECTED_CREATE_SITES = 58
+# [S-roku-40] rotation 58 -> 64: the clean-base measured 63 (CHECK107 standing
+# red at origin 0f3ee55: five S-roku-36-era create sites left un-rotated by
+# their lanes) plus this scene's one ApiTask creation site; the pin cures the
+# leg forward from measured truth in this same commit.
+# [S-roku-41b] rotation 64 -> 65: PhlixApp.brs RequestBootThemeAdopt adds one
+# ApiTask create site (boot-time theme adoption leg); its owning
+# m.top.AppendChild(task) keeps the per-file per-variable equality leg exact,
+# and the census is re-derived from the measured red in this same commit.
+# [S-roku-39 phlix-roku-043/-073] rotation 65 -> 67: RecordingsScene.brs and
+# GuideScene.brs each gain one ApiTask creation site for the live-tv write/play
+# chain; both are m.top.Append-ed with a paired response unobserve in Teardown,
+# so the per-file per-variable equality legs stay exact and the census moves in
+# this same commit from the measured red (found 67).
+# [S-roku-42 phlix-roku-045] rotation 67 -> 68: PlayerScene.brs init adds one
+# ApiTask creation site (the dedicated subtitleTask node for server-proxied
+# subtitle search/download); its owning m.top.Append keeps the per-file
+# per-variable equality leg exact, and the census is re-derived from the
+# measured red (found 68) in this same commit.
+EXPECTED_CREATE_SITES = 68
 
 brs_files = []
 for root in ("components", "source"):
@@ -16848,6 +16906,1030 @@ print('  CHECK108: the boxed-String leaf admits both spellings, no shipped')
 print('  components/ site compares a ".code" payload read against "roString"')
 print("  outright, and the token collapse routes its structural read")
 print("  through IsQuickConnectString exactly once")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 109: the bottom status strip family sits safe-area-flush at y=636; the overscan-clip [0,680] shape is extinct across components/ (phlix-roku-023) ==="
+# NUMBERING: next-free after 108 (re-derived at composition: highest header in
+# this script is Check 108; 'Check 109'/'CHECK109' answered rc=1 across
+# scripts/, tests/, docs/, README.md, CHANGELOG.md, locale/, source/ and
+# components/ of the anchor tree 9d5ea1e, measured this lane).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-023, raised-by: TV). Exactly 20
+# component XMLs placed the 1280x40 bottom status strip at [0,680]; with the
+# 40px band that runs 680..720, the strip rides the 1080p overscan line
+# (about 90% of the 720 canvas, ~648) and 8px of it hangs off-canvas.
+# HomeScene had already been moved deliberately to [0,636] (its MN-9
+# comment, :112-119, documents the reasoning as 'safe-area-flush'); the cure
+# was never propagated. S-roku-24 propagates it: the 20-file roster moves
+# 680 -> 636 uniformly.
+#
+# WHAT IT PINS:
+#   R1 negative census - no components/*.xml line carries translation="[0,680]"
+#      outright (the acceptance census, convicted by file:line; the step body
+#      itself demands 'zero components left at [0,680]').
+#   R2 family pin - each of the 21 status-strip carriers (the 20 named roster
+#      files + the HomeScene exemplar whose [0,636] is the ratified safe line)
+#      holds EXACTLY one Rectangle height="40" width="1280" bottom strip and
+#      it reads translation y=636 - drift in either direction (silent revert,
+#      a second strip, a renumbered y) reddens by name. The sibling-era strips
+#      at [0,640] (Audiobook, Collection, PhotoAlbum, Photos, Season, Series)
+#      and [0,650] (Library) are NOT this check's turf: other rosters own
+#      them, and this law convicts only the 680 shape and the 21-file family.
+#   R3 docs pair: this row - the carrier deliberately ships NO CHANGELOG
+#      self-pin leg (the Check 107/108 precedent: AGENT-RULES section 4
+#      routes step CHANGELOG entries through
+#      reviews/exec/changelog-bank/phlix-roku-client/, folded by F-roku, and
+#      a "Check 109" pin on the not-yet-folded in-tree CHANGELOG would
+#      fabricate reds on every lane running this script).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+CLIPPED = 'translation="[0,680]"'
+STRIP = re.compile(r'<Rectangle[^>]*height="40"[^>]*width="1280"[^>]*translation="\[0,(\d+)\]"')
+
+ROSTER = [
+    "components/AdminScene.xml",
+    "components/CollectionsScene.xml",
+    "components/DashboardScene.xml",
+    "components/FavoritesScene.xml",
+    "components/GuideScene.xml",
+    "components/LibraryAdminActionsScene.xml",
+    "components/LibraryAdminScene.xml",
+    "components/LiveTvScene.xml",
+    "components/MusicAlbumScene.xml",
+    "components/MusicScene.xml",
+    "components/ParentalControlsScene.xml",
+    "components/ProfileActionsScene.xml",
+    "components/ProfilesScene.xml",
+    "components/RecordingsScene.xml",
+    "components/SearchScene.xml",
+    "components/SeriesRulesScene.xml",
+    "components/ServerPickerScene.xml",
+    "components/SettingsScene.xml",
+    "components/UserAdminActionsScene.xml",
+    "components/UserAdminScene.xml",
+    "components/HomeScene.xml",
+]
+
+# R1: negative census over EVERY shipped components/*.xml.
+xml_files = []
+for dirpath, dirnames, filenames in os.walk("components"):
+    dirnames.sort()
+    for fn in sorted(filenames):
+        if fn.endswith(".xml"):
+            xml_files.append(os.path.join(dirpath, fn))
+for path in xml_files:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK109 R1: unreadable" % path)
+        continue
+    for ln, line in enumerate(src.splitlines(), 1):
+        if CLIPPED in line:
+            problems.append('  %s:%d - CHECK109 R1: status strip still rides the overscan clip at [0,680] - the 40px band runs 680..720, 8px off-canvas below the ~648 safe line; the family sits safe-area-flush at [0,636]' % (path, ln))
+
+# R2: the 21-file family pin - exactly one bottom strip per carrier, at 636.
+for path in ROSTER:
+    src = read(path)
+    if src is None:
+        problems.append("  %s - CHECK109 R2: carrier unreadable" % path)
+        continue
+    ys = STRIP.findall(src)
+    if len(ys) != 1:
+        problems.append('  %s - CHECK109 R2: expected exactly one height="40" width="1280" bottom strip, found %d - the strip roster may neither lose a carrier nor grow a silent second band' % (path, len(ys)))
+    elif ys[0] != "636":
+        problems.append('  %s - CHECK109 R2: strip sits at y=%s, not the ratified safe-area-flush line y=636 - HomeScene\'s MN-9 reasoning is the family law' % (path, ys[0]))
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*109\s*\|.*$", DOCS)
+    if not row:
+        problems.append("  docs/static-checks.md - CHECK109 R3: no row 109 in the checks table")
+    elif "phlix-roku-023" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK109 R3: row 109 does not name phlix-roku-023")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK109: %d status-strip family pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK109: no components/ XML rides the [0,680] overscan clip, all 21")
+print("  status-strip carriers (20 roster files + the HomeScene exemplar) hold")
+print("  exactly one 1280x40 band safe-area-flush at y=636, and the era keeps")
+print("  its custody in the checks ledger")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+echo "=== Check 110: the Settings menu carries its user-facing profile entry, the index->action mapping is the pinned law table not a magic-int chain, ShowProfiles opens the self-service scene, and the README ships the truth (phlix-roku-010 part 2 / S-roku-10b) ==="
+# NUMBERING: next-free after 109 (collision-probed this lane: highest header in
+# this script is Check 109; 'Check 110'/'CHECK110' answered rc=1 across
+# scripts/, tests/, docs/, README.md, locale/, source/ and components/ of the
+# anchor tree c9a1d24, measured this lane).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-010, part-2 half of the S-roku-10
+# split). Part 1 shipped the transport (list/switch/pin legs on ApiClient),
+# the ApiTask arms and the ProfilesScene self-service mode - but the mode had
+# NO ENTRY POINT: grep proved nothing outside the admin chain ever called
+# LoadSelfService, so roku users were still locked to their first profile,
+# and the README still claimed the user-facing route did not exist (it
+# described a client gap as an upstream gap - the server's ProfilesController
+# has always carried GET /api/v1/profiles and POST /api/v1/profiles/{id}/
+# switch). S-roku-10b wires the Settings -> Account -> Profiles row, and
+# because inserting that row shifted EVERY index behind it, the old
+# magic-int comparison chain in OnItemSelected became the dangerous surface:
+# a stale table compiles, lints and draws the menu fine, then opens the
+# wrong dialog on TV. The mapping therefore moved into the pure law
+# SettingsMenuActionForIndex (headless-convicted row by row) and this check
+# pins all four limbs: the row, the law call (and the extinction of the bare
+# int arms), the child-scene wiring, and the README/docs truth.
+#
+# WHAT IT PINS:
+#   R0 the profiles row - inside the m.settingsItems builder region (the
+#      CHECK78 R0 delimiter) exactly one entry carries BOTH literal
+#      Translate("settings_item_profiles") and Translate("settings_desc_
+#      profiles") with type "action", and it sits at index 2 (third entry,
+#      right under the Account email row). A moved or half-localised row
+#      reddens by name.
+#   R1 the law - SettingsMenuActionForIndex is defined in
+#      source/lib/ProfileSwitchLaws.brs with the ratified 10-arm table (1
+#      account, 2 profiles, 3 sessions, 5 server, 7 playback, 9 captions, 10
+#      pip, 12 theme, 14 clearHistory, 20 about — the sessions arm minted by
+#      S-roku-45b, the theme arm minted by S-roku-41 with the tail shift)
+#      plus the non-integer guard and the fail-closed
+#      return ""; SettingsScene's OnItemSelected calls it, dispatches on the
+#      token, keeps the header early-return, and holds ZERO bare 'index = <
+#      digit>' comparison arms - the old chain cannot be pasted back next to
+#      the law.
+#   R2 the opener - ShowProfiles guards on m.profilesScene, creates the
+#      ProfilesScene node, Appends it, observes requestClose into
+#      OnChildRequestClose, and drives it through LoadSelfService (the
+#      admin-entry idiom kept byte-faithful: UserAdminActionsScene.OnProfiles
+#      neither SetFocus-es nor busy-guards a scene open, and ProfilesScene
+#      self-focuses in its own Init); AND the convicted README phrase "no
+#      user-facing profile route" is extinct in README.md.
+#   R3 docs pair: this row names S-roku-10b, and the i18n mint bullet recites
+#      the two settings keys (carrier deliberately ships no CHANGELOG
+#      self-pin leg - the Check 107/108/109 precedent; the fold is F-roku's).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+# R0: the profiles row in the builder region, literal keys, index 2.
+ss = read("components/SettingsScene.brs")
+if ss is None:
+    problems.append("  components/SettingsScene.brs - CHECK110 R0: unreadable")
+else:
+    m = re.search(r"m\.settingsItems = \[(.*?)\n    \]", ss, re.S)
+    if m is None:
+        problems.append("  components/SettingsScene.brs - CHECK110 R0: the m.settingsItems builder region vanished (CHECK78 reads the same delimiter - re-derive this leg against the new shape)")
+    else:
+        region = m.group(1)
+        # Comment lines never build a row: strip them before enumerating, or a
+        # prose brace (a /profiles/{id}/switch citation in a WHY note) would
+        # silently shift every index this leg reads. The row itself is still
+        # matched against the RAW region text below, so the literal-key check
+        # cannot be blinded by the strip.
+        clean = "\n".join(ln for ln in region.splitlines() if not ln.strip().startswith("'"))
+        entries = re.findall(r"\{[^{}]*\}", clean)
+        hits = [i for i, e in enumerate(entries) if "settings_item_profiles" in e]
+        if len(hits) != 1:
+            problems.append("  components/SettingsScene.brs - CHECK110 R0: expected exactly one settings_item_profiles row in the builder, found %d - the user-facing entry is the whole point of phlix-roku-010 part 2" % len(hits))
+        else:
+            row = entries[hits[0]]
+            if hits[0] != 2:
+                problems.append('  components/SettingsScene.brs - CHECK110 R0: the profiles row sits at builder index %d, not the ratified index 2 (directly under the Account email row) - the law table pins 1/2/3/5/7/9/10/12/14/20 and a moved row silently re-points every arm' % hits[0])
+            if 'Translate("settings_desc_profiles")' not in row or '"action"' not in row:
+                problems.append('  components/SettingsScene.brs - CHECK110 R0: the profiles row lost its literal Translate("settings_desc_profiles") description or its "action" type - the CHECK78 R1 raw-ban still applies to this region')
+
+    # R1: the scene side of the law.
+    if "SettingsMenuActionForIndex(index)" not in ss:
+        problems.append("  components/SettingsScene.brs - CHECK110 R1: OnItemSelected no longer calls SettingsMenuActionForIndex(index) - the pinned index table must be the SOLE mapping")
+    ios = re.search(r"sub OnItemSelected\(.*?\n(?:.*?\n)*?end sub", ss)
+    if ios is None:
+        problems.append("  components/SettingsScene.brs - CHECK110 R1: OnItemSelected vanished - the dispatch surface cannot be pinned")
+    else:
+        body = ios.group(0)
+        if re.search(r"\bindex\s*=\s*\d", body):
+            problems.append("  components/SettingsScene.brs - CHECK110 R1: bare 'index = <digit>' comparison arms are back inside OnItemSelected - the magic-int chain died for a reason (row insertion shifts every arm; the law table owns the mapping now)")
+        if 'if item.type = "header" then return' not in body:
+            problems.append('  components/SettingsScene.brs - CHECK110 R1: the header early-return is gone from OnItemSelected - rows with type "header" must not reach the dispatcher')
+
+    # R2: the opener.
+    sp = re.search(r"sub ShowProfiles\(.*?\nend sub", ss, re.S)
+    if sp is None:
+        problems.append('  components/SettingsScene.brs - CHECK110 R2: ShowProfiles() vanished - Settings has no route into the self-service switcher')
+    else:
+        spb = sp.group(0)
+        for needle, why in (
+            ('if m.profilesScene <> invalid then return', "the double-open guard (a second press must not grow a second scene under the settings page)"),
+            ('CreateObject("roSGNode", "ProfilesScene")', "the child-scene create (the UserAdminActionsScene.OnProfiles idiom)"),
+            ("m.top.Append(scene)", "the Append (a scene created without being appended is an orphan - the CHECK107 family lives for this)"),
+            ('scene.ObserveField("requestClose", "OnChildRequestClose")', "the requestClose observation into OnChildRequestClose"),
+            ("m.profilesScene = scene", "the store the guard and OnChildRequestClose share"),
+            ("scene.LoadSelfService()", "the self-service drive (LoadProfiles would open the ADMIN mode over the row's own request)"),
+        ):
+            if needle not in spb:
+                problems.append("  components/SettingsScene.brs - CHECK110 R2: ShowProfiles lost %s - the wiring half of phlix-roku-010 part 2 is this line" % why)
+
+rd = read("README.md")
+if rd is None:
+    problems.append("  README.md - CHECK110 R2: unreadable")
+elif "no user-facing profile route" in rd:
+    problems.append('  README.md - CHECK110 R2: the convicted phrase "no user-facing profile route" is back - that blockquote described a CLIENT gap as an upstream one; the server always carried the routes and the client now ships the entry')
+
+# R1 law side.
+law = read("source/lib/ProfileSwitchLaws.brs")
+if law is None:
+    problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: unreadable")
+else:
+    lf = re.search(r"function SettingsMenuActionForIndex\(.*?\nend function", law, re.S)
+    if lf is None:
+        problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: SettingsMenuActionForIndex vanished - the menu mapping has no pinned home")
+    else:
+        lb = lf.group(0)
+        table = ((1, "account"), (2, "profiles"), (3, "sessions"), (5, "server"), (7, "playback"), (9, "captions"), (10, "pip"), (12, "theme"), (14, "clearHistory"), (20, "about"))
+        arms = re.findall(r"if i = (\d+) then return \"([A-Za-z]+)\"", lb)
+        if [(int(a), b) for a, b in arms] != list(table):
+            problems.append("  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the index table reads %s, not the ratified 1-account/2-profiles/3-sessions/5-server/7-playback/9-captions/10-pip/12-theme/14-clearHistory/20-about sequence - drift here opens the wrong dialog on TV and the headless sweep is the only other witness" % arms)
+        if 'return ""' not in lb.split("if i = 1")[0]:
+            problems.append('  source/lib/ProfileSwitchLaws.brs - CHECK110 R1: the non-integer guard before the arms is gone - the law must fail closed on a boxed type it cannot trust')
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*110\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK110 R3: no row 110 in the checks table")
+    elif "S-roku-10b" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK110 R3: row 110 does not name S-roku-10b")
+
+I18N = read(os.path.join("docs", "i18n.md"))
+if I18N is not None:
+    for needle in ("S-roku-10b", "item_profiles", "desc_profiles"):
+        if needle not in I18N:
+            problems.append("  docs/i18n.md - CHECK110 R3: the %s recital is missing - the mint must be provable from the docs alone" % needle)
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK110: %d profile-entry pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK110: the builder carries the literal-keyed profiles row at index 2,")
+print("  OnItemSelected dispatches ONLY through SettingsMenuActionForIndex with")
+print("  the ratified 10-arm table and zero bare int arms, ShowProfiles wires the")
+print("  guarded self-service open end to end, the README no longer calls the")
+print("  shipped entry an upstream gap, and the docs pair holds the custody")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+echo "=== Check 111: the logout/switch-server wipe re-attaches the boot chrome and rebuilds the toast-timer state through ONE shared helper, with the retry-button observer kept single-owner (phlix-roku-007 / S-roku-08) ==="
+# NUMBERING: next-free after 110 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 110; 'Check 111'/'CHECK111' answered rc=1 across
+# scripts/, tests/, docs/ and components/ of the anchor tree at clone time).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-007, the HIGH boot-chrome class).
+# OnLogout and OnSwitchServer each carried an inline wipe-everything loop that
+# detached EVERY child of m.top - including the static boot chrome Init
+# resolved from the component XML (bootLoadingLabel/bootErrorGroup) and the
+# root-attached toast Timer - and nothing re-appended them. The reconnect path
+# after a logout (OnConnected -> StartAuthCheck -> ShowBootLoading/
+# ShowBootError) therefore wrote .visible/.text onto DETACHED nodes: a black
+# screen against a slow or dead server, an unfocusable Retry button, Back
+# exiting the channel onto already-wiped credentials with no visible recovery
+# surface, and (m.toastTimer's EnsureToastTimer early-return) a silently dead
+# toast coordinator for the rest of the run. The cure is the M-ROKU-25
+# precedent generalized: unhook + detach + invalidate the runtime legs, wipe,
+# re-append the chrome, normalize visibility - behind ONE helper both handlers
+# call, so the class cannot re-grow by pasting a raw loop into a third handler.
+#
+# WHAT IT PINS:
+#   R0 both handlers delegate: OnLogout and OnSwitchServer each call
+#      WipeRuntimeChildren() (the wipe must not be re-inlined), and the raw
+#      wipe idiom `m.top.RemoveChild(m.top.GetChild(0))` exists EXACTLY once
+#      in the file - inside the helper body.
+#   R1 the helper's re-attach pair and the timer rebuild precondition: both
+#      chrome refs are AppendChild'd back onto m.top, HideBootUI runs last,
+#      and the stale toast timer is set to invalid (the ONLY state in which
+#      EnsureToastTimer rebuilds) - plus the auth/deep-link refs are
+#      invalidated the same way.
+#   R2 the M-ROKU-16 single-owner law survives the cure: a LIVE (comment-
+#      blind - the Init docblock QUOTES the convicted historical form)
+#      ObserveField("buttonSelected") call appears EXACTLY once in the file
+#      (Init) - re-attaching
+#      chrome must NOT re-wire the observer, or duplicate OnBootRetryButton
+#      handlers return by the new door.
+#   R3 docs pair: row 111 in the checks table names S-roku-08. (No CHANGELOG
+#      self-pin leg - the Check 107/108/109/110 carrier precedent; the fold is
+#      F-roku's.)
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+pa = read(os.path.join("components", "PhlixApp.brs"))
+if pa is None:
+    problems.append("  components/PhlixApp.brs - CHECK111 R0: unreadable")
+else:
+    helper = re.search(r"sub WipeRuntimeChildren\(\)(.*?)\nend sub", pa, re.S)
+    if helper is None:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: WipeRuntimeChildren vanished - the shared logout/switch teardown is the ONE home of the root wipe")
+        body = ""
+    else:
+        body = helper.group(1)
+
+    # R0: both handlers call the helper (never each other's business), and the
+    # raw wipe idiom is extinct outside it.
+    for handler in ("OnLogout", "OnSwitchServer"):
+        h = re.search(r"sub %s\(\)(.*?)\nend sub" % handler, pa, re.S)
+        if h is None:
+            problems.append("  components/PhlixApp.brs - CHECK111 R0: sub %s vanished" % handler)
+        elif "WipeRuntimeChildren()" not in h.group(1):
+            problems.append("  components/PhlixApp.brs - CHECK111 R0: %s no longer delegates to WipeRuntimeChildren - a re-inlined wipe re-opens phlix-roku-007 (chrome detached with no re-attach)" % handler)
+    wipes = re.findall(r"m\.top\.RemoveChild\(m\.top\.GetChild\(0\)\)", pa)
+    if len(wipes) != 1:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: the raw wipe idiom appears %d time(s), expected exactly 1 (inside WipeRuntimeChildren) - wipe-everything must stay single-homed" % len(wipes))
+    elif body and "m.top.RemoveChild(m.top.GetChild(0))" not in body:
+        problems.append("  components/PhlixApp.brs - CHECK111 R0: the one surviving wipe loop is NOT inside WipeRuntimeChildren")
+
+    # R1: the re-attach pair, the visibility normalizer, the rebuild preconditions.
+    if body:
+        for needle, why in (
+            ("m.top.AppendChild(m.bootLoadingLabel)", "the loading-label chrome re-attach - the black-screen half of the finding"),
+            ("m.top.AppendChild(m.bootErrorGroup)", "the error-group chrome re-attach - carries the Retry button (finding: unfocusable/exit-without-recovery)"),
+            ("HideBootUI()", "visibility normalization after re-attach, so stale error state never rides into the next boot"),
+            ("m.toastTimer = invalid", "the stale-timer invalidation - EnsureToastTimer's early-return on a non-invalid reference was the silent-toast half"),
+            ("m.authTimer = invalid", "the auth-timer invalidation (late OnAuthTimeout after a logout)"),
+            ("m.authTask = invalid", "the auth-task invalidation (the M-ROKU-25 idiom, generalized)"),
+            ("m.deepLinkFetchTask = invalid", "the deep-link fetch invalidation (a post-logout response must not route DetailScene over the login surface)"),
+            ("m.toastRetryArmed = false", "the retry-window flag reset (a stuck-armed flag silences the probe after re-login)"),
+        ):
+            if needle not in body:
+                problems.append("  components/PhlixApp.brs - CHECK111 R1: WipeRuntimeChildren lost %s - %s" % (needle, why))
+        if not (body.rfind("AppendChild(m.bootLoadingLabel)") > body.rfind("m.top.RemoveChild(m.top.GetChild(0))") > 0):
+            problems.append("  components/PhlixApp.brs - CHECK111 R1: the chrome re-attach must come AFTER the wipe loop - re-appending before detaching defeats the teardown")
+
+    # R2: single-owner button wiring (M-ROKU-16 law preserved by the cure).
+    # Comment-blind: the Init docblock QUOTES the convicted form (the
+    # historical ShowBootError bug), so only non-comment lines count.
+    code = "\n".join(ln for ln in pa.splitlines() if not ln.lstrip().startswith("'"))
+    wires = re.findall(r'ObserveField\(\s*"buttonSelected"', code)
+    if len(wires) != 1:
+        problems.append('  components/PhlixApp.brs - CHECK111 R2: live ObserveField("buttonSelected") wiring appears %d time(s), expected exactly 1 (Init) - the re-attached button rides its original observer; a re-wire re-opens the duplicate-handler bug' % len(wires))
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*111\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK111 R3: no row 111 in the checks table")
+    elif "S-roku-08" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK111 R3: row 111 does not name S-roku-08")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK111: %d boot-chrome-wipe pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK111: both wipe handlers delegate to WipeRuntimeChildren, the")
+print("  raw loop is single-homed inside it, the chrome re-attach + HideBootUI")
+print("  + rebuild-precondition legs all hold, the retry-button observer")
+print("  stays Init-only, and the docs register carries row 111")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 112: back during the post-wipe reconnect window surfaces the boot retry instead of exiting onto wiped credentials (phlix-roku-007 part 2 / S-roku-08b) ==="
+# NUMBERING: next-free after 111 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 111; 'Check 112'/'CHECK112' answered rc=0 hits
+# only against this lane's own insertion — scripts/, tests/, docs/ and
+# components/ of the anchor tree c9e272a carried zero).
+#
+# WHY THE LEG EXISTS (finding phlix-roku-007, the second half of the DD split).
+# Part 1 (S-roku-08/Check 111) re-attached the boot chrome after the wipe; this
+# leg closes the behavior the finding's last clause named: during the reconnect
+# window the screen stack is EMPTY (the bootstrap scenes Connect/Login/
+# ServerPicker/Home are appended, never pushed) and the CHECK31 arm in
+# OnKeyEvent read 'nothing to pop' as 'exit the channel' - so Back while an
+# auth check was in flight (or while the retry surface was showing) killed the
+# app onto the credentials the user had just wiped, with no visible path back.
+# The cure gates the exit arm behind BootBackWindowActive(): a pending boot
+# auth check or the visible boot error surface CONSUMES the press; the pending
+# leg aborts with the FULL OnAuthTimeout contract plus the detach-parity law
+# [W-min94 M-ROKU-25]: raise m.authCheckDone, stop the watchdog, unhook the
+# task's response observer BEFORE detaching it, invalidate - then surface the
+# already-localized error group and re-focus Retry. RemoveChild alone is not
+# an abort: the response observer rides the node object, and OnAuthResponse/
+# OnHubAuthResponse run their flag-raise + watchdog-stop bookkeeping BEFORE
+# the task-identity gate, so a detach-only ghost answer silently sabotages
+# the user's own Retry (burns the flag, kills the fresh watchdog) and wedges
+# boot on the spinner - the r1 MAJOR. Home (no task in flight, chrome hidden)
+# still exits - the CHECK31 law for the real Home surface is untouched.
+#
+# WHAT IT PINS:
+#   R0 the back arm: OnKeyEvent keeps `handled = PopScreen()`, and inside the
+#      first `if not handled then` region the guard BootBackWindowActive() is
+#      consulted BEFORE any m.top.exitChannel write, with HandleBackDuringBoot()
+#      as the recovery callee; the consult sits as the EXACT bare statement
+#      `if BootBackWindowActive() then` - a constant-prefix tautology
+#      (`true`/`false` and/or) is convicted, so the pin cannot be satisfied by
+#      a guard dead-by-construction (r1 Issue 3).
+#   R1 the recovery sub: the full abort contract - flag raise, timer stop,
+#      observer unhook BEFORE the detach, task invalidate - then the chrome
+#      legs (loading hidden, error group visible, Retry focused), abort
+#      strictly precedes the surface, and the sub NEVER touches exitChannel
+#      and NEVER calls Translate - the boot label already carries the
+#      localized string (ApplyXmlChrome), and a Translate on the key path
+#      would re-enter the locale-catalog headless door the runner excludes
+#      by rule.
+#   R2 the predicate: stack-empty gate, pending arm (authCheckDone false AND
+#      authTask alive) and surface arm (bootErrorGroup.visible); a predicate
+#      must not act (no exitChannel).
+#   R3 docs pair: row 112 in the checks table names S-roku-08b.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+pa = read(os.path.join("components", "PhlixApp.brs"))
+if pa is None:
+    problems.append("  components/PhlixApp.brs - CHECK112 R0: unreadable")
+else:
+    key = re.search(r"function\s+OnKeyEvent\b(.*?)\nend function", pa, re.S)
+    if key is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R0: function OnKeyEvent vanished")
+    else:
+        body = key.group(1)
+        if "handled = PopScreen()" not in body:
+            problems.append("  components/PhlixApp.brs - CHECK112 R0: OnKeyEvent lost `handled = PopScreen()` - the pop-before-exit shape CHECK31 shares")
+        g = re.search(r"if\s+not\s+handled\s+then(.*?)\n\s*end if", body, re.S)
+        if g is None:
+            problems.append("  components/PhlixApp.brs - CHECK112 R0: the 'if not handled then' region vanished - Back has no consumption path")
+        else:
+            guard = g.group(1)
+            if "BootBackWindowActive()" not in guard:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the not-handled region no longer consults BootBackWindowActive() - Back re-opens phlix-roku-007: exit onto wiped credentials mid-reconnect")
+            elif "m.top.exitChannel" in guard and guard.find("BootBackWindowActive()") > guard.find("m.top.exitChannel"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the guard must be consulted BEFORE the exit arm - checking after m.top.exitChannel is set is decorative")
+            if "HandleBackDuringBoot()" not in guard:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the not-handled region lost HandleBackDuringBoot() - the recovery callee vanished")
+            if re.search(r"\n\s*if\s+BootBackWindowActive\(\)\s+then\s*\n", guard) is None:
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the boot-window consult must sit as the exact bare statement `if BootBackWindowActive() then` - anything else (wrapped, negated, embedded) turns the position pin decorative (r1 Issue 3)")
+            if re.search(r"(?:true|false)\s+(?:and|or)\s+BootBackWindowActive", guard):
+                problems.append("  components/PhlixApp.brs - CHECK112 R0: the guard is consulted under a constant-prefix tautology (true/false and/or BootBackWindowActive) - text-position pins are satisfied by dead-by-construction guards, this one is not (r1 Issue 3)")
+
+    rec = re.search(r"sub HandleBackDuringBoot\(\)(.*?)\nend sub", pa, re.S)
+    if rec is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R1: sub HandleBackDuringBoot vanished - the boot-window back handler")
+    else:
+        rbody = rec.group(1)
+        for needle, why in (
+            ("m.authCheckDone = true", "the flag-raise abort leg - full OnAuthTimeout parity: the raise is what turns EVERY residual delivery at the response handlers' first gate, before their bookkeeping can touch the user's Retry"),
+            ('m.authTimer.control = "stop"', "the timer-stop abort leg (OnAuthTimeout's precedent)"),
+            ('m.authTask.UnObserveField("response")', "the response-observer unhook before the detach - [W-min94 M-ROKU-25]: the observer rides the node object, RemoveChild alone leaves late deliveries live, and OnAuthResponse/OnHubAuthResponse run flag-raise + watchdog-stop BEFORE their identity gate (r1 MAJOR)"),
+            ("m.top.RemoveChild(m.authTask)", "the task detach - the pending request dies with the window"),
+            ("m.authTask = invalid", "the task invalidation - completes the abort after the raise and the unhook"),
+            ("m.bootLoadingLabel.visible = false", "the spinner hides when the retry surface shows"),
+            ("m.bootErrorGroup.visible = true", "the retry surface - the visible recovery path the finding demanded"),
+            ("SetFocus(true)", "Retry takes focus so the remote can activate it"),
+        ):
+            if needle not in rbody:
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot lost %s - %s" % (needle, why))
+        if "m.bootErrorGroup.visible = true" in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find("m.bootErrorGroup.visible = true") < rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot surfaces the retry chrome before aborting the task - mirror OnAuthTimeout: stop/detach first, surface second")
+        if 'm.authTask.UnObserveField("response")' in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find('m.authTask.UnObserveField("response")') > rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: the response observer must be unhooked BEFORE the detach - StartAuthCheck, StartHubAuthCheck and WipeRuntimeChildren all unhook-then-remove; the reverse order leaves a window where the node is off the tree and its observer is still live")
+        if "m.authCheckDone = true" in rbody and "m.top.RemoveChild(m.authTask)" in rbody:
+            if rbody.find("m.authCheckDone = true") > rbody.find("m.top.RemoveChild(m.authTask)"):
+                problems.append("  components/PhlixApp.brs - CHECK112 R1: m.authCheckDone must be raised at the top of the abort arm (OnAuthTimeout raises first) - the raise is what neutralizes any delivery that slips in before the unhook lands")
+        if "exitChannel" in rbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot writes m.top.exitChannel - the recovery path must never exit")
+        if "Translate(" in rbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R1: HandleBackDuringBoot calls Translate() - the boot label already carries the localized string; re-translating on the key path is the wrong door")
+
+    pred = re.search(r"function BootBackWindowActive\(\)(.*?)\nend function", pa, re.S)
+    if pred is None:
+        problems.append("  components/PhlixApp.brs - CHECK112 R2: function BootBackWindowActive vanished - the boot-window predicate that gates the exit arm")
+    else:
+        pbody = pred.group(1)
+        for needle, why in (
+            ("m.screenStack.Count() <> 0", "the stack-empty gate - with a pushed scene Back pops and the window is not in play"),
+            ("m.authCheckDone = false and m.authTask <> invalid", "the pending arm - an auth check actually in flight"),
+            ("m.bootErrorGroup.visible", "the surface arm - the retry surface is what the user is looking at"),
+        ):
+            if needle not in pbody:
+                problems.append("  components/PhlixApp.brs - CHECK112 R2: BootBackWindowActive lost %s - %s" % (needle, why))
+        if "exitChannel" in pbody:
+            problems.append("  components/PhlixApp.brs - CHECK112 R2: BootBackWindowActive touches exitChannel - a predicate must not act")
+
+# R3: docs pair.
+DOCS = read(os.path.join("docs", "static-checks.md"))
+if DOCS is not None:
+    row = re.search(r"(?m)^\|\s*112\s*\|.*$", DOCS)
+    if row is None:
+        problems.append("  docs/static-checks.md - CHECK112 R3: no row 112 in the checks table")
+    elif "S-roku-08b" not in row.group(0):
+        problems.append("  docs/static-checks.md - CHECK112 R3: row 112 does not name S-roku-08b")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK112: %d boot-window back pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK112: the back-arm guard is consulted before the exit arm, the")
+print("  recovery sub carries the full abort contract (flag-raise, timer stop,")
+print("  unhook-before-detach, invalidate) + retry-surface")
+print("  legs with no exit and no Translate, the predicate gates on stack-empty")
+print("  plus the pending/surface arms, and the docs register carries row 112")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 113: trailers/extras/cast display surface keeps its serialized chain (phlix-roku-044 / S-roku-43c) ==="
+# NUMBERING: next-free after 112 (collision-probed this lane: highest '=== Check
+# N:' header in this script is 112; 'Check 113'/'CHECK113' answered rc=0 hits only
+# against this lane's own inserts - verify-runtime.sh and docs/static-checks.md).
+# WHY: [S-roku-43c phlix-roku-044] part 2/2 of S-roku-43. CR-1 over-reach
+# killed the DetailScene trailers/extras/cast surface; part 1 (f08175fe)
+# restored the ApiClient legs with wire truth. This mints the DISPLAY half:
+# the three-leg chain must stay door-serialized (a re-inlined back-to-back
+# control="run" burst is the exact CR-1 defect class), the forwarding arms
+# must keep riding ApiClient (op arms are not request sites - CHECK_COUNTS
+# 106/98/8 and CHECK102's encoded-path census stay UNMOVED), the stop
+# chrome must keep its i18n pairing, and the pure laws must stay in the
+# indexed module (the S-roku-37 r4 silent-bind law).
+# WHAT IT PINS: R1 ApiTask op arms forward through the part-1 legs.
+# R2 both ops joined the OpCarriesContentId gate. R3 DetailScene consumes
+# the chain (pure-law symbols + per-leg response arms) and the door law:
+# LoadAdditionalData's body must NOT contain a direct apiTask burst.
+# R4 the XML chrome exists (3 buttons, 3 overlay panels, module include).
+# R5 the indexed laws module carries its 8 symbols. R6 docs pair.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import io, re, sys
+
+problems = []
+
+def read(path):
+    try:
+        return io.open(path, encoding="utf-8").read()
+    except OSError as e:
+        problems.append("R0 cannot read %s: %s" % (path, e))
+        return ""
+
+task = read("components/ApiTask.brs")
+scene = read("components/DetailScene.brs")
+xml = read("components/DetailScene.xml")
+laws = read("source/lib/DetailEnrichmentLaws.brs")
+docs = read("docs/static-checks.md")
+
+# R1: forwarding arms exist and call the part-1 ApiClient legs.
+for token in ['req.op = "getItemTrailers"', "api.getItemTrailers(req.itemId)",
+              'req.op = "getItemExtras"', "api.getItemExtras(req.itemId)"]:
+    if token not in task:
+        problems.append("R1 ApiTask.brs lost the forwarding-arm token: %s" % token)
+
+# R2: the path-interpolating ops ride the content-id gate.
+gate = re.search(r'(?m)^    return o = "getItem".*$', task)
+if gate is None:
+    problems.append("R2 OpCarriesContentId return line not found")
+else:
+    for op in ('"getItemTrailers"', '"getItemExtras"'):
+        if op not in gate.group(0):
+            problems.append("R2 content-id gate lost op %s" % op)
+
+# R3: the scene consumes the chain through the pure laws...
+for token in ["BuildEnrichmentRequests(m.itemId)", "AdvanceEnrichmentLeg()",
+              "HandleEnrichmentArm(resp.op", 'resp.op = "getItemTrailers"',
+              'resp.op = "getItemExtras"', "function StripRowDetails",
+              "ApplyDetailSectionStops()", "TrailersFromResponse(",
+              "ExtrasFromResponse(", "CastRowsFromItem(",
+              'n.text = Translate("detail_row_trailers")',
+              'n.text = Translate("detail_row_extras")',
+              'n.text = Translate("detail_row_cast")']:
+    if token not in scene:
+        problems.append("R3 DetailScene.brs lost the chain token: %s" % token)
+
+# ...and the door law: no direct apiTask burst may return to LoadAdditionalData.
+body = re.search(r"(?ms)^sub LoadAdditionalData\(\)(.*?)^end sub", scene)
+if body is None:
+    problems.append("R3 LoadAdditionalData not found")
+elif 'm.apiTask.request = { op: "getItemSimilar"' in body.group(1):
+    problems.append("R3 LoadAdditionalData re-inlined the CR-1 back-to-back dispatch burst")
+
+# R4: the chrome nodes and the module include exist in the component.
+for token in ['id="trailersButton"', 'id="extrasButton"', 'id="castButton"',
+              'id="trailersPanel"', 'id="extrasPanel"', 'id="castPanel"',
+              'id="trailersList"', 'id="extrasList"', 'id="castList"',
+              "source/lib/DetailEnrichmentLaws.brs"]:
+    if token not in xml:
+        problems.append("R4 DetailScene.xml lost: %s" % token)
+
+# R5: the indexed laws module carries its contract symbols (S-roku-37 r4).
+if not laws:
+    problems.append("R5 source/lib/DetailEnrichmentLaws.brs missing")
+else:
+    for sym in ["function BuildEnrichmentRequests", "function NextEnrichmentLeg",
+                "function TrailersFromResponse", "function ExtrasFromResponse",
+                "function CastRowsFromItem", "function DetailSectionRowLabels",
+                "function TrailerRowLabel", "function SectionHasRows"]:
+        if sym not in laws:
+            problems.append("R5 laws module lost symbol: %s" % sym)
+
+# R6: docs pair (the sibling-check binding).
+row = re.search(r"(?m)^\|\s*113\s*\|.*$", docs)
+if row is None:
+    problems.append("R6 docs/static-checks.md has no row 113")
+elif "S-roku-43c" not in row.group(0):
+    problems.append("R6 docs row 113 lost the S-roku-43c attribution")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  R1 forwarding arms | R2 gated ops | R3 scene chain + door law |")
+print("  R4 XML chrome | R5 laws module | R6 docs pair - all present")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 114: the device-session surface keeps its wiring (phlix-roku-075 / S-roku-45b) ==="
+# NUMBERING: 114 was the next-free CHECK at mint time (grep census: 'Check 114'
+# and 'CHECK114' answered zero hits repo-wide before this block; siblings
+# 111/112/113 belong to other lanes' duties and were untouched).
+# WHY: the estate's session-revocation crown feature (server AuthController
+# D-1a/CP-029 families, hub admin UI) had NO TV surface at all: a member who
+# signed in from a borrowed device could not see or end that session from the
+# Roku. S-roku-45b shipped the whole leg chain - transport (ApiClient),
+# task-thread wiring (ApiTask: cache-skip pair + shape-refusal law + two
+# dispatch arms), the pure caption/refusal laws (DeviceSessionsLaws), the
+# list/revoke scene, and the Settings entry at builder index 3 (which shifted
+# the SettingsMenuActionForIndex table - CHECK110 rotated in the same commit).
+# A revert of ANY link silently re-blinds the feature: the cached list would
+# keep showing a revoked row, the Integer-id concat would crash, the current
+# row could sign THIS TV out with one mis-press. This carrier pins every link
+# by literal and reads the seven catalogs for the minted keys.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+# R1: the pure laws module carries its contract symbols and the refusal token.
+laws = read("source/lib/DeviceSessionsLaws.brs")
+if laws is None:
+    problems.append("R1 source/lib/DeviceSessionsLaws.brs missing")
+else:
+    for sym in ["function IsDeviceSessionString", "function DeviceSessionIdText",
+                "function DeviceSessionIsCurrent", "function DeviceSessionRowCaption",
+                "function DeviceSessionsInvalidReason",
+                "function DeviceSessionsRequestRefused",
+                "function DeviceSessionsRenderStatusAction"]:
+        if sym not in laws:
+            problems.append("R1 laws module lost symbol: %s" % sym)
+    if '"invalid_device_sessions_request"' not in laws:
+        problems.append("R1 laws module lost the refusal-token literal")
+
+# R2: the transport legs ride the manifest-verified routes verbatim.
+client = read("source/lib/ApiClient.brs")
+if client is None:
+    problems.append("R2 source/lib/ApiClient.brs unreadable")
+else:
+    for leg in ('m.request("GET", "/auth/sessions", invalid)',
+                'm.request("DELETE", "/auth/sessions/" + UrlEncode(sessionId), invalid)'):
+        if leg not in client:
+            problems.append("R2 ApiClient lost the transport leg: %s" % leg)
+
+# R3: the task thread refuses bad shapes, dispatches both ops, and NEVER
+# caches either (a cached list keeps showing a revoked row; a cached revoke
+# replays a spent revocation toast).
+task = read("components/ApiTask.brs")
+if task is None:
+    problems.append("R3 components/ApiTask.brs unreadable")
+else:
+    for token in ['if op = "listAuthSessions" return true',
+                  'if op = "revokeAuthSession" return true',
+                  "DeviceSessionsRequestRefused(req)",
+                  "result.error = DeviceSessionsInvalidReason()",
+                  "ApplyEnvelope(result, api.listAuthSessions())",
+                  "ApplyEnvelope(result, api.revokeAuthSession(req.sessionId))"]:
+        if token not in task:
+            problems.append("R3 ApiTask lost the wiring token: %s" % token)
+
+# R4: the Settings entry - builder row at the ratified index 3 (profiles
+# stays 2), dispatch arm, opener, handle init + clear (the strip-enumerate
+# idiom CHECK110 R0 owns: comment lines never build a row).
+ss = read("components/SettingsScene.brs")
+if ss is None:
+    problems.append("R4 components/SettingsScene.brs unreadable")
+else:
+    m = re.search(r"m\.settingsItems = \[(.*?)\n    \]", ss, re.S)
+    if m is None:
+        problems.append("R4 SettingsScene builder region vanished")
+    else:
+        clean = "\n".join(ln for ln in m.group(1).splitlines()
+                          if not ln.strip().startswith("'"))
+        entries = re.findall(r"\{[^{}]*\}", clean)
+        hits = [i for i, e in enumerate(entries) if "settings_item_sessions" in e]
+        if len(hits) != 1 or hits[0] != 3:
+            problems.append("R4 the settings_item_sessions row is not the single row at builder index 3 (found %r) - CHECK110's rotated law table pins arm 3 to sessions and a moved row silently re-points every arm" % hits)
+        else:
+            row = entries[hits[0]]
+            if 'Translate("settings_desc_sessions")' not in row or '"action"' not in row:
+                problems.append("R4 the sessions row lost its literal description key or its action type")
+        prof = [i for i, e in enumerate(entries) if "settings_item_profiles" in e]
+        if len(prof) != 1 or prof[0] != 2:
+            problems.append("R4 the profiles row moved off the ratified index 2 (found %r) - CHECK110 R0 and CHECK78 both read that position" % prof)
+    for token in ['else if action = "sessions" then', "ShowSessions()",
+                  'CreateObject("roSGNode", "DeviceSessionsScene")',
+                  "scene.LoadSessions()",
+                  "if child = m.deviceSessionsScene then m.deviceSessionsScene = invalid"]:
+        if token not in ss:
+            problems.append("R4 SettingsScene lost the entry token: %s" % token)
+
+# R5: the scene keeps both ops and the current-row local no-op (the ONLY
+# liveness signal the payload carries; the server's 204 would otherwise sign
+# this very TV out through its own menu).
+scene = read("components/DeviceSessionsScene.brs")
+if scene is None:
+    problems.append("R5 components/DeviceSessionsScene.brs missing")
+else:
+    for token in ['op: "listAuthSessions"', 'op: "revokeAuthSession"',
+                  "DeviceSessionIsCurrent(row)",
+                  'Translate("devicesessions_current_blocked")',
+                  "DeviceSessionIdText(row)",
+                  "DeviceSessionRowCaption(",
+                  "DeviceSessionsRenderStatusAction("]:
+        if token not in scene:
+            problems.append("R5 DeviceSessionsScene.brs lost: %s" % token)
+
+# R6: the component XML keeps its contract surface and both chrome literals
+# (CHECK25 requires the .brs ApplyXmlChrome override - pinned in R5's file).
+xml = read("components/DeviceSessionsScene.xml")
+if xml is None:
+    problems.append("R6 components/DeviceSessionsScene.xml missing")
+else:
+    for token in ['name="DeviceSessionsScene"', 'extends="Scene"',
+                  'function name="LoadSessions"', 'id="deviceSessionsList"',
+                  'id="titleLabel"', 'id="statusLabel"',
+                  "source/lib/DeviceSessionsLaws.brs"]:
+        if token not in xml:
+            problems.append("R6 DeviceSessionsScene.xml lost: %s" % token)
+
+# R7: all seven catalogs carry the thirteen-key mint, the version ride, and
+# the new scene registered in source_files (CHECK21 byte-equality order).
+import json
+for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
+    raw = read(os.path.join("locale", d, "strings.json"))
+    if raw is None:
+        problems.append("R7 locale/%s/strings.json unreadable" % d)
+        continue
+    cat = json.loads(raw)
+    if cat.get("_metadata", {}).get("version") != "1.42.0":
+        problems.append("R7 locale/%s not riding v1.42.0" % d)
+    if "components/DeviceSessionsScene.brs" not in cat.get("_metadata", {}).get("source_files", []):
+        problems.append("R7 locale/%s source_files lost the scene" % d)
+    st = cat.get("settings", {})
+    for k in ("item_sessions", "desc_sessions"):
+        if k not in st:
+            problems.append("R7 locale/%s settings lost %s" % (d, k))
+    ds = cat.get("devicesessions", {})
+    for k in ("title", "empty", "unknown", "current", "confirm_title",
+              "confirm_message", "revoke", "revoked", "revoke_failed",
+              "list_failed", "current_blocked"):
+        if k not in ds:
+            problems.append("R7 locale/%s devicesessions lost %s" % (d, k))
+
+# R8: the docs pair - this row exists with its attribution and the i18n mint
+# bullet recites the devicesessions family (carrier ships no CHANGELOG
+# self-pin leg - the Check 107/108/109/110/111/112/113 precedent).
+docs = read("docs/static-checks.md")
+if docs is None:
+    problems.append("R8 docs/static-checks.md unreadable")
+else:
+    row = re.search(r"(?m)^\|\s*114\s*\|.*$", docs)
+    if row is None:
+        problems.append("R8 docs/static-checks.md has no row 114")
+    elif "S-roku-45b" not in row.group(0):
+        problems.append("R8 docs row 114 lost the S-roku-45b attribution")
+i18n = read("docs/i18n.md")
+if i18n is None:
+    problems.append("R8 docs/i18n.md unreadable")
+elif "devicesessions" not in i18n or "S-roku-45b" not in i18n:
+    problems.append("R8 docs/i18n.md lost the device-session mint recital (the bullet must name S-roku-45b and the devicesessions section)")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  R1 laws module | R2 transport legs | R3 task wiring + cache law |")
+print("  R4 Settings entry + index 3 | R5 scene ops + current guard |")
+print("  R6 XML surface | R7 seven catalogs (v1.42.0) | R8 docs pair")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 115: the home Playlists entry keeps its whole chain (phlix-roku-037 / S-roku-40c) ==="
+# NUMBERING: 115 was the next-free check at mint time (highest existing 114; the
+# grep census for 'Check 115'/'CHECK115' was zero before this insert). Rebase
+# collisions rotate the number per the CHECK54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: checks 107-114 set the carrier precedent (README +
+# docs/static-checks.md), pinned by R7 below. CHECK29 derives the row order from
+# the XML and walks it; this check belt-pins the ENTRY chain itself - the CHECK93
+# R2 posture for the tv entry - so the S-roku-40c home route cannot half-land.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import io, json, re, sys
+
+def read(path):
+    return io.open(path, encoding="utf-8").read()
+
+brs = read("components/HomeScene.brs")
+xml = read("components/HomeScene.xml")
+code = "\n".join(l for l in brs.splitlines() if not l.lstrip().startswith("'"))
+problems = []
+
+def sub_body(name):
+    m = re.search(r'^(?:sub|function)\s+' + name + r'\b[^\n]*\n(.*?)^end (?:sub|function)',
+                  code, re.M | re.S)
+    return m.group(1) if m else None
+
+# R1 - XML row: the eight-button x-order with a visible-by-default Playlists seat.
+found = re.findall(r'<Button[^>]*?translation="\[(\d+),36\]"[^>]*?id="(\w+)Button"', xml)
+order = [n for _, n in sorted((int(x), n) for x, n in found)]
+if order != ["search", "forYou", "favorites", "collections", "playlists", "settings", "tv", "admin"]:
+    problems.append("CHECK115 R1: header y=36 x-order is " + str(order) + ", not the eight-button"
+                    " search/forYou/favorites/collections/playlists/settings/tv/admin row")
+tag = re.search(r'<Button[^>]*?id="playlistsButton"[^>]*?>', xml, re.S)
+if tag is None:
+    problems.append("CHECK115 R1: playlistsButton tag vanished from HomeScene.xml")
+else:
+    if 'text="Playlists"' not in tag.group(0):
+        problems.append('CHECK115 R1: playlistsButton lost its en-fallback text="Playlists"')
+    if 'visible="false"' in tag.group(0):
+        problems.append('CHECK115 R1: playlistsButton is a user-visible entry - it must NOT ship visible="false"')
+
+# R2 - Init custody: the observer that feeds the press.
+if 'm.playlistsButton.ObserveField("buttonSelected", "OnPlaylistsPressed")' not in code:
+    problems.append("CHECK115 R2: Init no longer observes playlistsButton.buttonSelected -> OnPlaylistsPressed")
+
+# R3 - the launch chain, needle by needle (CHECK93 R2's OnTvPressed posture).
+body = sub_body("OnPlaylistsPressed")
+if body is None:
+    problems.append("CHECK115 R3: OnPlaylistsPressed unreadable/vanished from HomeScene.brs")
+else:
+    for needle in ['CreateObject("roSGNode", "PlaylistScene")',
+                   'm.top.Append(scene)',
+                   'scene.ObserveField("requestClose", "OnChildRequestClose")',
+                   'scene.SetFocus(true)']:
+        if needle not in body:
+            problems.append("CHECK115 R3: OnPlaylistsPressed lost the launch needle " + needle)
+
+# R4 - walk edges through the new seat: right joins collections->playlists->settings,
+# left is the exact inverse. Same EDGE shape CHECK29/CHECK93 pin (the guard suffix
+# 'and m.<dst>Button <> invalid then' rides the [^\n]* tolerance).
+def walk(which, stop):
+    m = re.search(r'if key = "' + which + r'" and m\.currentRail = "search" then(.*?)else if key = "' + stop + '"',
+                  code, re.S)
+    if m is None:
+        problems.append("CHECK115 R4: the header " + which + " walk branch is unreadable/vanished")
+        return None
+    return m.group(1)
+
+def edge_ok(zone, src, dst):
+    if zone is None:
+        return
+    pat = (r'm\.headerCol = "' + src + r'"[^\n]*\n\s*m\.' + dst + r'Button\.SetFocus\(true\)\s*\n\s*'
+           r'm\.headerCol = "' + dst + '"')
+    if not re.search(pat, zone):
+        problems.append("CHECK115 R4: missing header walk edge " + src + " -> " + dst)
+
+right = walk("right", "down")
+left = walk("left", "right")
+edge_ok(right, "collections", "playlists")
+edge_ok(right, "playlists", "settings")
+edge_ok(left, "settings", "playlists")
+edge_ok(left, "playlists", "collections")
+
+# R5 - FocusHeaderZone restores the seat, and it carries NO .visible gate: the
+# hidden-entry guard family stays {admin, tv} (CHECK29 R5's carve-out).
+fz = sub_body("FocusHeaderZone")
+if fz is None:
+    problems.append("CHECK115 R5: FocusHeaderZone unreadable/vanished from HomeScene.brs")
+elif not re.search(r'm\.headerCol = "playlists" and m\.playlistsButton <> invalid\s*then\s*\n\s*m\.playlistsButton\.SetFocus\(true\)', fz):
+    problems.append("CHECK115 R5: FocusHeaderZone lost the playlists restore arm")
+if "m.playlistsButton.visible" in brs:
+    problems.append("CHECK115 R5: playlistsButton is always-visible - a .visible gate would strand the restore (guard family stays {admin, tv})")
+
+# R6 - chrome: the Translate seat plus the mint it reads (all seven ships).
+if not re.search(r'findNode\("playlistsButton"\)[\s\S]{0,80}n\.text = Translate\("common_playlists"\)', brs):
+    problems.append("CHECK115 R6: ApplyXmlChrome lost the playlistsButton -> common_playlists seat")
+for loc in ["de_DE", "en_US", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"]:
+    cat = json.loads(read("locale/" + loc + "/strings.json"))
+    v = cat.get("common", {}).get("playlists")
+    if not isinstance(v, str) or not v.strip():
+        problems.append("CHECK115 R6: " + loc + " common.playlists is missing/empty (home button label)")
+
+# R7 - the docs pair names the law (carrier precedent of checks 107-114).
+doc = read("docs/static-checks.md")
+if not re.search(r'^\|\s*115\s*\|.*S-roku-40c', doc, re.M):
+    problems.append("CHECK115 R7: docs/static-checks.md lost the row 115 S-roku-40c carrier")
+if "up to eight buttons" not in read("README.md"):
+    problems.append("CHECK115 R7: README no longer says the header carries up to eight buttons")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  the home Playlists entry keeps its whole chain: XML row + Init observer +")
+print("  four-needle launch + both walk edges + ungated restore + chrome seat +")
+print("  common_playlists in all seven ships + the docs pair (S-roku-40c, phlix-roku-037)")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"

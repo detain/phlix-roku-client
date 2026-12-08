@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.30.0",
+    "version": "1.42.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -12,6 +12,7 @@
       "components/ConnectScene.brs",
       "components/DashboardScene.brs",
       "components/DetailScene.brs",
+      "components/DeviceSessionsScene.brs",
       "components/FavoritesScene.brs",
       "components/GuideScene.brs",
       "components/HomeScene.brs",
@@ -27,6 +28,7 @@
       "components/PhotoAlbumScene.brs",
       "components/PhotosScene.brs",
       "components/PlayerScene.brs",
+      "components/PlaylistScene.brs",
       "components/ProfileActionsScene.brs",
       "components/ProfilesScene.brs",
       "components/RecommendationsScene.brs",
@@ -37,7 +39,6 @@
       "components/SeriesScene.brs",
       "components/ServerPickerScene.brs",
       "components/SettingsScene.brs",
-      "components/SyncPlayScene.brs",
       "components/UserAdminActionsScene.brs",
       "components/UserAdminScene.brs",
       "source/lib/Utilities.brs"
@@ -52,6 +53,7 @@
     "section_notifications": "通知",
     "section_about": "情報",
     "item_user_email": "ユーザーメール",
+    "item_profiles": "プロフィール",
     "item_server_url": "サーバーURL",
     "item_playback_preferences": "再生設定",
     "item_caption_mode": "字幕モード",
@@ -62,10 +64,24 @@
     "item_email_notifications": "メール通知",
     "item_version": "バージョン",
     "desc_user_email": "アカウントのメールを表示し、ログアウトします",
+    "desc_profiles": "アクティブなプロファイルを切り替えます",
+    "item_sessions": "デバイスとセッション",
+    "desc_sessions": "サインイン中のデバイスを確認し、信頼できなくなったデバイスのセッションを取り消せます",
     "desc_server_url": "サーバーアドレスを表示し、切り替えます",
     "desc_playback_preferences": "再生品質と自動再生を設定します",
     "desc_caption_mode": "字幕のオン・オフを切り替えます",
     "desc_picture_in_picture": "再生中のPiPを有効にします",
+    "section_appearance": "外観",
+    "item_theme": "テーマ",
+    "desc_theme": "アカウントに保存されているテーマを選択してください",
+    "status_loading_themes": "テーマを読み込んでいます…",
+    "status_themes_failed": "テーマカタログを読み込めませんでした",
+    "status_theme_saving": "テーマを保存しています…",
+    "status_theme_saved": "テーマをアカウントに保存しました",
+    "status_theme_save_failed": "テーマを保存できませんでした",
+    "theme_dialog_title": "テーマ",
+    "theme_dialog_message": "現在のテーマ: {theme}\n\nテーマを選択:",
+    "theme_none_label": "未選択",
     "desc_clear_history": "視聴履歴データをすべて削除します",
     "desc_view_history": "視聴履歴を閲覧します",
     "desc_push_notifications": "Phlix は現在、このデバイスにプッシュ通知を送信しません",
@@ -122,6 +138,9 @@
     "about_error_entry": "{index}. {kind} (+{elapsed}s): {detail}"
   },
   "detail": {
+    "markers": "マーカー",
+    "no_markers_available": "マーカーがありません",
+    "error_marker_delete_message": "マーカーを削除できません",
     "favorite_add": "お気に入りに追加",
     "favorite_remove": "お気に入りから削除",
     "watched_mark": "視聴済みとしてマーク",
@@ -145,7 +164,6 @@
     "row_extras": "エクストラ",
     "row_trailers": "予告編＆プロモ",
     "row_crew": "スタッフ",
-    "no_collections_available": "利用可能なコレクションがありません。",
     "collection_no_id": "コレクションにIDがありません"
   },
   "utilities": {
@@ -166,35 +184,21 @@
     "rating_x": "X"
   },
   "syncplay": {
+    "chat_hint": "メッセージを入力…",
     "code_hint": "sp_ で始まります",
     "code_label": "グループコード",
     "code_missing": "先にグループコードを入力してください",
-    "create_room": "ルームを作成",
-    "default_group_name": "グループ",
-    "default_room_name": "Rokuルーム",
-    "hint_group_name": "グループ名を入力…",
     "join": "参加",
     "join_with_code": "コードで参加",
-    "label_public_room": "公開ルーム",
-    "label_room_name": "ルーム名",
-    "leave_room": "ルームを退出",
-    "members_count": "メンバー{count}人",
-    "members_count_one": "メンバー{count}人",
-    "members_label": "メンバー",
+    "message_label": "メッセージ",
     "password_label": "パスワード（任意）",
-    "public_rooms": "公開ルーム一覧",
     "role_guest": "ゲスト",
     "role_host": "ホスト",
-    "status_connected": "グループに接続しました",
-    "status_creating_group": "グループを作成しています…",
+    "send": "送信",
+    "send_message": "メッセージを送信",
     "status_hash_unavailable": "この端末では、パスワード保護グループを解除できません。",
-    "status_joining_group": "グループに参加しています…",
-    "status_loading_groups": "グループを読み込んでいます…",
-    "status_no_public_groups": "公開中のグループがありません。作成して始めましょう。",
     "status_tls_refused": "いっしょに視聴は安全な（HTTPS）サーバーアドレスには接続できません。",
-    "title": "いっしょに視聴",
-    "visibility_private": "[非公開]",
-    "visibility_public": "[公開]"
+    "title": "いっしょに視聴"
   },
   "common": {
     "admin": "管理者",
@@ -238,6 +242,7 @@
     "pause": "一時停止",
     "photos": "写真",
     "play": "再生",
+    "playlists": "プレイリスト",
     "prev": "前へ",
     "profile": "プロフィール",
     "profiles": "プロフィール",
@@ -317,10 +322,20 @@
     "err_transcode_timeout": "この動画の準備に想定より時間がかかっています。再試行すると待機を続けます。",
     "leave": "退出",
     "mark_watched_failed": "視聴済みとしてマークできませんでした — 「続きに見る」に残る場合があります",
+    "marker": "マーカー",
+    "marker_failed": "マーカーを追加できません",
+    "marker_saved": "マーカーを {time} に追加しました",
+    "marker_title": "マーカーを追加",
+    "marker_type_ad": "広告",
+    "marker_type_chapter": "チャプター",
+    "marker_type_credits": "クレジット",
+    "marker_type_intro": "イントロ",
+    "marker_type_outro": "エンディング",
     "no_audio_tracks": "このコンテンツには利用できる音声トラックがありません",
     "no_chapters": "このコンテンツにはチャプターがありません",
     "no_chapters_status": "利用できるチャプターがありません",
     "no_subtitle_tracks": "このコンテンツには利用できる字幕トラックがありません",
+    "party_chat": "{member}: {message}",
     "party_connected": "パーティに接続しました",
     "party_disconnected": "パーティから切断されました",
     "party_error_fallback": "SyncPlay エラー",
@@ -330,6 +345,8 @@
     "party_host_resumed": "ホストが再生を再開しました",
     "party_media_mismatch": "グループが別のコンテンツを再生しています。同期を待っています",
     "party_member_joined": "{member} が参加しました",
+    "party_queue_updated": "再生キューが変わりました",
+    "party_typing": "{member} が入力中…",
     "party_you_are_host": "あなたがホストになりました",
     "playback_error": "再生エラー",
     "playing_in": "{seconds}秒後に再生開始",
@@ -366,6 +383,9 @@
     "sync_status_no_groups": "グループがありません — 作成すると開始できます",
     "sync_status_select_group": "参加するグループを選択するか、作成してください",
     "sync_status_unavailable": "SyncPlay は利用できません",
+    "sync_transfer_hint": "リストボタンを押してホストを譲るメンバーを選択",
+    "sync_transfer_offer": "情報ボタンで {member} にホストを譲ります",
+    "sync_transfer_sent": "{member} をホストにするようグループに依頼しました",
     "track_default": "デフォルト",
     "track_forced": "強制",
     "track_unknown": "不明",
@@ -373,13 +393,22 @@
     "transcode_preparing_elapsed": "準備中… {seconds}秒",
     "up_next_in": "次回まで",
     "up_next_title": "次の動画: {title}",
-    "video_quality": "画質"
+    "video_quality": "画質",
+    "subtitle_search": "字幕を検索",
+    "subtitle_searching": "字幕を検索中…",
+    "subtitle_search_no_results": "一致する字幕が見つかりません",
+    "subtitle_search_failed": "字幕の検索に失敗しました",
+    "subtitle_download_failed": "字幕のダウンロードに失敗しました",
+    "subtitle_download_quota": "字幕プロバイダーのダウンロード上限を超えました",
+    "subtitle_added": "字幕を追加しました"
   },
   "home": {
     "continue_watching": "続きを見る",
     "select_library": "ライブラリを選択してください",
     "rail_failed": "ホームコンテンツを読み込めませんでした — OKで再試行",
-    "start_failed": "再生を開始できませんでした — もう一度お試しください"
+    "start_failed": "再生を開始できませんでした — もう一度お試しください",
+    "most_watched": "よく再生された",
+    "recently_added": "最近追加された"
   },
   "dashboard": {
     "failed_row": "読み込めませんでした — OKで再試行",
@@ -467,6 +496,25 @@
   "collections": {
     "empty": "コレクションなし"
   },
+  "playlists": {
+    "header": "プレイリスト",
+    "empty": "プレイリストがありません",
+    "new": "新しいプレイリスト",
+    "manage": "プレイリストを管理",
+    "rename": "プレイリストの名前を変更",
+    "delete": "プレイリストを削除",
+    "create": "作成",
+    "choose_library": "ライブラリを選択",
+    "type_name": "名前を入力して「作成」を選択",
+    "delete_confirm": "このプレイリストを削除しますか？",
+    "delete_hint": "OKで削除、Backでキャンセル",
+    "created": "プレイリストを作成しました",
+    "renamed": "プレイリストの名前を変更しました",
+    "deleted": "プレイリストを削除しました",
+    "create_failed": "プレイリストを作成できませんでした",
+    "rename_failed": "プレイリストの名前を変更できませんでした",
+    "delete_failed": "プレイリストを削除できませんでした"
+  },
   "recommendations": {
     "empty": "おすすめがまだありません"
   },
@@ -489,7 +537,11 @@
   },
   "seriesrules": {
     "title": "シールール",
-    "no_rules": "シリーズルールがありません"
+    "no_rules": "シリーズルールがありません",
+    "actions_title": "シールール",
+    "delete": "このルールを削除",
+    "deleted": "シールールを削除しました",
+    "delete_failed": "シールールを削除できませんでした"
   },
   "library": {
     "failed": "ライブラリを表示できません — OKを押して再試行",
@@ -511,7 +563,31 @@
   },
   "profiles": {
     "title_with_name": "プロフィール — {profile}",
-    "empty": "プロフィールがありません"
+    "empty": "プロフィールがありません",
+    "verify": "確認",
+    "verify_title": "このプロファイルのPINを入力してください",
+    "verify_failed": "そのPINは正しくありません。",
+    "pin_hint": "PIN",
+    "pin_missing": "このプロファイルのPINを入力してください。",
+    "pin_length": "PINは4桁または6桁で入力してください。",
+    "pin_digits": "PINには数字のみ使用できます。",
+    "already_active": "このプロファイルは既に使用中です。",
+    "switched": "{profile}としてサインインしました。",
+    "switch_failed": "プロファイルを切り替えできませんでした。",
+    "throttled": "PINの入力試行が多すぎます。数分後に再試行してください。"
+  },
+  "devicesessions": {
+    "title": "デバイスとセッション",
+    "empty": "セッションが見つかりません",
+    "unknown": "デバイス",
+    "current": "このデバイス",
+    "confirm_title": "セッションを取り消しますか?",
+    "confirm_message": "他のデバイスはサインアウトされます。",
+    "revoke": "取り消す",
+    "revoked": "セッションを取り消しました",
+    "revoke_failed": "そのセッションを取り消せませんでした。",
+    "list_failed": "セッションを読み込めませんでした。",
+    "current_blocked": "これは現在使用中のデバイスです。"
   },
   "parentalcontrols": {
     "access_schedules": "アクセス可能スケジュール",
@@ -592,13 +668,31 @@
     "unavailable": "ライブTVは利用できません",
     "no_channels": "チャンネルがありません",
     "start_failed": "チャンネルを開始できません",
-    "tuning": "受信しています…"
+    "tuning": "受信しています…",
+    "actions_title": "チャンネル",
+    "record_now": "今すぐ録画",
+    "record_now_scheduled": "録画を予約しました",
+    "record_now_no_program": "現在放送中の番組はありません",
+    "record_now_failed": "録画を予約できませんでした"
   },
   "guide": {
-    "no_programs": "番組がありません"
+    "no_programs": "番組がありません",
+    "actions_title": "番組",
+    "record": "この番組を録画",
+    "record_series": "シリーズを録画",
+    "record_scheduled": "録画を予約しました",
+    "record_failed": "録画を予約できませんでした",
+    "series_rule_added": "シリーズ録画を追加しました",
+    "series_rule_failed": "シリーズ録画を追加できませんでした"
   },
   "recordings": {
-    "no_recordings": "録画がありません"
+    "no_recordings": "録画がありません",
+    "actions_title": "録画",
+    "delete": "録画を削除",
+    "deleted": "録画を削除しました",
+    "delete_failed": "録画を削除できませんでした",
+    "not_playable": "再生の準備ができていません",
+    "play_failed": "再生を開始できませんでした"
   },
   "useradmin": {
     "empty": "ユーザーがいません",
