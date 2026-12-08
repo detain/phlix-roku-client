@@ -93,9 +93,11 @@ Nothing is required **on the device** — BrightScript is natively supported by 
 The **development toolchain** is not: `make lint` runs `npx bsc`, and all three CI
 workflows (`lint.yml`, `test.yml`, `package.yml`) run `npm ci` against `package.json`'s
 devDependencies first. All three also run `scripts/audit-gate.mjs` (RT-088): a
-documented npm-audit allow-list — the seven allowed advisory ids all hang in the
-`brs@0.45.0` dev chain (the device-free test interpreter, superseded upstream) with
-NO reachable fix, per-entry proofs printed on every run. ANY other advisory at ANY
+documented npm-audit allow-list — seven of the eight allowed advisory ids hang in
+the `brs@0.45.0` dev chain (the device-free test interpreter, superseded upstream)
+and the eighth (glob) in the `rooibos-roku -> roku-debug -> replace-in-file` dev
+chain, all with NO reachable fix, per-entry proofs printed on every run. ANY other
+advisory at ANY
 severity reddens the gate, and a broken audit never exits green. From a fresh checkout:
 
 ```bash

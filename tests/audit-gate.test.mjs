@@ -6,7 +6,7 @@
  * execs an audit). The point is the ANTI-NEUTERING mirror: every exit-code
  * law the gate claims (0 clean/allowed-only · 1 un-listed advisory ·
  * 2 broken-structural) must hold exactly, and the allow-list must stay the
- * seven-id exact set with per-entry justifications — the same drift class the
+ * eight-id exact set with per-entry justifications — the same drift class the
  * phlix-website/phlix-windows gates pin for their families.
  *
  * Run: node --test tests/audit-gate.test.mjs
@@ -25,7 +25,8 @@ import {
   runSelfTest,
 } from '../scripts/audit-gate.mjs';
 
-const SEVEN_IDS = [
+const EIGHT_IDS = [
+  'GHSA-c6wh-w8c3-cv3g',
   'GHSA-h39j-r5qq-r9mm',
   'GHSA-hrh2-vp3x-79xf',
   'GHSA-jwp9-9v96-94mx',
@@ -49,8 +50,8 @@ function reportWith(ids) {
   return JSON.stringify({ auditReportVersion: 2, vulnerabilities });
 }
 
-test('the allow-list is exactly the seven justified brs-subtree ids', () => {
-  assert.deepEqual([...ALLOWED_ADVISORIES.keys()].sort(), SEVEN_IDS);
+test('the allow-list is exactly the eight justified dev-chain ids', () => {
+  assert.deepEqual([...ALLOWED_ADVISORIES.keys()].sort(), EIGHT_IDS);
 });
 
 test('every entry carries its package, a real justification and a re-verify date', () => {
@@ -63,9 +64,9 @@ test('every entry carries its package, a real justification and a re-verify date
   }
 });
 
-test('the flagged packages are exactly the three dev-chain names', () => {
+test('the flagged packages are exactly the four dev-chain names', () => {
   const pkgs = [...new Set([...ALLOWED_ADVISORIES.values()].map((e) => e.package))].sort();
-  assert.deepEqual(pkgs, ['decode-uri-component', 'decompress', 'uuid']);
+  assert.deepEqual(pkgs, ['decode-uri-component', 'decompress', 'glob', 'uuid']);
 });
 
 test('decision table: every scenario verdict is exact', () => {
@@ -81,11 +82,11 @@ test('decision table: every scenario verdict is exact', () => {
 test('anti-neuter mirror: an un-listed advisory reddens the gate even beside a full allow-list', () => {
   const verdict = decide({
     exitCode: 1,
-    stdout: reportWith([...SEVEN_IDS, 'GHSA-9999-9999-9999']),
+    stdout: reportWith([...EIGHT_IDS, 'GHSA-9999-9999-9999']),
   });
   assert.equal(verdict.code, EXIT_VIOLATION);
   assert.deepEqual(verdict.unknown, ['GHSA-9999-9999-9999']);
-  assert.equal(verdict.allowed.length, 7);
+  assert.equal(verdict.allowed.length, 8);
 });
 
 test('anti-neuter mirror: a broken audit reporting zero advisories never exits green', () => {
@@ -100,7 +101,7 @@ test('anti-neuter mirror: unparseable and unrecognized shapes exit structural', 
 });
 
 test('collectAdvisoryIds reads v3 vulnerabilities and legacy v2 advisories shapes', () => {
-  assert.deepEqual([...collectAdvisoryIds(reportWith([SEVEN_IDS[0]]))], [SEVEN_IDS[0]]);
+  assert.deepEqual([...collectAdvisoryIds(reportWith([EIGHT_IDS[0]]))], [EIGHT_IDS[0]]);
   const legacy = JSON.stringify({
     advisories: { a: { url: 'https://github.com/advisories/GHSA-1111-1111-1111' }, b: { github_advisory_id: 'GHSA-2222-2222-2222' } },
   });
