@@ -1272,6 +1272,43 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' ---------------------------------------------------------------------
+        ' Playlist management (S-roku-40, phlix-roku-037). Server truth: a
+        ' playlist IS a collection — POST /playlists is the router alias of the
+        ' collection creator (phlix-server Application::loadCollectionRoutes)
+        ' and there is NO GET /playlists or /playlists/{id}/items surface (a
+        ' direct read there 404s; S280 note), so the playlist reads ride
+        ' getCollections/getCollection and item adds ride addToCollection.
+        ' These three writer shapes mirror the @phlix/ui playlist client
+        ' exactly. create() requires a non-blank name AND library_id (400
+        ' without it); it NEVER reads a media_id from the body. update() is a
+        ' partial PUT — {name} renames and the server keeps library_id
+        ' untouched; delete() answers {message}. Ownership is actor-managed
+        ' in-handler (owner-or-active-admin); a foreign or invisible id
+        ' answers the byte-identical 404 "Collection not found" shape (no 403
+        ' oracle). [RT-093] The collection id is a server-returned value
+        ' reaching a path interpolation and is UrlEncode-wrapped like every
+        ' other id segment (identity on the admitted shapes).
+        ' ---------------------------------------------------------------------
+
+        ' POST /playlists -> {collection:{...}} ; creates a playlist (alias of
+        ' the collection creator). Body mirrors @phlix/ui createPlaylist.
+        createPlaylist: function(name as String, libraryId as String) as Object
+            return m.request("POST", "/playlists", { name: name, library_id: libraryId })
+        end function
+
+        ' PUT /collections/{id} -> {collection:{...}} ; renames a playlist
+        ' (partial body: the server replaces only non-blank strings it is
+        ' given, so library_id stays).
+        updatePlaylist: function(collectionId as String, name as String) as Object
+            return m.request("PUT", "/collections/" + UrlEncode(collectionId), { name: name })
+        end function
+
+        ' DELETE /collections/{id} -> {message} ; deletes a playlist.
+        deletePlaylist: function(collectionId as String) as Object
+            return m.request("DELETE", "/collections/" + UrlEncode(collectionId), invalid)
+        end function
+
+        ' ---------------------------------------------------------------------
         ' Current user (F11). GET /auth/me -> server payload {user}; returns the
         ' UNWRAPPED user (or invalid). HomeScene uses user.is_admin to gate the
         ' admin entry. ENVELOPE LAW applied via UnwrapApiEnvelope + env.ok.

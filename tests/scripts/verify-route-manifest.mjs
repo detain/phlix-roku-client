@@ -329,8 +329,8 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
  * prereq read).
  */
 const CHECK_COUNTS = {
-  totalSites: 95,
-  perFile: { 'source/lib/ApiClient.brs': 87, 'components/ApiTask.brs': 8 },
+  totalSites: 98,
+  perFile: { 'source/lib/ApiClient.brs': 90, 'components/ApiTask.brs': 8 },
 };
 
 function selfTest() {

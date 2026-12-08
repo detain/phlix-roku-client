@@ -198,3 +198,49 @@ sub TestRestoreSessionWipesOnVerdictsOnly()
     client.setSession("")
     print "TestRestoreSessionWipesOnVerdictsOnly passed"
 end sub
+
+' S-roku-40 [phlix-roku-037] — playlist request shapes. The writer trio must
+' hit the server's actual playlist surface: POST /playlists is the collection
+' creator alias with the @phlix/ui body shape {name, library_id} (the server
+' 400s a missing library_id and never reads media_id); rename is the partial
+' PUT /collections/{id} body {name} (library_id stays); delete is
+' DELETE /collections/{id} with no body. The reads are NOT re-minted here —
+' they ride the existing collections GETs pinned by the route gate. Id
+' segments ride UrlEncode (RT-093 law: identity on the admitted UUID shapes,
+' a delimiter-bearing survivor must not reshape the path).
+sub TestPlaylistRequestShapes()
+    client = ApiClient("http://localhost:8096")
+    client.request = function(method as String, path as String, body as Object) as Object
+        m.reqLog = m.reqLog + [{ method: method, path: path, body: body }]
+        return { ok: true, status: 200, data: {} }
+    end function
+    client.reqLog = []
+
+    client.createPlaylist("My List", "lib-1")
+    assertEqual(client.reqLog.Count(), 1)
+    assertEqual(client.reqLog[0].method, "POST")
+    assertEqual(client.reqLog[0].path, "/playlists")
+    assertEqual(client.reqLog[0].body.name, "My List")
+    assertEqual(client.reqLog[0].body.library_id, "lib-1")
+
+    client.updatePlaylist("550e8400-e29b-41d4-a716-446655440000", "Renamed")
+    assertEqual(client.reqLog.Count(), 2)
+    assertEqual(client.reqLog[1].method, "PUT")
+    assertEqual(client.reqLog[1].path, "/collections/550e8400-e29b-41d4-a716-446655440000")
+    assertEqual(client.reqLog[1].body.name, "Renamed")
+    ' Partial-body law: a rename must not carry library_id.
+    assertFalse(client.reqLog[1].body.DoesExist("library_id"))
+
+    client.deletePlaylist("abc-123")
+    assertEqual(client.reqLog.Count(), 3)
+    assertEqual(client.reqLog[2].method, "DELETE")
+    assertEqual(client.reqLog[2].path, "/collections/abc-123")
+    assertEqual(client.reqLog[2].body, invalid)
+
+    ' RT-093: a delimiter-bearing id is UrlEncode-wrapped into a single path
+    ' segment (identity on admitted shapes; survivors cannot reshape).
+    client.updatePlaylist("evil/../x", "Z")
+    assertEqual(client.reqLog.Count(), 4)
+    assertEqual(client.reqLog[3].path, "/collections/evil%2F..%2Fx")
+    print "TestPlaylistRequestShapes passed"
+end sub
