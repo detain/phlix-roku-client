@@ -13003,12 +13003,16 @@ for rel, (token, want) in BUILDER_CENSUS.items():
     if got < want:
         problems.append("  %s - CHECK86 R1: %d accessibleLabel builder mirror(s), expected %d (MJ-13 cure lost)" % (rel, got, want))
 
-# R2: the HomeScene rail trio carries container labels from the catalog.
+# R2: the HomeScene rail set carries container labels from the catalog.
+# Census rotated 3 -> 5 (CI-sweep-1208, 2026-12-08, MEASURED from disk):
+# 8dad871 [S-roku-44] landed home_most_watched + home_recently_added rail
+# labels in the same `n.accessibleLabel = Translate(` law shape without
+# rotating this count — the era-wide Package red this lane cures.
 with open("components/HomeScene.brs", encoding="utf-8") as f:
     home = f.read()
 n = home.count("n.accessibleLabel = Translate(")
-if n != 3:
-    problems.append("  components/HomeScene.brs - CHECK86 R2: expected 3 rail labels (continueGrid/upNextGrid/libraryGrid), found %d (MJ-13)" % n)
+if n != 5:
+    problems.append("  components/HomeScene.brs - CHECK86 R2: expected 5 rail labels (continueGrid/upNextGrid/libraryGrid/mostWatchedGrid/recentlyAddedGrid), found %d (MJ-13)" % n)
 
 # R3: no-literal law — accessibleLabel values are data or Translate, never raw English.
 for path in glob.glob("components/*.xml"):
@@ -15687,8 +15691,14 @@ ARMS = [
      r'if streamFormat = "" then', 2),
     ("components/HomeScene.brs", "S4-home-position-ticks", "re",
      r'IsBoxedNumber\(cw\.position_ticks\)', 1),
+    # H-nm-item rotated 3 -> 6 (CI-sweep-1208, 2026-12-08, MEASURED from disk):
+    # commit 8dad871 [S-roku-44] consume server rails on Home landed three more
+    # same-idiom RT-092 boxed lifts (rail/descriptionLabel rows). All six sites
+    # re-inspected at tip 7058b12 — every one is the canonical
+    # `nm = TextOrEmpty(item.name)` lift; this census rotated here, not in the
+    # shipping commit (the era-wide red this lane cures).
     ("components/HomeScene.brs", "H-nm-item", "re",
-     r'nm = TextOrEmpty\(item\.name\)', 3),
+     r'nm = TextOrEmpty\(item\.name\)', 6),
     ("components/HomeScene.brs", "H-nm-library", "re",
      r'nm = TextOrEmpty\(library\.name\)', 1),
     ("components/HomeScene.brs", "H-nm-cw-name", "re",
