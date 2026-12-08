@@ -434,7 +434,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **39 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **40 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -491,7 +491,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                  # 39 rooibos suites, one *.test.brs per module
+├── unit/                                  # 40 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -510,6 +510,7 @@ tests/
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
 │   ├── PlayerSceneFinalizeOrder.test.brs  # final progress before completion; error dialog owns the exit (S-roku-07)
+│   ├── PlayerSceneUpNext.test.brs         # busy chain legs queue-or-retry; T-10 countdown; handoff-shell retire (S-roku-06)
 │   ├── PlayerSceneProgressBaseline.test.brs
 │   ├── PlayerSceneSessionClassification.test.brs  # createSession failure buckets: answered 401/403 vs transport/5xx (S-roku-56)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)

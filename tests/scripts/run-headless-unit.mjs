@@ -82,6 +82,12 @@ const ALLOWED = [
     // component scope (StopPlayback/ReportProgress/OnPlayerStateChange/
     // OnBackPressed); third PlayerScene door entry, per-test runs.
     "PlayerSceneFinalizeOrder",
+    // S-roku-06: the Up Next chain's busy queue-or-retry, presentation-time
+    // countdown, resume threading and the bounded handoff shell - component
+    // scope (ShowUpNextCard/OnUpNextResponse/OnUpNextPlayNow/
+    // OnUpNextItemResponse/DrainUpNextQueue/OnUpNextRetryTimerFire/
+    // OnChildRequestClose); fifth PlayerScene door entry, per-test runs.
+    "PlayerSceneUpNext",
     // S-roku-55 r1: the legacy transport-key alias map is component-scope
     // (components/RemoteKeys.brs); the pure function rides the same door.
     "RemoteKeys",
@@ -239,6 +245,10 @@ const EXTRA_SOURCES = {
     // S-roku-12: trickplay/BIF scrub dispatch shape + response application
     // (RequestTrickplay/OnTrickplayResponse), component scope.
     PlayerSceneTrickplay: ["components/PlayerScene.brs"],
+    // S-roku-06: the Up Next chain (card/countdown/launch-queue/shell) is
+    // component scope; the symbol index auto-resolves the source/lib
+    // closure, so the door names only PlayerScene.brs.
+    PlayerSceneUpNext: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -264,6 +274,9 @@ const EXTRA_SOURCES = {
 const TRAILER_REQUIRED_SUITES = {
     DetailSceneCollectionPicker: true,
     PlayerSceneTrickplay: true,
+    // S-roku-06: every leg convicts through typed gates; a silently
+    // truncated brs leg must redden the battery, not vacuously pass.
+    PlayerSceneUpNext: true,
     // [S-roku-14] re-aimed onto the live component through the door: this
     // suite convicts the RT-003 parse boundary, so a silently truncated
     // leg must redden the battery instead of vacuously passing.

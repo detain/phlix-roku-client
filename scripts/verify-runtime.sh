@@ -16641,7 +16641,7 @@ def mask(text):
 
 
 CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode"\s*,\s*"(?:ApiTask|Timer)"')
-EXPECTED_CREATE_SITES = 57
+EXPECTED_CREATE_SITES = 58
 
 brs_files = []
 for root in ("components", "source"):
