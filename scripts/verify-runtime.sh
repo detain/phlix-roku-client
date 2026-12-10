@@ -17934,4 +17934,145 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 116: the trickplay certification rows stay honest to the shipped BIF chain (S-roku-12 docs-class cure) ==="
+# NUMBERING: 116 is the next-free check at mint time (highest existing 115; the
+# grep census for 'Check 116'/'CHECK116' was zero before this insert). Rebase
+# collisions rotate the number per the CHECK54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: checks 107-115 carrier precedent — the
+# reviews/exec/changelog-bank/phlix-roku-client/ fold owns step entries.
+# WHY: docs/certification.md rows 3.5/8.2 kept a FAIL grade long after the
+# BIF chain shipped end-to-end (carriers 7bf50e5 + r1 6c163504 on the client,
+# producer + /media/{id}/trickplay advertiser + signed byte route on the
+# server — docs/bif_thumbs.md records both halves). The step body of
+# S-roku-12 scoped "cert rows 3.5/8.2 move from FAIL-grade toward honest
+# PASS or documented-blocked"; this check is what keeps a promoted PASS
+# HONEST — the same R3/R4 docs-truth posture CHECK47/79/80/81/82/83/88/92
+# carry for every other promoted row: if the shipped chain (or the rows
+# naming it) regresses, the certification surface reddens at the gate
+# instead of silently re-aging.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import io, re, sys
+
+def read(path):
+    return io.open(path, encoding="utf-8").read()
+
+def mask(code):
+    out = []
+    for line in code.splitlines():
+        t = line.strip()
+        if t.startswith("'") or t.startswith("Rem") or t.startswith("rem "):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+problems = []
+
+# ---- R1 the advertised route: ApiClient keeps the real getTrickplay leg ------
+api = mask(read("source/lib/ApiClient.brs"))
+for needle in (
+    'getTrickplay: function(itemId as String) as Object',
+    'return m.request("GET", "/media/" + UrlEncode(itemId) + "/trickplay", invalid)',
+):
+    if needle not in api:
+        problems.append(
+            "CHECK116 R1: source/lib/ApiClient.brs lost the getTrickplay leg "
+            "(" + needle + ") — rows 3.5/8.2 are only honest while the real "
+            "GET /media/{id}/trickplay read ships"
+        )
+
+# ---- R2 the client chain: dispatch node, busy guard, op shape, apply --------
+ps_src = read("components/PlayerScene.brs")
+ps = mask(ps_src)
+for needle in (
+    'm.trickplayTask = CreateObject("roSGNode", "ApiTask")',
+    'm.trickplayTask.ObserveField("response", "OnTrickplayResponse")',
+    'if m.trickplayTask.state = "run" then return',
+    'm.trickplayTask.request = { op: "getTrickplay", itemId: m.itemId }',
+    'if not resp.data.DoesExist("trickplay_bif_url") then return',
+    'm.videoPlayer.bifDisplay = url',
+):
+    if needle not in ps:
+        problems.append(
+            "CHECK116 R2: components/PlayerScene.brs lost the trickplay chain "
+            "needle (" + needle + ") — the scrub-thumbnail PASS row requires the "
+            "dedicated-node dispatch AND the guarded apply, not a re-grown "
+            "phantom-key read"
+        )
+# Anti-theater leg: the convicted defect class itself — the R6.10 era read the
+# bif url off the playback-info payload, a key no server response ever carried.
+if "m.playbackInfo.trickplay_bif_url" in ps:
+    problems.append(
+        "CHECK116 R2: the phantom m.playbackInfo.trickplay_bif_url read is back "
+        "in components/PlayerScene.brs code — the theater the S-roku-12 cure "
+        "replaced (rows 3.5/8.2 cite the REAL fetch, not this)"
+    )
+
+# ---- R3 certification rows: promoted, cited, and never re-aging to FAIL ----
+cert = read("docs/certification.md")
+row35 = row82 = None
+for line in cert.splitlines():
+    if line.startswith("| 3.5 "):
+        row35 = line
+    elif line.startswith("| 8.2 "):
+        row82 = line
+if row35 is None:
+    problems.append("CHECK116 R3: docs/certification.md lost its 3.5 trickplay row")
+else:
+    cells = [c.strip() for c in row35.split("|")]
+    status = cells[3] if len(cells) > 4 else ""
+    notes = cells[4] if len(cells) > 4 else ""
+    if not status.startswith("PASS"):
+        problems.append("CHECK116 R3: certification row 3.5 is not graded PASS (" + status + ") while the shipped chain stands — the step body scopes the move to honest PASS")
+    if "Server provides sprite sheets, Roku requires BIF format" in row35:
+        problems.append("CHECK116 R3: certification row 3.5 carries the stale R6.10 FAIL recital again — that sentence is exactly the drift this cure convicted")
+    for token in ("S-roku-12", "bif_thumbs", "PlayerSceneTrickplay"):
+        if token not in notes:
+            problems.append("CHECK116 R3: certification row 3.5 lost its " + token + " citation (the PASS claim must name its evidence: carrier, format spec, suite)")
+if row82 is None:
+    problems.append("CHECK116 R3: docs/certification.md lost its 8.2 trick-play/pause row")
+else:
+    cells = [c.strip() for c in row82.split("|")]
+    status = cells[4] if len(cells) > 5 else ""
+    if not status.startswith("PASS"):
+        problems.append("CHECK116 R3: certification row 8.2 is not graded PASS while both halves ship (pause: R2.1/R2.2 + C20; trick-play: S-roku-12)")
+    if status.startswith("FAIL") or "(server BIF gap)" in status.split("—")[0]:
+        problems.append("CHECK116 R3: certification row 8.2 grade cell re-aged to the FAIL/BIF-gap verdict")
+    if "S-roku-12" not in row82 or "PlayerSceneTrickplay" not in row82:
+        problems.append("CHECK116 R3: certification row 8.2 lost its S-roku-12 / PlayerSceneTrickplay citation")
+
+# ---- R4 the cited suite exists and is registered in the headless gate -------
+try:
+    suite = read("tests/unit/PlayerSceneTrickplay.test.brs")
+    if "getTrickplay" not in suite:
+        problems.append("CHECK116 R4: tests/unit/PlayerSceneTrickplay.test.brs no longer exercises the getTrickplay op the rows cite")
+except OSError as err:
+    problems.append("CHECK116 R4: tests/unit/PlayerSceneTrickplay.test.brs unreadable — the rows' suite citation is dead")
+runner = read("tests/scripts/run-headless-unit.mjs")
+if '"PlayerSceneTrickplay"' not in runner or 'PlayerSceneTrickplay:' not in runner:
+    problems.append("CHECK116 R4: the headless runner lost its PlayerSceneTrickplay registration (roster entry or sources-map key) — the cited suite would never execute (citation theater)")
+
+# ---- R5 the docs pair: static-checks row + the format spec the rows cite ----
+doc = read("docs/static-checks.md")
+if not re.search(r'^\|\s*116\s*\|.*S-roku-12', doc, re.M):
+    problems.append("CHECK116 R5: docs/static-checks.md lost the row 116 S-roku-12 carrier (the docs pair)")
+bif = read("docs/bif_thumbs.md")
+if "S-roku-12" not in bif or "REAL FETCH" not in bif:
+    problems.append("CHECK116 R5: docs/bif_thumbs.md no longer carries the landed-client recital (S-roku-12 / REAL FETCH) the promoted certification rows cite as their format-spec anchor")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  the trickplay pair stays honest: real ApiClient route + dedicated-node")
+print("  dispatch/guard/apply chain (phantom playbackInfo read extinct),")
+print("  certification rows 3.5/8.2 PASS-cited, the suite registered in the")
+print("  headless gate, and the docs pair (static-checks row + bif_thumbs recital)")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
