@@ -173,10 +173,17 @@ test:
 	@# Without one, the headless BrightScript
 	@# interpreter gate (brs) executes the pure-logic suites — it is a real
 	@# test runner (red exits red), not a lint-substitute; see M-ROKU-18.
-	@if [ -n "$$ROKU_HOST" ] || [ -n "$$ROKU_TEST_HOST" ]; then \
+	@# S-roku-066 (roku-075): the engine is decided ONCE here and named
+	@# BEFORE the suite runs, on every arm — the old banner only spoke from
+	@# inside the branches, after dispatch had already committed to one.
+	@if [ -n "$$ROKU_HOST" ] || [ -n "$$ROKU_TEST_HOST" ]; then engine=rooibos; \
+	elif command -v rokuunit >/dev/null 2>&1; then engine=rokuunit; \
+	else engine=headless-brs; fi; \
+	echo "Engine: $$engine (host=$${ROKU_HOST:-$${ROKU_TEST_HOST:-none}})"; \
+	if [ "$$engine" = rooibos ]; then \
 		echo "Roku host detected ($$ROKU_HOST$$ROKU_TEST_HOST), attempting to run tests..."; \
 		$(MAKE) _run_rooibos; \
-	elif command -v rokuunit >/dev/null 2>&1; then \
+	elif [ "$$engine" = rokuunit ]; then \
 		echo "Running tests with rokuunit..."; \
 		rokuunit; \
 	else \

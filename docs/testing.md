@@ -3,10 +3,15 @@
 The BrightScript suites have two execution venues (Makefile, post-S-roku-03 /
 S-roku-20 landing truth — the pre-03 device arm was vacuous, phlix-roku-003):
 
-| Venue | What runs | Where |
-|-------|-----------|-------|
-| Device | the ARMED rooibos annotation plan (unit plan: `bsconfig.rooibos.json`; integration plan: `bsconfig.rooibos.integration.json`) | a real Roku device/emulator |
-| Headless | `node tests/scripts/run-headless-unit.mjs` — the brs interpreter executing every pure-logic suite, non-zero exit on any failure | CI / workstations, no device |
+| Venue | Engine (`make test` banner) | What runs | Where |
+|-------|------------------------------|-----------|-------|
+| Device | `Engine: rooibos` | the ARMED rooibos annotation plan (unit plan: `bsconfig.rooibos.json`; integration plan: `bsconfig.rooibos.integration.json`) | a real Roku device/emulator |
+| Headless | `Engine: headless-brs` | `node tests/scripts/run-headless-unit.mjs` — the brs interpreter executing every pure-logic suite, non-zero exit on any failure | CI / workstations, no device |
+
+Both engines ride the SAME target name — `make test` — which decides between
+them once and prints its choice (`Engine: …`, S-roku-066 / roku-075) before
+the suite runs; the legacy `command -v rokuunit` fallback arm prints
+`Engine: rokuunit`.
 
 `make test-unit` dispatches: host configured → `make _run_rooibos_unit`;
 otherwise → the headless gate. `make test-integration` is device-only and
