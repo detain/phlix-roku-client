@@ -429,8 +429,11 @@ sub HandleFrame(frame as Object)
     if msg.type = "pending_command" and msg.command = "play_media" then
         mediaId = ""
         title = ""
-        if msg.DoesExist("media_id") and type(msg.media_id) = "roString" then mediaId = msg.media_id
-        if msg.DoesExist("title") and type(msg.title) = "roString" then title = msg.title
+        ' [S-roku-053 / roku-061] pair-accept String + roString (S-roku-37
+        ' precedent): JSON-decoded wire values arrive as native String, so a
+        ' roString-only gate silently dropped every pending_command frame.
+        if msg.DoesExist("media_id") and (type(msg.media_id) = "String" or type(msg.media_id) = "roString") then mediaId = msg.media_id
+        if msg.DoesExist("title") and (type(msg.title) = "String" or type(msg.title) = "roString") then title = msg.title
         if mediaId = "" then return
 
         ' MN-14: queue, do not field-write per frame (coalescing law - see
