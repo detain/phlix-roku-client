@@ -1620,11 +1620,21 @@ sub BuildChapterMarkers()
 
     for each ch in chapters
         if ch = invalid then goto nextChapter
-        startSec = ch.start_seconds
-        endSec = ch.end_seconds
+        ' S-roku-023 [finding roku-026, RT-092 class]: start_seconds/
+        ' end_seconds are boxed wire values - a quoted number arrives as
+        ' roString, an unquoted one as roDouble. The old `= invalid` guards
+        ' screened absence, not shape, so a boxed row reached the compares
+        ' and the division below and aborted the chapter leg (Type
+        ' Mismatch). Gate the shape with the cohort predicate, then lift to
+        ' a native Integer with Int() before any use - the shipped idiom
+        ' (the sync-nudge cooldown lift, AudiobookPlayerScene's
+        ' AB-saved-chapter arm; CHECK100 pins both).
+        if not IsBoxedNumber(ch.start_seconds) or not IsBoxedNumber(ch.end_seconds) then goto nextChapter
+        startSec = Int(ch.start_seconds)
+        endSec = Int(ch.end_seconds)
 
-        if startSec = invalid or startSec < 0 then goto nextChapter
-        if endSec = invalid or endSec <= startSec then goto nextChapter
+        if startSec < 0 then goto nextChapter
+        if endSec <= startSec then goto nextChapter
 
         ' Convert chapter start time to x position on seekbar.
         chapterX = seekbarX + Int((startSec / duration) * seekbarWidth)
@@ -1687,10 +1697,13 @@ function GetChapterIndexAtPosition(position as Float, duration as Float) as Inte
     for i = 0 to chapters.Count() - 1
         ch = chapters[i]
         if ch = invalid then goto nextGetChapter
-        startSec = ch.start_seconds
-        endSec = ch.end_seconds
-
-        if startSec = invalid or endSec = invalid then goto nextGetChapter
+        ' S-roku-023 [finding roku-026, RT-092 class]: same boxed-shape gate
+        ' as the marker builder - a quoted start_seconds reaching the ordered
+        ' compares below aborts the position-tick leg. Lift to a native
+        ' Integer before comparing (AudiobookPlayerScene S6 window precedent).
+        if not IsBoxedNumber(ch.start_seconds) or not IsBoxedNumber(ch.end_seconds) then goto nextGetChapter
+        startSec = Int(ch.start_seconds)
+        endSec = Int(ch.end_seconds)
 
         if position >= startSec and position < endSec then
             return i
@@ -4441,7 +4454,13 @@ sub OpenChapterPicker()
         if ch <> invalid then
             startSec = 0
             title = Translate("player_chapter_default")
-            if ch.DoesExist("start_seconds") and ch.start_seconds <> invalid then startSec = ch.start_seconds
+            ' S-roku-023 [finding roku-026, RT-092 class]: start_seconds is a
+            ' boxed wire value and crosses into FormatTime's typed Float formal
+            ' plus the seek field downstream - a quoted number aborted the
+            ' picker build. Shape-gate and lift with Int() (the
+            ' AudiobookPlayerScene S6-start-gate precedent); a boxed row
+            ' keeps the 0-default rather than aborting the leg.
+            if ch.DoesExist("start_seconds") and IsBoxedNumber(ch.start_seconds) then startSec = Int(ch.start_seconds)
             if ch.DoesExist("title") and ch.title <> invalid and ch.title <> "" then title = ch.title
 
             m.chapterIds.Push(startSec)

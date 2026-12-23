@@ -175,6 +175,10 @@ const ALLOWED = [
     // the next tick POST a zero resume point over the server's stored one)
     // is component scope; ninth PlayerScene door entry, per-test runs.
     "PlayerSceneDurationGuard",
+    // S-roku-023: the chapter index getter's boxed-shape gate (finding
+    // roku-026) is component scope (GetChapterIndexAtPosition); tenth
+    // PlayerScene door entry, per-test runs.
+    "PlayerSceneChapterBelt",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -324,6 +328,19 @@ const EXCLUDED_TESTS = {
         TestApiClientDeviceProfile: "test artifact (no brs gap) [S-roku-17b measured]: asserts client.deviceProfile.MaxStreamingBitrate/.Name but deviceProfile is never built anywhere (source/ + components/ grep = 0 hits at this commit; the reads return invalid and the 'Attempting to add non-homogeneous values' prelude abort is brs rendering that invalid read — measured HDR-BAD); the leg fails identically on firmware; delete-or-re-aim is follow-up work outside this step; absent-shape pinned by EXCLUSION_CHECKS; device plan unaffected (no profile exists to execute)",
         TestRestoreSessionWipesOnVerdictsOnly: "test artifact (no brs gap) [S-roku-17b measured]: wipe arm expects token/sessionId to read invalid after restore wipes them, but the product wipes by DELETION (setToken/setSession empty arms call GetStorage().delete, ApiClient.brs:143-165) and Storage.get contractually answers \"\" for absent keys (Storage.brs:154-165 docblock; registry fallback maps invalid->\"\"); the assertEqual(actual=[], expected=[invalid]) conviction x3 fails identically on firmware; the sibling keeps-on-server-error leg executes green; delete-or-re-aim is follow-up work outside this step; delete-on-wipe shape pinned by EXCLUSION_CHECKS",
     },
+    // [S-roku-023] Three of the five chapter-belt legs execute headless green
+    // (the predicate shapes and both first-row HIT paths, which return before
+    // the getter's label is reached). These two SKIP arms cannot: the cure
+    // routes a gated row through nextGetChapter: and brs 0.45 does not
+    // implement LABEL statements at all (measured at this commit: executing a
+    // bare label line throws "Not implemented" — scratch repro of a for-loop
+    // whose body reaches one). goto/labels are core BrightScript, so the
+    // device runs both legs whole; the boxed-skip BEHAVIOUR carries static
+    // custody in CHECK100's P23-ch-getter-gate arm meanwhile.
+    PlayerSceneChapterBelt: {
+        TestChapterIndexSkipsBoxedStringRow: "brs gap [S-roku-023 measured]: the leg's row 0 is a quoted number, so the getter's ONLY route past it is the nextGetChapter: label and brs 0.45 throws 'Not implemented' executing any label line (measured; the first-row HIT legs, which return before the label, run green); device runs execute it (labels are core BrightScript) — label-route shape pinned by EXCLUSION_CHECKS",
+        TestChapterIndexSkipsInvalidAndMissingRows: "brs gap [S-roku-023 measured]: same nextGetChapter: label-route crash — the leg's conviction starts on malformed row 0, skippable only via the label; the absence arms themselves are unchanged by the cure; device runs execute it — label-route shape pinned by EXCLUSION_CHECKS",
+    },
 };
 
 // Per-suite program files OUTSIDE the source/ symbol index (added w12L3-R3
@@ -402,6 +419,10 @@ const EXTRA_SOURCES = {
     // SetProgressWarning/OnPositionUpdate); ninth PlayerScene entry, one
     // component per suite (brs refuses duplicate global fns across components).
     PlayerSceneDurationGuard: ["components/PlayerScene.brs"],
+    // S-roku-023 door: the chapter getter's IsBoxedNumber belt is component
+    // scope (GetChapterIndexAtPosition); tenth PlayerScene entry, one
+    // component per suite (brs refuses duplicate global fns across components).
+    PlayerSceneChapterBelt: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -501,6 +522,12 @@ const TRAILER_REQUIRED_SUITES = {
     // six print their completion trailer, so a silently truncated brs leg
     // must redden the battery rather than vacuously pass.
     PlayerSceneDurationGuard: true,
+    // S-roku-023: the three headless-reachable chapter-belt legs (the
+    // predicate shapes and both first-row HIT paths — the two label-route
+    // skip legs ride EXCLUDED_TESTS, the brs LABEL gap pin below) each
+    // print their completion trailer, so a silently truncated brs leg
+    // reddens the battery rather than passing vacuously.
+    PlayerSceneChapterBelt: true,
 };
 
 // --- symbol index -----------------------------------------------------------
@@ -848,6 +875,22 @@ const EXCLUSION_CHECKS = {
         if (!body) throw new Error("exclusion check: GetMediaBaseUrl definition not found");
         if (!/GetServerUrl\s*\(\s*\)/.test(body)) {
             throw new Error("exclusion stale: GetMediaBaseUrl no longer delegates to GetServerUrl — re-run the clean-registry leg and re-admit");
+        }
+    },
+    // [S-roku-023] The chapter-belt label-route exclusions: the legs sit out
+    // ONLY while the getter's skip arm routes through a label brs cannot
+    // execute, and only while the gate the legs convict is still shipped.
+    // If the label route goes (or the belt itself goes), the run aborts and
+    // the legs must be re-measured — never left quietly excluded.
+    "PlayerSceneChapterBelt::LabelRoute": (load) => {
+        const src = fs.readFileSync(path.join(REPO, "components/PlayerScene.brs"), "utf8");
+        const body = functionBody(src, "GetChapterIndexAtPosition");
+        if (!body) throw new Error("exclusion check: GetChapterIndexAtPosition definition not found");
+        if (!/nextGetChapter:/.test(body)) {
+            throw new Error("exclusion stale: GetChapterIndexAtPosition no longer routes its skip through the nextGetChapter label — re-run the two skip legs and re-admit");
+        }
+        if (!/IsBoxedNumber\(ch\.start_seconds\)/.test(body)) {
+            throw new Error("exclusion mislabeled: the getter no longer carries the IsBoxedNumber gate the legs cite — re-measure");
         }
     },
 };

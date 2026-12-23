@@ -5395,7 +5395,12 @@ for SPEC in \
 	"AB-author|components/AudiobookPlayerScene.brs|TextOrEmpty(audiobook.author)|audiobook.author" \
 	"AB-chapter-title|components/AudiobookPlayerScene.brs|TextOrEmpty(ch.title)|ch.title" \
 	"AB-saved-position|components/AudiobookPlayerScene.brs|IsBoxedNumber(resp.data.position_ms)|resp.data.position_ms <> invalid" \
-	"AB-saved-chapter|components/AudiobookPlayerScene.brs|IsBoxedNumber(resp.data.current_chapter_index)|resp.data.current_chapter_index <> invalid"; do
+	"AB-saved-chapter|components/AudiobookPlayerScene.brs|IsBoxedNumber(resp.data.current_chapter_index)|resp.data.current_chapter_index <> invalid" \
+	"P23-ch-marker-gate|components/PlayerScene.brs|if not IsBoxedNumber(ch.start_seconds) or not IsBoxedNumber(ch.end_seconds) then goto nextChapter|if ch.start_seconds = invalid or ch.end_seconds = invalid then goto nextChapter" \
+	"P23-ch-getter-gate|components/PlayerScene.brs|if not IsBoxedNumber(ch.start_seconds) or not IsBoxedNumber(ch.end_seconds) then goto nextGetChapter|if ch.start_seconds = invalid or ch.end_seconds = invalid then goto nextGetChapter" \
+	"P23-ch-picker-gate|components/PlayerScene.brs|and IsBoxedNumber(ch.start_seconds) then startSec = Int(ch.start_seconds)|and ch.start_seconds <> invalid then startSec = ch.start_seconds" \
+	"P23-ch-lift-start|components/PlayerScene.brs|        startSec = Int(ch.start_seconds)|        startSec = ch.start_seconds" \
+	"P23-ch-lift-end|components/PlayerScene.brs|        endSec = Int(ch.end_seconds)|        endSec = ch.end_seconds"; do
 	IFS='|' read -r C100_LABEL C100_FILE C100_OLD C100_NEW <<<"$SPEC"
 	C100_LABEL="$C100_LABEL" C100_FILE="$C100_FILE" C100_OLD="$C100_OLD" C100_NEW="$C100_NEW" python3 - <<'PYEOF100'
 import os

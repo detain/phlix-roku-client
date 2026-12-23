@@ -15735,6 +15735,22 @@ ARMS = [
      r'IsBoxedNumber\(resp\.data\.position_ms\)', 1),
     ("components/AudiobookPlayerScene.brs", "AB-saved-chapter", "re",
      r'IsBoxedNumber\(resp\.data\.current_chapter_index\)', 1),
+    # S-roku-023 [finding roku-026] cohort admission (2026-12-23, MEASURED
+    # from disk at the landing): the PlayerScene chapter trio was the RT-092
+    # class left unbelted while its AudiobookPlayerScene sibling carried the
+    # gate. P23-* pins the three shipped IsBoxedNumber gates and the two
+    # standalone Int() lift lines by the same exact-equality law; the picker
+    # lift rides inside P23-ch-picker-gate's needle (it is one line there).
+    ("components/PlayerScene.brs", "P23-ch-marker-gate", "re",
+     r'not IsBoxedNumber\(ch\.start_seconds\) or not IsBoxedNumber\(ch\.end_seconds\) then goto nextChapter', 1),
+    ("components/PlayerScene.brs", "P23-ch-getter-gate", "re",
+     r'not IsBoxedNumber\(ch\.start_seconds\) or not IsBoxedNumber\(ch\.end_seconds\) then goto nextGetChapter', 1),
+    ("components/PlayerScene.brs", "P23-ch-picker-gate", "re",
+     r'and IsBoxedNumber\(ch\.start_seconds\) then startSec = Int\(ch\.start_seconds\)', 1),
+    ("components/PlayerScene.brs", "P23-ch-lift-start", "re",
+     r'(?m)^ {8}startSec = Int\(ch\.start_seconds\)$', 2),
+    ("components/PlayerScene.brs", "P23-ch-lift-end", "re",
+     r'(?m)^ {8}endSec = Int\(ch\.end_seconds\)$', 2),
 ]
 
 problems = []
