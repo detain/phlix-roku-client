@@ -88,12 +88,12 @@ sub seedDurationGuard(g as Object)
     g.playerWarningCopy = { recordings_not_playable: "Not ready to play yet" }
 end sub
 
-function playerTickAt(pos as Float) as Object
+function playerTickAt(posSec as Float) as Object
     return {
         getData: function() as Float
             return m.posBox
         end function
-        posBox: pos
+        posBox: posSec
     }
 end function
 
