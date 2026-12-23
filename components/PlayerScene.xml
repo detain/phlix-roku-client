@@ -70,8 +70,10 @@
                 <Button height="120" width="120" id="playPauseButton" />
                 <Button height="100" width="100" id="forwardButton" />
                 <!-- [S-roku-47 phlix-roku-077] marker create button; the
-                     bottom bar has no room (Sleep already overruns the right
-                     edge), the transport row auto-lays-out and does. -->
+                     bottom bar has no room for a fourth hard-coded button
+                     (its cluster ends at the M-ROKU-30 1270 edge since the
+                     S-roku-050 repack), the transport row auto-lays-out
+                     and does. -->
                 <Button height="100" width="120" text="Marker" id="markerButton" />
             </LayoutGroup>
 
@@ -96,18 +98,35 @@
                        visible="false"
                        id="sleepTimerLabel" />
 
+                <!-- [S-roku-050 / roku-057, M-ROKU-30] the bottom-bar button
+                     trio is repacked inside the 1280x720 plane: the Sleep
+                     button used to sit at x=1200 w=100, ending 20px past the
+                     right edge (the same class CHECK64 R4 convicted on the
+                     HomeScene header row - the plane is fixed, the OS
+                     upscales). The trio keeps the M-ROKU-30 rhythm mirrored
+                     from that cure: uniform 10px gaps, x-ORDER untouched
+                     (PiP, Chapters, Sleep - spatial focus follows geometry,
+                     so the tab order never moves), the left edge clear of
+                     the countdown label (sleepTimerLabel ends at 930, PiP
+                     keeps its 940 seat), and the rightmost edge lands at
+                     1270 - inside the plane with the >=15px-per-title-char
+                     floor CHECK64 R4's HomeScene repack honored (widths
+                     100/120/90: PiP 3 chars, Chapters 8, Sleep 5). CHECK117
+                     now pins this row; scripts/verify-runtime.sh is the
+                     carrier. -->
+
                 <!-- P3-S4: PiP (Picture-in-Picture) toggle button -->
                 <Button height="50" width="100" translation="[940,15]"
                         text="PiP"
                         id="pipButton" />
 
                 <!-- R2.5: Chapters button - opens chapter picker overlay -->
-                <Button height="50" width="130" translation="[1060,15]"
+                <Button height="50" width="120" translation="[1050,15]"
                         text="Chapters"
                         id="chapterButton" />
 
                 <!-- R2.6: Sleep button - opens sleep timer panel -->
-                <Button height="50" width="100" translation="[1200,15]"
+                <Button height="50" width="90" translation="[1180,15]"
                         text="Sleep"
                         id="sleepButton" />
             </Rectangle>

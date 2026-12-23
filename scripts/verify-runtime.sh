@@ -18118,4 +18118,108 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 117: the player bottom-bar button trio stays inside the 1280x720 plane (phlix-roku-057 / S-roku-050) ==="
+# NUMBERING: 117 is the next-free check at mint time (highest existing 116; the
+# grep census for 'Check 117'/'CHECK117' was zero before this insert). Rebase
+# collisions rotate the number per the CHECK54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: checks 107-116 carrier precedent — the
+# reviews/exec/changelog-bank/phlix-roku-client/ fold owns step entries.
+# WHY (finding roku-057, M-ROKU-30): the Sleep button shipped at translation
+# [1200,15] width 100 — a right edge at 1300, twenty pixels past the fixed
+# 1280x720 design plane (the OS upscales, it does not widen the canvas). A
+# third of the focused hit box rendered off-frame on every device. The exact
+# class CHECK64 R4 convicted on the HomeScene header row (adminButton at
+# 1240..1420), but CHECK64 R4 parses only y=36 HomeScene buttons, so the
+# player bar could re-grow off-plane with every prior gate green — the seat
+# asked for a CHECK-style XML-bounds leg (x+width<=1280, y+height<=720)
+# gating the class; this is it, mirrored on CHECK64 R4's parse shape (tag
+# regex over a comment-masked XML, fail-loud census, no vacuous green).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import io, re, sys
+
+def read(path):
+    return io.open(path, encoding="utf-8").read()
+
+problems = []
+
+xml = read("components/PlayerScene.xml")
+# Same comment-mask + tag-parse shape CHECK64 R4 and CHECK115 R1 use: HTML
+# comments stripped first, then multi-line Button tags matched by [^>] (which
+# spans newlines) and re-opened by id for width/height.
+xclean = re.sub(r"<!--.*?-->", " ", xml, flags=re.S)
+
+row = []
+for m in re.finditer(r'<Button[^>]*?translation="\[(\d+),15\]"[^>]*?id="(\w+)"', xclean):
+    nid = m.group(2)
+    tag = re.search(r'<Button[^>]*?id="' + nid + r'"[^>]*/?>', xclean, re.S)
+    w = re.search(r'width="(\d+)"', tag.group(0)) if tag else None
+    h = re.search(r'height="(\d+)"', tag.group(0)) if tag else None
+    if w is None or h is None:
+        problems.append("CHECK117 R1: bottom-bar Button " + nid +
+                        " has no parsable width/height - containment cannot be proven")
+        continue
+    row.append((int(m.group(1)), int(w.group(1)), int(h.group(1)), nid))
+
+# R1 - fail-loud census + plane containment (the roku-057 bounds law:
+# x+width <= 1280, y+height <= 720 for every button riding the bar).
+if [t[3] for t in sorted(row)] != ["pipButton", "chapterButton", "sleepButton"]:
+    problems.append("CHECK117 R1: the y=15 bottom-bar census is " + str([t[3] for t in sorted(row)]) +
+                    " - exactly pipButton/chapterButton/sleepButton must parse in x-order (the law may not run vacuously, and a fourth hard-coded button must join this leg, not slip past it)")
+for x, w, h, nid in row:
+    if x + w > 1280:
+        problems.append("CHECK117 R1: " + nid + " spans x=" + str(x) + ".." + str(x + w) +
+                        " - past the 1280 design plane (M-ROKU-30: Sleep ran to 1300; the plane is fixed, the OS upscales)")
+    # The trio rides translation="[x,15]" INSIDE the bottom bar Rectangle at
+    # [0,580], so the absolute top is 595: a button taller than 125 leaves the
+    # 720 plane through the bar's floor, exactly the way Sleep left it through
+    # the right edge.
+    if 595 + h > 720:
+        problems.append("CHECK117 R1: " + nid + " spans y=595.." + str(595 + h) +
+                        " (bar top 580 + local 15) - past the 720 design plane")
+
+# R2 - the M-ROKU-30 rhythm mirrored from CHECK64 R4's repack law: x-ORDER
+# untouched (PiP, Chapters, Sleep - the original left-to-right geometry, so
+# spatial focus never moves), uniform 10px gaps (the HomeScene header row's
+# rhythm), the rightmost edge at 1270 with the >=15px-per-title-char floor
+# kept (widths 100/120/90), and no button creeping left of the 940 seat the
+# trio was repacked into (sleepTimerLabel ends at 930 and timeLabel keeps
+# its copy seat).
+order = [t[3] for t in sorted(row)]
+if order == ["pipButton", "chapterButton", "sleepButton"]:
+    if [t[0] for t in sorted(row)] != [940, 1050, 1180]:
+        problems.append("CHECK117 R2: the trio x-positions are " + str([t[0] for t in sorted(row)]) +
+                        " - the S-roku-050 repack pins 940/1050/1180 (10px gaps, right edge 1270)")
+    if [t[1] for t in sorted(row)] != [100, 120, 90]:
+        problems.append("CHECK117 R2: the trio widths are " + str([t[1] for t in sorted(row)]) +
+                        " - the repack pins 100/120/90 (>=15px per title char, the CHECK64 R4 floor)")
+    gaps = [row[i][0] - (row[i - 1][0] + row[i - 1][1]) for i in range(1, 3)]
+    if sorted(gaps) != [10, 10]:
+        problems.append("CHECK117 R2: the trio gaps are " + str(gaps) +
+                        " - the M-ROKU-30 rhythm law keeps uniform 10px gaps")
+    edge = max(t[0] + t[1] for t in row)
+    if edge != 1270:
+        problems.append("CHECK117 R2: the trio rightmost edge is " + str(edge) +
+                        " - it must land at 1270 (10px clear of the 1280 plane, the repack's seat)")
+
+# R3 - the docs pair: this row exists with its attribution (carrier precedent
+# of checks 107-116).
+docs = read("docs/static-checks.md")
+if not re.search(r"(?m)^\|\s*117\s*\|.*S-roku-050", docs):
+    problems.append("CHECK117 R3: docs/static-checks.md lost the row 117 S-roku-050 carrier (the docs pair)")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  the player bottom-bar trio (PiP 940..1040, Chapters 1050..1170, Sleep 1180..1270")
+print("  at y=15) stays inside the 1280x720 plane with the CHECK64 R4 rhythm:")
+print("  x-order + widths + 10px gaps + 1270 edge pinned, census fail-loud, docs row 117 present")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
