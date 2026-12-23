@@ -179,6 +179,12 @@ const ALLOWED = [
     // roku-026) is component scope (GetChapterIndexAtPosition); tenth
     // PlayerScene door entry, per-test runs.
     "PlayerSceneChapterBelt",
+    // S-roku-051: the bounded transcode-wait exit (degraded getTranscodeStatus
+    // answers counted, advisory surfaced, give-up into the existing timeout
+    // dialog at the named budget) is component scope (OnTranscodePollResponse/
+    // HandleTranscodePollDegraded/TranscodePollFailureBudget/
+    // startTranscodePollTimer); eleventh PlayerScene door entry, per-test runs.
+    "PlayerSceneTranscodePollExit",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -423,6 +429,12 @@ const EXTRA_SOURCES = {
     // scope (GetChapterIndexAtPosition); tenth PlayerScene entry, one
     // component per suite (brs refuses duplicate global fns across components).
     PlayerSceneChapterBelt: ["components/PlayerScene.brs"],
+    // S-roku-051 door: the bounded transcode-wait exit is component scope
+    // (OnTranscodePollResponse/HandleTranscodePollDegraded/
+    // TranscodePollFailureBudget/startTranscodePollTimer); eleventh
+    // PlayerScene entry, one component per suite (brs refuses duplicate
+    // global fns across components).
+    PlayerSceneTranscodePollExit: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -528,6 +540,11 @@ const TRAILER_REQUIRED_SUITES = {
     // print their completion trailer, so a silently truncated brs leg
     // reddens the battery rather than passing vacuously.
     PlayerSceneChapterBelt: true,
+    // S-roku-051: every poll-exit leg convicts through typed gates (the
+    // count, the advisory, the give-up dialog, the recovery clear); all
+    // seven print their completion trailer, so a silently truncated brs leg
+    // must redden the battery rather than vacuously pass.
+    PlayerSceneTranscodePollExit: true,
 };
 
 // --- symbol index -----------------------------------------------------------

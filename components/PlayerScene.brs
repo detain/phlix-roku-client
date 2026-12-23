@@ -183,6 +183,11 @@ sub Init()
     m.transcodeJobId = ""
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0
+    ' [S-roku-051 phlix-roku-058] CONSECUTIVE degraded getTranscodeStatus
+    ' answers, counted so the wait has a bounded user-visible exit (declared
+    ' here so the field is never invalid on first read; the ceiling is
+    ' TranscodePollFailureBudget()).
+    m.transcodePollFailures = 0
     m.resumeSeconds = 0.0
     m.resumeApplied = false
 
@@ -430,6 +435,8 @@ sub Show(itemId as String, args as Object)
     m.transcodeJobId = ""
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0
+    ' S-roku-051: a new item starts the transcode-wait streak from zero.
+    m.transcodePollFailures = 0
     ' R1.5: reset progress failure counter for the new item
     m.progressConsecutiveFailures = 0
     ' C20: arm the one-shot control reveal for this item's first "playing".
@@ -918,7 +925,25 @@ end sub
 ' Handles getTranscodeStatus responses from the dedicated transcodePollTask.
 sub OnTranscodePollResponse(event as Object)
     resp = event.getData()
-    if resp = invalid or resp.ok = false or resp.data = invalid then return
+    if resp = invalid or resp.ok = false or resp.data = invalid then
+        ' [S-roku-051 phlix-roku-058] The retired arm RETURNED here: every
+        ' degraded answer (transport refusal, ok=false, boxed/failed parse,
+        ' status-less envelope) was swallowed in silence while the poll timer
+        ' kept re-arming, so a server-side stall showed the user nothing but
+        ' the "(Preparing… Ns)" cue — the finding's indefinite spinner. The
+        ' wait now counts its failures: HandleTranscodePollDegraded speaks the
+        ' shipped unavailable line through the scene's non-blocking advisory
+        ' and gives up into the EXISTING timeout dialog at the budget.
+        HandleTranscodePollDegraded()
+        return
+    end if
+    ' An ANSWERED poll ends any degradation streak: the server is talking
+    ' again, so the counted advisories reset and a surfaced line clears
+    ' (identity-based ClearProgressWarning, the S-roku-57 law).
+    if m.transcodePollFailures > 0 then
+        m.transcodePollFailures = 0
+        ClearProgressWarning()
+    end if
     data = resp.data
     if data.status = "ready" or data.playlist_ready = true then
         stopTranscodePollTimer()
@@ -929,6 +954,37 @@ sub OnTranscodePollResponse(event as Object)
         ShowErrorDialog(m.top, Translate("common_error"), GetErrorMessage(resp.error), [Translate("common_retry"), Translate("common_cancel")], OnTranscodeFailedRetry)
     end if
 end sub
+
+' [S-roku-051 phlix-roku-058] One counted step of the bounded transcode-wait
+' exit. The counting half mirrors the R1.5 progress lane (increment, speak the
+' catalog advisory through SetProgressWarning — never a modal over a wait the
+' server may still win); the give-up half is what the finding names: after
+' TranscodePollFailureBudget() CONSECUTIVE degraded answers the poll stops and
+' the EXISTING timeout dialog takes over (Retry re-enters through
+' OnTranscodeTimeoutRetry with a fresh cycle). The streak is cashed in at the
+' give-up so a late in-flight answer cannot post a second dialog behind the
+' first. Copy rides PlayerCopyText (the S-roku-57 seam) so every leg here is
+' headless-drivable; the device path is the same Translate catalog.
+sub HandleTranscodePollDegraded()
+    m.transcodePollFailures = m.transcodePollFailures + 1
+    print "OnTranscodePollResponse: transcode status poll degraded, consecutive=" m.transcodePollFailures
+    if m.transcodePollFailures >= TranscodePollFailureBudget() then
+        m.transcodePollFailures = 0
+        stopTranscodePollTimer()
+        ShowErrorDialog(m.top, PlayerCopyText("common_error"), PlayerCopyText("player_err_transcode_timeout"), [PlayerCopyText("common_retry"), PlayerCopyText("common_cancel")], OnTranscodeTimeoutRetry)
+        return
+    end if
+    SetProgressWarning(PlayerCopyText("utilities_err_unavailable"))
+end sub
+
+' Named-constant idiom (TranscodeStartRetryBudget precedent): consecutive
+' degraded getTranscodeStatus answers the wait tolerates before it gives up.
+' Three is the same ceiling the progress lane warns at
+' (m.progressFailuresBeforeWarning), and at the 1s..10s backoff cadence it
+' lands the dialog well inside the 120s TIME_BUDGET leg.
+function TranscodePollFailureBudget() as Integer
+    return 3
+end function
 
 ' [RT-002 review roku__exploiter M3] The single admission gate for every URL
 ' this scene hands to the Video node over the HLS lane (transcode-ready,
@@ -1476,15 +1532,21 @@ end sub
 ' answers the key without loading the real catalog. Missing-key reads are
 ' Invalid on both platforms; production callers never observe one because
 ' every literal key rides the shipped catalogs and Check 20 existence-pins
-' every PlayerCopyText("key") call. Roster (S-roku-019): the S-roku-57
+' every PlayerCopyText("key") call. Roster (S-roku-051): the S-roku-57
 ' progress advisories (player_mark_watched_failed, player_marker_failed,
 ' player_save_failed — the two minted keys ship in all seven catalogs), the
 ' PlayHls refusal dialog's four existing catalog keys (common_error,
 ' player_err_transcode_no_stream, common_retry, common_cancel), which this
-' seam carries so that leg is headless-drivable, AND the pre-manifest seek
+' seam carries so that leg is headless-drivable, the pre-manifest seek
 ' refusal's one borrowed key (recordings_not_playable — the shipped "Not
 ' ready to play yet" line, spoken through SetProgressWarning so the ignored
-' key still answers). The dialog copy keys are shared: every OTHER
+' key still answers), AND the transcode-poll give-up legs' borrowed keys
+' (utilities_err_unavailable — the shipped "Server is temporarily
+' unavailable." line spoken per degraded answer — plus the timeout dialog's
+' four common_error / player_err_transcode_timeout / common_retry /
+' common_cancel, which this seam carries so the give-up leg is
+' headless-pinnable exactly as it carries the S-roku-018 refusal dialog).
+' The dialog copy keys are shared: every OTHER
 ' ShowErrorDialog site in this file still reads Translate(...) directly —
 ' PlayerCopyText is the route for these legs only, and the mixed roster is
 ' deliberate, not drift.
@@ -1953,6 +2015,9 @@ sub startTranscodePollTimer()
     ' Reset backoff state for a fresh poll cycle.
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0  ' BACKOFF_START
+    ' S-roku-051: the degraded-answer streak is per cycle too — a Retry from
+    ' the give-up dialog starts the wait's patience from zero.
+    m.transcodePollFailures = 0
 
     if m.transcodePollTimer = invalid then
         m.transcodePollTimer = m.top.CreateChild("Timer")
@@ -1967,7 +2032,13 @@ sub stopTranscodePollTimer()
     if m.transcodePollTimer <> invalid then
         m.transcodePollTimer.control = "stop"
         m.transcodePollTimer.UnObserveField("fire")
-        m.top.RemoveChild(m.transcodePollTimer)
+        ' S-roku-051: the member-guard idiom this file already runs at every
+        ' ClosePlayer arm. Inert on device (m.top is always a real node while
+        ' the scene lives); it is what lets the S-roku-051 give-up leg be
+        ' driven headless with the QualitySwitchGuard scene=invalid posture
+        ' (ShowErrorDialog returns at its own scene guard, and the stop-and-
+        ' drop here completes its teardown instead of faulting the sub).
+        if m.top <> invalid then m.top.RemoveChild(m.transcodePollTimer)
         m.transcodePollTimer = invalid
     end if
 end sub
@@ -5242,6 +5313,8 @@ sub OnTranscodeFailedRetry(index as Integer)
     m.transcodeJobId = invalid
     m.transcodePollStartTime = 0
     m.transcodePollInterval  = 1.0
+    ' S-roku-051: a restarted job restarts the wait's patience from zero.
+    m.transcodePollFailures = 0
     m.apiTask.request = { op: "startTranscode", itemId: m.itemId }
     m.apiTask.control = "run"
 end sub

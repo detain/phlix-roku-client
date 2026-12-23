@@ -436,7 +436,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **54 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **55 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -520,7 +520,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 54 rooibos suites, one *.test.brs per module
+├── unit/                                   # 55 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -549,6 +549,7 @@ tests/
 │   ├── PlayerSceneQualitySwitchGuard.test.brs  # PlayHls refusal legs stand the one-shot switch guard down; next genuine stop still completes the session (S-roku-018)
 │   ├── PlayerSceneDurationGuard.test.brs  # pre-manifest seeks refused while duration<=0; the refused jump never POSTs a zero resume point (S-roku-019)
 │   ├── PlayerSceneChapterBelt.test.brs  # chapter getter's IsBoxedNumber belt: predicate shapes + first-row HIT paths headless; the two label-route skip legs ride EXCLUDED_TESTS (S-roku-023)
+│   ├── PlayerSceneTranscodePollExit.test.brs  # bounded transcode-wait exit: degraded getTranscodeStatus answers counted + advisory surfaced, give-up into the existing timeout dialog at the named budget (S-roku-051)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
