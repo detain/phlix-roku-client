@@ -1436,19 +1436,30 @@ sub OnProgressResponse(event as Object)
     end if
 
     ' resp.ok = false OR resp.data = invalid -> treat as failure.
-    ' Inferred auth failure: when the refresh token was exhausted, ApiClient.request
-    ' clears credentials and the server returns 401 (data becomes invalid). The
-    ' session is dead — playback continues but progress is lost. Surface it.
-    ' R3.2/R3.3 implemented: explicit HTTP status via resp.ok; invalid data here
-    ' indicates server returned 401 after refresh token was exhausted — session
-    ' is dead. Playback continues but progress is lost. Surface it.
+    ' S-roku-56 [phlix-roku-083] + S-roku-021 [phlix-roku-022]: the retired
+    ' arm INFERRED the dead-session verdict from data=invalid ("401 after
+    ' refresh exhaustion makes data invalid"), but that shape is not unique
+    ' to expiry — a boxed/failed-parse ok-without-payload answer (the RT-092
+    ' family) and a transport bucket present identically, and the overlay
+    ' tore down live playing sessions on a malformed answer. Gate exactly
+    ' like the createSession arm above: only an ANSWERED 401/403 is a verdict
+    ' on the credential (ApiClient.request already spent the refresh-once
+    ' upstream, so the answer is about the token itself). The classifier
+    ' reads resp, not resp.data — ApplyEnvelope mirrors the HTTP status onto
+    ' the scene response top level and the server payload never carries it.
+    ' A non-verdict invalid degrades to the counted-failure arm below: the
+    ' warning copy needs PROGRESS_FAILURES_BEFORE_WARNING consecutive hits
+    ' and the periodic tick retries silently; playback continues either way.
     if resp.data = invalid then
-        ShowProgressAuthError()
-        m.progressConsecutiveFailures = 0
-        return
+        if IsAuthStatusVerdict(resp) then
+            ShowProgressAuthError()
+            m.progressConsecutiveFailures = 0
+            return
+        end if
     end if
 
-    ' Other failure (server error, timeout, etc.) — count for non-blocking warning.
+    ' Other failure (server error, timeout, boxed answer, status-less
+    ' refusal) — count for non-blocking warning.
     print "OnProgressResponse: progress report failed, consecutive=" m.progressConsecutiveFailures
     m.progressConsecutiveFailures = m.progressConsecutiveFailures + 1
     if m.progressConsecutiveFailures >= m.progressFailuresBeforeWarning then

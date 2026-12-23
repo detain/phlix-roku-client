@@ -189,6 +189,110 @@ sub TestPlayerAuthStatusVerdictHelper()
     print "TestPlayerAuthStatusVerdictHelper passed"
 end sub
 
+' ===============================================================
+' S-roku-021 [phlix-roku-022] MEDIUM - the reportProgress twin of
+' the createSession law this file already pins. The retired arm
+' treated ANY data=invalid answer as the dead-session verdict
+' ("401 after refresh exhaustion makes data invalid"), so an
+' ok-without-payload progress reply (boxed/failed-parse, the
+' RT-092 shape family) or a transport bucket ran
+' ShowProgressAuthError - StopPlayback + sign-in ceremony - over a
+' healthy session. The createSession arm gates with
+' IsAuthStatusVerdict first (:1408); this is the same gate, the
+' same observables, the same component walk (seedPlayerProgress
+' reuses seedPlayerSession's harness seams, minus the op latch).
+' ===============================================================
+
+sub seedPlayerProgress(g as Object)
+    ' Same component walk as seedPlayerSession, minus the createSession
+    ' op latch: the reportProgress arm answers when currentOp is
+    ' "reportProgress" (or empty for the legacy dispatch paths).
+    seedPlayerSession(g, false)
+    g.currentOp = "reportProgress"
+end sub
+
+sub TestPlayerProgressOkNoDataRetriesSilently()
+    ' THE RED-FIRST LEG AT BASE: ok:true with an unparseable/absent
+    ' payload fell into ShowProgressAuthError - a live session torn
+    ' down by a malformed answer. Post-cure it is a counted failure:
+    ' the periodic tick retries silently (no overlay, no stop, no
+    ' warning below the consecutive threshold).
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    resp = { op: "reportProgress", ok: true, status: 200, data: invalid }
+    OnProgressResponse(playerProgressEvent(resp))
+    assertTrue(g.errorIsAuth = false, "ok-without-data is not a token verdict")
+    assertTrue(g.errorOverlay.visible = false, "the auth overlay must stay hidden on a boxed answer")
+    assertTrue(g.videoPlayer.control <> "stop", "a malformed answer must not stop playback")
+    assertEqual(g.progressConsecutiveFailures, 1, "a counted failure leaves the retry to the periodic tick")
+    assertEqual(g.syncStatusLabel.text, "", "one counted failure stays silent - the warning needs 3")
+    print "TestPlayerProgressOkNoDataRetriesSilently passed"
+end sub
+
+sub TestPlayerProgressTransportFailureDoesNotLogout()
+    ' A DNS outage answers nothing about the token; pre-fix the
+    ' data=invalid inference logged the user out anyway.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    resp = { op: "reportProgress", ok: false, status: 0, data: invalid, error: "dns" }
+    OnProgressResponse(playerProgressEvent(resp))
+    assertTrue(g.errorIsAuth = false, "a transport failure is not a token verdict")
+    assertTrue(g.errorOverlay.visible = false)
+    assertTrue(g.videoPlayer.control <> "stop", "transport failure must not stop playback")
+    assertEqual(g.progressConsecutiveFailures, 1)
+    print "TestPlayerProgressTransportFailureDoesNotLogout passed"
+end sub
+
+sub TestPlayerProgressAbsentStatusFailSafe()
+    ' A refusal that never reached HTTP carries no status at all
+    ' (ApplyEnvelope mirrors it only from transport envelopes) -
+    ' unclassifiable must never wipe, the same keep-arm as :1408.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    resp = { op: "reportProgress", ok: false, data: invalid, error: "invalid_content_id" }
+    OnProgressResponse(playerProgressEvent(resp))
+    assertTrue(g.errorIsAuth = false, "no HTTP answer is no token verdict")
+    assertTrue(g.videoPlayer.control <> "stop")
+    assertEqual(g.progressConsecutiveFailures, 1)
+    print "TestPlayerProgressAbsentStatusFailSafe passed"
+end sub
+
+sub TestPlayerProgressThreeFailuresWarnsNonBlocking()
+    ' The counter law the fall-through feeds: three consecutive
+    ' non-verdict failures land the non-blocking advisory - and
+    ' still no auth ceremony.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    resp = { op: "reportProgress", ok: false, status: 503, data: invalid, error: "Provider unavailable" }
+    OnProgressResponse(playerProgressEvent(resp))
+    OnProgressResponse(playerProgressEvent(resp))
+    assertEqual(g.progressConsecutiveFailures, 2, "two failures stay below the warning threshold")
+    assertEqual(g.syncStatusLabel.text, "")
+    OnProgressResponse(playerProgressEvent(resp))
+    assertEqual(g.progressConsecutiveFailures, 3)
+    assertEqual(g.syncStatusLabel.text, "Progress not being saved — check connection")
+    assertTrue(g.errorIsAuth = false, "the warning is non-blocking, never a logout")
+    assertTrue(g.videoPlayer.control <> "stop")
+    print "TestPlayerProgressThreeFailuresWarnsNonBlocking passed"
+end sub
+
+sub TestPlayerProgressExpiredTokenStillLogsOut()
+    ' OPPOSITE DIRECTION PIN, behavior UNCHANGED: the verdict this
+    ' arm exists for - an answered 401 after the upstream
+    ' refresh-once was spent, credentials cleared, data invalid -
+    ' keeps the full ceremony and resets the counter.
+    g = GetGlobalAA()
+    seedPlayerProgress(g)
+    resp = { op: "reportProgress", ok: false, status: 401, data: invalid, error: "http_401" }
+    g.progressConsecutiveFailures = 2
+    OnProgressResponse(playerProgressEvent(resp))
+    assertTrue(g.errorIsAuth, "answered 401 must keep the sign-in ceremony")
+    assertTrue(g.errorOverlay.visible, "auth overlay must still surface on a real 401")
+    assertEqual(g.videoPlayer.control, "stop")
+    assertEqual(g.progressConsecutiveFailures, 0, "the verdict resets the counter")
+    print "TestPlayerProgressExpiredTokenStillLogsOut passed"
+end sub
+
 sub TestProgressWarningClearIsLocalizedCopy()
     ' S-roku-57 [phlix-roku-084/060]: the advisory copy rides the catalog and
     ' the label clear is EQUALITY against what SetProgressWarning rendered.
