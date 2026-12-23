@@ -497,8 +497,12 @@ print "DEBUG: object = "; object  ' semi-colon for objects
 ```bash
 # Connect to Roku device
 telnet ROKU_IP 8080
+```
 
-# Common commands
+The commands below are typed at the BrightScript debugger REPL prompt inside
+that telnet session — they are not shell commands:
+
+```text
 help        ' Show available commands
 list        ' List all components
 vars        ' Show global variables
@@ -509,7 +513,7 @@ quit        ' Disconnect
 
 ### Variable Inspection
 
-```bash
+```text
 # In telnet session
 ? m.global.sessionId
 ? m.top.data
