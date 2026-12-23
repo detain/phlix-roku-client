@@ -75,20 +75,30 @@ dial sites, the leaf's roAppInfo source and AppContext-free shape, and the
 `WireErrorText` type guard on every wire error lift (a hostile non-String
 `error` body degrades to the caller's typed fallback instead of raising at a
 String sink).
-Adding a header is wire-safe: the server reads headers selectively
-(`$request->getHeader(...)`), so an unrecognized `X-Phlix-*` header is simply
-not consumed — there is no whitelist that strips it, and no new error code or
-route is involved. A self-hosted operator who logs request headers can
-therefore see which channel build a device runs. CHECK 42 pins that all three
-sites keep the header and that its value never comes from a literal.
+**RESERVATION-ONLY — the server reads this header nowhere.** A grep of
+phlix-server `src/` for `X-Phlix-Client-Version` answers zero hits (verified
+against the sibling checkout on 2026-12-23; re-grep before repeating the
+claim). The server reads headers selectively (`$request->getHeader(...)`), so
+an unrecognized `X-Phlix-*` header is simply not consumed: no whitelist
+strips it, no error code or route is involved, and **nothing in the server
+records, stores, or reports what it carries.** The channel stamps it as a
+reservation for a future server-side consumer; the only reader today is a
+self-hosted operator who configures their own web-server header logging, and
+that log belongs to the operator's infrastructure, not to Phlix. No support
+flow, doc, or ticket may claim the build number is "reported" or "recorded"
+server-side — that is phantom telemetry. Wiring a real server-side reader is
+filed on the owner reel as a cross-repo item, not something this client can
+promise or fake. CHECK 42 pins that all three send sites keep the header and
+that its value never comes from a literal.
 
-Honest scope: the server has a client-telemetry store
+The same reservation-only law covers the server's client-telemetry store
 (`src/Stats/ClientHeartbeatStoreInterface.php`, with `MAX_VERSION_LENGTH`,
-`MAX_CLIENT_TYPE_LENGTH`, `MAX_BUILD_TOKEN_LENGTH` — present as of 2026-11-12, populated through the
-QuickConnect PIN-login flow). The Roku channel authenticates via `/auth/login`,
-not QuickConnect, so **this lane does not write heartbeat rows**; the header is
-available to header-logging operators, and wiring the channel into the
-heartbeat store is a separate server-contract item, not something invented here.
+`MAX_CLIENT_TYPE_LENGTH`, `MAX_BUILD_TOKEN_LENGTH` — present as of
+2026-11-12): it is populated ONLY through the QuickConnect PIN-login flow, it
+does not read this header, and the Roku channel authenticates via
+`/auth/login`, so **this lane writes no heartbeat rows**. Joining the channel
+to that store is the same server-contract item as above — until it lands, the
+header changes nothing server-side.
 
 ---
 
