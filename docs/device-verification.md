@@ -338,7 +338,7 @@ Source: [Roku Deep Linking Documentation](https://developer.roku.com/dev/docs/de
    ```brightscript
    m.videoPlayer.ObserveField("globalCaptionMode", "OnCaptionModeChanged")
    ```
-   The user can change caption mode from the Roku system menu (**/Options/* key) during playback,
+   The user can change caption mode from the Roku system menu (**`*`/Options** key) during playback,
    and the channel follows via the observer.
 
 3. **Channel-level toggle** (`PlayerScene.OpenCaptionModeList()`):
@@ -357,7 +357,7 @@ Source: [Roku Deep Linking Documentation](https://developer.roku.com/dev/docs/de
 ### Validation Checklist
 
 - [ ] `globalCaptionMode` is read from `roDeviceInfo.GetCaptionsMode()` at player start and applied to Video node
-- [ ] Changes from Roku system menu (Options/* key) during playback are observed via `OnCaptionModeChanged`
+- [ ] Changes from Roku system menu (Options/`*` key) during playback are observed via `OnCaptionModeChanged`
 - [ ] All four standard modes ("On", "Off", "Instant replay", "When mute") are offered in the channel toggle
 - [ ] Channel-level toggle sets `m.videoPlayer.globalCaptionMode` for the session
 - [ ] `roDeviceInfo.SetCaptionsMode()` is called to sync channel choice to system
