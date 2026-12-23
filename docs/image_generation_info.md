@@ -2,7 +2,7 @@
 
 **For**: Art Team / Brand Team  
 **Purpose**: Provide correct specifications for all Roku channel art assets  
-**Last updated**: 2026-12-03
+**Last updated**: 2026-12-23 (S-roku-045 self-contradiction adjudication — see "Correction entries" at the foot)
 
 ---
 
@@ -10,14 +10,18 @@
 
 The manifest-declared images in this guide (`icon-focus-hd`, `icon-focus-fhd`, `icon-side-hd`, `splash-sd/hd/fhd`) are **required for Roku Store certification**; `icon-focus-sd.png` is retired and `placeholder.png` is a runtime fallback, not a store requirement. Incorrect dimensions are a **submission blocker** — the Roku Developer Relations team will reject the channel package if any art asset is off by even 1 pixel.
 
-> **MN-21 correction (per the shipped `manifest` note):** the `*_sd` icon family is **retired** — the
-> manifest declares only `mm_icon_focus_hd` and `mm_icon_side_hd` (focus_sd was retired rather than
-> side_sd minted, so the declared family stays symmetric under the hd-only design plane).
-> `icon-focus-sd.png` therefore appears below as a **legacy** asset, not a certification requirement
-> (the file still ships inside `images/` as dead weight until pruned). The remaining
-> required-key gap was **`mm_icon_focus_fhd`** (540×405); it was **CLOSED 2026-12-03 by
-> S-roku-11** — the key is declared in the manifest and the generated asset ships
-> (`docs/certification.md` rows 1.5/3.6).
+> **MN-21 correction (per the shipped `manifest` note):** the `*_sd` icon family is **retired** —
+> `mm_icon_focus_sd` is a CHECK87-banned legacy key and the manifest declares no `*_sd` icon
+> (focus_sd was retired rather than side_sd minted, so the declared icon family stays symmetric
+> under the hd-only design plane). `icon-focus-sd.png` therefore appears below as a **legacy**
+> asset, not a certification requirement (the file still ships inside `images/` as dead weight
+> until pruned). The remaining required-key gap was **`mm_icon_focus_fhd`** (540×405); it was
+> **CLOSED 2026-12-03 by S-roku-11** — the key is declared in the manifest and the generated
+> asset ships (`docs/certification.md` rows 1.5/3.6). The declared icon set today is therefore
+> `mm_icon_focus_hd` + `mm_icon_focus_fhd` + `mm_icon_side_hd` — this block's original
+> "declares only `mm_icon_focus_hd` and `mm_icon_side_hd`" wording was true when MN-21 was
+> annotated (2026-11-09, `1623850`) and went stale the day S-roku-11 minted the FHD key; it is
+> corrected in place here, and the forward-correction entry at the foot names the rotation.
 
 Current status — **all assets regenerated 2026-08-07, every dimension now matches spec; `mm_icon_focus_fhd` gap closed 2026-12-03 (S-roku-11)**:
 - ✅ `icon-focus-hd.png` — 290×218 px — **CORRECT** (was 540×405)
@@ -141,8 +145,11 @@ There was no logo asset in the repo, so the mark is derived from the colors alre
 
 ### Icon backgrounds are opaque, not transparent
 
-The "Design notes" below call for transparent icon backgrounds. The generated icons are
-**opaque full-bleed** instead, because Roku composites home-screen icons as solid tiles — a
+The live law is one narrative: icons ship **opaque**. The app-icons "Design notes" above read
+"Opaque background (Roku applies rounded corners + drop shadow automatically)" — the bullet
+originally called for a transparent background and this section existed to override it; ROK-S21
+(`346babe`, 2026-11-12) rotated the bullet to match the shipped art, so the override no longer
+points at a dead referent. The reason stands: Roku composites home-screen icons as solid tiles — a
 transparent icon shows the user's wallpaper through it, and the guide's own Overview asks for
 "no alpha transparency issues on any background". Opaque also satisfies "must work on both
 light and dark Roku themes" without a second art pass. Rounded corners and drop shadows are
@@ -171,3 +178,38 @@ python3 tools/gen_channel_art.py     # requires Pillow + numpy; writes to images
 - The Phlix brand color is `#1a1a2e` (dark blue-black) for backgrounds
 - PNG-24 preferred for icons with gradients or complex shading
 - PNG-8 acceptable for simple solid-color splash screens
+
+---
+
+## Correction entries
+
+Dated history — entries stay verbatim once written; a later entry corrects forward, it never
+rewrites an earlier one.
+
+**2026-12-23 — S-roku-045 self-contradiction adjudication (finding roku-052).** This doc carried
+two mutually exclusive claims about the same artifacts; git history adjudicates both.
+
+- **The live MN block is MN-21, and its retirement law stands.** MN-21 (review roku__crossfe,
+  annotated into this doc at `1623850` on 2026-11-09, shipped in the `manifest` comment block)
+  retired the `*_sd` icon family: `mm_icon_focus_sd` is a CHECK87-banned key (`BANNED` tuple in
+  `scripts/verify-runtime.sh`) and re-shipping it reddens the gate. The contradiction was not the
+  retirement — it was this block's stale scope clause "the manifest declares **only**
+  `mm_icon_focus_hd` and `mm_icon_side_hd`", true at annotation and falsified by S-roku-11
+  (`e90d16f`, 2026-12-03), which declared `mm_icon_focus_fhd` beside them while explicitly
+  leaving the `*_sd` family retired. The MN-21 block now states the declared icon set as
+  focus_hd + focus_fhd + side_hd and names its own stale wording; the same block's "MN-21 stays
+  history" is the manifest's own ruling (its S-roku-11 comment). No second MN block competes:
+  the other MN numbers in this repo's docs (MN-24, MN-26, …) are unrelated findings.
+- **The "Design notes" transparent-icon referent is dead; opaque is the single narrative.** The
+  "Icon backgrounds are opaque, not transparent" section opened by pointing **below** at
+  "Design notes" that "call for transparent icon backgrounds" (written at `326eb0d`, 2026-08-07,
+  when the app-icons bullet did read "Transparent background"). ROK-S21 (`346babe`, 2026-11-12)
+  rotated that bullet to "Opaque background" but left the override pointing at the pre-rotation
+  wording — so the doc asserted both that the notes demand transparency and that they never did.
+  The section now recites the live bullet and keeps the rotation as dated history; every
+  transparency reason (solid-tile compositing, wallpaper bleed, the Overview's alpha clause,
+  light/dark theme parity) survives verbatim inside it.
+- **Not touched:** the shipped `images/icon-focus-sd.png` (32,586 B, still on disk as MN-21's
+  "dead weight until pruned" — pruning it is a separate owner call, not a doc cure), the
+  CHECK87 manifest law, and `tools/gen_channel_art.py` (still mints the legacy SD asset, which
+  is consistent with the file shipping as reference-only).
