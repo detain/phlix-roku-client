@@ -967,7 +967,24 @@ end function
 
 sub PlayHls(url as Object)
     if PlayHlsUrlRefused(url) then
-        ShowErrorDialog(m.top, Translate("common_error"), Translate("player_err_transcode_no_stream"), [Translate("common_retry"), Translate("common_cancel")], OnTranscodeNoStreamRetry)
+        ' [S-roku-018, phlix-roku-019] Stand the one-shot switch guard DOWN
+        ' before anything else this leg does. Every refusal reason above
+        ' funnels through this single leg, so this one clear covers them all.
+        ' The defect it closes: OnQualitySelected arms m.switchingQuality
+        ' immediately BEFORE calling PlayHls (it must be armed across the
+        ' content reassignment, see the guard note in OnPlayerStateChange), and
+        ' the flag is only ever cleared by a NON-"stopped" state transition. A
+        ' refusal swaps no content, so no transition ever arrives to clear it:
+        ' the guard stayed armed over the corpse of a switch that never
+        ' happened, and the NEXT genuine "stopped" was swallowed by the
+        ' stopped-arm skip - the session was never completed and the resume
+        ' point lost. The refusal dialog's copy rides PlayerCopyText (the
+        ' S-roku-57 seam) rather than Translate: device-identical, since the
+        ' override map exists only under the headless harness, and it is what
+        ' lets tests/unit/PlayerSceneQualitySwitchGuard.test.brs drive THIS leg
+        ' instead of pinning it statically.
+        m.switchingQuality = false
+        ShowErrorDialog(m.top, PlayerCopyText("common_error"), PlayerCopyText("player_err_transcode_no_stream"), [PlayerCopyText("common_retry"), PlayerCopyText("common_cancel")], OnTranscodeNoStreamRetry)
         return
     end if
 

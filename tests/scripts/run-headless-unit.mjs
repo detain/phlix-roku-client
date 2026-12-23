@@ -165,6 +165,11 @@ const ALLOWED = [
     // S-roku-40: the playlist scene legs (create/rename/delete request
     // shapes, write-action gate) driven through the PlaylistScene door.
     "PlaylistSceneRoutines",
+    // S-roku-018: the quality-switch guard refusal leg (PlayHls stands the
+    // one-shot switchingQuality guard down on every refusal so the next
+    // genuine stop still reports session completion) is component scope;
+    // eighth PlayerScene door entry, per-test runs.
+    "PlayerSceneQualitySwitchGuard",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -384,6 +389,10 @@ const EXTRA_SOURCES = {
     // S-roku-40b door: the five manage-escape laws are component-scope top-level
     // fns in the scene (the part-1 PlaylistSceneRoutines door precedent).
     DetailScenePlaylistManage: ["components/DetailScene.brs"],
+    // S-roku-018 door: the PlayHls refusal-leg guard-clear law is component
+    // scope (PlayHls/OnPlayerStateChange); eighth PlayerScene entry, one
+    // component per suite (brs refuses duplicate global fns across components).
+    PlayerSceneQualitySwitchGuard: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -474,6 +483,10 @@ const TRAILER_REQUIRED_SUITES = {
     // cure; every ApiClient leg prints its completion trailer, so a silently
     // truncated leg reddens the battery rather than vacuously passing.
     ApiClient: true,
+    // S-roku-018: every guard-refusal leg convicts through typed gates; all
+    // four print their completion trailer, so a silently truncated brs leg
+    // must redden the battery rather than vacuously pass.
+    PlayerSceneQualitySwitchGuard: true,
 };
 
 // --- symbol index -----------------------------------------------------------
