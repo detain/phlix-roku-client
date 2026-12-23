@@ -146,7 +146,7 @@ SyncPlay is a hand-rolled RFC6455 WebSocket client built **to the shipped phlix-
 SyncPlay worker contract** (server `src/Server/WebSocket/Workers/SyncPlayWorker.php`, live on
 `origin/master`; the two-entry `bearer, <jwt>` dual-carrier law landed in phlix-server `424c14d0`
 and this client flipped to it in `07eef68` via `BearerSubprotocolOffer` at
-`BearerSubprotocolOffer` in `source/lib/SyncPlayProtocol.brs` (`:309` at that commit; now `:473`) — see the two hard facts below), and it is
+`BearerSubprotocolOffer` in `source/lib/SyncPlayProtocol.brs` (`:309` at that commit; the live file is cited by function name only — repo drift law: name > number, grep `BearerSubprotocolOffer`) — see the two hard facts below), and it is
 **device-unverifiable** (bsc + review only). Two new files plus an additive overlay:
 
 - `source/lib/SyncPlayProtocol.brs` — a **pure** factory (no I/O, no UI): RFC6455 framing

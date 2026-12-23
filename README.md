@@ -223,8 +223,10 @@ never opened the player path is byte-identical to a non-SyncPlay build.
 >   registered in `phlix-server/start.php` (section 4a) and served by
 >   `src/Server/WebSocket/Workers/SyncPlayWorker.php` on `origin/master`. The two-entry
 >   bearer-subprotocol auth law landed in phlix-server `424c14d0`; this client flipped to it
->   in `07eef68` (`BearerSubprotocolOffer`, `source/lib/SyncPlayProtocol.brs:309` at that commit;
->   the definition now sits at `:473` of the live file; grep `BearerSubprotocolOffer` rather than trusting the number).
+>   in `07eef68` (the client-side producer is `BearerSubprotocolOffer` in
+>   `source/lib/SyncPlayProtocol.brs` — `:309` at that commit, and the live file is cited by
+>   function name only, never by line: this repo's drift law is name > number, so grep
+>   `BearerSubprotocolOffer` to find it wherever it now sits).
 > - **`ws://` only — this build ships no `wss://` path.** The WebSocket rides Roku's
 >   `roStreamSocket`, which is plaintext TCP with **no TLS**, so this hand-rolled client can speak
 >   `ws://` only. That is a BUILD limitation, not a platform one: Roku's TLS client socket
