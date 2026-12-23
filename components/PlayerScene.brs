@@ -1465,15 +1465,18 @@ end sub
 ' answers the key without loading the real catalog. Missing-key reads are
 ' Invalid on both platforms; production callers never observe one because
 ' every literal key rides the shipped catalogs and Check 20 existence-pins
-' every PlayerCopyText("key") call. Roster (S-roku-018): the S-roku-57
+' every PlayerCopyText("key") call. Roster (S-roku-019): the S-roku-57
 ' progress advisories (player_mark_watched_failed, player_marker_failed,
-' player_save_failed — the two minted keys ship in all seven catalogs) AND
-' the PlayHls refusal dialog's four existing catalog keys (common_error,
+' player_save_failed — the two minted keys ship in all seven catalogs), the
+' PlayHls refusal dialog's four existing catalog keys (common_error,
 ' player_err_transcode_no_stream, common_retry, common_cancel), which this
-' seam carries so that leg is headless-drivable. The dialog copy keys are
-' shared: every OTHER ShowErrorDialog site in this file still reads
-' Translate(...) directly — PlayerCopyText is the route for the refusal leg
-' only, and the mixed roster is deliberate, not drift.
+' seam carries so that leg is headless-drivable, AND the pre-manifest seek
+' refusal's one borrowed key (recordings_not_playable — the shipped "Not
+' ready to play yet" line, spoken through SetProgressWarning so the ignored
+' key still answers). The dialog copy keys are shared: every OTHER
+' ShowErrorDialog site in this file still reads Translate(...) directly —
+' PlayerCopyText is the route for these legs only, and the mixed roster is
+' deliberate, not drift.
 function PlayerCopyText(key as String) as String
     overrides = GetGlobalAA().playerWarningCopy
     if overrides <> invalid then
@@ -2350,6 +2353,26 @@ sub SeekRelative(seconds as Float)
 
     position = m.videoPlayer.position
     duration = m.videoPlayer.duration
+
+    ' S-roku-019 [phlix-roku-020]: the pre-manifest window. A Video node
+    ' reports duration 0 until its HLS manifest parses, and the clamp below
+    ' takes that 0 as the ceiling - so EVERY jump, either direction, landed
+    ' the playhead at exactly 0. The viewer was thrown to the start, the
+    ' sentinel stamped "report the next tick", and the first tick behind a
+    ' now-known length POSTed position 0 over the resume point the server had
+    ' stored. Ignore the seek while the length is unknown and say so through
+    ' the scene's existing non-blocking advisory (SetProgressWarning -> toast
+    ' + status label, the S-roku-57 route). The copy is the shipped
+    ' "not ready to play yet" catalog line, not a mint, so the seven-catalog
+    ' set and its version pin hold; reading a sibling section's key is this
+    ' file's own precedent (the settings caption keys at the track-list
+    ' chrome). Nothing downstream runs: no seek write, no report sentinel, no
+    ' MJ-10 interaction stamp, no chapter re-show and no SyncPlay broadcast -
+    ' the party is never told to jump to a position this device refused.
+    if duration <= 0 then
+        SetProgressWarning(PlayerCopyText("recordings_not_playable"))
+        return
+    end if
 
     newPosition = position + seconds
     if newPosition < 0 then newPosition = 0

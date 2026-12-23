@@ -170,6 +170,11 @@ const ALLOWED = [
     // genuine stop still reports session completion) is component scope;
     // eighth PlayerScene door entry, per-test runs.
     "PlayerSceneQualitySwitchGuard",
+    // S-roku-019: the pre-manifest seek law (SeekRelative refuses a jump
+    // while duration <= 0 instead of clamping the playhead to 0 and letting
+    // the next tick POST a zero resume point over the server's stored one)
+    // is component scope; ninth PlayerScene door entry, per-test runs.
+    "PlayerSceneDurationGuard",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -393,6 +398,10 @@ const EXTRA_SOURCES = {
     // scope (PlayHls/OnPlayerStateChange); eighth PlayerScene entry, one
     // component per suite (brs refuses duplicate global fns across components).
     PlayerSceneQualitySwitchGuard: ["components/PlayerScene.brs"],
+    // S-roku-019 door: the duration guard is component scope (SeekRelative/
+    // SetProgressWarning/OnPositionUpdate); ninth PlayerScene entry, one
+    // component per suite (brs refuses duplicate global fns across components).
+    PlayerSceneDurationGuard: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
@@ -487,6 +496,11 @@ const TRAILER_REQUIRED_SUITES = {
     // four print their completion trailer, so a silently truncated brs leg
     // must redden the battery rather than vacuously pass.
     PlayerSceneQualitySwitchGuard: true,
+    // S-roku-019: every pre-manifest-seek leg convicts through typed gates
+    // (the refusal, the advisory, the crown's untouched resume point); all
+    // six print their completion trailer, so a silently truncated brs leg
+    // must redden the battery rather than vacuously pass.
+    PlayerSceneDurationGuard: true,
 };
 
 // --- symbol index -----------------------------------------------------------
