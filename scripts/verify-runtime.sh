@@ -940,6 +940,18 @@ EXEMPT_STATEMENT = [
     re.compile(r'GenerateRandomId\s*\('), # ID generator
     re.compile(r'Translate\s*\('),       # i18n translation function (R7.12)
     re.compile(r'TranslateWithParams\s*\('),  # i18n token-substitution fn (CHECK 24 law)
+    # S-roku-018 (r1 critical): the component-local catalog route minted by
+    # S-roku-57. Its device path IS Translate(key) (components/PlayerScene.brs,
+    # PlayerCopyText) and Check 20 already existence-pins every literal
+    # PlayerCopyText("key") call exactly like Translate's, so a key passed
+    # through it is the catalog route, never a hardcoded string. Admitted with
+    # the red-parent measurement the anchoring law demands: before this entry
+    # Check 19 convicted PlayHls's refusal dialog 4x (common_error /
+    # player_err_transcode_no_stream / common_retry / common_cancel); after it
+    # the leg is green AND a planted raw literal in a sibling argument position
+    # of the same ShowErrorDialog call still convicts — the RT-095 arm keeps
+    # its teeth (the exemption is per-argument, exactly like Translate's).
+    re.compile(r'\bPlayerCopyText\s*\('),
 ]
 
 def strip_line_comment(line):

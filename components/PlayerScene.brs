@@ -1463,9 +1463,17 @@ end sub
 ' property read that Translate performs first (the measured crash family
 ' documented around source/lib/Utilities.brs:2031), so a test-seeded map
 ' answers the key without loading the real catalog. Missing-key reads are
-' Invalid on both platforms; production callers never observe one because the
-' two minted keys ship in all seven catalogs and Check 20 existence-pins
-' every literal PlayerCopyText("key") call.
+' Invalid on both platforms; production callers never observe one because
+' every literal key rides the shipped catalogs and Check 20 existence-pins
+' every PlayerCopyText("key") call. Roster (S-roku-018): the S-roku-57
+' progress advisories (player_mark_watched_failed, player_marker_failed,
+' player_save_failed — the two minted keys ship in all seven catalogs) AND
+' the PlayHls refusal dialog's four existing catalog keys (common_error,
+' player_err_transcode_no_stream, common_retry, common_cancel), which this
+' seam carries so that leg is headless-drivable. The dialog copy keys are
+' shared: every OTHER ShowErrorDialog site in this file still reads
+' Translate(...) directly — PlayerCopyText is the route for the refusal leg
+' only, and the mixed roster is deliberate, not drift.
 function PlayerCopyText(key as String) as String
     overrides = GetGlobalAA().playerWarningCopy
     if overrides <> invalid then
