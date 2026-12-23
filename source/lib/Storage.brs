@@ -10,7 +10,9 @@
 ' ===========================================
 ' Persistent Storage for Roku
 ' Uses roRegistry for key-value storage with:
-' - Singleton cache: one roRegistrySection instance, shared across all callers
+' - Singleton cache: one roRegistrySection instance per thread, shared by
+'   all callers on that thread (GetGlobalAA is thread-local — see the
+'   PER-THREAD CACHE COHERENCE LAW at GetStorage below)
 ' - Batch flush: writes accumulate in memory, flushed on explicit flush() call
 '   OR on any key in the immediate-flush set (auth_token, refresh_token,
 '   session_id, device_id — durability matters more than batching for these)
@@ -47,8 +49,33 @@ function _isImmediateFlushKey(key as String) as Boolean
 end function
 
 ' Returns the singleton Storage instance, creating it on first call.
-' All code paths — AppContext, ApiClient, scenes, tasks — get the SAME object.
-' @return Object - the shared storage object
+' All code paths ON ONE THREAD — AppContext, ApiClient, scenes, tasks — get
+' the SAME object.
+'
+' PER-THREAD CACHE COHERENCE LAW (finding roku-081):
+' The singleton rides GetGlobalAA(), and the global associative array is
+' THREAD-LOCAL in BrightScript — so "singleton" means one instance per
+' thread (render thread, each Task thread), each with its own _cache and
+' _dirty views of the same registry keys.  There is no push coherence
+' across threads: one thread's set()/delete() never touches another
+' thread's _cache.
+'   Writer discipline: a writer flushes then re-reads through the SAME
+'   Storage instance (set() updates _cache itself, and the flush()/
+'   immediate-key path in set() commits the registry write) — no thread
+'   may rely on a cross-thread read to see an unflushed write.  Every
+'   write site follows this: set()+flush() pairs in the scenes, the
+'   immediate-flush key set in _isImmediateFlushKey.
+'   Reader discipline: a reader that must observe another thread's writes
+'   first invalidates its own per-thread cache — ResetCachedStorage(false)
+'   at Task entry (ApiTask.ExecRequest, ListTask, EpisodeListTask) is the
+'   shipped form; single-key reads use invalidate().
+' Cross-thread staleness boundary: a fresh cross-thread read is guaranteed
+' only after the writer's Flush has completed AND the reader has
+' invalidated; before both, the reader's get() returns its own thread's
+' last-cached value.  A new cross-thread key must adopt both disciplines or
+' it can serve stale reads (the law exists so the next feature does not
+' step on it).
+' @return Object - the per-thread shared storage object
 function GetStorage() as Object
     return Storage()
 end function
@@ -145,6 +172,10 @@ function Storage() as Object
 
         ' In-memory cache of registry values read via get().
         ' Key: registry key name (String). Value: last read String.
+        ' PER-THREAD state (see the GetStorage coherence law): this map is
+        ' one thread's view of the registry; another thread's writes are
+        ' invisible here until this thread flushes-and-rereads or
+        ' invalidates. _dirty is per-thread for the same reason.
         _cache: {},
 
         ' Keys written via set() but not yet flushed to registry (non-immediate).
