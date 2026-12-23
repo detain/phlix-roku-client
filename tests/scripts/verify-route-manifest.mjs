@@ -37,8 +37,24 @@
  * it being served and this exits 1 naming it; change coverage and the counts
  * move; run `--self-test` to see the planted-unserved URL go RED on demand.
  *
+ * REGISTRATION (M-ROKU-41 / S-roku-036): a pinned count proves the scanner saw
+ * the same number twice, not that it saw the CLIENT. The CHECK COUNTS pin is
+ * self-referential in exactly one direction — a call shape this file's
+ * line-anchored regex cannot parse never moves the count, so the pin keeps
+ * reciting the scanner's own eyesight as if it were the endpoint set. The
+ * REGISTRATION CENSUS below closes that: it counts the wired sites by an
+ * INDEPENDENT derivation (whole-file text, loose helper+verb pattern, comment
+ * lines dropped) and convicts any disagreement with what `scan()` registered,
+ * per file and in total. The `--self-test` leg carries the matching plant: a
+ * verb-on-its-own-line call the scanner must miss and the census must catch —
+ * if both derivations miss it, the census is the scanner's twin and proves
+ * nothing, which is the defect this leg exists to catch.
+ *
  * RUN:  node tests/scripts/verify-route-manifest.mjs [--self-test] [--quiet]
- * CI:   `make validate-routes` (wired into .github/workflows/test.yml).
+ * CI:   `make validate-routes` AND the named route-gate self-test leg in
+ *       .github/workflows/test.yml (that leg spells this file's path so a grep
+ *       of the workflows finds the scanner by name, and deleting it reddens CI
+ *       without leaning on the Makefile indirection).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -53,10 +69,14 @@ const MANIFEST_FILE = path.join(REPO, 'tests', 'fixtures', 'server-route-manifes
 const QUIET = process.argv.includes('--quiet');
 const SELF_TEST = process.argv.includes('--self-test');
 
-// currency re-vendor ritual token (code-resident survival assertion target —
-// rotated with the 6335d81 byte-for-byte re-vendor of 2026-11-11; the
-// CS48REVENDORPINQ7T4 value this one replaces carried the v0.5.6-era re-vendor).
-export const CS46_CURRENCY_TOKEN = 'CS49REVENDORPINQ7T5';
+// Currency is pinned by PROVENANCE_SHA + TOTAL_TUPLES below: the manifest load
+// check CONSUMES both, so a stale re-vendor reddens this gate. M-ROKU-41
+// (S-roku-036) retired the CS46_CURRENCY_TOKEN constant that lived here (last
+// value CS49REVENDORPINQ7T5, rotated with the 6335d81 byte-for-byte re-vendor
+// of 2026-11-11, replacing the CS48REVENDORPINQ7T4 v0.5.6-era value): grep
+// proved zero consumers — a rotation belt nothing reads is a dead constant
+// pretending to guard, and the fixture is a byte-for-byte copy of the
+// contracts dist, so there is nowhere external for the token to survive in.
 
 const PROVENANCE_SHA = '413765b6d4385a3445ac1dddbc4ced16e0e281f6';
 const TOTAL_TUPLES = 418;
@@ -228,11 +248,14 @@ function siteFromCall(verb, expr) {
   return { method: verb, path: `/api/v1${tmpl}` };
 }
 
+// The scanner's line-anchored call pattern, module-level so the --self-test
+// registration plant can measure exactly what `scan()` would miss (M-ROKU-41).
+const callRe =
+  /\.request\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$|\.sendRaw\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$|\.sendRawWithDeviceId\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$/;
+
 function scan() {
   const sites = [];
   const files = walk(path.join(REPO, 'source')).concat(walk(path.join(REPO, 'components')));
-  const callRe =
-    /\.request\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$|\.sendRaw\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$|\.sendRawWithDeviceId\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$/;
   for (const file of files) {
     const rel = path.relative(REPO, file).split(path.sep).join('/');
     const lines = readFileSync(file, 'utf8').split('\n');
@@ -292,6 +315,45 @@ function resolvePathChain(lines, callIndex, varName = 'path') {
     expr += ' + ' + step.expr;
   }
   return expr;
+}
+
+// ── registration census (M-ROKU-41 / S-roku-036) ────────────────────────────
+
+/**
+ * An INDEPENDENT derivation of the wired endpoint set, used to prove the
+ * scanner actually registered it. Whole-file text, BrightScript comment lines
+ * dropped, one loose helper+verb pattern with no line anchoring — so a call
+ * whose verb rides the next line still counts here even though `scan()`'s
+ * line-anchored regex cannot register it. The census deliberately does NOT
+ * share the scanner's regex: a census built from the same eyes would recite
+ * the scanner's blind spots back as agreement, which is the vacuity this leg
+ * exists to catch. scan() vs the CHECK COUNTS pin is one-directional — a
+ * shape the scanner cannot parse never moves its own count, so the pin keeps
+ * passing while coverage silently shrinks; census-vs-scan closes that side.
+ */
+const CENSUS_RE = /\.(request|sendRaw|sendRawWithDeviceId)\(\s*"(GET|POST|PUT|PATCH|DELETE)"/g;
+
+/** Count wired request sites in one file's text by the census derivation. */
+function censusText(text) {
+  const stripped = text
+    .split('\n')
+    .map((l) => (/^\s*'/.test(l) ? '' : l)) // BrightScript comment line
+    .join('\n');
+  return (stripped.match(CENSUS_RE) ?? []).length;
+}
+
+/** Census over the same file set `scan()` walks, per file and in total. */
+function census() {
+  const perFile = {};
+  let total = 0;
+  const files = walk(path.join(REPO, 'source')).concat(walk(path.join(REPO, 'components')));
+  for (const file of files) {
+    const rel = path.relative(REPO, file).split(path.sep).join('/');
+    const n = censusText(readFileSync(file, 'utf8'));
+    if (n) perFile[rel] = n;
+    total += n;
+  }
+  return { total, perFile };
 }
 
 // ── the gate ─────────────────────────────────────────────────────────────────
@@ -418,7 +480,46 @@ function selfTest() {
     console.error('SELFTEST FAIL: a genuinely served route did not match — the gate is blind.');
     process.exit(1);
   }
-  console.log('self-test: planted-unserved RED + sibling-absence RED + served GREEN — gate is falsifiable.');
+  // Registration plant (M-ROKU-41): a multi-line call shape — verb on its own
+  // line — that `scan()`'s line-anchored regex cannot register, plus a
+  // comment-line twin the census must ignore. The census MUST count the real
+  // call (a census that shares the scanner's blind spot is the scanner's
+  // twin, not a check), and the scanner must still MISS it (if the scanner
+  // learns this shape the plant goes stale — rotate it to a shape the
+  // scanner's line anchoring cannot see, never delete the leg).
+  const blind = [
+    'sub Foo()',
+    '  raw = m.request(',
+    '    "GET",',
+    '    "/media/" + UrlEncode(id))',
+    'end sub',
+    "'  m.request(\"GET\", \"/commented-out\")",
+  ].join('\n');
+  const scannerSaw = blind
+    .split('\n')
+    .filter((l) => {
+      const t = l.trim();
+      return !t.startsWith("'") && callRe.test(t);
+    }).length;
+  const censusSaw = censusText(blind);
+  if (censusSaw !== 1) {
+    console.error(
+      `SELFTEST FAIL: registration census counted ${censusSaw} for the multi-line plant, expected 1 — ` +
+        'the census is blind too and cannot guard registration.',
+    );
+    process.exit(1);
+  }
+  if (scannerSaw !== 0) {
+    console.error(
+      `SELFTEST FAIL: the scanner registered the blind-shape plant (${scannerSaw}), expected 0 — ` +
+        'the registration plant went vestigial; rotate it to a shape scan() still misses.',
+    );
+    process.exit(1);
+  }
+  console.log(
+    'self-test: planted-unserved RED + sibling-absence RED + served GREEN + registration plant ' +
+      '(census sees the multi-line call the line scanner misses) — gate is falsifiable.',
+  );
   return;
 }
 
@@ -486,6 +587,21 @@ if (JSON.stringify(perFile) !== JSON.stringify(CHECK_COUNTS.perFile)) {
   fail(`COVERAGE MOVED per file: got ${JSON.stringify(perFile)}, pinned ${JSON.stringify(CHECK_COUNTS.perFile)}`);
 }
 
+// Registration census (M-ROKU-41): the pin above proves the scanner saw the
+// same number as the last merge, not that it saw the CLIENT. Compare the
+// scanner's registration against an independent whole-file derivation; any
+// disagreement is scanner blindness on a call shape (or unrotated client
+// growth), and the gate says which side moved.
+const reg = census();
+if (reg.total !== sites.length || JSON.stringify(reg.perFile) !== JSON.stringify(perFile)) {
+  fail(
+    `REGISTRATION DRIFT: the independent census counts ${reg.total} wired request sites ` +
+      `(${JSON.stringify(reg.perFile)}) but the scanner registered ${sites.length} ` +
+      `(${JSON.stringify(perFile)}) — the scanner is blind on a call shape, so the pinned coverage ` +
+      'above recites the scanner\'s own eyesight, not the wired endpoint set (M-ROKU-41)',
+  );
+}
+
 if (!QUIET) {
   const tuples = new Set(sites.map((s) => `${s.method} ${s.path}`));
   console.log(
@@ -496,6 +612,10 @@ if (!QUIET) {
   console.log(
     `  partitioned: ${PARTITIONED.length} (hub-addressed) · raw-transport: ${RAW_SITES.length} (GET /health) ` +
       `· hub-sites: ${HUB_SITES.length} · ws-dials: ${WS_SITES.length} (declared outside the HTTP manifest, M-ROKU-13)`,
+  );
+  console.log(
+    `  registration census: ${reg.total} wired sites by independent whole-file derivation — ` +
+      `${reg.total === sites.length ? 'agrees' : 'DISAGREES'} with the scanner (M-ROKU-41)`,
   );
 }
 

@@ -54,6 +54,16 @@ jobs:
         run: |
           make validate-routes
 
+      - name: Route gate registration self-test (M-ROKU-41)
+        # S-roku-036: the scanner is named by path in the workflow itself, not
+        # only behind the Makefile indirection — a grep of .github/workflows
+        # finds the leg, and deleting the scanner reddens CI directly. Runs
+        # the falsifiability suite: planted-unserved RED + sibling-absence RED
+        # + served GREEN + the census-vs-scanner registration plant. The full
+        # registration census runs inside make validate-routes above.
+        run: |
+          node tests/scripts/verify-route-manifest.mjs --self-test
+
       - name: Validate manifest
         run: |
           make validate-manifest
