@@ -2656,15 +2656,21 @@ echo "=== Check 28: player control surface is actually shown (C20) ==="
 # focusable -> buttonSelected never fires). The fix binds OK to
 # ShowControls(true), reveals on "paused", passively reveals at first
 # "playing"/info/Preparing hints, dismisses Back before the scene exits,
-# lets the open surface own the d-pad (bubble for spatial focus search), and
+# lets the open surface own the VERTICAL d-pad (bubble for spatial focus
+# search) while left/right scrub through the guarded SeekRelative
+# (S-roku-048 [phlix-roku-055]: the era's four-key bubble ate the thumb
+# keys over the surface, so a viewer with controls up could not seek), and
 # wires the three centre transport buttons. This check fails loud if that
 # wiring silently regresses back to an unreachable surface.
 #   R1  the toggle drives the overlay id the XML declares hidden by default
 #   R2  OnKeyEvent has a "OK" branch that shows the surface
 #   R3  the "paused" state arm shows the surface
 #   R4  the "back" branch dismisses the surface BEFORE OnBackPressed
-#   R5  while the surface is visible the d-pad bubbles (return false) so
-#       spatial focus search can move between its controls
+#   R5  while the surface is visible the vertical d-pad bubbles (return
+#       false) so spatial focus search can move between its controls, and
+#       left/right each route to SeekRelative(-10)/SeekRelative(10) + return
+#       true — scrub stays live over the surface and rides the S-roku-019
+#       duration guard
 #   R6  rewindButton/playPauseButton/forwardButton each have a defined
 #       buttonSelected observer AND a paired ClosePlayer unobserve
 #   R7  hiding restores Video focus (focus never parks on invisible buttons)
@@ -2747,12 +2753,20 @@ if (back_branch is None or "ShowControls(false" not in back_branch
     problems.append("PlayerScene.brs: CHECK28 R4: the scene \"back\" branch must "
                     "dismiss the open control surface BEFORE OnBackPressed")
 
-# R5: open surface owns the d-pad via bubble-to-spatial-search.
-if not re.search(r'if key = "up" or key = "down" or key = "left" or key = "right" then\s*\n\s*return false',
-                 code):
-    problems.append("PlayerScene.brs: CHECK28 R5: no directional-key bubble while "
+# R5: open surface owns the vertical d-pad via bubble-to-spatial-search,
+#     while left/right scrub through the guarded SeekRelative (S-roku-048).
+if not re.search(r'if key = "up" or key = "down" then\s*\n\s*return false', code):
+    problems.append("PlayerScene.brs: CHECK28 R5: no vertical-key bubble while "
                     "the overlay is visible - its buttons are unreachable by focus "
                     "search (up/down would keep opening panels instead)")
+if not re.search(r'else if key = "left" then\s*\n\s*SeekRelative\(-10\)\s*\n\s*return true', code):
+    problems.append("PlayerScene.brs: CHECK28 R5: the overlay-visible branch does not "
+                    "route \"left\" to SeekRelative(-10) + return true (the era's "
+                    "four-key bubble ate the thumb scrub over the surface)")
+if not re.search(r'else if key = "right" then\s*\n\s*SeekRelative\(10\)\s*\n\s*return true', code):
+    problems.append("PlayerScene.brs: CHECK28 R5: the overlay-visible branch does not "
+                    "route \"right\" to SeekRelative(10) + return true (the era's "
+                    "four-key bubble ate the thumb scrub over the surface)")
 
 # R6: centre transport buttons wired + unobserved (visible dead-button class).
 for btn in ("rewindButton", "playPauseButton", "forwardButton"):
@@ -2787,7 +2801,8 @@ if problems:
     sys.exit(1)
 
 print("  CHECK28: control surface shows on OK/pause/first-play, Back dismisses it "
-      "before exiting, d-pad navigates its controls, transport buttons wired with "
+      "before exiting, up/down navigate its controls while left/right scrub "
+      "through the guarded seek, transport buttons wired with "
       "paired unobserves, and Video focus is restored on hide")
 PYEOF
 ) || PYRET=$?

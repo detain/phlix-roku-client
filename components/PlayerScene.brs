@@ -2265,15 +2265,27 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             return handled
         end if
 
-        ' C20 [review roku__gameux C1]: while the control surface is open it
-        ' owns the d-pad - return false so Roku's spatial focus search moves
-        ' focus between the overlay's controls (the working panels behave the
-        ' same way: their LabelList consumes the d-pad before the scene sees
-        ' it). Seek and the direct panel shortcuts stay bound while the
-        ' surface is hidden.
+        ' C20 [review roku__gameux C1] + S-roku-048 [phlix-roku-055]: while the
+        ' control surface is open it owns the VERTICAL d-pad - up/down return
+        ' false so Roku's spatial focus search moves focus between the
+        ' overlay's controls (the working panels behave the same way: their
+        ' LabelList consumes the d-pad before the scene sees it). LEFT/RIGHT
+        ' are scrub, not focus walk: the surface rides over live playback and
+        ' a viewer who reveals it mid-jump expects the thumb keys to keep
+        ' jumping (README's remote map already promises this). They route
+        ' through SeekRelative at the same 10 s magnitude as the hidden-
+        ' surface bindings, so the S-roku-019 duration guard is honored here
+        ' too - a pre-manifest jump answers with the advisory instead of
+        ' landing the playhead at 0.
         if m.controlsOverlay <> invalid and m.controlsOverlay.visible then
-            if key = "up" or key = "down" or key = "left" or key = "right" then
+            if key = "up" or key = "down" then
                 return false
+            else if key = "left" then
+                SeekRelative(-10)
+                return true
+            else if key = "right" then
+                SeekRelative(10)
+                return true
             end if
         end if
 
