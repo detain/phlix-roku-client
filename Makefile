@@ -299,6 +299,11 @@ _run_rooibos_unit: device-test-arm
 # print-Skipping-and-return theater as passes — the exact inflation class this
 # leg now legislates against (the suite itself fails loud when the server/
 # session setup is absent; see tests/integration/ApiIntegration.test.brs).
+# S-roku-067 pin: the `exit 1` in this recipe is the leg's own shell status;
+# GNU Make wraps any failed recipe with its own status 2, so device-free
+# `make test-integration` (and the `npm run test-integration` alias) exit 2.
+# CLAUDE.md's Commands table is pinned to that measured truth — do not
+# "fix" the prose back to 1; make's failure status cannot be changed.
 test-integration:
 	@echo "Running integration tests..."
 	@if [ -n "$$ROKU_HOST" ] || [ -n "$$ROKU_TEST_HOST" ]; then \
