@@ -94,11 +94,17 @@ that its value never comes from a literal.
 The same reservation-only law covers the server's client-telemetry store
 (`src/Stats/ClientHeartbeatStoreInterface.php`, with `MAX_VERSION_LENGTH`,
 `MAX_CLIENT_TYPE_LENGTH`, `MAX_BUILD_TOKEN_LENGTH` — present as of
-2026-11-12): it is populated ONLY through the QuickConnect PIN-login flow, it
-does not read this header, and the Roku channel authenticates via
-`/auth/login`, so **this lane writes no heartbeat rows**. Joining the channel
-to that store is the same server-contract item as above — until it lands, the
-header changes nothing server-side.
+2026-11-12): rows are written ONLY by `POST /api/v1/telemetry/heartbeat`, a
+public endpoint that 400s (`consent_required`) unless the body carries an
+explicit `consent: true` — the consent FLAG is the gate, not a login — and
+that endpoint takes every field from the request body and never reads this
+header. This channel has no call site for the heartbeat route and sends no
+consent, so **this lane writes no heartbeat rows**; its QuickConnect pairing
+rides the TV-side half, which never touches the store. Joining the channel to
+that store is therefore not an auth-path change — it is calling that
+consent-gated endpoint with `instance_id`/`version`/`client_type` — and stays
+the same server-contract item as above. Until it lands, the header changes
+nothing server-side.
 
 ---
 
