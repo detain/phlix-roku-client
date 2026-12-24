@@ -39,3 +39,33 @@ function PlayerPanelCloseFocus(closingPanel as String, settingsPanelOpen as Bool
     if closingPanel = "trackList" and settingsPanelOpen then return "settingsList"
     return "sceneRoot"
 end function
+
+' ===========================================
+' Third law, S-roku-047 [review roku-054]: TRANSPORT FALL-THROUGH. The
+' OnKeyEvent panel ladder used to end every arm with a terminal
+' `return handled`, so play/pause no-oped while any panel was open and the
+' viewer had to close the panel first — inconsistent with the control
+' surface (which never swallowed transport keys) and with every other TV
+' client. The cure mirrors the ownership law the syncPanel carve-out
+' comments already state: the panel's widgets own the keys ONLY while the
+' viewer is actually working the panel's action row; once focus has left
+' it, play/pause falls through to the transport legs below the ladder.
+'
+' `panel` is the ladder's custody registry: a name outside it has no
+' carve-out and swallows everything, so a future panel cannot join the
+' ladder with the old terminal-return shape silently — admission is a
+' deliberate edit here, convicted by the registry vector in
+' tests/unit/PanelStack.test.brs.
+' ===========================================
+
+function PlayerPanelTransportFallthrough(panel as String, key as String, focusOnActionRow as Boolean) as Boolean
+    ' True = the panel arm must NOT return; the key continues down-ladder.
+    ' Only play/pause ever falls through (back/options/scrub/d-pad keep the
+    ' pre-cure terminal ownership), and only while focus is off the panel's
+    ' action row — a viewer working the row keeps the panel's full
+    ' ownership, exactly as the syncPanel arm's comment always claimed.
+    registered = panel = "marker" or panel = "sleep" or panel = "pip" or panel = "sync" or panel = "quality" or panel = "settings" or panel = "trackList"
+    if not registered then return false
+    if focusOnActionRow then return false
+    return key = "play" or key = "pause"
+end function

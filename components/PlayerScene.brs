@@ -2271,7 +2271,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 CloseMarkerPanel()
                 handled = true
             end if
-            return handled
+            ' S-roku-047 [review roku-054]: play/pause falls through while the
+            ' type list is not the focused row, so pausing behind an open
+            ' panel works; every other key keeps the arm's terminal ownership.
+            rowFocused = m.markerTypeList <> invalid and m.markerTypeList.HasFocus()
+            if not PlayerPanelTransportFallthrough("marker", key, rowFocused) then return handled
         end if
 
         ' --- P3-S4 Sleep Timer panel handling. ---
@@ -2280,7 +2284,9 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 CloseSleepTimerPanel()
                 handled = true
             end if
-            return handled
+            ' S-roku-047: same carve-out on the preset list.
+            rowFocused = m.sleepTimerPresetList <> invalid and m.sleepTimerPresetList.HasFocus()
+            if not PlayerPanelTransportFallthrough("sleep", key, rowFocused) then return handled
         end if
 
         ' --- P3-S4 PiP snapshot overlay: back/exit closes PiP mode. ---
@@ -2289,7 +2295,9 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 ExitPipMode()
                 handled = true
             end if
-            return handled
+            ' S-roku-047: the PiP surface's action row is its Exit button.
+            rowFocused = m.pipExitButton <> invalid and m.pipExitButton.HasFocus()
+            if not PlayerPanelTransportFallthrough("pip", key, rowFocused) then return handled
         end if
 
         ' --- F13 SyncPlay: panel handling (additive). When the panel is open,
@@ -2343,7 +2351,19 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                     handled = true
                 end if
             end if
-            return handled
+            ' S-roku-047: this arm's own carve-out law ("the panel widgets
+            ' own the rest") is only true while a widget actually holds
+            ' focus — with the action row unfocused, play/pause continues
+            ' down-ladder to the transport legs.
+            rowFocused = false
+            if m.syncChatMode then
+                rowFocused = m.syncChatInput <> invalid and m.syncChatInput.HasFocus()
+            else if m.syncCodeMode then
+                rowFocused = m.syncCodeInput <> invalid and m.syncCodeInput.HasFocus()
+            else
+                rowFocused = (m.syncGroupList <> invalid and m.syncGroupList.HasFocus()) or (m.syncJoinCodeButton <> invalid and m.syncJoinCodeButton.HasFocus()) or (m.syncCreateButton <> invalid and m.syncCreateButton.HasFocus()) or (m.syncLeaveButton <> invalid and m.syncLeaveButton.HasFocus())
+            end if
+            if not PlayerPanelTransportFallthrough("sync", key, rowFocused) then return handled
         end if
 
         ' --- G4 Quality picker: when open, "back"/"up" close it and the
@@ -2353,7 +2373,9 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 CloseQualityPanel()
                 handled = true
             end if
-            return handled
+            ' S-roku-047: same carve-out on the rung list.
+            rowFocused = m.qualityList <> invalid and m.qualityList.HasFocus()
+            if not PlayerPanelTransportFallthrough("quality", key, rowFocused) then return handled
         end if
 
         ' P3B-S7 + MJ-12 [review roku__gameux]: the panel stack unwinds
@@ -2370,13 +2392,19 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                     CloseTrackListPanel()
                     handled = true
                 end if
+                ' S-roku-047: the track list's action row is the list itself
+                ' (the Back button is its stand-in when the list is empty).
+                rowFocused = (m.trackList <> invalid and m.trackList.HasFocus()) or (m.trackListBackButton <> invalid and m.trackListBackButton.HasFocus())
+                if not PlayerPanelTransportFallthrough("trackList", key, rowFocused) then return handled
             else
                 if key = "back" or key = "down" then
                     CloseSettingsPanel()
                     handled = true
                 end if
+                ' S-roku-047: same carve-out on the settings row list.
+                rowFocused = m.settingsList <> invalid and m.settingsList.HasFocus()
+                if not PlayerPanelTransportFallthrough("settings", key, rowFocused) then return handled
             end if
-            return handled
         end if
 
         ' C20 [review roku__gameux C1] + S-roku-048 [phlix-roku-055]: while the
