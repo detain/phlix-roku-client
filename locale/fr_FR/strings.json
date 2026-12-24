@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.49.0",
+    "version": "1.50.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -232,6 +232,7 @@
     "loading_more": "Charger plus…",
     "music": "Musique",
     "next": "Suivant",
+    "no": "Non",
     "no_photo_info": "Aucune information sur la photo",
     "no_photos": "Aucune photo",
     "not_available": "N/A",
@@ -262,7 +263,8 @@
     "user": "Utilisateur",
     "users": "Utilisateurs",
     "watched": "Vu",
-    "working": "Traitement…"
+    "working": "Traitement…",
+    "yes": "Oui"
   },
   "errors": {
     "not_authenticated": "Connectez-vous avant d’utiliser les soirées synchronisées.",
@@ -579,6 +581,10 @@
     "clear_pin": "Effacer le code PIN",
     "confirm_message": "Retirer le code PIN parental de {name} ? Le contrôle d'évaluation cessera immédiatement.",
     "confirm_title": "Effacer le code PIN du profil ?",
+    "label_active": "Actif : {value}",
+    "label_admin": "Administrateur : {value}",
+    "label_name": "Nom : {value}",
+    "label_pin_required": "Code PIN requis : {value}",
     "not_found": "Profil introuvable",
     "rating_prefix": "Classification : {rating}"
   },
@@ -655,13 +661,31 @@
     "status_updating_limit": "Mise à jour de la limite de flux…"
   },
   "libraryadminactions": {
+    "label_completed": "Terminé : {value}",
+    "label_current": "Actuel : {value}",
+    "label_started": "Démarré : {value}",
+    "label_status": "Statut : {value}",
+    "label_type": "Type : {value}",
     "loading_status": "Chargement du statut…",
     "match": "Rechercher les métadonnées",
     "refresh_status": "Rafraîchir le statut",
     "rescan": "Rescanner (complet)",
     "scan": "Analyser (incrémental)",
     "never_scanned": "Jamais analysé",
-    "status_queuing": "Mise en file d’attente…"
+    "status_completed": "Terminé",
+    "status_failed": "Échoué",
+    "status_queued": "En file d'attente",
+    "status_queuing": "Mise en file d’attente…",
+    "status_running": "En cours",
+    "type_clear_artwork": "Effacer les illustrations",
+    "type_clear_metadata": "Effacer les métadonnées",
+    "type_delete_all": "Tout effacer",
+    "type_media_assets": "Ressources média",
+    "type_metadata": "Métadonnées",
+    "type_metadata_refresh": "Rafraîchissement des métadonnées",
+    "type_prune": "Élagage",
+    "type_rescan": "Rescan",
+    "type_scan": "Analyse"
   },
   "useradminactions": {
     "approve": "Approuver",
@@ -669,12 +693,21 @@
     "confirm_remove_message": "Retirer les droits d'administrateur à {name} ?",
     "confirm_title": "Modifier les droits d'administrateur ?",
     "disable": "Désactiver",
+    "label_admin": "Administrateur : {value}",
+    "label_email": "E-mail : {value}",
+    "label_last_login": "Dernière connexion : {value}",
+    "label_name": "Nom : {value}",
+    "label_status": "Statut : {value}",
+    "label_username": "Nom d'utilisateur : {value}",
     "make_admin": "Nommer admin",
     "new_password": "Nouveau mot de passe : {password}",
     "password_hidden": "Mot de passe masqué",
     "remove_admin": "Retirer admin",
     "reset_password": "Réinitialiser le mot de passe",
-    "set_admin": "Définir comme admin"
+    "set_admin": "Définir comme admin",
+    "status_active": "Actif",
+    "status_disabled": "Désactivé",
+    "status_pending": "En attente"
   },
   "quickconnect": {
     "button": "Connexion rapide",

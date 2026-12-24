@@ -17,6 +17,11 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <!-- [S-roku-015 phlix-roku-016] the admin-summary wire-enum/flag laws the
+         detail summary calls; a component scope does NOT auto-include
+         pkg:/source (the DetailScene/MarkerLaws law), so without this line
+         every law call is a runtime "not a function" (bsc BS1140). -->
+    <script type="text/brightscript" uri="pkg:/source/lib/AdminSummaryLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/UserAdminActionsScene.brs" />
     <children>
         <Rectangle height="100" width="1280" color="#1a1a2e">

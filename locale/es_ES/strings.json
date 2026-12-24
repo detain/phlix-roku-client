@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.49.0",
+    "version": "1.50.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -232,6 +232,7 @@
     "loading_more": "Cargando más…",
     "music": "Música",
     "next": "Siguiente",
+    "no": "No",
     "no_photo_info": "Sin información de la foto",
     "no_photos": "No hay fotos",
     "not_available": "N/D",
@@ -262,7 +263,8 @@
     "user": "Usuario",
     "users": "Usuarios",
     "watched": "Visto",
-    "working": "Procesando…"
+    "working": "Procesando…",
+    "yes": "Sí"
   },
   "errors": {
     "not_authenticated": "Inicia sesión antes de usar las salas de visionado.",
@@ -579,6 +581,10 @@
     "clear_pin": "Borrar PIN",
     "confirm_message": "¿Quitar el PIN parental de {name}? Los controles por clasificación dejarán de aplicarse de inmediato.",
     "confirm_title": "¿Borrar el PIN del perfil?",
+    "label_active": "Activo: {value}",
+    "label_admin": "Administrador: {value}",
+    "label_name": "Nombre: {value}",
+    "label_pin_required": "PIN obligatorio: {value}",
     "not_found": "Perfil no encontrado",
     "rating_prefix": "Clasificación: {rating}"
   },
@@ -655,13 +661,31 @@
     "status_updating_limit": "Actualizando el límite de emisiones…"
   },
   "libraryadminactions": {
+    "label_completed": "Completado: {value}",
+    "label_current": "Actual: {value}",
+    "label_started": "Iniciado: {value}",
+    "label_status": "Estado: {value}",
+    "label_type": "Tipo: {value}",
     "loading_status": "Cargando estado…",
     "match": "Emparejar metadatos",
     "refresh_status": "Actualizar estado",
     "rescan": "Volver a analizar (completo)",
     "scan": "Analizar (incremental)",
     "never_scanned": "Nunca analizado",
-    "status_queuing": "En cola…"
+    "status_completed": "Completado",
+    "status_failed": "Fallido",
+    "status_queued": "En cola",
+    "status_queuing": "En cola…",
+    "status_running": "En ejecución",
+    "type_clear_artwork": "Borrar carátulas",
+    "type_clear_metadata": "Borrar metadatos",
+    "type_delete_all": "Borrar todo",
+    "type_media_assets": "Recursos multimedia",
+    "type_metadata": "Metadatos",
+    "type_metadata_refresh": "Actualización de metadatos",
+    "type_prune": "Purga",
+    "type_rescan": "Reanálisis",
+    "type_scan": "Análisis"
   },
   "useradminactions": {
     "approve": "Aprobar",
@@ -669,12 +693,21 @@
     "confirm_remove_message": "¿Quitar los derechos de administrador a {name}?",
     "confirm_title": "¿Cambiar los derechos de administrador?",
     "disable": "Desactivar",
+    "label_admin": "Administrador: {value}",
+    "label_email": "Correo: {value}",
+    "label_last_login": "Último acceso: {value}",
+    "label_name": "Nombre: {value}",
+    "label_status": "Estado: {value}",
+    "label_username": "Usuario: {value}",
     "make_admin": "Hacer admin",
     "new_password": "Nueva contraseña: {password}",
     "password_hidden": "Contraseña oculta",
     "remove_admin": "Quitar admin",
     "reset_password": "Restablecer contraseña",
-    "set_admin": "Establecer como admin"
+    "set_admin": "Establecer como admin",
+    "status_active": "Activo",
+    "status_disabled": "Desactivado",
+    "status_pending": "Pendiente"
   },
   "quickconnect": {
     "button": "Conexión rápida",

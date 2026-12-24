@@ -275,6 +275,12 @@ const ALLOWED = [
     // Component scope (BuildSceneEvent/ReadMsReported); sixth SyncPlayTask
     // door entry, per-test runs.
     "SyncPlayMsSsotLaws",
+    // S-roku-015: the admin-summary wire-enum laws (finding phlix-roku-016 —
+    // the three admin detail summaries concatenated raw English labels and
+    // the server's wire vocabulary onto the TV in every locale) are pure
+    // functions in source/lib/AdminSummaryLaws.brs — an indexed module, no
+    // component door (the MarkerLaws/DeviceSessionsLaws precedent).
+    "AdminSummaryLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).

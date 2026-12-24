@@ -29,7 +29,16 @@ sub TestAdminScanRunningJobArmsThePoll()
     g.libraryId = "LIB1"
     g.scanPolling = false
     g.scanTimer = { control: "" }
-    g.scanStatusLabel = { text: "" }
+    ' [S-roku-015 phlix-roku-016] the summary is now catalog copy: the label
+    ' leg routes through ScanStatusSummary -> TranslateWithParams/Translate,
+    ' the documented device-only headless gap (the TestAdminScanFailedRead-
+    ' StopsThePoll posture below), so the label node stays unattached and this
+    ' leg convicts exactly what it is for — the arming decision, which the
+    ' product evaluates BEFORE any label rendering. The old "Status: running"
+    ' text assertion pinned the raw wire vocabulary this step retired; the
+    ' wire-enum -> catalog-key map is convicted headless in
+    ' tests/unit/AdminSummaryLaws.test.brs (the MarkerLaws precedent).
+    g.scanStatusLabel = invalid
     g.statusLabel = { text: "old" }
     fakeEvent = {
         getData: function() as Object
@@ -43,8 +52,6 @@ sub TestAdminScanRunningJobArmsThePoll()
     OnApiResponse(fakeEvent)
     assertTrue(g.scanPolling)
     assertEqual(g.scanTimer.control, "start")
-    ' The summary still renders beside the arming decision.
-    assertTrue(InStr(1, g.scanStatusLabel.text, "Status: running") > 0)
     print "TestAdminScanRunningJobArmsThePoll passed"
 end sub
 
@@ -54,7 +61,9 @@ sub TestAdminScanTerminalJobStopsThePoll()
     g.libraryId = "LIB1"
     g.scanPolling = true
     g.scanTimer = { control: "start" }
-    g.scanStatusLabel = { text: "" }
+    ' [S-roku-015] label node unattached — the same catalog-sink headless gap
+    ' as TestAdminScanRunningJobArmsThePoll; this leg convicts the stop.
+    g.scanStatusLabel = invalid
     g.statusLabel = { text: "" }
     fakeEvent = {
         getData: function() as Object

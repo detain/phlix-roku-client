@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.49.0",
+    "version": "1.50.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -232,6 +232,7 @@
     "loading_more": "Loading more…",
     "music": "Music",
     "next": "Next",
+    "no": "No",
     "no_photo_info": "No photo info",
     "no_photos": "No photos",
     "not_available": "N/A",
@@ -262,7 +263,8 @@
     "user": "User",
     "users": "Users",
     "watched": "Watched",
-    "working": "Working…"
+    "working": "Working…",
+    "yes": "Yes"
   },
   "errors": {
     "not_authenticated": "Log in before using Watch Together.",
@@ -579,6 +581,10 @@
     "clear_pin": "Clear PIN",
     "confirm_message": "Remove the parental PIN from {name}? Rating controls stop applying immediately.",
     "confirm_title": "Clear profile PIN?",
+    "label_active": "Active: {value}",
+    "label_admin": "Admin: {value}",
+    "label_name": "Name: {value}",
+    "label_pin_required": "PIN required: {value}",
     "not_found": "Profile not found",
     "rating_prefix": "Rating: {rating}"
   },
@@ -655,13 +661,31 @@
     "status_updating_limit": "Updating stream limit…"
   },
   "libraryadminactions": {
+    "label_completed": "Completed: {value}",
+    "label_current": "Current: {value}",
+    "label_started": "Started: {value}",
+    "label_status": "Status: {value}",
+    "label_type": "Type: {value}",
     "loading_status": "Loading status…",
     "match": "Match Metadata",
     "refresh_status": "Refresh Status",
     "rescan": "Rescan (full)",
     "scan": "Scan (incremental)",
     "never_scanned": "Never scanned",
-    "status_queuing": "Queuing…"
+    "status_completed": "Completed",
+    "status_failed": "Failed",
+    "status_queued": "Queued",
+    "status_queuing": "Queuing…",
+    "status_running": "Running",
+    "type_clear_artwork": "Clear Artwork",
+    "type_clear_metadata": "Clear Metadata",
+    "type_delete_all": "Delete All",
+    "type_media_assets": "Media Assets",
+    "type_metadata": "Metadata",
+    "type_metadata_refresh": "Metadata Refresh",
+    "type_prune": "Prune",
+    "type_rescan": "Rescan",
+    "type_scan": "Scan"
   },
   "useradminactions": {
     "approve": "Approve",
@@ -669,12 +693,21 @@
     "confirm_remove_message": "Remove admin rights from {name}?",
     "confirm_title": "Change admin rights?",
     "disable": "Disable",
+    "label_admin": "Admin: {value}",
+    "label_email": "Email: {value}",
+    "label_last_login": "Last login: {value}",
+    "label_name": "Name: {value}",
+    "label_status": "Status: {value}",
+    "label_username": "Username: {value}",
     "make_admin": "Make Admin",
     "new_password": "New password: {password}",
     "password_hidden": "Password hidden",
     "remove_admin": "Remove Admin",
     "reset_password": "Reset Password",
-    "set_admin": "Set Admin"
+    "set_admin": "Set Admin",
+    "status_active": "Active",
+    "status_disabled": "Disabled",
+    "status_pending": "Pending"
   },
   "quickconnect": {
     "button": "Quick Connect",

@@ -299,32 +299,41 @@ end function
 
 ' Build a multi-line summary of a user row. String fields guard DoesExist +
 ' invalid + ""; the admin line comes from IsAdminUser (NOT a numeric compare).
+' [S-roku-015 phlix-roku-016] every row composes through TranslateWithParams
+' on a catalog field-label key; the status token maps the server wire enum
+' (pending|active|disabled) through the AdminUserStatusLabelKey law in
+' source/lib/AdminSummaryLaws.brs (the MarkerTypeLabelKey precedent — the law
+' returns a catalog KEY, this scene owns the Translate step), and a value
+' outside the enum stays the raw wire text: data, not copy, never an
+' invented translation. The yes/no verdict speaks the shipped common.yes /
+' common.no rows. The raw "Username: "/"Status: active"/"Admin: yes"
+' concatenations this replaces shipped English wire vocabulary on the TV in
+' every locale.
 function UserDetailSummary(user as Object) as String
     if user = invalid then return ""
 
     lines = []
 
     if user.DoesExist("username") and user.username <> invalid and user.username <> "" then
-        lines.Push("Username: " + user.username)
+        lines.Push(TranslateWithParams("useradminactions_label_username", { value: user.username }))
     end if
     if user.DoesExist("display_name") and user.display_name <> invalid and user.display_name <> "" then
-        lines.Push("Name: " + user.display_name)
+        lines.Push(TranslateWithParams("useradminactions_label_name", { value: user.display_name }))
     end if
     if user.DoesExist("email") and user.email <> invalid and user.email <> "" then
-        lines.Push("Email: " + user.email)
+        lines.Push(TranslateWithParams("useradminactions_label_email", { value: user.email }))
     end if
     if user.DoesExist("status") and user.status <> invalid and user.status <> "" then
-        lines.Push("Status: " + user.status)
+        statusText = user.status
+        statusKey = AdminUserStatusLabelKey(user.status)
+        if statusKey <> "" then statusText = Translate(statusKey)
+        lines.Push(TranslateWithParams("useradminactions_label_status", { value: statusText }))
     end if
 
-    if IsAdminUser(user) then
-        lines.Push("Admin: yes")
-    else
-        lines.Push("Admin: no")
-    end if
+    lines.Push(TranslateWithParams("useradminactions_label_admin", { value: Translate(AdminFlagLabelKey(IsAdminUser(user))) }))
 
     if user.DoesExist("last_login") and user.last_login <> invalid and user.last_login <> "" then
-        lines.Push("Last login: " + user.last_login)
+        lines.Push(TranslateWithParams("useradminactions_label_last_login", { value: user.last_login }))
     end if
 
     summary = ""

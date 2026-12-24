@@ -260,7 +260,12 @@ end function
 ' Build a multi-line summary of a profile row. name guards DoesExist + invalid +
 ' ""; the rating line prefers settings.content_rating (label string) else the
 ' computed rating int via RatingLabel; the admin/active/PIN lines come from
-' IsAdminUser / IsTruthyFlag (NEVER a numeric <> "" compare).
+' IsAdminUser / IsTruthyFlag (NEVER a numeric <> "" compare). [S-roku-015
+' phlix-roku-016] every row is composed through TranslateWithParams on a
+' catalog field-label key and the yes/no verdict through the shipped
+' common.yes / common.no rows (AdminFlagLabelKey, the source/lib/
+' AdminSummaryLaws.brs law) — the raw "Name: "/"Admin: yes" concatenations
+' this replaces shipped English wire vocabulary on the TV in every locale.
 function ProfileDetailSummary(profile as Object) as String
     if profile = invalid then return ""
 
@@ -268,31 +273,19 @@ function ProfileDetailSummary(profile as Object) as String
 
     name = ""
     if profile.DoesExist("name") and profile.name <> invalid and profile.name <> "" then name = profile.name
-    lines.Push("Name: " + name)
+    lines.Push(TranslateWithParams("profileactions_label_name", { value: name }))
 
-    lines.Push("Rating: " + ProfileRatingLabel(profile))
+    lines.Push(TranslateWithParams("profileactions_rating_prefix", { rating: ProfileRatingLabel(profile) }))
 
-    if IsAdminUser(profile) then
-        lines.Push("Admin: yes")
-    else
-        lines.Push("Admin: no")
-    end if
+    lines.Push(TranslateWithParams("profileactions_label_admin", { value: Translate(AdminFlagLabelKey(IsAdminUser(profile))) }))
 
-    if IsTruthyFlag(profile, "is_active") then
-        lines.Push("Active: yes")
-    else
-        lines.Push("Active: no")
-    end if
+    lines.Push(TranslateWithParams("profileactions_label_active", { value: Translate(AdminFlagLabelKey(IsTruthyFlag(profile, "is_active"))) }))
 
     pinRequired = false
     if profile.DoesExist("settings") and profile.settings <> invalid then
         pinRequired = IsTruthyFlag(profile.settings, "pin_required_for_admin")
     end if
-    if pinRequired then
-        lines.Push("PIN required: yes")
-    else
-        lines.Push("PIN required: no")
-    end if
+    lines.Push(TranslateWithParams("profileactions_label_pin_required", { value: Translate(AdminFlagLabelKey(pinRequired)) }))
 
     summary = ""
     for i = 0 to lines.Count() - 1
@@ -304,10 +297,12 @@ function ProfileDetailSummary(profile as Object) as String
 end function
 
 ' Resolve a profile's rating label: prefer settings.content_rating (already a
-' label string), else map the computed rating int via RatingLabel. Returns
-' "UNRATED" if neither is present. NEVER compares the numeric rating with <> "".
+' label string), else map the computed rating int via RatingLabel. Returns the
+' cataloged utilities_rating_unrated copy if neither is present. NEVER
+' compares the numeric rating with <> "". [S-roku-015] the raw "UNRATED"
+' fallback words now speak the shipped catalog row.
 function ProfileRatingLabel(profile as Object) as String
-    if profile = invalid then return "UNRATED"
+    if profile = invalid then return Translate("utilities_rating_unrated")
 
     settings = invalid
     if profile.DoesExist("settings") and profile.settings <> invalid then settings = profile.settings
@@ -328,7 +323,7 @@ function ProfileRatingLabel(profile as Object) as String
         end if
     end if
 
-    return "UNRATED"
+    return Translate("utilities_rating_unrated")
 end function
 
 sub SetStatus(text as String)

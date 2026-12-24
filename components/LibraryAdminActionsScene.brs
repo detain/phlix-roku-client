@@ -225,26 +225,41 @@ function IsScanJobInFlight(status as String) as Boolean
 end function
 
 ' Build a multi-line summary of a scan-status job row. All fields are Strings -
-' guard DoesExist + invalid + "" (no numeric <> "" comparisons).
+' guard DoesExist + invalid + "" (no numeric <> "" comparisons). [S-roku-015
+' phlix-roku-016] every row composes through TranslateWithParams on a catalog
+' field-label key; the Type and Status tokens map the server wire enums
+' (the nine ScanJobRepository ALLOWED_TYPES and the queued|running|completed|
+' failed state machine) through the ScanJobTypeLabelKey / ScanJobStatusLabelKey
+' laws in source/lib/AdminSummaryLaws.brs (the MarkerTypeLabelKey precedent —
+' the law returns a catalog KEY, this scene owns the Translate step), and a
+' value outside an enum stays the raw wire text: data, not copy. The raw
+' "Type: scan"/"Status: queued" concatenations this replaces shipped English
+' wire vocabulary on the TV in every locale.
 function ScanStatusSummary(job as Object) as String
     if job = invalid then return ""
 
     lines = []
 
     if job.DoesExist("job_type") and job.job_type <> invalid and job.job_type <> "" then
-        lines.Push("Type: " + job.job_type)
+        typeText = job.job_type
+        typeKey = ScanJobTypeLabelKey(job.job_type)
+        if typeKey <> "" then typeText = Translate(typeKey)
+        lines.Push(TranslateWithParams("libraryadminactions_label_type", { value: typeText }))
     end if
     if job.DoesExist("status") and job.status <> invalid and job.status <> "" then
-        lines.Push("Status: " + job.status)
+        statusText = job.status
+        statusKey = ScanJobStatusLabelKey(job.status)
+        if statusKey <> "" then statusText = Translate(statusKey)
+        lines.Push(TranslateWithParams("libraryadminactions_label_status", { value: statusText }))
     end if
     if job.DoesExist("current_path") and job.current_path <> invalid and job.current_path <> "" then
-        lines.Push("Current: " + job.current_path)
+        lines.Push(TranslateWithParams("libraryadminactions_label_current", { value: job.current_path }))
     end if
     if job.DoesExist("started_at") and job.started_at <> invalid and job.started_at <> "" then
-        lines.Push("Started: " + job.started_at)
+        lines.Push(TranslateWithParams("libraryadminactions_label_started", { value: job.started_at }))
     end if
     if job.DoesExist("completed_at") and job.completed_at <> invalid and job.completed_at <> "" then
-        lines.Push("Completed: " + job.completed_at)
+        lines.Push(TranslateWithParams("libraryadminactions_label_completed", { value: job.completed_at }))
     end if
 
     summary = ""

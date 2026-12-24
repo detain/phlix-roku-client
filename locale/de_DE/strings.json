@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.49.0",
+    "version": "1.50.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -232,6 +232,7 @@
     "loading_more": "Mehr laden…",
     "music": "Musik",
     "next": "Weiter",
+    "no": "Nein",
     "no_photo_info": "Keine Fotoinformation",
     "no_photos": "Keine Fotos",
     "not_available": "k. A.",
@@ -262,7 +263,8 @@
     "user": "Benutzer",
     "users": "Benutzer",
     "watched": "Gesehen",
-    "working": "Verarbeitung…"
+    "working": "Verarbeitung…",
+    "yes": "Ja"
   },
   "errors": {
     "not_authenticated": "Melde dich an, bevor du Watch-Parties nutzt.",
@@ -579,6 +581,10 @@
     "clear_pin": "PIN löschen",
     "confirm_message": "Eltern-PIN von {name} entfernen? Altersfreigabe-Kontrollen gelten dann sofort nicht mehr.",
     "confirm_title": "Profil-PIN löschen?",
+    "label_active": "Aktiv: {value}",
+    "label_admin": "Admin: {value}",
+    "label_name": "Name: {value}",
+    "label_pin_required": "PIN erforderlich: {value}",
     "not_found": "Profil nicht gefunden",
     "rating_prefix": "Bewertung: {rating}"
   },
@@ -655,13 +661,31 @@
     "status_updating_limit": "Stream-Limit wird aktualisiert…"
   },
   "libraryadminactions": {
+    "label_completed": "Abgeschlossen: {value}",
+    "label_current": "Aktuell: {value}",
+    "label_started": "Gestartet: {value}",
+    "label_status": "Status: {value}",
+    "label_type": "Typ: {value}",
     "loading_status": "Status wird geladen…",
     "match": "Metadaten abgleichen",
     "refresh_status": "Status aktualisieren",
     "rescan": "Neu scannen (vollständig)",
     "scan": "Scannen (inkrementell)",
     "never_scanned": "Nie gescannt",
-    "status_queuing": "Wird eingereiht…"
+    "status_completed": "Abgeschlossen",
+    "status_failed": "Fehlgeschlagen",
+    "status_queued": "Eingereiht",
+    "status_queuing": "Wird eingereiht…",
+    "status_running": "Läuft",
+    "type_clear_artwork": "Artwork löschen",
+    "type_clear_metadata": "Metadaten löschen",
+    "type_delete_all": "Alle löschen",
+    "type_media_assets": "Medienobjekte",
+    "type_metadata": "Metadaten",
+    "type_metadata_refresh": "Metadaten-Aktualisierung",
+    "type_prune": "Bereinigen",
+    "type_rescan": "Neu scannen",
+    "type_scan": "Scannen"
   },
   "useradminactions": {
     "approve": "Freigeben",
@@ -669,12 +693,21 @@
     "confirm_remove_message": "{name} die Admin-Rechte entziehen?",
     "confirm_title": "Admin-Rechte ändern?",
     "disable": "Deaktivieren",
+    "label_admin": "Admin: {value}",
+    "label_email": "E-Mail: {value}",
+    "label_last_login": "Letzte Anmeldung: {value}",
+    "label_name": "Name: {value}",
+    "label_status": "Status: {value}",
+    "label_username": "Benutzername: {value}",
     "make_admin": "Zum Admin machen",
     "new_password": "Neues Passwort: {password}",
     "password_hidden": "Passwort ausgeblendet",
     "remove_admin": "Admin entfernen",
     "reset_password": "Passwort zurücksetzen",
-    "set_admin": "Als Admin festlegen"
+    "set_admin": "Als Admin festlegen",
+    "status_active": "Aktiv",
+    "status_disabled": "Deaktiviert",
+    "status_pending": "Ausstehend"
   },
   "quickconnect": {
     "button": "Schnellverbindung",
