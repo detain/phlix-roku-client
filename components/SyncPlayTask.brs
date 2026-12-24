@@ -208,11 +208,23 @@ end sub
 ' Absent/blank keys keep today's literal law (:8097 / "/syncplay") byte-
 ' unchanged. A MALFORMED pin fails SOFT back to that law with a loud notice —
 ' the hub twin's posture: the dial must never die on operator hygiene, and a
-' half-parsed value must never be repainted onto the wire. wss:// is
-' malformed HERE (this build's transport is roStreamSocket — plaintext TCP,
-' no TLS): a TLS pin is refused as grammar, NEVER silently downgraded to a
-' cleartext dial of the same host; the credential-custody refusal law stays
-' where M-ROKU-14 put it, upstream at the scene.
+' half-parsed value must never be repainted onto the wire. ADOPTION LAW: each
+' leg adopts the value its parser VALIDATED, never the raw pin — whitespace
+' and trailing CR/LF around a pin are normalized away before the splice, so
+' no seam value ever reaches the builder carrying padding or a terminator.
+' wss:// is malformed HERE (this build's transport is roStreamSocket —
+' plaintext TCP, no TLS): a TLS pin is refused as grammar, NEVER silently
+' downgraded to a cleartext dial of the same host; the credential-custody
+' refusal law stays where M-ROKU-14 put it, upstream at the scene.
+' Cleartext posture of a pin: this seam carries no consent predicate of its
+' own — writing "ws://host[:port]" into server_ws_url IS the operator's
+' consent to dial that authority in cleartext, the same trust model as the
+' hub twin's HUB_WS_URL. The seam does not widen that consent: only the
+' literal ws:// authority the operator wrote is adopted, and the scene-side
+' chokes that gate the DERIVED dial (SyncPlayWsRefusedForOrigin upstream of
+' PlayerScene.SyncPlayDialSpec, and the M-ROKU-15 cleartext-consent gate
+' ServerUrlUsesCleartextToRemoteHost at the server_url persist site) stay
+' exactly where they are — the seam relocates the target, never the trust.
 ' Custody law: the seam validates BEFORE the splice, and the accepted values
 ' still ride the ONE handshake builder — BuildHandshakeRequest's CR/LF choke
 ' (phlix-roku-036) remains the last line of defense exactly as it is for the
@@ -247,8 +259,16 @@ function SyncPlayDialParts(host as String, port as Integer, path as String) as O
 
     pathPin = store.get("ws_path")
     if pathPin <> invalid and pathPin <> "" then
-        if SyncPlayWsPathValid(pathPin) then
-            path = pathPin
+        ' Adopt the NORMALIZED pin, not the raw one: the grammar below runs
+        ' against the trimmed value, so that value is the only form
+        ' guaranteed choke-clean. Taking the raw pin instead let " /syncplay "
+        ' ride out as a request line padded on both sides, and let a CR/LF-
+        ' padded pin pass the charset check only to be refused by the
+        ' handshake builder — burning the reconnect ladder on a pin that
+        ' should have failed soft, loudly, right here.
+        cleanPath = SyncPlayWsPathNormalized(pathPin)
+        if cleanPath <> "" then
+            path = cleanPath
         else
             print "[SyncPlay] ws_path pin refused (malformed); dialing " + path
         end if
@@ -263,7 +283,10 @@ end function
 ' literals survive, userinfo "user@evil" is refused with ""). A lone CR or
 ' LF anywhere in the pin is refused up front — the same pair of bytes the
 ' handshake choke convicts at splice time (phlix-roku-036) — so no seam
-' value ever reaches the builder carrying a header terminator.
+' value ever reaches the builder carrying a header terminator. The host then
+' runs its OWN charset (SyncPlayWsHostValid): the authority refusals below
+' speak "/", "?", "#" and CR/LF only, which a space-bearing "host" and a
+' bare (unbracketed) IPv6 literal walk straight through.
 ' @param wsUrl Object - the raw pin (typed Dynamic at the door: Storage
 '        answers String, but a seam parser must CONVICT junk shapes, not
 '        abort on them)
@@ -290,6 +313,12 @@ function SyncPlayParseWsAuthority(wsUrl as Object) as Object
 
     host = HostOfUrl(v)
     if host = "" then return invalid
+    ' The host leg is adopted verbatim by the resolver, so it is refused here
+    ' rather than repaired: "ws://a b:9001" (a space inside a Host header is
+    ' malformed HTTP no listener takes) and "ws://::1:9001" (HostOfUrl hands
+    ' back the whole blob for a multi-colon authority, so the pin would dial
+    ' a nonsense name while silently keeping the default port).
+    if not SyncPlayWsHostValid(host) then return invalid
 
     ' HostOfUrl answers the authority MINUS the port, bracket literals
     ' included ("[::1]"), so whatever trails it is either empty or ":port".
@@ -309,31 +338,83 @@ function SyncPlayParseWsAuthority(wsUrl as Object) as Object
     return { host: host, port: port }
 end function
 
-' Seam grammar for ws_path: a single absolute path — leading "/", at least
-' one character past it, and only path-safe bytes (letters, digits, and
-' "._~/-"). Same charset the hub twin validates (HUB_WS_PATH), and the
-' range-compare idiom is the repo's own IsCanonicalPasswordHash/IsHex40
-' shape: the ranges are ASCII-ordered, so the compares ARE the test —
-' identically on brs and firmware. CR/LF, spaces, "?" and "#" all fall
-' outside the charset, so a path pin can never splice a header or a query.
-' Bounded at 200 chars: a mount point is short by nature; anything longer
-' is a payload, not a path.
-' @param wsPath Object - the raw pin (Dynamic at the door, convict-not-abort)
+' Seam grammar for the authority host: the hub twin's charset (letters,
+' digits, "." "_" "-") — the set HUB_WS_URL validates with — plus the one
+' shape that twin never needs and this client does: a BRACKETED IPv6 literal
+' ("[::1]"), whose body may carry hex digits, ":" and "." (the embedded-IPv4
+' form). Everything else is refused as grammar, which is also how a bare
+' IPv6 ("::1:9001") is refused: it is not bracketed, so the colons fall
+' outside the charset instead of being guessed at. Bracket characters inside
+' a non-bracketed host are refused too (the charset convicts them).
+' @param host Object - the host the parser extracted (Dynamic at the door:
+'        convict junk shapes, never abort on them)
 ' @return Boolean
-function SyncPlayWsPathValid(wsPath as Object) as Boolean
-    if wsPath = invalid then return false
-    tp = type(wsPath)
+function SyncPlayWsHostValid(host as Object) as Boolean
+    if host = invalid then return false
+    tp = type(host)
     if tp <> "String" and tp <> "roString" then return false
-    v = wsPath.Trim()
-    if Len(v) < 2 then return false
-    if Left(v, 1) <> "/" then return false
-    if Len(v) > 200 then return false
-    for i = 1 to Len(v)
-        c = Mid(v, i, 1)
-        ok = (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c = "." or c = "_" or c = "~" or c = "/" or c = "-"
+    h = host
+    if Len(h) = 0 then return false
+    if Left(h, 1) = "[" then
+        ' "[" must be answered by a trailing "]" with a real body between:
+        ' "[" / "[]" / "[::1" are all shapes no address is.
+        if Len(h) < 4 then return false
+        if Right(h, 1) <> "]" then return false
+        body = Mid(h, 2, Len(h) - 2)
+        for i = 1 to Len(body)
+            c = Mid(body, i, 1)
+            ok = (c >= "0" and c <= "9") or (c >= "a" and c <= "f") or (c >= "A" and c <= "F") or c = ":" or c = "."
+            if not ok then return false
+        end for
+        return true
+    end if
+    for i = 1 to Len(h)
+        c = Mid(h, i, 1)
+        ok = (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c = "." or c = "_" or c = "-"
         if not ok then return false
     end for
     return true
+end function
+
+' Normalized adoption value for ws_path: the pin with surrounding whitespace
+' trimmed, run through the grammar, and handed BACK — so the caller splices
+' the exact string that was validated instead of repainting the raw pin
+' (SyncPlayDialParts). "" means refused; a valid path is never empty (the
+' grammar minimum is 2 bytes), so the sentinel cannot collide with a value.
+' @param wsPath Object - the raw pin (Dynamic at the door, convict-not-abort)
+' @return String - the validated, trimmed path, or "" when the pin is refused
+function SyncPlayWsPathNormalized(wsPath as Object) as String
+    if wsPath = invalid then return ""
+    tp = type(wsPath)
+    if tp <> "String" and tp <> "roString" then return ""
+    v = wsPath.Trim()
+    if Len(v) < 2 then return ""
+    if Left(v, 1) <> "/" then return ""
+    if Len(v) > 200 then return ""
+    for i = 1 to Len(v)
+        c = Mid(v, i, 1)
+        ok = (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c = "." or c = "_" or c = "~" or c = "/" or c = "-"
+        if not ok then return ""
+    end for
+    return v
+end function
+
+' The Boolean door over SyncPlayWsPathNormalized, kept because a grammar
+' refusal reads as a predicate: it answers true for exactly the pins the
+' normalizer hands a value back for, so the two can never disagree.
+' A single absolute path — leading "/", at least one character past it, and
+' only path-safe bytes (letters, digits, and "._~/-"). Same charset the hub
+' twin validates (HUB_WS_PATH), and the range-compare idiom is the repo's own
+' IsCanonicalPasswordHash/IsHex40 shape: the ranges are ASCII-ordered, so the
+' compares ARE the test — identically on brs and firmware. CR/LF, spaces, "?"
+' and "#" all fall outside the charset, so the NORMALIZED value a pin yields
+' can never splice a header or a query — the promise the resolver keeps by
+' adopting that value, never the raw pin. Bounded at 200 chars: a mount point
+' is short by nature; anything longer is a payload, not a path.
+' @param wsPath Object - the raw pin (Dynamic at the door, convict-not-abort)
+' @return Boolean
+function SyncPlayWsPathValid(wsPath as Object) as Boolean
+    return SyncPlayWsPathNormalized(wsPath) <> ""
 end function
 
 ' MJ-8: ONE dial lifecycle - socket (with OS keepalive), WS handshake, the

@@ -23,6 +23,13 @@
 '                  never silently downgraded).
 '   ws_path        a single absolute path, leading "/", path-safe charset
 '                  (the hub twin's grammar), bounded 200.
+' ADOPTION LAW (r1 CRITICAL cure): each leg adopts the value its parser
+' VALIDATED — the trimmed path, the parsed host — never the raw pin, so a
+' padded pin can neither reach the wire carrying whitespace nor survive
+' validation only to be refused by the handshake builder. The authority host
+' carries its own charset (the twin's [A-Za-z0-9._-] plus a bracketed IPv6
+' literal), which is how a space-bearing "host" and a bare IPv6 are refused
+' as grammar instead of dialed as garbage.
 ' Absent/blank keys keep today's literal law; a malformed pin fails SOFT
 ' back to it with a loud notice. Accepted values still ride the ONE
 ' handshake builder, so BuildHandshakeRequest's CR/LF choke
@@ -307,4 +314,103 @@ sub TestSeamRidesTheHandshakeChoke()
     poisoned = proto.BuildHandshakeRequest("evil" + Chr(13) + Chr(10) + "X-Injected: 1", 8097, "/syncplay", keyB64)
     if poisoned <> invalid then seamFail("handshake choke stopped convicting a CRLF host")
     seamTrailer("TestSeamRidesTheHandshakeChoke")
+end sub
+
+' THE ADOPTION LAW. A padded pin is adopted in the form the grammar checked,
+' never as the raw string. Two measured defects this pins shut: " /syncplay "
+' used to reach the wire as `GET  /syncplay  HTTP/1.1` — a request line padded
+' on both sides of the target, the exact shape the charset check was written to
+' make impossible (it convicts spaces in the TRIMMED value and then handed the
+' untrimmed one back as a mere Boolean). And "/syncplay" + CRLF passed the
+' trimmed check, was adopted raw, and was then refused by BuildHandshakeRequest
+' — so the dial died at builder time and spent the whole reconnect ladder on a
+' permanently-poisoned pin, with the documented soft fallback and its loud
+' print never firing.
+sub TestSeamPathAdoptsTheValidatedValue()
+    seamClearPins()
+    s = GetStorage()
+    ' Surrounding whitespace — of every kind an operator can paste — is
+    ' normalized away by the parser that checks it.
+    if SyncPlayWsPathNormalized(" /syncplay ") <> "/syncplay" then seamFail("space-padded pin not normalized")
+    if SyncPlayWsPathNormalized(Chr(9) + "/relay-ws ") <> "/relay-ws" then seamFail("tab-padded pin not normalized")
+    if SyncPlayWsPathNormalized("/syncplay" + Chr(13) + Chr(10)) <> "/syncplay" then seamFail("CRLF-padded pin not normalized")
+    ' A refusal answers "", never a value — and the sentinel cannot collide
+    ' with a real path, because the grammar minimum is two bytes.
+    if SyncPlayWsPathNormalized("/a b") <> "" then seamFail("space-bearing pin normalized to a value")
+    if SyncPlayWsPathNormalized("syncplay") <> "" then seamFail("relative pin normalized to a value")
+    if SyncPlayWsPathNormalized("/") <> "" then seamFail("bare root normalized to a value")
+    if SyncPlayWsPathNormalized(invalid) <> "" then seamFail("invalid normalized to a value")
+    if SyncPlayWsPathNormalized(42) <> "" then seamFail("a number normalized to a value")
+    ' The Boolean door and the normalizer can never disagree: one is the other.
+    if SyncPlayWsPathValid("/syncplay" + Chr(13) + Chr(10)) <> (SyncPlayWsPathNormalized("/syncplay" + Chr(13) + Chr(10)) <> "") then seamFail("Valid and Normalized disagree on a padded pin")
+    ' The resolver adopts the CLEAN form — measured by length, since padding
+    ' is invisible between brackets: "/syncplay" is 9 bytes, the raw pin 11.
+    s.set("ws_path", " /syncplay ")
+    d = SyncPlayDialParts("h", 8097, "/syncplay")
+    if d.path <> "/syncplay" then seamFail("space-padded pin adopted raw")
+    if Len(d.path) <> 9 then seamFail("adopted path still carries padding")
+    if Len(SyncPlayWsPathNormalized(" /syncplay ")) <> 9 then seamFail("normalizer returned a padded value")
+    ' ...and the CRLF-padded pin now takes as its clean value instead of
+    ' surviving validation only to die in the builder.
+    s.set("ws_path", "/syncplay" + Chr(13) + Chr(10))
+    d2 = SyncPlayDialParts("h", 8097, "/syncplay")
+    if d2.path <> "/syncplay" then seamFail("CRLF-padded pin not adopted clean")
+    if Instr(1, d2.path, Chr(13)) > 0 or Instr(1, d2.path, Chr(10)) > 0 then seamFail("adopted path carries a header terminator")
+    seamTrailer("TestSeamPathAdoptsTheValidatedValue")
+end sub
+
+' The adoption law end to end, through the REAL builder: every pin arrives
+' padded, and the bytes on the wire are the ones the law promises — one space
+' either side of the request target, the pinned authority on the Host line.
+sub TestSeamPaddedPinsSpliceCleanEndToEnd()
+    seamClearPins()
+    s = GetStorage()
+    s.set("server_ws_url", "  ws://relay.example.com:9001  ")
+    s.set("ws_path", " /relay-ws " + Chr(13) + Chr(10))
+    d = SyncPlayDialParts("192.168.1.5", 8097, "/syncplay")
+    proto = SyncPlayProtocol()
+    keyB64 = "dGhlIHNhbXBsZSBub25jZQ=="
+    req = proto.BuildHandshakeRequest(d.host, d.port, d.path, keyB64)
+    if req = invalid then seamFail("builder refused the normalized seam parts")
+    ' The defect's fingerprint is a doubled space: "GET  /relay-ws  HTTP/1.1".
+    if Left(req, 22) <> "GET /relay-ws HTTP/1.1" then seamFail("padded pin reached the request line")
+    if req.Instr(0, "Host: relay.example.com:9001") <= 0 then seamFail("padded authority pin lost")
+    seamTrailer("TestSeamPaddedPinsSpliceCleanEndToEnd")
+end sub
+
+' The authority host charset (r1 minors). The pre-existing refusals speak "/",
+' "?", "#" and CR/LF only, so two shapes walked through and were adopted: a
+' space-bearing "host" ("ws://a b:9001" — HostOfUrl answers "a b", and a space
+' inside a Host header is malformed HTTP every real listener rejects, leaving
+' the party re-dialing garbage with no notice) and a bare IPv6 ("ws://::1:9001"
+' — HostOfUrl hands back the WHOLE blob because the colon-split cannot
+' disambiguate an unbracketed literal, so the dial got a nonsense name AND
+' silently kept the default port). Both are now refused as grammar, with the
+' loud soft fallback. The bracketed form stays accepted (the twin above),
+' including the embedded-IPv4 shape.
+sub TestSeamHostCharsetRefusals()
+    seamClearPins()
+    s = GetStorage()
+    bad = ["ws://a b:9001", "ws://a b", "ws://h ost:9001", "ws:://::1", "ws://::1:9001", "ws://::1", "ws://[::1", "ws://[]:9001", "ws://[gg::1]:9001", "ws://a(b", "ws://a]b", "ws://a%20b"]
+    for each c in bad
+        p = SyncPlayParseWsAuthority(c)
+        if p <> invalid then seamFail("host charset refused nothing: [" + c + "]")
+        s.set("server_ws_url", c)
+        d = SyncPlayDialParts("derived.host", 8097, "/syncplay")
+        if d.host <> "derived.host" or d.port <> 8097 then seamFail("refused host pin took effect at the resolver: " + c)
+    end for
+    ok = ["ws://h", "ws://a-b.example", "ws://a_b.example", "ws://10.0.0.5:8097", "ws://listener.example.com:9001", "ws://[::1]:9001", "ws://[fe80::1ff:fe23:4567:890a]:9001", "ws://[::ffff:1.2.3.4]"]
+    for each c in ok
+        p = SyncPlayParseWsAuthority(c)
+        if p = invalid then seamFail("host charset refused a valid authority: " + c)
+    end for
+    ' The leaf itself, convict-not-abort at the door.
+    if SyncPlayWsHostValid("a b") then seamFail("host leaf accepted a space")
+    if SyncPlayWsHostValid("::1") then seamFail("host leaf accepted a bare IPv6")
+    if SyncPlayWsHostValid("[") then seamFail("host leaf accepted a lone bracket")
+    if SyncPlayWsHostValid("[::1") then seamFail("host leaf accepted an unclosed bracket")
+    if SyncPlayWsHostValid("[::1]") = false then seamFail("host leaf refused a bracket literal")
+    if SyncPlayWsHostValid(invalid) then seamFail("invalid accepted as a host")
+    if SyncPlayWsHostValid(7) then seamFail("a number accepted as a host")
+    seamTrailer("TestSeamHostCharsetRefusals")
 end sub
