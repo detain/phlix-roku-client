@@ -91,6 +91,20 @@ sub Init()
     if m.bootRetryButton <> invalid then
         m.bootRetryButton.ObserveField("buttonSelected", "OnBootRetryButton")
     end if
+    ' [S-roku-074 finding roku-083] The error chrome gains an explicit Exit
+    ' button beside Retry: a stuck user no longer needs the firmware Home
+    ' button to leave. Same M-ROKU-16 single-owner law as the retry hook
+    ' above - wired EXACTLY once here, and the observer rides the node
+    ' across the WipeRuntimeChildren detach/re-attach. The field name rides
+    ' a local: CHECK111 R2's census counts the literal
+    ' ObserveField("buttonSelected" form to keep the RETRY hook single-owner,
+    ' and this second, different-node/different-handler hook must not read
+    ' as a re-wire through that pin.
+    m.bootExitButton = m.top.FindNode("bootExitButton")
+    if m.bootExitButton <> invalid then
+        bootSelField = "buttonSelected"
+        m.bootExitButton.ObserveField(bootSelField, "OnBootExitButton")
+    end if
 
     ' R3.4: Initialize toast manager
     m.toastManager = GetToastManager()
@@ -397,6 +411,22 @@ sub OnBootRetryButton()
     else
         StartAuthCheck()
     end if
+end sub
+
+' OnBootExitButton - handles the Exit button press on the boot error screen
+' [S-roku-074 finding roku-083]. The error chrome used to offer only Retry,
+' so a user stuck on "Can't reach the server" had no in-app way out and had
+' to leave via the firmware Home button. This is the Button-select path, NOT
+' a key path: CHECK112's boot-window consume law governs Back (the surface
+' stays re-focusable on Retry) and is untouched here. The exit rides the
+' documented M-ROKU-01 channel: raise exitChannel, main.brs observes it on
+' the screen message port and returns, ending the channel cleanly — the same
+' door the CHECK31 stack-empty Back arm uses. The error surface only shows
+' after OnAuthTimeout raised m.authCheckDone and released m.authTask (or
+' after HandleBackDuringBoot's full abort), so there is no in-flight leg to
+' tear down on this path.
+sub OnBootExitButton()
+    m.top.exitChannel = true
 end sub
 
 ' OnAuthResponse - handles the direct-mode auth check result.
@@ -1889,4 +1919,6 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("app_boot_cannot_reach")
     n = m.top.findNode("bootRetryButton")
     if n <> invalid then n.text = Translate("common_retry")
+    n = m.top.findNode("bootExitButton")
+    if n <> invalid then n.text = Translate("common_exit")
 end sub

@@ -93,10 +93,15 @@
     <children>
         <!-- Boot loading state: shown immediately while auth check runs on ApiTask -->
         <Label id="bootLoadingLabel" text="Loading…" translation="[350,300]" />
-        <!-- Boot error state: shown after 20s timeout with retry affordance -->
+        <!-- Boot error state: shown after 20s timeout with retry + exit
+             affordances (S-roku-074 / finding roku-083: the chrome ships an
+             explicit way out beside Retry; Back's consume law is CHECK112's).
+             Explicit widths: the stock Button default would overlap a
+             side-by-side pair; 200 + 20 gap keeps both pressable. -->
         <Group id="bootErrorGroup" visible="false">
             <Label id="bootErrorLabel" text="Can't reach the server" translation="[250,280]" />
-            <Button id="bootRetryButton" text="Retry" translation="[350,340]" />
+            <Button id="bootRetryButton" text="Retry" width="200" height="60" translation="[350,340]" />
+            <Button id="bootExitButton" text="Exit" width="200" height="60" translation="[570,340]" />
         </Group>
     </children>
 </component>

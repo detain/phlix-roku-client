@@ -732,6 +732,32 @@ sub TestBootBackPopsPushedSceneEvenWithBootWindow()
     print "TestBootBackPopsPushedSceneEvenWithBootWindow passed"
 end sub
 
+' [S-roku-074 finding roku-083] The error chrome's Exit affordance: the
+' Button-select path raises the documented exitChannel door (M-ROKU-01, the
+' same one the CHECK31 stack-empty Back arm uses). CHECK112's Back-consume
+' law is a key path and stays owned by the boot-back legs above; this leg
+' pins only that the exit handler exits through the lawful field and nothing
+' else - no task teardown, no observer churn, no Translate on the key path.
+sub TestBootExitButtonRaisesExitChannel()
+    g = GetGlobalAA()
+    SetupBootBackFakeTree()
+    ' The error surface as the user sees it when they reach for Exit:
+    ' check answered, chrome visible, Retry focused.
+    g.authCheckDone = true
+    g.authTask = invalid
+    g.authTimer = invalid
+    g.bootErrorGroup.visible = true
+    assertEqual(g.top.exitChannel, false)
+    OnBootExitButton()
+    assertTrue(g.top.exitChannel)
+    ' Nothing else moved: no detach, no unhook, the surface stays up until
+    ' main.brs ends the loop.
+    assertEqual(g.wipeRemoved.Count(), 0)
+    assertEqual(g.bootBackUnhook.Count(), 0)
+    assertTrue(g.bootErrorGroup.visible)
+    print "TestBootExitButtonRaisesExitChannel passed"
+end sub
+
 ' =============================================================================
 ' [S-roku-22 phlix-roku-021/055] ShowHome dedup + consumer detach-after-stop.
 '
