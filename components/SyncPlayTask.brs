@@ -87,6 +87,20 @@ sub RunSocket()
         return
     end if
 
+    ' [S-roku-063] review roku-072: the operator seam. Two OPTIONAL Storage
+    ' keys (server_ws_url / ws_path) move this dial to the listener the
+    ' operator actually runs; absent/invalid pins keep the parts above, so
+    ' the shipped :8097 / /syncplay law is byte-unchanged. The read is a
+    ' cross-thread read (the keys are written outside this task thread):
+    ' ResetCachedStorage(false) at Task entry is the shipped reader form
+    ' (roku-081 Storage coherence law). Grammar + fallback law: the seam
+    ' section below RunSocket.
+    ResetCachedStorage(false)
+    dial = SyncPlayDialParts(host, port, path)
+    host = dial.host
+    port = dial.port
+    path = dial.path
+
     m.proto = SyncPlayProtocol()
     m.yourId = ""
     m.lastPingT1 = 0&
@@ -179,6 +193,148 @@ sub RunSocket()
 
     Cleanup()
 end sub
+
+' ===========================================
+' WS ENDPOINT SEAM (S-roku-063, review roku-072)
+' ===========================================
+' Two OPTIONAL Storage keys move the dial to an operator's real listener:
+'   server_ws_url  "ws://" + host + optional ":port" — the SyncPlay worker
+'                  authority (NO path: that is ws_path's job). Grammar twin
+'                  of the estate seam (phlix-hub HUB_WS_URL ->
+'                  window.__PHLIX__.wsUrl; @phlix-ui's wsUrl option).
+'   ws_path        a single absolute path (leading "/", path-safe
+'                  characters) the listener mounts the worker on — twin of
+'                  HUB_WS_PATH / __PHLIX__.wsPath.
+' Absent/blank keys keep today's literal law (:8097 / "/syncplay") byte-
+' unchanged. A MALFORMED pin fails SOFT back to that law with a loud notice —
+' the hub twin's posture: the dial must never die on operator hygiene, and a
+' half-parsed value must never be repainted onto the wire. wss:// is
+' malformed HERE (this build's transport is roStreamSocket — plaintext TCP,
+' no TLS): a TLS pin is refused as grammar, NEVER silently downgraded to a
+' cleartext dial of the same host; the credential-custody refusal law stays
+' where M-ROKU-14 put it, upstream at the scene.
+' Custody law: the seam validates BEFORE the splice, and the accepted values
+' still ride the ONE handshake builder — BuildHandshakeRequest's CR/LF choke
+' (phlix-roku-036) remains the last line of defense exactly as it is for the
+' scene-derived parts. The scene-side refusal, the hub-mode panel choke and
+' the single-instantiation census (CHECK54) are all UPSTREAM of this seam
+' and unchanged: the seam relocates the dial target, it never opens a second
+' dial site.
+
+' Resolve the dial parts against the operator seam. Reads the two keys
+' through Storage (the caller has just invalidated this thread's cache) and
+' answers { host, port, path }: each pin that parses wins its leg, anything
+' absent/blank/malformed leaves that leg on the passed-in default.
+' @param host String - the scene-derived host (fallback)
+' @param port Integer - the scene-derived port, today always 8097 (fallback)
+' @param path String - the scene-derived path, today always "/syncplay" (fallback)
+' @return Object - { host: String, port: Integer, path: String }
+function SyncPlayDialParts(host as String, port as Integer, path as String) as Object
+    store = GetStorage()
+
+    urlPin = store.get("server_ws_url")
+    if urlPin <> invalid and urlPin <> "" then
+        seam = SyncPlayParseWsAuthority(urlPin)
+        if seam = invalid then
+            ' Loud notice, honest fallback: the operator sees the pin did not
+            ' take; the party still dials the law it has always dialed.
+            print "[SyncPlay] server_ws_url pin refused (malformed for this build); dialing the derived origin"
+        else
+            host = seam.host
+            if seam.port > 0 then port = seam.port
+        end if
+    end if
+
+    pathPin = store.get("ws_path")
+    if pathPin <> invalid and pathPin <> "" then
+        if SyncPlayWsPathValid(pathPin) then
+            path = pathPin
+        else
+            print "[SyncPlay] ws_path pin refused (malformed); dialing " + path
+        end if
+    end if
+
+    return { host: host, port: port, path: path }
+end function
+
+' Parse the seam authority: "ws://" + host + optional ":port", nothing else.
+' The host runs through the canonical single-source parser (Utilities.brs
+' HostOfUrl — the same choke RT-037 pins for the scene side: IPv6 bracket
+' literals survive, userinfo "user@evil" is refused with ""). A lone CR or
+' LF anywhere in the pin is refused up front — the same pair of bytes the
+' handshake choke convicts at splice time (phlix-roku-036) — so no seam
+' value ever reaches the builder carrying a header terminator.
+' @param wsUrl Object - the raw pin (typed Dynamic at the door: Storage
+'        answers String, but a seam parser must CONVICT junk shapes, not
+'        abort on them)
+' @return Object - { host: String, port: Integer } with port 0 meaning "no
+'         explicit port; keep the default", or invalid when the pin is
+'         malformed for this seam (including any non-ws:// scheme)
+function SyncPlayParseWsAuthority(wsUrl as Object) as Object
+    if wsUrl = invalid then return invalid
+    tp = type(wsUrl)
+    if tp <> "String" and tp <> "roString" then return invalid
+    v = LCase(wsUrl.Trim())
+    if v = "" then return invalid
+    if Instr(1, v, Chr(13)) > 0 or Instr(1, v, Chr(10)) > 0 then return invalid
+    ' ws:// only, and the check is PREFIX-shaped so "wss://…" (whose first
+    ' five bytes are "wss:/") cannot sneak through a sloppy compare: a TLS
+    ' pin is refused as grammar, never downgraded.
+    if Left(v, 5) <> "ws://" then return invalid
+    authority = Mid(v, 6)
+    if authority = "" then return invalid
+    ' No path/query/fragment may ride the authority leg.
+    if Instr(1, authority, "/") > 0 then return invalid
+    if Instr(1, authority, "?") > 0 then return invalid
+    if Instr(1, authority, "#") > 0 then return invalid
+
+    host = HostOfUrl(v)
+    if host = "" then return invalid
+
+    ' HostOfUrl answers the authority MINUS the port, bracket literals
+    ' included ("[::1]"), so whatever trails it is either empty or ":port".
+    rest = Mid(authority, Len(host) + 1)
+    port = 0
+    if rest <> "" then
+        if Left(rest, 1) <> ":" then return invalid
+        portText = Mid(rest, 2)
+        if portText = "" then return invalid
+        for i = 1 to Len(portText)
+            c = Mid(portText, i, 1)
+            if c < "0" or c > "9" then return invalid
+        end for
+        port = Val(portText)
+        if port < 1 or port > 65535 then return invalid
+    end if
+    return { host: host, port: port }
+end function
+
+' Seam grammar for ws_path: a single absolute path — leading "/", at least
+' one character past it, and only path-safe bytes (letters, digits, and
+' "._~/-"). Same charset the hub twin validates (HUB_WS_PATH), and the
+' range-compare idiom is the repo's own IsCanonicalPasswordHash/IsHex40
+' shape: the ranges are ASCII-ordered, so the compares ARE the test —
+' identically on brs and firmware. CR/LF, spaces, "?" and "#" all fall
+' outside the charset, so a path pin can never splice a header or a query.
+' Bounded at 200 chars: a mount point is short by nature; anything longer
+' is a payload, not a path.
+' @param wsPath Object - the raw pin (Dynamic at the door, convict-not-abort)
+' @return Boolean
+function SyncPlayWsPathValid(wsPath as Object) as Boolean
+    if wsPath = invalid then return false
+    tp = type(wsPath)
+    if tp <> "String" and tp <> "roString" then return false
+    v = wsPath.Trim()
+    if Len(v) < 2 then return false
+    if Left(v, 1) <> "/" then return false
+    if Len(v) > 200 then return false
+    for i = 1 to Len(v)
+        c = Mid(v, i, 1)
+        ok = (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c = "." or c = "_" or c = "~" or c = "/" or c = "-"
+        if not ok then return false
+    end for
+    return true
+end function
 
 ' MJ-8: ONE dial lifecycle - socket (with OS keepalive), WS handshake, the
 ' post-handshake group re-join and funnel replay, then the consume loop.

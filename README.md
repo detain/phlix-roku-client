@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **68 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **69 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 68 rooibos suites, one *.test.brs per module
+├── unit/                                   # 69 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── AdminSummaryLaws.test.brs  # admin-summary wire-enum laws (finding phlix-roku-016): frozen user-status/scan-status/scan-type enums, String-only membership gates, label-KEY maps with "" outside the enum, yes/no verdict rows (S-roku-015)
 │   ├── ApiClient.test.brs
@@ -596,6 +596,7 @@ tests/
 │   ├── SyncPlayTaskInboundLaws.test.brs
 │   ├── SyncPlayTaskOutboundLaws.test.brs  # outbound chat/typing command arms: member_id custody, trim, blank no-frame drop, strict-Boolean typing law, short-write exit (S-roku-36c)
 │   ├── SyncPlayTaskTransportReplay.test.brs  # [phlix-roku-059]+[phlix-roku-061]: remembered transport intent + post-re-join replay seam custody (queue/suppress/invalidate/self-heal), playback server_time degradation flagged at the node boundary (S-roku-35)
+│   ├── SyncPlayWsSeamLaws.test.brs  # WS endpoint seam (finding phlix-roku-072): optional server_ws_url/ws_path Storage pins relocate the :8097 /syncplay dial — ws://-only authority through the canonical HostOfUrl choke, path-safe ws_path grammar, malformed pins fail soft to the shipped literal, accepted parts ride the ONE handshake CR/LF choke (S-roku-063)
 │   ├── SyncPlayWsTls.test.brs
 │   ├── TrackSelection.test.brs
 │   ├── TranslateWithParams.test.brs

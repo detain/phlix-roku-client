@@ -281,6 +281,16 @@ const ALLOWED = [
     // functions in source/lib/AdminSummaryLaws.brs — an indexed module, no
     // component door (the MarkerLaws/DeviceSessionsLaws precedent).
     "AdminSummaryLaws",
+    // S-roku-063: the WS endpoint seam (finding phlix-roku-072 — the :8097
+    // /syncplay dial target was a literal law with no operator seam) — two
+    // OPTIONAL Storage keys (server_ws_url / ws_path) resolve at Task entry:
+    // ws://-only authority through the canonical HostOfUrl choke, path-safe
+    // ws_path grammar, malformed pins fail soft to the shipped literal with
+    // a loud notice, and the accepted parts still ride the ONE
+    // BuildHandshakeRequest CR/LF choke. Component scope (SyncPlayDialParts/
+    // SyncPlayParseWsAuthority/SyncPlayWsPathValid); seventh SyncPlayTask
+    // door entry, per-test runs.
+    "SyncPlayWsSeamLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -633,6 +643,10 @@ const EXTRA_SOURCES = {
     // sixteenth PlayerScene entry, one component per suite (brs refuses
     // duplicate global fns across components).
     PlayerSceneAccessUnlock: ["components/PlayerScene.brs"],
+    // S-roku-063 door: the seam resolvers are top-level fns in the task
+    // component; the symbol index auto-resolves the source/lib Storage/
+    // Utilities/SyncPlayProtocol closure (same door family as 36/36c/22/006).
+    SyncPlayWsSeamLaws: ["components/SyncPlayTask.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'
