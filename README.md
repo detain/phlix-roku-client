@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **69 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **72 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 69 rooibos suites, one *.test.brs per module
+├── unit/                                   # 72 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── AdminSummaryLaws.test.brs  # admin-summary wire-enum laws (finding phlix-roku-016): frozen user-status/scan-status/scan-type enums, String-only membership gates, label-KEY maps with "" outside the enum, yes/no verdict rows (S-roku-015)
 │   ├── ApiClient.test.brs
@@ -551,11 +551,13 @@ tests/
 │   ├── DetailSceneStartOver.test.brs  # play-from-beginning options menu: answer-owns-item stamp gate, menu-allowed truth table (playable/resume/pending), completeSession clear leg (S-roku-028)
 │   ├── DetailSceneYear.test.brs
 │   ├── Discovery.test.brs
+│   ├── EpisodeListTaskSeasonBelt.test.brs  # season-row boxed belt (finding roku-005, S-roku-005): TextOrEmpty name / IsBoxedNumber season_number before the typed Title write and str(Int()) lift; predicate shapes + quoted-number refusal + absence sentinels headless; the admitted-number catalog arm rides EXCLUDED_TESTS on the documented Translate wall (S-roku-005)
 │   ├── FavoritesSceneRoutines.test.brs
 │   ├── HomeSceneRoutines.test.brs
 │   ├── HubCommandTaskDrainCustody.test.brs  # hub-command socket read-drain custody (finding roku-025): IsReadable-probed burst drain, split frame completes in one event, handshake gate, MN-14 batch/flush-before-death across chunks (S-roku-022)
 │   ├── HubRelayOriginLaw.test.brs
 │   ├── LibrarySceneRoutines.test.brs
+│   ├── ListTaskCaptionBelt.test.brs  # guide/recording/channel row caption boxed belt (finding roku-005, S-roku-005): TextOrEmpty titles / IsBoxedNumber times before FormatUnixTime's typed crossing, the String compares and the plus-concat; hostile-shape convictions + native no-regression legs headless (S-roku-005)
 │   ├── LiveTvLaws.test.brs  # live-tv DVR laws: playback target, delete-id gate, schedule bodies, task write-guard, deletable table (S-roku-39)
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
@@ -581,6 +583,7 @@ tests/
 │   ├── DeviceSessionsLaws.test.brs  # device-session laws: id-text gate, current truthiness table, caption composition, task guard, renderer latch (S-roku-45b)
 │   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
 │   ├── QuickConnectPairing.test.brs  # pair-by-code laws: code/secret shape mirror, poll decision table, backoff, payload gates (S-roku-09)
+│   ├── RecommendationsRowsBelt.test.brs  # recommendations render boxed belt (finding roku-005, S-roku-005): NormalizeRecommendationRows refuses a non-array list (the .count() render abort), conforms hostile row members via TextOrEmpty/IsBoxedNumber, keeps native rows byte-identical (S-roku-005)
 │   ├── RedirectCustody.test.brs
 │   ├── RemoteKeys.test.brs
 │   ├── SearchSceneRoutines.test.brs

@@ -50,9 +50,14 @@ sub OnRecommendationsResponse(resp as Object)
     m.loadingLabel.visible = false
 
     if resp.ok and resp.data <> invalid then
-        recommendations = resp.data.recommendations
+        ' RT-092 [finding roku-005]: the old loop called .count() on whatever
+        ' the wire placed at recommendations and wrote rec.title/.year/.score/
+        ' .id raw into typed ContentNode fields — a boxed number title or an
+        ' object "array" aborted the RENDER thread. NormalizeRecommendationRows
+        ' below is the belt; the loop only ever sees clean rows.
+        recommendations = NormalizeRecommendationRows(resp.data)
 
-        if recommendations = invalid or recommendations.count() = 0 then
+        if recommendations.Count() = 0 then
             m.emptyLabel.visible = true
             return
         end if
@@ -61,10 +66,12 @@ sub OnRecommendationsResponse(resp as Object)
         for each rec in recommendations
             item = CreateObject("roSGNode", "ContentNode")
             item.Title = rec.title
-            item.Year = rec.year
+            ' year/score ride the NormalizeCollectionItem law: numeric or the
+            ' "no value" invalid sentinel (the field keeps its default).
+            if rec.year <> invalid then item.Year = rec.year
             ' ROK-S3: lazy poster - URL stored now, HDPosterUrl set by the focus-window activator
             SetLazyPosterUrl(item, rec, "posterUrl")
-            item.Score = rec.score
+            if rec.score <> invalid then item.Score = rec.score
             item.Id = rec.id
             content.AppendChild(item)
         end for
@@ -77,6 +84,40 @@ sub OnRecommendationsResponse(resp as Object)
         m.emptyLabel.visible = true
     end if
 end sub
+
+' Normalize the recommendations envelope payload into display rows. Pure:
+' no node, no m state (headless-reachable through the component door).
+' `data` may be any decoded shape: a non-assoc or a payload whose
+' recommendations is not a real roArray answers [] (the caller's empty
+' state) — never a .count() abort. Per row: title/id ride TextOrEmpty (real
+' strings byte-identical, every other shape answers the "" sentinel);
+' year/score ride IsBoxedNumber (numeric passes as the NATIVE member, any
+' other shape answers invalid = "no value"); posterUrl rides TextOrEmpty so
+' SetLazyPosterUrl's typed _lazyPosterUrl write never meets a boxed number.
+' @param data Object - resp.data from the getRecommendations envelope (any shape)
+' @return Object - roArray of normalized row assocarrays ([] when no usable list)
+function NormalizeRecommendationRows(data as Object) as Object
+    rows = []
+    if data = invalid or type(data) <> "roAssociativeArray" then return rows
+    recs = data.recommendations
+    if recs = invalid or type(recs) <> "roArray" then return rows
+    for each rec in recs
+        if rec <> invalid and type(rec) = "roAssociativeArray" then
+            year = invalid
+            if IsBoxedNumber(rec.year) then year = rec.year
+            score = invalid
+            if IsBoxedNumber(rec.score) then score = rec.score
+            rows.Push({
+                title: TextOrEmpty(rec.title),
+                year: year,
+                score: score,
+                id: TextOrEmpty(rec.id),
+                posterUrl: TextOrEmpty(rec.posterUrl)
+            })
+        end if
+    end for
+    return rows
+end function
 
 ' ROK-S3: activate the posters around the focused row (windowed, O(window)).
 sub OnItemFocused(event as Object)

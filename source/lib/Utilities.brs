@@ -1206,20 +1206,20 @@ end function
 
 ' Build a one-line caption for an episode list row. When episode_number is
 ' present: "E<n>. <episode_title or name>"; otherwise just the name. Guards every
-' invalid/missing field.
+' invalid/missing field. RT-092 [finding roku-005]: the title arms ride
+' TextOrEmpty (a boxed number/name-as-number answers "" instead of reaching a
+' String sink) and episode_number is gated with IsBoxedNumber before Int() —
+' the old DoesExist + `<> invalid` gate waved a quoted number into the
+' str(Int(...)) lift, a Type Mismatch abort of the render thread.
 ' @param item Object - an episode media-item assocarray (may be invalid)
 ' @return String - the caption (empty string when item is invalid)
 function EpisodeCaption(item as Object) as String
     if item = invalid then return ""
 
-    title = ""
-    if item.DoesExist("episode_title") and item.episode_title <> invalid and item.episode_title <> "" then
-        title = item.episode_title
-    else if item.DoesExist("name") and item.name <> invalid then
-        title = item.name
-    end if
+    title = TextOrEmpty(item.episode_title)
+    if title = "" then title = TextOrEmpty(item.name)
 
-    if item.DoesExist("episode_number") and item.episode_number <> invalid then
+    if IsBoxedNumber(item.episode_number) then
         return "E" + str(Int(item.episode_number)).trim() + ". " + title
     end if
 
@@ -1277,6 +1277,12 @@ end function
 ' then metadata fallback. metadata may arrive as a non-assoc string, so only read
 ' its keys when it is an roAssociativeArray (mirrors HomeScene.ContinuePosterUrl).
 ' The raw row's top-level `id` IS the playable media_item id. Guards invalid.
+' RT-092 [finding roku-005] lift law (same as NormalizeCollectionItem): id/name/
+' artist ride TextOrEmpty (real strings byte-identical, every other decoded
+' shape answers the "" sentinel) and the numbers are gated with IsBoxedNumber
+' before the Int() lift — the old DoesExist + `<> invalid` gates screened
+' absence only, so a boxed String reached Int() and a boxed number reached the
+' String sinks, both Type Mismatch aborts of the task thread.
 ' @param raw Object - a raw media-item row (may be invalid)
 ' @return Object - the flattened track assocarray (sentinel {} when raw invalid)
 function NormalizeAlbumTrack(raw as Object) as Object
@@ -1290,39 +1296,35 @@ function NormalizeAlbumTrack(raw as Object) as Object
     end if
 
     ' id is always top-level on the raw row.
-    if raw.DoesExist("id") and raw.id <> invalid then track.id = raw.id
+    track.id = TextOrEmpty(raw.id)
 
     ' name = metadata.title -> top-level name -> "".
-    if meta <> invalid and meta.DoesExist("title") and meta.title <> invalid and meta.title <> "" then
-        track.name = meta.title
-    else if raw.DoesExist("name") and raw.name <> invalid then
-        track.name = raw.name
-    end if
+    if meta <> invalid then track.name = TextOrEmpty(meta.title)
+    if track.name = "" then track.name = TextOrEmpty(raw.name)
 
     ' artist: top-level then metadata.
-    if raw.DoesExist("artist") and raw.artist <> invalid then
-        track.artist = raw.artist
-    else if meta <> invalid and meta.DoesExist("artist") and meta.artist <> invalid then
-        track.artist = meta.artist
-    end if
+    track.artist = TextOrEmpty(raw.artist)
+    if track.artist = "" and meta <> invalid then track.artist = TextOrEmpty(meta.artist)
 
-    ' track_number / disc_number: top-level then metadata; default 0.
-    if raw.DoesExist("track_number") and raw.track_number <> invalid then
+    ' track_number / disc_number: top-level then metadata; default 0. A
+    ' present-but-non-numeric top-level value falls through to metadata, which
+    ' the old gate waved straight into Int().
+    if IsBoxedNumber(raw.track_number) then
         track.track_number = Int(raw.track_number)
-    else if meta <> invalid and meta.DoesExist("track_number") and meta.track_number <> invalid then
+    else if meta <> invalid and IsBoxedNumber(meta.track_number) then
         track.track_number = Int(meta.track_number)
     end if
 
-    if raw.DoesExist("disc_number") and raw.disc_number <> invalid then
+    if IsBoxedNumber(raw.disc_number) then
         track.disc_number = Int(raw.disc_number)
-    else if meta <> invalid and meta.DoesExist("disc_number") and meta.disc_number <> invalid then
+    else if meta <> invalid and IsBoxedNumber(meta.disc_number) then
         track.disc_number = Int(meta.disc_number)
     end if
 
     ' duration_secs: top-level then metadata; default 0.
-    if raw.DoesExist("duration_secs") and raw.duration_secs <> invalid then
+    if IsBoxedNumber(raw.duration_secs) then
         track.duration_secs = Int(raw.duration_secs)
-    else if meta <> invalid and meta.DoesExist("duration_secs") and meta.duration_secs <> invalid then
+    else if meta <> invalid and IsBoxedNumber(meta.duration_secs) then
         track.duration_secs = Int(meta.duration_secs)
     end if
 
@@ -1426,21 +1428,24 @@ end function
 
 ' Build a one-line caption for a track list row: "<track_number>. <name>" when
 ' track_number>0 else just <name>; appends "  (mm:ss)" via FormatTime when
-' duration_secs>0. Guards invalid.
+' duration_secs>0. Guards invalid. RT-092 [finding roku-005]: name rides
+' TextOrEmpty and both numbers ride the IsBoxedNumber gate before their Int()
+' lifts — DoesExist + `<> invalid` screened absence only, so a boxed String
+' track_number reached str(Int(...)) and a boxed number name reached the
+' plus-concat, both Type Mismatch aborts.
 ' @param track Object - a normalized track assocarray (may be invalid)
 ' @return String - the caption (empty string when track is invalid)
 function TrackCaption(track as Object) as String
     if track = invalid then return ""
 
-    name = ""
-    if track.DoesExist("name") and track.name <> invalid then name = track.name
+    name = TextOrEmpty(track.name)
 
     caption = name
-    if track.DoesExist("track_number") and track.track_number <> invalid and Int(track.track_number) > 0 then
+    if IsBoxedNumber(track.track_number) and Int(track.track_number) > 0 then
         caption = str(Int(track.track_number)).trim() + ". " + name
     end if
 
-    if track.DoesExist("duration_secs") and track.duration_secs <> invalid and Int(track.duration_secs) > 0 then
+    if IsBoxedNumber(track.duration_secs) and Int(track.duration_secs) > 0 then
         caption = caption + "  (" + FormatTime(track.duration_secs) + ")"
     end if
 
@@ -1449,20 +1454,24 @@ end function
 
 ' Build a one-line caption for an album list row: "<name> — <artist>" plus
 ' " (<year>)" when a year is present. Guards every invalid/missing field.
+' RT-092 [finding roku-005]: name/artist ride TextOrEmpty and year is gated
+' with IsBoxedNumber before str(Int(...)) — the old gates screened absence
+' only, so a boxed number name or a quoted year reached a String sink / the
+' Int() lift and aborted the thread.
 ' @param album Object - an album assocarray (may be invalid)
 ' @return String - the caption (empty string when album is invalid)
 function AlbumCaption(album as Object) as String
     if album = invalid then return ""
 
-    name = ""
-    if album.DoesExist("name") and album.name <> invalid then name = album.name
+    name = TextOrEmpty(album.name)
 
     caption = name
-    if album.DoesExist("artist") and album.artist <> invalid and album.artist <> "" then
-        caption = caption + " — " + album.artist
+    artist = TextOrEmpty(album.artist)
+    if artist <> "" then
+        caption = caption + " — " + artist
     end if
 
-    if album.DoesExist("year") and album.year <> invalid then
+    if IsBoxedNumber(album.year) then
         yearStr = str(Int(album.year)).trim()
         if yearStr <> "0" then caption = caption + " (" + yearStr + ")"
     end if
@@ -1472,13 +1481,15 @@ end function
 
 ' Build the label for a photo album: its date ("YYYY-MM-DD"), mapping the
 ' server sentinel "Unknown" (and invalid/empty) -> "Undated". Guards invalid.
+' RT-092 [finding roku-005]: date rides TextOrEmpty — a boxed number under
+' `date` met the `= ""` / `= "Unknown"` String compares straight on the old
+' `<> invalid` gate, the class this choke exists to stop.
 ' @param album Object - a photo-album assocarray (may be invalid)
 ' @return String - the album date label, or "Undated"
 function PhotoAlbumCaption(album as Object) as String
     if album = invalid then return Translate("utilities_photo_album_undated")
 
-    date = ""
-    if album.DoesExist("date") and album.date <> invalid then date = album.date
+    date = TextOrEmpty(album.date)
 
     if date = "" or date = "Unknown" then return Translate("utilities_photo_album_undated")
 
@@ -1506,15 +1517,15 @@ function FormatExifSummary(exif as Object) as String
 
     lines = []
 
+    ' RT-092 [finding roku-005]: every text arm rides TextOrEmpty and every
+    ' numeric arm rides IsBoxedNumber before its Int() lift. The old
+    ' DoesExist + `<> invalid` + `<> ""` gates screened absence but waved a
+    ' boxed number into the String compares/concat and a quoted number into
+    ' Int() — both Type Mismatch aborts of the photo viewer render.
+
     ' Camera: camera_make + camera_model (emit if either present).
-    make = ""
-    if exif.DoesExist("camera_make") and exif.camera_make <> invalid and exif.camera_make <> "" then
-        make = exif.camera_make
-    end if
-    model = ""
-    if exif.DoesExist("camera_model") and exif.camera_model <> invalid and exif.camera_model <> "" then
-        model = exif.camera_model
-    end if
+    make = TextOrEmpty(exif.camera_make)
+    model = TextOrEmpty(exif.camera_model)
     if make <> "" or model <> "" then
         camera = make
         if make <> "" and model <> "" then
@@ -1526,22 +1537,26 @@ function FormatExifSummary(exif as Object) as String
     end if
 
     ' Lens.
-    if exif.DoesExist("lens") and exif.lens <> invalid and exif.lens <> "" then
-        lines.Push(exif.lens)
+    lens = TextOrEmpty(exif.lens)
+    if lens <> "" then
+        lines.Push(lens)
     end if
 
     ' Settings: aperture • shutter_speed • focal_length • "ISO "+iso.
     settings = []
-    if exif.DoesExist("aperture") and exif.aperture <> invalid and exif.aperture <> "" then
-        settings.Push(exif.aperture)
+    aperture = TextOrEmpty(exif.aperture)
+    if aperture <> "" then
+        settings.Push(aperture)
     end if
-    if exif.DoesExist("shutter_speed") and exif.shutter_speed <> invalid and exif.shutter_speed <> "" then
-        settings.Push(exif.shutter_speed)
+    shutter = TextOrEmpty(exif.shutter_speed)
+    if shutter <> "" then
+        settings.Push(shutter)
     end if
-    if exif.DoesExist("focal_length") and exif.focal_length <> invalid and exif.focal_length <> "" then
-        settings.Push(exif.focal_length)
+    focal = TextOrEmpty(exif.focal_length)
+    if focal <> "" then
+        settings.Push(focal)
     end if
-    if exif.DoesExist("iso") and exif.iso <> invalid then
+    if IsBoxedNumber(exif.iso) then
         isoVal = Int(exif.iso)
         if isoVal > 0 then settings.Push(Translate("utilities_iso_prefix") + str(isoVal).trim())
     end if
@@ -1549,8 +1564,8 @@ function FormatExifSummary(exif as Object) as String
         lines.Push(JoinStrings(settings, "  •  "))
     end if
 
-    ' Dimensions: width × height (emit only when BOTH are valid Ints > 0).
-    if exif.DoesExist("width") and exif.width <> invalid and exif.DoesExist("height") and exif.height <> invalid then
+    ' Dimensions: width × height (emit only when BOTH are boxed numbers > 0).
+    if IsBoxedNumber(exif.width) and IsBoxedNumber(exif.height) then
         w = Int(exif.width)
         h = Int(exif.height)
         if w > 0 and h > 0 then
@@ -1559,23 +1574,26 @@ function FormatExifSummary(exif as Object) as String
     end if
 
     ' Date: date_taken_formatted -> date_taken_year. The year may arrive as a
-    ' String ("YYYY") or an Integer, so branch on type — comparing an Integer
-    ' with "" raises a runtime type-mismatch (would crash the viewer render).
-    if exif.DoesExist("date_taken_formatted") and exif.date_taken_formatted <> invalid and exif.date_taken_formatted <> "" then
-        lines.Push(exif.date_taken_formatted)
-    else if exif.DoesExist("date_taken_year") and exif.date_taken_year <> invalid then
-        yearValue = exif.date_taken_year
-        if type(yearValue) = "String" or type(yearValue) = "roString" then
-            if yearValue <> "" then lines.Push(yearValue)
-        else
-            yearInt = Int(yearValue)
+    ' String ("YYYY") or a boxed number — the old code branched on type() for
+    ' exactly this; TextOrEmpty and IsBoxedNumber are that branch in idiom
+    ' form (a third shape answers neither and is skipped, never Int()'d).
+    formatted = TextOrEmpty(exif.date_taken_formatted)
+    if formatted <> "" then
+        lines.Push(formatted)
+    else
+        yearText = TextOrEmpty(exif.date_taken_year)
+        if yearText <> "" then
+            lines.Push(yearText)
+        else if IsBoxedNumber(exif.date_taken_year) then
+            yearInt = Int(exif.date_taken_year)
             if yearInt > 0 then lines.Push(str(yearInt).trim())
         end if
     end if
 
     ' GPS: gps_display (already "lat, lng" formatted).
-    if exif.DoesExist("gps_display") and exif.gps_display <> invalid and exif.gps_display <> "" then
-        lines.Push(exif.gps_display)
+    gps = TextOrEmpty(exif.gps_display)
+    if gps <> "" then
+        lines.Push(gps)
     end if
 
     if lines.Count() = 0 then return ""

@@ -78,19 +78,18 @@ sub LoadList()
     content = CreateObject("roSGNode", "ContentNode")
 
     for each item in sortedItems
+        ' RT-092 [finding roku-005]: item.type/id cross typed String sinks and a
+        ' boxed shape met the `= "season"` compare — every raw read below rides
+        ' TextOrEmpty / IsBoxedNumber, the same lift law NormalizeCollectionItem
+        ' carries for id/name/type.
+        rowType = TextOrEmpty(item.type)
         if itemType = "season" then
             caption = EpisodeCaption(item)
         else
             ' For series, show season name or "Season N" for seasons,
             ' episode caption for episodes (flat-show case).
-            if item.type = "season" then
-                if item.DoesExist("name") and item.name <> invalid and item.name <> "" then
-                    caption = item.name
-                else if item.DoesExist("season_number") and item.season_number <> invalid then
-                    caption = TranslateWithParams("common_season_number", { number: str(Int(item.season_number)).trim() })
-                else
-                    caption = ""
-                end if
+            if rowType = "season" then
+                caption = SeasonRowCaption(item)
             else
                 caption = EpisodeCaption(item)
             end if
@@ -100,8 +99,8 @@ sub LoadList()
             Title: caption
             accessibleLabel: caption
             ShortDescriptionLine1: caption
-            Type: item.type
-            id: item.id
+            Type: rowType
+            id: TextOrEmpty(item.id)
         })
 
         ' ROK-S23 / ROK-24: per-user watched/progress cue on the tile's second
@@ -112,8 +111,9 @@ sub LoadList()
             if stateCaption <> "" then contentItem.ShortDescriptionLine2 = stateCaption
         end if
 
-        if item.overview <> invalid then
-            contentItem.Description = item.overview
+        overviewText = TextOrEmpty(item.overview)
+        if overviewText <> "" then
+            contentItem.Description = overviewText
         end if
 
         ' poster_url is an absolute URL (TMDB or local) or null.
@@ -126,3 +126,22 @@ sub LoadList()
     m.top.items = sortedItems
     m.top.ok = true
 end sub
+
+' Caption for a season row: the server name when it is a real string, else
+' "Season N" from a boxed-number season_number, else "". RT-092 [finding
+' roku-005] belt, extracted so the headless door can run hostile shapes
+' through it (the old DoesExist + `<> invalid` gate waved a quoted
+' season_number into str(Int(...)) and a boxed number name into the typed
+' Title write — both task-thread Type Mismatch aborts). Pure: no node, no m
+' state; TranslateWithParams resolves through the task's Utilities closure.
+' @param item Object - a raw season row (may be invalid / malformed shape)
+' @return String - the caption ("" when neither field answers its shape)
+function SeasonRowCaption(item as Object) as String
+    if item = invalid then return ""
+
+    caption = TextOrEmpty(item.name)
+    if caption = "" and IsBoxedNumber(item.season_number) then
+        caption = TranslateWithParams("common_season_number", { number: str(Int(item.season_number)).trim() })
+    end if
+    return caption
+end function

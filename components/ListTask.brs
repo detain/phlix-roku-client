@@ -169,18 +169,20 @@ end sub
 ' -----------------------------------------------------------------------
 
 ' Caption for a program row: "<M/D H:MM>  <title>".
+' RT-092 [finding roku-005]: start_time is gated with IsBoxedNumber before
+' FormatUnixTime's typed Double crossing and title rides TextOrEmpty — the
+' old DoesExist + `<> invalid` gate waved a quoted number into the numeric
+' parameter and a boxed number title into the plus-concat, aborting this
+' task thread (the whole guide list dies, not just the row).
 function ProgramRowCaption(program as Object) as String
     if program = invalid then return ""
 
     timeText = ""
-    if program.DoesExist("start_time") and program.start_time <> invalid then
+    if IsBoxedNumber(program.start_time) then
         timeText = FormatUnixTime(program.start_time)
     end if
 
-    title = ""
-    if program.DoesExist("title") and program.title <> invalid and program.title <> "" then
-        title = program.title
-    end if
+    title = TextOrEmpty(program.title)
 
     if timeText <> "" and title <> "" then return timeText + "  " + title
     if timeText <> "" then return timeText
@@ -188,18 +190,14 @@ function ProgramRowCaption(program as Object) as String
 end function
 
 ' Caption for a recording row: "<title>  (<status>) — <M/D H:MM>".
+' RT-092 [finding roku-005]: same belt — title/status through TextOrEmpty,
+' start_time through the IsBoxedNumber gate before FormatUnixTime.
 function RecordingRowCaption(recording as Object) as String
     if recording = invalid then return ""
 
-    title = ""
-    if recording.DoesExist("title") and recording.title <> invalid and recording.title <> "" then
-        title = recording.title
-    end if
+    title = TextOrEmpty(recording.title)
 
-    status = ""
-    if recording.DoesExist("status") and recording.status <> invalid and recording.status <> "" then
-        status = recording.status
-    end if
+    status = TextOrEmpty(recording.status)
 
     caption = title
     if caption = "" then
@@ -213,7 +211,7 @@ function RecordingRowCaption(recording as Object) as String
     end if
 
     timeText = ""
-    if recording.DoesExist("start_time") and recording.start_time <> invalid then
+    if IsBoxedNumber(recording.start_time) then
         timeText = FormatUnixTime(recording.start_time)
     end if
     if timeText <> "" then caption = caption + " — " + timeText
@@ -222,18 +220,18 @@ function RecordingRowCaption(recording as Object) as String
 end function
 
 ' Caption for a channel row: "<number>  <name>".
+' RT-092 [finding roku-005]: number is gated with IsBoxedNumber before
+' str(Int(...)) and name rides TextOrEmpty — a boxed String number reached
+' the Int() lift and a boxed number name reached the concat on the old gate.
 function ChannelRowCaption(channel as Object) as String
     if channel = invalid then return ""
 
     number = ""
-    if channel.DoesExist("number") and channel.number <> invalid then
+    if IsBoxedNumber(channel.number) then
         number = str(Int(channel.number)).trim()
     end if
 
-    name = ""
-    if channel.DoesExist("name") and channel.name <> invalid and channel.name <> "" then
-        name = channel.name
-    end if
+    name = TextOrEmpty(channel.name)
 
     if number <> "" and name <> "" then return number + "  " + name
     if number <> "" then return number

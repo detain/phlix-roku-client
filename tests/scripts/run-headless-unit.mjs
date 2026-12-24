@@ -291,6 +291,15 @@ const ALLOWED = [
     // SyncPlayParseWsAuthority/SyncPlayWsPathValid); seventh SyncPlayTask
     // door entry, per-test runs.
     "SyncPlayWsSeamLaws",
+    // S-roku-005: the RT-092 boxed belt across the caption/normalize helpers
+    // (finding roku-005 High) — ListTask's three row captions, EpisodeListTask's
+    // season arm (extracted as SeasonRowCaption) and RecommendationsScene's
+    // response normalize (extracted as NormalizeRecommendationRows) gate every
+    // decoded-wire read with TextOrEmpty / IsBoxedNumber before it meets a
+    // typed crossing, a String compare or the Int() lift. Component scope,
+    // one door per component (brs refuses duplicate global fns across
+    // components — ListTask and EpisodeListTask both own an Init).
+    "ListTaskCaptionBelt", "EpisodeListTaskSeasonBelt", "RecommendationsRowsBelt",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -458,6 +467,22 @@ const EXCLUDED_TESTS = {
     PlayerSceneChapterBelt: {
         TestChapterIndexSkipsBoxedStringRow: "brs gap [S-roku-023 measured]: the leg's row 0 is a quoted number, so the getter's ONLY route past it is the nextGetChapter: label and brs 0.45 throws 'Not implemented' executing any label line (measured; the first-row HIT legs, which return before the label, run green); device runs execute it (labels are core BrightScript) — label-route shape pinned by EXCLUSION_CHECKS",
         TestChapterIndexSkipsInvalidAndMissingRows: "brs gap [S-roku-023 measured]: same nextGetChapter: label-route crash — the leg's conviction starts on malformed row 0, skippable only via the label; the absence arms themselves are unchanged by the cure; device runs execute it — label-route shape pinned by EXCLUSION_CHECKS",
+    },
+    // [S-roku-005] The season arm's admitted-number leg is the era's
+    // largest documented brs family: SeasonRowCaption's boxed-number route
+    // calls TranslateWithParams -> Translate, whose LoadLocaleStrings._loaded
+    // function-object state brs 0.45 cannot read (measured at this commit:
+    // 'Attempting to retrieve property from non-iterable value' at
+    // Utilities.brs:2050 — the same wall the 20-leg Translate cluster rides;
+    // Utilities::LoadLocaleStringsFunctionObjectState is the family pin and
+    // reddens the moment the GetGlobalAA carrier cure lands, forcing this
+    // leg's re-measure). The belt's decision ITSELF is headless-pinned by
+    // TestSeasonBeltPredicateShapes (IsBoxedNumber admits the native
+    // integer, refuses the quoted one) and the quoted-number conviction by
+    // TestSeasonRowCaptionQuotedSeasonNumberSkipped; device runs execute
+    // this leg whole.
+    EpisodeListTaskSeasonBelt: {
+        TestSeasonRowCaptionBoxedNumberNameFallsToNumber: "brs gap [S-roku-005 measured]: the admitted-number arm routes through TranslateWithParams -> Translate -> LoadLocaleStrings._loaded, which brs 0.45 cannot read (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050; the documented Translate family wall); device runs execute it — carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState) and the belt's own gate by EpisodeListTaskSeasonBelt::SeasonCaptionBelt",
     },
     // [S-roku-037 / roku-042] DISCOVERED BY INVERTING THE TRAILER DOOR TO
     // OPT-OUT. Five of the nine TrackSelection legs executed 'green' (HDR-OK)
@@ -647,6 +672,16 @@ const EXTRA_SOURCES = {
     // component; the symbol index auto-resolves the source/lib Storage/
     // Utilities/SyncPlayProtocol closure (same door family as 36/36c/22/006).
     SyncPlayWsSeamLaws: ["components/SyncPlayTask.brs"],
+    // S-roku-005 doors: the caption/normalize belts are component scope
+    // (ProgramRowCaption/RecordingRowCaption/ChannelRowCaption;
+    // SeasonRowCaption; NormalizeRecommendationRows) — the belt arms the
+    // LoadList/OnRecommendationsResponse loops run inline, extracted to
+    // pure top-level fns so the headless door convicts them (the node
+    // writes themselves stay device venue: brs has no roSGNode AddChild).
+    // The symbol index auto-resolves the source/lib Utilities closure.
+    ListTaskCaptionBelt: ["components/ListTask.brs"],
+    EpisodeListTaskSeasonBelt: ["components/EpisodeListTask.brs"],
+    RecommendationsRowsBelt: ["components/RecommendationsScene.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'
@@ -1071,6 +1106,24 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion mislabeled: the getter no longer carries the IsBoxedNumber gate the legs cite — re-measure");
         }
     },
+    // [S-roku-005] The season arm's admitted-number exclusion: the leg sits
+    // out ONLY while SeasonRowCaption's admitted-number arm still routes
+    // through TranslateWithParams (the carrier wall is pinned by
+    // Utilities::LoadLocaleStringsFunctionObjectState above) AND the belt
+    // the leg convicts is still shipped. If the catalog route goes, the leg
+    // must be re-run headless; if the gate itself goes, the cure regressed —
+    // both abort the run loudly.
+    "EpisodeListTaskSeasonBelt::SeasonCaptionBelt": (load) => {
+        const src = fs.readFileSync(path.join(REPO, "components/EpisodeListTask.brs"), "utf8");
+        const body = functionBody(src, "SeasonRowCaption");
+        if (!body) throw new Error("exclusion check: SeasonRowCaption definition not found");
+        if (!/IsBoxedNumber\(item\.season_number\)/.test(body)) {
+            throw new Error("exclusion mislabeled: SeasonRowCaption no longer carries the IsBoxedNumber gate the leg cites — re-measure");
+        }
+        if (!/TranslateWithParams\(/.test(body)) {
+            throw new Error("exclusion stale: SeasonRowCaption no longer routes the admitted-number arm through TranslateWithParams — re-run the leg and re-admit");
+        }
+    },
 };
 
 // [S-roku-18 / phlix-roku-048] The extractor used to match `sub Test...`
@@ -1100,7 +1153,7 @@ const testRe = /^\s*(?:sub|function)\s+(Test[A-Za-z0-9_]*)/im;
 const COVERAGE_FLOOR = {
     suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
     executed: 486,      // legs executed (test disappearance -> red)
-    excludedMax: 57,    // legs excluded (silent exclusion growth -> red); re-blessed 50->57 IN THE S-roku-037 commit that inverted the trailer door to opt-OUT — the seven boxed-typed-return legs it convicted as vacuous passes (reasons + pins above) moved executed->excluded, measured red first per the rotation law
+    excludedMax: 58,    // legs excluded (silent exclusion growth -> red); re-blessed 50->57 IN THE S-roku-037 commit that inverted the trailer door to opt-OUT — the seven boxed-typed-return legs it convicted as vacuous passes (reasons + pins above) moved executed->excluded, measured red first per the rotation law; re-blessed 57->58 IN THE S-roku-005 commit that admitted EpisodeListTaskSeasonBelt — the Translate-family wall (documented cluster, pin above) moves its admitted-number conviction executed->excluded, measured red first
     checks: 23,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite; S-roku-037 adds three pins (23->26) — the MINIMUM stays 23, growth is free
 };
 
