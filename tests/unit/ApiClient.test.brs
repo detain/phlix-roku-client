@@ -540,3 +540,145 @@ sub TestSubtitleDownloadRequestShapes()
 
     print "TestSubtitleDownloadRequestShapes passed"
 end sub
+
+' ===========================================
+' ROKU-039 — refresh failure triage (finding roku-039)
+' ===========================================
+
+' Door helper: an ApiClient whose transport is stubbed at the sendRaw
+' member slot (the m.stubEnv precedent above rides request()). The
+' scripted raw answers per path: the original call gets stubFirstRaw,
+' a /auth/refresh attempt gets stubRefreshRaw, and refreshCalls counts
+' the dials so a backoff-SKIPPED cycle is observable (the count must
+' not move).
+function HdrRefreshClient(firstRaw as Object, refreshRaw as Object) as Object
+    client = ApiClient("http://localhost:8096")
+    client.setToken("r39-token")
+    client.setRefreshToken("r39-refresh")
+    client.refreshCalls = 0
+    client.sendRaw = function(method as String, path as String, body as Object) as Object
+        if path = "/auth/refresh" then
+            m.refreshCalls = m.refreshCalls + 1
+            return m.stubRefreshRaw
+        end if
+        return m.stubFirstRaw
+    end function
+    client.stubFirstRaw = firstRaw
+    client.stubRefreshRaw = refreshRaw
+    return client
+end function
+
+sub TestRefreshTriageLeaves()
+    ' The verdict law: only an explicit auth rejection answered by
+    ' /auth/refresh proves the stored token dead.
+    assertTrue(IsRefreshRevocationCode(401), "401 is a revocation verdict")
+    assertTrue(IsRefreshRevocationCode(403), "403 is a revocation verdict")
+    assertFalse(IsRefreshRevocationCode(429), "429 throttles, never revokes")
+    assertFalse(IsRefreshRevocationCode(500), "5xx is the server admitting IT is broken")
+    assertFalse(IsRefreshRevocationCode(502), "bad-gateway carries no verdict")
+    assertFalse(IsRefreshRevocationCode(0), "the no-response transport class carries no verdict")
+    assertFalse(IsRefreshRevocationCode(200), "a success code is not a revocation")
+
+    ' Ladder prose-vs-table pin (1-based on the failure COUNT, per the
+    ' zero-based SyncPlayBackoffMs drift lesson): rungs 2000/5000/15000/
+    ' 60000, then the 60000 ceiling; a non-positive count never waits.
+    assertEqual(RefreshBackoffMs(0), 0, "no failures, no wait")
+    assertEqual(RefreshBackoffMs(-1), 0, "a negative count cannot arm a window")
+    assertEqual(RefreshBackoffMs(1), 2000, "rung 1")
+    assertEqual(RefreshBackoffMs(2), 5000, "rung 2")
+    assertEqual(RefreshBackoffMs(3), 15000, "rung 3")
+    assertEqual(RefreshBackoffMs(4), 60000, "rung 4")
+    assertEqual(RefreshBackoffMs(5), 60000, "past the table rides the ceiling")
+    assertEqual(RefreshBackoffMs(99), 60000, "the ladder is capped, not unbounded")
+    print "TestRefreshTriageLeaves passed"
+end sub
+
+sub TestRefreshTransientKeepsCreds()
+    ' Each no-verdict class: 429 throttle, 5xx server failure, 0
+    ' transport blip. The stored credentials survive the failed refresh
+    ' (pre-fix, all three wiped the token and forced a re-login on a
+    ' TV that cannot easily type credentials) and the next attempt is
+    ' held back by the ladder.
+    firstRaw = { code: 401, json: invalid, started: true }
+    for each code in [429, 500, 0]
+        refreshRaw = { code: code, json: invalid, started: true }
+        client = HdrRefreshClient(firstRaw, refreshRaw)
+        env = client.request("GET", "/library", invalid)
+
+        ' The original 401 still surfaces honestly.
+        assertEqual(env.status, 401, "401 surfaces for refresh code " + str(code).trim())
+        assertFalse(env.ok, "the call did not succeed")
+
+        ' Creds kept — in memory AND in the registry.
+        assertEqual(client.token, "r39-token", "access token kept for code " + str(code).trim())
+        assertEqual(client.refreshToken, "r39-refresh", "refresh token kept for code " + str(code).trim())
+        assertEqual(GetStorage().get("auth_token"), "r39-token", "registry access token kept")
+        assertEqual(GetStorage().get("refresh_token"), "r39-refresh", "registry refresh token kept")
+
+        ' Backoff armed: rung-1 window, one counted failure, the real
+        ' verdict code recorded.
+        assertEqual(client.lastRefreshCode, code, "attempt code recorded")
+        assertEqual(client.transientRefreshFailures, 1, "one transient failure counted")
+        assertTrue(client.refreshBackoffUntilMs > 0, "backoff window armed")
+
+        ' A second 401 inside the window must NOT re-dial /auth/refresh
+        ' (the retry-storm class roku-071 names) and must NOT re-count.
+        client.request("GET", "/library", invalid)
+        assertEqual(client.refreshCalls, 1, "backoff skips the second refresh dial")
+        assertEqual(client.transientRefreshFailures, 1, "a skipped cycle does not double-count")
+        assertEqual(client.token, "r39-token", "a skipped cycle cannot wipe by stale verdict")
+        assertEqual(client.lastRefreshCode, 0, "no attempt, no inherited verdict")
+
+        client.setToken("")
+        client.setRefreshToken("")
+    end for
+    print "TestRefreshTransientKeepsCreds passed"
+end sub
+
+sub TestRefreshRevocationClearsCreds()
+    ' 401 and 403 from /auth/refresh are the explicit revocation
+    ' verdict — the ONLY codes that clear the stored credentials. The
+    ' ladder starts mid-count with its window already expired (0 = no
+    ' wait), so the dial really happens and the verdict is what wipes.
+    firstRaw = { code: 401, json: invalid, started: true }
+    for each code in [401, 403]
+        refreshRaw = { code: code, json: invalid, started: true }
+        client = HdrRefreshClient(firstRaw, refreshRaw)
+        client.transientRefreshFailures = 2
+        client.refreshBackoffUntilMs = 0
+
+        env = client.request("GET", "/library", invalid)
+        assertEqual(env.status, 401, "401 surfaces for revocation code " + str(code).trim())
+        assertEqual(client.token, "", "revocation clears the access token")
+        assertEqual(client.refreshToken, "", "revocation clears the refresh token")
+        ' Storage.get contractually answers "" for a deleted key
+        ' (S-roku-17b measurement) — the wipe really reaches the registry.
+        assertEqual(GetStorage().get("auth_token"), "", "registry access token cleared")
+        assertEqual(GetStorage().get("refresh_token"), "", "registry refresh token cleared")
+        assertEqual(client.transientRefreshFailures, 0, "verdict resets the ladder")
+        assertEqual(client.refreshBackoffUntilMs, 0, "verdict resets the window")
+    end for
+    print "TestRefreshRevocationClearsCreds passed"
+end sub
+
+sub TestRefreshSuccessResetsLadder()
+    ' A refresh that pays off stores the new pair and zeroes the
+    ' transient bookkeeping; the retry re-dial rides the new token.
+    firstRaw = { code: 401, json: invalid, started: true }
+    refreshRaw = { code: 200, json: { access_token: "r39-new", refresh_token: "r39-new-refresh" }, started: true }
+    client = HdrRefreshClient(firstRaw, refreshRaw)
+    client.transientRefreshFailures = 3
+    client.refreshBackoffUntilMs = 0
+
+    client.request("GET", "/library", invalid)
+    assertEqual(client.token, "r39-new", "rotated access token adopted")
+    assertEqual(client.refreshToken, "r39-new-refresh", "rotated refresh token adopted")
+    assertEqual(GetStorage().get("auth_token"), "r39-new", "rotated token persisted")
+    assertEqual(client.transientRefreshFailures, 0, "success resets the failure count")
+    assertEqual(client.refreshBackoffUntilMs, 0, "success closes the window")
+    assertEqual(client.refreshCalls, 1, "one refresh dial, then the retried original")
+
+    client.setToken("")
+    client.setRefreshToken("")
+    print "TestRefreshSuccessResetsLadder passed"
+end sub

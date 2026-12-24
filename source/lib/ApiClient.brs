@@ -119,6 +119,53 @@ function WireErrorText(value as Object, fallback as String) as String
     return fallback
 end function
 
+' ===========================================
+' ROKU-039 REFRESH-FAILURE TRIAGE LEAVES
+' ===========================================
+
+' The revocation-verdict law (finding roku-039): only an explicit auth
+' rejection of the refresh token itself — a 401 or 403 answered by
+' /auth/refresh — proves the stored credentials dead. A 429 throttle,
+' a 5xx server failure and the transport-blip class (code < 200,
+' including the 0 no-response case) carry NO verdict on the token and
+' must never wipe it: the ui/console cross-client law keeps the session
+' on throttled/5xx refreshes, because a TV cannot easily re-type
+' credentials. Pinned headless by TestRefreshRevocationClearsCreds /
+' TestRefreshTransientKeepsCreds.
+' @param code Integer - transport code of the failed refresh attempt
+' @return Boolean - true only for the two verdict codes
+function IsRefreshRevocationCode(code as Integer) as Boolean
+    return code = 401 or code = 403
+end function
+
+' Consecutive-transient-failure backoff ladder in ms, 1-based on the
+' failure count: rung 1 waits 2000ms, then 5000, 15000, 60000; counts
+' past the table ride the 60000ms ceiling. Capped so a long outage
+' cannot grow the window unboundedly, and bounded so a TV behind a
+' flaky router still retries well inside a user's patience. Pinned by
+' TestRefreshTriageLeaves so prose and table cannot drift apart
+' (SyncPlayBackoffMs's zero-based-ladder lesson, applied 1-based here:
+' this function is fed the failure COUNT, not an index).
+' @param failures Integer - consecutive transient refresh failures
+' @return Integer - the wait window in ms before the next attempt
+function RefreshBackoffMs(failures as Integer) as Integer
+    if failures <= 0 then return 0
+    delays = [2000, 5000, 15000, 60000]
+    if failures <= delays.Count() then return delays[failures - 1]
+    return 60000
+end function
+
+' Clock leaf for the backoff window. roDateTime.AsSeconds() is the
+' documented epoch-seconds API and the brs headless interpreter
+' implements it (ContentIdGuard's CacheNowSeconds precedent); the old
+' SinceEpochTime idiom throws unimplemented there. The 1000& literal
+' keeps seconds*1000 out of 32-bit overflow (NowMs's law).
+' @return LongInteger - wall-clock epoch milliseconds
+function RefreshClockMs() as LongInteger
+    dt = CreateObject("roDateTime")
+    return (dt.AsSeconds() * 1000&) + dt.GetMilliseconds()
+end function
+
 function ApiClient(baseUrl as String) as Object
     obj = {
         baseUrl: baseUrl
@@ -138,6 +185,15 @@ function ApiClient(baseUrl as String) as Object
         ' <transport bucket>. Read by ApiTask's checkAuth branches and
         ' surfaced verbatim as result.error to the boot handler's ladder.
         restoreReason: ""
+
+        ' ROKU-039 refresh-triage state (per-client, not persisted): the
+        ' verdict code of the last refresh attempt (0 = none made, e.g. a
+        ' backoff-skipped cycle), the consecutive transient-failure count
+        ' driving the ladder, and the ms deadline before which no new
+        ' refresh attempt is issued.
+        lastRefreshCode: 0
+        transientRefreshFailures: 0
+        refreshBackoffUntilMs: 0
 
         ' Set authentication (access) token
         setToken: function(token as String) as Void
@@ -431,31 +487,64 @@ function ApiClient(baseUrl as String) as Object
 
         ' Attempt to refresh the access token using the stored refresh token.
         ' Returns true on success (new access_token stored).
+        ' ROKU-039: the verdict of a FAILED attempt rides m.lastRefreshCode
+        ' (401/403 = revocation; 429/5xx = answered-but-no-verdict; 0/<200 =
+        ' transport). A transient failure also arms the backoff window and
+        ' request() must NOT wipe creds on it. m.lastRefreshCode is zeroed at
+        ' entry so a backoff-skipped cycle can never inherit an older
+        ' verdict: no attempt, no verdict, no wipe.
         refreshAccessToken: function() as Boolean
             if m.refreshToken = "" then return false
+            m.lastRefreshCode = 0
+
+            ' Backoff window from the last transient failure: skip the call
+            ' entirely so a throttle episode is not met with a retry storm.
+            if RefreshClockMs() < m.refreshBackoffUntilMs then return false
 
             raw = m.sendRaw("POST", "/auth/refresh", { refresh_token: m.refreshToken })
+            m.lastRefreshCode = raw.code
             ' [review roku__exploiter/secnet MJ-5a] raw.json is ANY ParseJSON
             ' output: a hostile `[]` answer is an roArray and dot-accessing it
             ' raises a Type mismatch that kills the ApiTask thread every
             ' auto-refresh 401-retry rides. Type-gate the body, and gate the
             ' token lifts to roString so a numeric token can never coerce
             ' through padded str() form into custody (CHECK43's law, applied
-            ' to the auth path it never scanned).
-            if type(raw.json) = "roAssociativeArray" and type(raw.json.access_token) = "roString" then
+            ' to the auth path it never scanned). ROKU-039 adds the sanctioned
+            ' dual-spelling arm (the Utilities.brs "String" or "roString"
+            ' idiom): the device answers "roString", the brs headless
+            ' interpreter answers "String" (probe-measured divergence), so the
+            ' single spelling made this adoption branch unexecutable off
+            ' device — the whole ROKU-039 law could never be pinned headless.
+            ' Device behavior is byte-unchanged: "String" never matches there.
+            if type(raw.json) = "roAssociativeArray" and (type(raw.json.access_token) = "roString" or type(raw.json.access_token) = "String") then
                 m.setToken(raw.json.access_token)
-                if type(raw.json.refresh_token) = "roString" then
+                if type(raw.json.refresh_token) = "roString" or type(raw.json.refresh_token) = "String" then
                     m.setRefreshToken(raw.json.refresh_token)
                 end if
+                ' The ladder paid off: reset the transient bookkeeping.
+                m.transientRefreshFailures = 0
+                m.refreshBackoffUntilMs = 0
                 return true
+            end if
+
+            ' ROKU-039 triage: only 401/403 is a verdict on this token.
+            ' Anything else is transient (throttle/server/transport) — count
+            ' it and arm the next rung of the ladder.
+            if not IsRefreshRevocationCode(raw.code) then
+                m.transientRefreshFailures = m.transientRefreshFailures + 1
+                m.refreshBackoffUntilMs = RefreshClockMs() + RefreshBackoffMs(m.transientRefreshFailures)
             end if
 
             return false
         end function
 
         ' High-level request. Sends the request and, on a 401 with a refresh
-        ' token available, refreshes the access token and retries once. On a
-        ' failed refresh the tokens are cleared. Returns a structured result:
+        ' token available, refreshes the access token and retries once. A
+        ' failed refresh clears the tokens ONLY on an explicit revocation
+        ' verdict (401/403 answered by /auth/refresh — ROKU-039): a 429, a
+        ' 5xx or a transport blip carries no verdict on the stored token, so
+        ' creds are kept and the refresh path backs off (RefreshBackoffMs
+        ' ladder). Returns a structured result:
         ' { status: Integer, ok: Boolean, data: Object, error: String }
         ' ok is true when status is 200-299. Transport failures produce
         ' ok=false, status=0, and a non-empty error string.
@@ -469,11 +558,19 @@ function ApiClient(baseUrl as String) as Object
             if raw.code = 401 and m.refreshToken <> "" and path <> "/auth/refresh" then
                 if m.refreshAccessToken() then
                     raw = m.sendRaw(method, path, body)
-                else
-                    ' Refresh failed - clear stale credentials.
+                else if IsRefreshRevocationCode(m.lastRefreshCode) then
+                    ' ROKU-039: the server ANSWERED the refresh and rejected
+                    ' this token (401/403) — the only verdict that proves the
+                    ' credentials dead. Clear them and force re-auth.
                     m.setToken("")
                     m.setRefreshToken("")
+                    m.transientRefreshFailures = 0
+                    m.refreshBackoffUntilMs = 0
                 end if
+                ' Every other failure (429/5xx/transport, or a backoff-skipped
+                ' cycle with no attempt) keeps the credentials: the server
+                ' never pronounced on them, and wiping turned a router blip
+                ' into a forced re-login on a TV that cannot easily type them.
             end if
 
             status = raw.code
