@@ -42,6 +42,16 @@
 ' two-entry ['bearer', jwt] subprotocol preferred and the legacy ?token= query
 ' retiring. This task offers the bearer pair via the BearerSubprotocolOffer law
 ' in source/lib/SyncPlayProtocol.brs (carrier flip landed at 07eef68).
+'
+' RE-VERIFY-BY 2027-12-23 (GHSA-style dated duty, review roku-070 / queue
+' S-roku-061): the owner-ratified cleartext ws:// deferral above is a DATED
+' risk record, not a permanent state. On or before that date re-verify the
+' posture - the roSecureSocket wss migration decision, the https-origin
+' refusal law (M-ROKU-14), and the M-ROKU-15 consent gate that keeps off-LAN
+' http:// unpersisted - then either rotate the date with a fresh owner
+' ratification or land the migration. A lapsed RE-VERIFY-BY with no
+' re-verify is itself a finding; this line is what stops "deferred by owner"
+' from rotting into "forgotten".
 ' ===========================================
 
 sub Init()
