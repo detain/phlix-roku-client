@@ -296,7 +296,8 @@ There is no CLI session token to refresh. These shapes come from the two
 real credential surfaces: the device dev-mode form (sideload — `ROKU_DEV`/
 `ROKU_PASSWORD` must match the developer-setup password on the TV, and the
 installer wants digest auth) or the portal login (submission). Sessions
-expire at both; retype, don't `auth`.
+expire at both; retype credentials instead of relying on a cached `gh auth`
+session.
 
 ### "Certificate is not valid for signing"
 

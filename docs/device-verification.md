@@ -338,7 +338,7 @@ Source: [Roku Deep Linking Documentation](https://developer.roku.com/dev/docs/de
    ```brightscript
    m.videoPlayer.ObserveField("globalCaptionMode", "OnCaptionModeChanged")
    ```
-   The user can change caption mode from the Roku system menu (**`*`/Options** key) during playback,
+   The user can change caption mode from the Roku system menu (**Options (`*`)** key) during playback,
    and the channel follows via the observer.
 
 3. **Channel-level toggle** (`PlayerScene.OpenCaptionModeList()`):
@@ -357,7 +357,7 @@ Source: [Roku Deep Linking Documentation](https://developer.roku.com/dev/docs/de
 ### Validation Checklist
 
 - [ ] `globalCaptionMode` is read from `roDeviceInfo.GetCaptionsMode()` at player start and applied to Video node
-- [ ] Changes from Roku system menu (Options/`*` key) during playback are observed via `OnCaptionModeChanged`
+- [ ] Changes from Roku system menu (Options (`*`) key) during playback are observed via `OnCaptionModeChanged`
 - [ ] All four standard modes ("On", "Off", "Instant replay", "When mute") are offered in the channel toggle
 - [ ] Channel-level toggle sets `m.videoPlayer.globalCaptionMode` for the session
 - [ ] `roDeviceInfo.SetCaptionsMode()` is called to sync channel choice to system
@@ -370,7 +370,7 @@ Source: [Roku Closed Caption Documentation](https://developer.roku.com/dev/docs/
 |--------|--------|-------|
 | §5.1 `Storage` factory (`&hEC`) | STATIC CLEARED | `make verify-runtime` CHECK-1 confirms no direct Storage.factory calls; device test BLOCKED (R0.1 — no hardware) |
 | §5.2 `m.top.Close()` (`&hF4`) | STATIC CLEARED | `make verify-runtime` CHECK-2 confirms no m.top.Close() calls; 34 call sites migrated to m.top.requestClose; device smoke test BLOCKED (R0.1 — no hardware) |
-| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK-1, CHECK-2, CHECK-6) confirm code fixes in place; docs already existed from prior session |
+| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK-1, CHECK-2, CHECK-6) confirm code fixes in place; documentation pre-dated this check |
 | §5.3 Back at root (cert item 6) | CURE PINED, DEVICE NOT REACHED | exitChannel arm implemented; `make verify-runtime` CHECK-31 pins it; device test BLOCKED (R0.1 — no hardware) — see note 1 below |
 | R1.1 Boot auth async | NOT REACHED | No device available for testing |
 | R1.2 Login async | NOT REACHED | No device available for testing |

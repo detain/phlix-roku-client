@@ -20,7 +20,7 @@ A native Roku application for the Phlix Media Server platform. Stream your media
 - **Multiple User Support**: Personalized libraries and watch states per user
 - **Hub / Multi-Server Mode**: Point the Connect screen at a Phlix Hub instead of a single server. After login the client detects the hub (`GET /api/v1/me/servers`), shows a server picker, and routes all media requests to the chosen server through the hub's relay proxy (the hub Bearer is the relay auth). The hub relay supports all HTTP verbs (GET, PUT, DELETE, PATCH, POST). See "Hub / multi-server mode" below.
 - **Skip Intro/Outro**: Automatically displayed skip buttons when playback enters marker ranges defined by the server (intro start/end, outro start/end)
-- **SyncPlay / Watch Together** *(device-unverifiable — see the LIMITATIONS box under "SyncPlay (Watch Together)")*: a hand-rolled RFC6455 WebSocket client (`source/lib/SyncPlayProtocol.brs` + `components/SyncPlayTask.{xml,brs}`) lets several devices watch the same content in sync. Open the **Watch Together** overlay in the player (the `*`/Options key), pick a group from the list (or Create), and playback follows the host (play/pause/seek) with Network Time Protocol (NTP)-style drift correction. **Direct mode only** (disabled in hub mode), and **`ws://` only** because Roku's `roStreamSocket` has no TLS.
+- **SyncPlay / Watch Together** *(device-unverifiable — see the LIMITATIONS box under "SyncPlay (Watch Together)")*: a hand-rolled RFC6455 WebSocket client (`source/lib/SyncPlayProtocol.brs` + `components/SyncPlayTask.{xml,brs}`) lets several devices watch the same content in sync. Open the **Watch Together** overlay in the player (the Options (`*`) key), pick a group from the list (or Create), and playback follows the host (play/pause/seek) with Network Time Protocol (NTP)-style drift correction. **Direct mode only** (disabled in hub mode), and **`ws://` only** because Roku's `roStreamSocket` has no TLS.
 - **Manual quality selection** *(the transient content-swap-while-playing behavior needs an on-device smoke test — see the CHANGELOG)*: press **Up** in the player to open a quality picker listing **Auto** (server-driven adaptive bitrate (ABR), the multi-variant master) plus each rung the active transcode advertises, highest first, read from the server's `variants[]` ladder. Picking a rung swaps to that rung's own signed playlist and resumes at the same position; picking Auto hands playback back to native ABR. The choice is remembered (`Storage` key `preferred_quality`) and re-applied on the next transcode. With no ladder (direct-play or a legacy job) the picker shows Auto only and no-ops gracefully.
 - **Audio & subtitle track selection**: press **Down** in the player to open a **Settings** panel (Audio / Subtitles). The tracks are read from playback info (`audio_tracks` / `subtitle_tracks`); picking a subtitle track applies it to the `Video` node (`currentSubtitleTrack`, with "Off" to disable) and picking an audio track records the preference. The choice is remembered (`Storage` keys `preferred_audio_track` / `preferred_subtitle_track`). Additive: the panel is hidden by default, so the default playback path is unchanged when it is never opened, and it degrades gracefully to an empty-state message when no tracks are present.
 - **Profile Management (admin)**: View a user's profiles and adjust the parental-control rating or clear a forgotten PIN — button-driven, no keyboard. Reached via `Admin → Users → (select user) → Profiles`
@@ -98,7 +98,7 @@ Nothing is required **on the device** — BrightScript is natively supported by 
 The **development toolchain** is not: `make lint` runs `npx bsc`, and all three CI
 workflows (`lint.yml`, `test.yml`, `package.yml`) run `npm ci` against `package.json`'s
 devDependencies first. All three also run `scripts/audit-gate.mjs` (RT-088): a
-documented npm-audit allow-list — seven of the eight allowed advisory ids hang in
+documented npm-audit allow-list — seven of the eight allowed advisory IDs still live in
 the `brs@0.45.0` dev chain (the device-free test interpreter, superseded upstream)
 and the eighth (glob) in the `rooibos-roku -> roku-debug -> replace-in-file` dev
 chain, all with NO reachable fix, per-entry proofs printed on every run. ANY other
@@ -119,7 +119,7 @@ screen (`ConnectScene`):
 1. Enter your server's address (a direct Phlix server **or** a Phlix Hub — both expose
    `/health` identically), e.g. `https://my.phlix.server` or `http://192.168.1.100:8096`.
 2. Press **Connect**. The URL is normalized (a missing scheme is inferred — `http://` only
-   for private local-area network (LAN) address literals (RFC1918 incl. `10.x`/`172.16-31.x`/`192.168.x`,
+   for private local-area network (LAN) address literals (RFC1918 incl. `10.x`/`172.16.x.x-172.31.x.x`/`192.168.x`,
    loopback `127.x`/`::1`/`localhost`, link-local `169.254.x`), `https://` for everything
    else — and a trailing `/` is stripped) and probed via `GET {url}/health`.
 3. On a healthy probe the URL is persisted to registry storage under `server_url` and the
@@ -266,7 +266,7 @@ never opened the player path is byte-identical to a non-SyncPlay build.
 
 #### Usage
 
-1. **Open the overlay.** During playback, press the **`*` / Options** key to open the **Watch
+1. **Open the overlay.** During playback, press the **Options (`*`)** key to open the **Watch
    Together** overlay (direct mode only — in hub mode it shows the disabled message).
 2. **Pick, create, or join by code.** The overlay lists existing groups (a read-only snapshot from
    `GET /api/v1/syncplay/groups`). Select one to **Join**, or press **Join With Code** to type a
@@ -790,7 +790,7 @@ deliberately absent from the server manifest.
 | Rewind | Seek backward 30 seconds |
 | Fast Forward | Seek forward 30 seconds |
 | Replay (Instant Replay) | Seek backward 10 seconds and briefly flash captions if they are off. Standard Roku behavior per [remote control UX guidance](https://developer.roku.com/dev/docs/remote-control-events). |
-| Info | Show item title and current playback position for 3 seconds. |
+| Info | Show item title and current playback position for 3 seconds |
 | Options (`*`) | Open/close the **Watch Together** (SyncPlay) overlay (direct mode only; shows a disabled message in hub mode). While the overlay is open, Back/Options close it. While the overlay's **Hand Off Hosting** picker is open, `list` cycles the transfer target and `info` confirms it — the same cursor and the same `host_transfer` egress the picker's Next/Confirm buttons drive (S-roku-049; the picker exists because voice remotes ship neither key). |
 | Up | Open/close the **video quality picker** (Auto + each ABR rung the current transcode advertises, server-advertised; shows Auto-only when there's no ladder). While the overlay is open, Back/Up close it and the list owns Up/Down/Select. |
 | Down | Open/close the **Settings** panel (**Audio** / **Subtitles** track selection). Selecting a row opens the track list (or an empty-state message); Back/Down close the panel. |
@@ -975,7 +975,7 @@ phlix-roku-client/
 │   ├── SeriesScene.brs           # One series: seasons grid (flat episodes for single-season shows)
 │   ├── SeasonScene.brs           # One season's episodes grid
 │   ├── EpisodeListTask.brs       # Episode/season list loader off the render thread
-│   ├── PlayerScene.brs           # Video player (+ additive "Watch Together" SyncPlay overlay, opened with the "*"/Options key; gated, hub-disabled, ws:// only) (+ additive video-quality picker, opened with the Up key; server-advertised, no-ops without a ladder) (+ additive Audio/Subtitles Settings panel, opened with the Down key; persists preferred_audio_track / preferred_subtitle_track)
+│   ├── PlayerScene.brs           # Video player (+ additive "Watch Together" SyncPlay overlay, opened with the Options (*) key; gated, hub-disabled, ws:// only) (+ additive video-quality picker, opened with the Up key; server-advertised, no-ops without a ladder) (+ additive Audio/Subtitles Settings panel, opened with the Down key; persists preferred_audio_track / preferred_subtitle_track)
 │   ├── SkipButton.brs            # Skip intro/outro button node (Group; owns its button, exposes skipRequested)
 │   ├── DetailScene.brs           # Item detail view
 │   ├── RatingBadge.brs           # Rating star/score badge (Rectangle overlay shown on poster/detail chrome)
@@ -1035,7 +1035,7 @@ phlix-roku-client/
 │   ├── it_IT/strings.json
 │   ├── ja_JP/strings.json
 │   └── pt_BR/strings.json
-├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, testing, wire-contract-gaps, BLOCKED_R0.1/R0.8
+├── docs/                         # architecture-apitask, api-envelope, navigation, i18n, static-checks, device-verification, debugging, publishing, certification, bif_thumbs, image_generation_info, testing, wire-contract-gaps, BLOCKED_R0.1/R0.8, CONTRIBUTING (copy conventions)
 ├── tools/                        # gen_channel_art.py (channel-art generator)
 ├── images/                       # App icons and splash screens
 ├── manifest                      # Roku channel manifest

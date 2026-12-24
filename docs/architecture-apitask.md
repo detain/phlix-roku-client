@@ -94,7 +94,7 @@ grep. A table dispatch would be better:
 ```brightscript
 ' Better: table-based dispatch
 dispatch = {
-    "getLibrary": sub(params) : return m.api.getLibrary(params) : end sub,
+    "getLibraries": sub(params) : return m.api.getLibraries(params) : end sub,
     "login": sub(params) : return m.api.login(params) : end sub,
     "checkAuth": sub(params) : return m.api.checkAuth(params) : end sub,
     ...

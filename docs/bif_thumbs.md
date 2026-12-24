@@ -1,6 +1,6 @@
 # Trickplay Thumbnail Specification (BIF Format)
 
-**For**: Phlix Media Server Development Team  
+**For**: Phlix server and Roku client teams  
 **Purpose**: Document the Roku trickplay (BIF scrub-thumbnail) contract: what the format is, what the server ships, and how the client consumes it  
 **Last updated**: 2026-12-03 ([S-roku-12c currency sweep](#2026-12-03--s-roku-12c-full-currency-sweep-both-halves-landed) — see [Revision notes](#revision-notes) for the full history; body corrected in place, per this document's own practice)
 

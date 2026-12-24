@@ -56,8 +56,8 @@ This document provides detailed information for developers working on the Phlix 
 | `SyncPlayManager` | SyncPlay DEAD PATH — not wired into the shipped UI: removed in S-roku-52 with the never-instantiated `components/SyncPlayScene.brs` it served (the owner wire-vs-retire call, phlix-roku-072, executed); the live watch-together flow is PlayerScene's overlay driving `components/SyncPlayTask` |
 | `ToastManager` | Non-blocking notices layered over scenes |
 
-The era `SessionManager`, `LibraryManager` and `TaskManager` rows were deleted
-in the R7.5 manager cull and are gone: `AppContext` owns the server connection
+The `SessionManager`, `LibraryManager` and `TaskManager` rows were deleted
+in the R7.5 manager cull: `AppContext` owns the server connection
 and device identity, `AuthManager` owns the session lifecycle, `Storage` owns
 the registry, and scenes fetch data through `ApiTask` operation fields. What
 remains of the manager surface is exactly what the table above ships:
@@ -394,7 +394,7 @@ end sub
 make test
 
 # Static runtime gate (100+ legs over the shipped tree, no device needed)
-bash scripts/verify-runtime.sh
+make verify-runtime
 ```
 
 ### Mocking
@@ -632,7 +632,7 @@ navigation stack untouched.
 Before merging any BrightScript code:
 
 - [ ] All functions have typed parameters and return values
-- [ ] No `print` statements left in production code (except debug)
+- [ ] Speculative debug `print` statements are removed before merge (the gate permits prints; review does not)
 - [ ] Error handling for all API calls
 - [ ] Memory cleanup (remove observers, unused children)
 - [ ] Focus properly managed

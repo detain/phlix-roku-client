@@ -257,8 +257,7 @@ end if
 
 **How to detect:** The UI freezes; pressing any key does nothing.
 
-**Guarded by:** CHECK-10 in `scripts/verify-runtime.sh` (render-thread network)
-— and it is why the diagnostics ring is fed only at render-thread sites.
+**Guarded by:** CHECK-10 in `scripts/verify-runtime.sh` (render-thread network) — and it is why the diagnostics ring is fed only at render-thread sites.
 
 ---
 

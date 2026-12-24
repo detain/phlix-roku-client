@@ -109,5 +109,6 @@ device leg itself** — sideload acceptance and on-device execution stay the
 * The live annotation plan (suite/case counts) is the ledger
   `tests/rooibos-NOTES.md`, guarded by the preflight's fail-loud censuses.
 * Device-only idioms stay honest: suites excluded from the headless gate carry
-  per-test reasons in that script's EXCLUDED maps; when the device plan later
-  executes a suite headless-excluded "device runs it" claims true.
+  per-test reasons in that script's EXCLUDED maps. When the device plan later
+  executes a suite that is currently headless-excluded, its "device runs it"
+  claim becomes provable.
