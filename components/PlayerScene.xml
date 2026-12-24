@@ -28,6 +28,10 @@
          "not a function" (bsc BS1140 flags exactly that; CollectionPickerLaws
          precedent in DetailScene.xml). -->
     <script type="text/brightscript" uri="pkg:/source/lib/MarkerLaws.brs" />
+    <!-- [S-roku-032 phlix-roku-036] The schedule-block PIN ceremony reuses the
+         estate's verify laws verbatim (shape refusal + verdict table + the
+         active-row read), so the module rides this component's scope. -->
+    <script type="text/brightscript" uri="pkg:/source/lib/ProfileSwitchLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/PlayerScene.brs" />
 
@@ -414,9 +418,13 @@
         <!-- Shown when server returns 403 AccessSchedule or 429          -->
         <!-- StreamLimitExceeded. Pauses playback and displays the error   -->
         <!-- with an OK button to return to browse/home.                   -->
+        <!-- [S-roku-032 phlix-roku-036] The 403 arm now also carries the  -->
+        <!-- PIN-unlock ceremony below; the rectangle grew to hold it and  -->
+        <!-- the OK button moved under the panel (it stays the quit arm,   -->
+        <!-- Cancel hands it back).                                        -->
         <!-- ============================================================= -->
         <Rectangle height="720" width="1280" color="#000000" transparency="0.6" visible="false" id="errorOverlay">
-            <Rectangle height="320" width="520" translation="[380,200]" color="#1a1a2e">
+            <Rectangle height="520" width="520" translation="[380,140]" color="#1a1a2e">
                 <Label height="60" width="460" translation="[30,30]"
                        id="playbackErrorHeaderLabel"
                        text="Playback Error"
@@ -427,7 +435,41 @@
                        font="font:MediumSystemFont"
                        color="#FFFFFF"
                        id="errorMessageLabel" />
-                <Button height="60" width="200" translation="[160,240]"
+                <!-- [S-roku-032 phlix-roku-036] Access-schedule PIN unlock.
+                     Hidden by default: OpenAccessUnlock() reveals it on the
+                     403 marker and CloseAccessUnlock() folds it on Cancel /
+                     verdict / teardown. Real idiom only (CHECK74): the digits
+                     entry rides hintText=/secureMode= (the bare hint=/secure=
+                     never renders) and Button labels ride text= (title= does
+                     not exist on Button). Every literal byte-matches a shipped
+                     en_US catalog value and is overridden at init by
+                     ApplyXmlChrome() (CHECK25): the prompt is the minted
+                     player.unlock_prompt row, while Verify / PIN / Cancel
+                     reuse the shipped profiles rows - the same wire, the same
+                     words. -->
+                <Group id="scheduleUnlockPanel" visible="false" translation="[30,230]">
+                    <LayoutGroup translation="[0,0]" itemSpacings="[14]" width="460">
+                        <Label width="460" wrap="true"
+                               text="Enter this profile's PIN to watch"
+                               font="font:MediumBoldSystemFont"
+                               color="#FFFFFF"
+                               id="unlockPromptLabel" />
+                        <TextEditBox width="300" height="56"
+                                     hintText="PIN"
+                                     secureMode="true"
+                                     maxLength="6"
+                                     id="unlockPinInput" />
+                        <Label width="460" wrap="true"
+                               font="font:MediumSystemFont"
+                               color="#ff6b6b"
+                               id="unlockStatusLabel" />
+                        <LayoutGroup layoutDirection="horiz" itemSpacings="[16]">
+                            <Button width="180" height="56" text="Verify" id="unlockVerifyButton" />
+                            <Button width="180" height="56" text="Cancel" id="unlockCancelButton" />
+                        </LayoutGroup>
+                    </LayoutGroup>
+                </Group>
+                <Button height="60" width="200" translation="[160,450]"
                         text="OK"
                         id="errorOkButton" />
             </Rectangle>

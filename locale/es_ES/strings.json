@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.48.0",
+    "version": "1.49.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -402,7 +402,14 @@
     "subtitle_search_failed": "Error al buscar subtítulos",
     "subtitle_download_failed": "Error al descargar el subtítulo",
     "subtitle_download_quota": "Se superó la cuota de descargas del proveedor de subtítulos",
-    "subtitle_added": "Subtítulo añadido"
+    "subtitle_added": "Subtítulo añadido",
+    "unlock_title": "Desbloquear reproducción",
+    "unlock_prompt": "Introduce el PIN de este perfil para ver",
+    "unlock_working": "Comprobando el PIN…",
+    "unlock_failed": "Ese PIN no fue aceptado. Inténtalo de nuevo.",
+    "unlock_error": "No se pudo comprobar el PIN. Inténtalo más tarde.",
+    "stream_retry_wait": "Reintentando por un stream libre…",
+    "stream_retry_gave_up": "Sigue sin haber streams libres. Elige OK para volver."
   },
   "home": {
     "continue_watching": "Seguir viendo",

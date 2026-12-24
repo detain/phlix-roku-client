@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.48.0",
+    "version": "1.49.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -402,7 +402,14 @@
     "subtitle_search_failed": "Échec de la recherche de sous-titres",
     "subtitle_download_failed": "Échec du téléchargement du sous-titre",
     "subtitle_download_quota": "Quota de téléchargements du fournisseur de sous-titres dépassé",
-    "subtitle_added": "Sous-titre ajouté"
+    "subtitle_added": "Sous-titre ajouté",
+    "unlock_title": "Déverrouiller la lecture",
+    "unlock_prompt": "Saisissez le code PIN de ce profil pour regarder",
+    "unlock_working": "Vérification du code PIN…",
+    "unlock_failed": "Ce code PIN n’a pas été accepté. Réessayez.",
+    "unlock_error": "Impossible de vérifier le code PIN. Réessayez plus tard.",
+    "stream_retry_wait": "Nouvelle tentative pour un flux libre…",
+    "stream_retry_gave_up": "Toujours aucun flux disponible. Choisissez OK pour revenir."
   },
   "home": {
     "continue_watching": "Reprendre la lecture",

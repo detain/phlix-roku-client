@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.48.0",
+    "version": "1.49.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -402,7 +402,14 @@
     "subtitle_search_failed": "Subtitle search failed",
     "subtitle_download_failed": "Subtitle download failed",
     "subtitle_download_quota": "Subtitle provider download quota exceeded",
-    "subtitle_added": "Subtitle added"
+    "subtitle_added": "Subtitle added",
+    "unlock_title": "Unlock Playback",
+    "unlock_prompt": "Enter this profile's PIN to watch",
+    "unlock_working": "Checking PIN…",
+    "unlock_failed": "That PIN was not accepted. Try again.",
+    "unlock_error": "Couldn't check the PIN. Try again later.",
+    "stream_retry_wait": "Retrying for a free stream…",
+    "stream_retry_gave_up": "Still no free stream. Choose OK to return."
   },
   "home": {
     "continue_watching": "Continue Watching",

@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.48.0",
+    "version": "1.49.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -402,7 +402,14 @@
     "subtitle_search_failed": "Falha na pesquisa de legendas",
     "subtitle_download_failed": "Falha ao baixar a legenda",
     "subtitle_download_quota": "Cota de download do provedor de legendas excedida",
-    "subtitle_added": "Legenda adicionada"
+    "subtitle_added": "Legenda adicionada",
+    "unlock_title": "Desbloquear reprodução",
+    "unlock_prompt": "Digite o PIN deste perfil para assistir",
+    "unlock_working": "Verificando o PIN…",
+    "unlock_failed": "Esse PIN não foi aceito. Tente novamente.",
+    "unlock_error": "Não foi possível verificar o PIN. Tente mais tarde.",
+    "stream_retry_wait": "Tentando novamente por uma transmissão livre…",
+    "stream_retry_gave_up": "Ainda não há transmissões livres. Escolha OK para voltar."
   },
   "home": {
     "continue_watching": "Continuar assistindo",

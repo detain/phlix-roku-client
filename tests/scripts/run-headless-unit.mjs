@@ -255,6 +255,15 @@ const ALLOWED = [
     // response arm in components/DetailScene.brs; fifth DetailScene door
     // entry (the DetailSceneStartOver precedent), per-test runs.
     "DetailSceneNextEpisode",
+    // S-roku-032: the access-schedule PIN unlock and the stream-limit
+    // retry-with-backoff (finding roku-036 — both P5-S5 error arms were
+    // terminal dead ends: StopPlayback + one sentence + an OK that only
+    // quit) are component scope (OpenAccessUnlock/OnUnlockApiResponse/
+    // OnUnlockVerifyPressed/OnUnlockPinVerdict/CloseAccessUnlock/
+    // ArmStreamLimitRetry/OnStreamLimitRetryFire/StopStreamLimitRetry/
+    // StreamLimitRetryDelay/StreamLimitRetryBudget); sixteenth PlayerScene
+    // door entry, per-test runs.
+    "PlayerSceneAccessUnlock",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -593,6 +602,13 @@ const EXTRA_SOURCES = {
     // component scope (DetailNextUpRowForSeries/NextEpisodeLaunchId/
     // ApplyNextUpRow); fifth DetailScene entry, one component per suite.
     DetailSceneNextEpisode: ["components/DetailScene.brs"],
+    // S-roku-032 door: the schedule PIN ceremony (wire-resolved active
+    // profile, shipped shape law before the verify, ProfileVerifyOutcome
+    // after it, playback re-entered through RequestStartTranscode) and
+    // the bounded 429 backoff are component scope (PlayerScene.brs);
+    // sixteenth PlayerScene entry, one component per suite (brs refuses
+    // duplicate global fns across components).
+    PlayerSceneAccessUnlock: ["components/PlayerScene.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'

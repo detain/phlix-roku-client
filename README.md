@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **65 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **66 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 65 rooibos suites, one *.test.brs per module
+├── unit/                                   # 66 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -571,6 +571,7 @@ tests/
 │   ├── PlayerSceneCrownPicker.test.brs  # keyless crown handoff: the panel picker drives the same transfer cursor + host_transfer egress the list/info keys drove; trigger gating, fold custody, honest no-peers line (S-roku-049)
 │   ├── PlayerSceneBoxedMasterUrl.test.brs  # PlayHls pair-accepts the boxed roString master url (RT-092): the transcode lane's own shape plays instead of re-opening the no-stream dialog its Retry feeds the same url into (S-roku-001)
 │   ├── PlayerSceneRungMiniMaster.test.brs  # pinned quality consumes the rung's mini-master index (playlist_url, verbatim / path-scoped-derived): the bare -an rung plays silent; the index is the only audio announcement (S-roku-003)
+│   ├── PlayerSceneAccessUnlock.test.brs  # access-schedule PIN unlock + stream-limit backoff (finding roku-036): wire-resolved active row, shape law before the verify, verdict table after it, grant through the one custody point, late-answer belt, named 10s x 3 driver every exit stops, BACK unwinds the ceremony first (S-roku-032)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)

@@ -417,6 +417,10 @@ sub Init()
     m.errorOverlay = m.top.FindNode("errorOverlay")
     m.errorMessageLabel = m.top.FindNode("errorMessageLabel")
     m.errorOkButton = m.top.FindNode("errorOkButton")
+    ' [S-roku-032] the overlay's header label, kept as a member so the
+    ' ceremony can re-title it (player.unlock_title) and fold it back
+    ' (player.playback_error) - both through the PlayerCopyText seam.
+    m.errorHeaderLabel = m.top.FindNode("playbackErrorHeaderLabel")
 
     ' M-ROKU-06: discriminates the session-expired error - the one overlay
     ' whose copy commands "sign in again" - from the access/stream errors on
@@ -424,6 +428,27 @@ sub Init()
     m.errorIsAuth = false
 
     if m.errorOkButton <> invalid then m.errorOkButton.ObserveField("buttonSelected", "OnErrorOkPressed")
+
+    ' [S-roku-032 phlix-roku-036] The schedule-block PIN ceremony + the
+    ' stream-limit retry driver. Both surfaces are hidden-by-default children
+    ' of the error overlay; nothing below runs unless a 403/429 marker lands.
+    m.unlockPanel = m.top.FindNode("scheduleUnlockPanel")
+    m.unlockStatusLabel = m.top.FindNode("unlockStatusLabel")
+    m.unlockPinInput = m.top.FindNode("unlockPinInput")
+    m.unlockVerifyButton = m.top.FindNode("unlockVerifyButton")
+    m.unlockCancelButton = m.top.FindNode("unlockCancelButton")
+    if m.unlockVerifyButton <> invalid then m.unlockVerifyButton.ObserveField("buttonSelected", "OnUnlockVerifyPressed")
+    if m.unlockCancelButton <> invalid then m.unlockCancelButton.ObserveField("buttonSelected", "OnUnlockCancelPressed")
+    ' Ceremony custody: open flag, in-flight mutex, and the active profile's
+    ' id (resolved from the wire - nothing client-side persists it; the
+    ' switchProfile re-mint embeds the claim in the token and stops there).
+    m.unlockOpen = false
+    m.unlockPending = false
+    m.unlockProfileId = ""
+    m.unlockTask = invalid
+    ' Retry driver custody: arms spent this block and the live backoff timer.
+    m.streamRetryArms = 0
+    m.streamRetryTimer = invalid
 end sub
 
 sub Show(itemId as String, args as Object)
@@ -444,6 +469,12 @@ sub Show(itemId as String, args as Object)
     m.upNextResumeSeconds = 0.0
     m.upNextShellOwedRetire = false
     StopUpNextRetryTimer()
+    ' [S-roku-032 phlix-roku-036] The same fresh-item law covers the two new
+    ' error arms: a backoff armed for the previous item must never fire into
+    ' this one, and a ceremony left open by the previous item must not strand
+    ' digits on the new scene.
+    StopStreamLimitRetry()
+    CloseAccessUnlock()
     m.lastReportedPosition = 0
     m.transcodeAttempted = false
     ' S-roku-26: a new item cancels any hook deferred from the previous one.
@@ -1222,6 +1253,14 @@ sub OnPositionUpdate(event as Object)
 end sub
 
 sub OnBackPressed()
+    ' [S-roku-032 phlix-roku-036] The PIN ceremony is the frontmost surface
+    ' while it is open: BACK unwinds it to the overlay's OK button instead of
+    ' tearing the player down past it (the C03 panel-unwind law S-roku-07
+    ' states for the modal below it).
+    if IsUnlockPanelVisible() then
+        CloseAccessUnlock()
+        return
+    end if
     ' [S-roku-07, phlix-roku-009] BACK dismisses the FRONTMOST surface (the
     ' C03 panel-unwind law, already honored for the sub-panels via
     ' AnyPlayerPanelOpen upstream): when the modal error dialog owns the
@@ -1898,6 +1937,11 @@ sub ClosePlayer()
     stopTranscodePollTimer()
     ' S-roku-26: the deferred startTranscode hook leaves the same way it came.
     stopTranscodeStartRetryTimer()
+    ' [S-roku-032 phlix-roku-036] The stream-limit backoff and the schedule
+    ' PIN ceremony leave by the same door (timer stopped, panel folded, the
+    ' dedicated task node's observer unpaired below).
+    StopStreamLimitRetry()
+    CloseAccessUnlock()
 
     ' S-roku-06 [phlix-roku-006/050]: the exit path owns the LAST chance for
     ' deferred Up Next intents. Stop the driver first (no tick may fire into
@@ -2078,6 +2122,10 @@ sub ClosePlayer()
     if m.syncCrownConfirmButton <> invalid then m.syncCrownConfirmButton.UnObserveField("buttonSelected")
     if m.syncCrownCancelButton <> invalid then m.syncCrownCancelButton.UnObserveField("buttonSelected")
     if m.syncListTask <> invalid then m.syncListTask.UnObserveField("response")
+    ' [S-roku-032] pairs the unlock ceremony's Init observers (observer-pairing law).
+    if m.unlockVerifyButton <> invalid then m.unlockVerifyButton.UnObserveField("buttonSelected")
+    if m.unlockCancelButton <> invalid then m.unlockCancelButton.UnObserveField("buttonSelected")
+    if m.unlockTask <> invalid then m.unlockTask.UnObserveField("response")
 
     ' --- G4 Quality picker teardown (pairs the ObserveField from Init). ---
     if m.qualityList <> invalid then m.qualityList.UnObserveField("itemSelected")
@@ -2794,7 +2842,13 @@ sub ShowAccessError()
         end if
         m.errorIsAuth = false ' M-ROKU-06: not a re-auth command - OK closes normally
         m.errorOverlay.visible = true
-        if m.errorOkButton <> invalid then m.errorOkButton.SetFocus(true)
+        ' [S-roku-032 phlix-roku-036] The overlay used to be the arm's whole
+        ' answer: StopPlayback + a sentence + an OK that only quits. A schedule
+        ' block is a PROFILE verdict, so the surface now offers the estate's
+        ' own unlock (the ProfilesScene verify path: shape law before the wire,
+        ' ProfileVerifyOutcome after it) and only falls back to quitting when
+        ' the viewer declines it.
+        OpenAccessUnlock()
     end if
 end sub
 
@@ -2809,8 +2863,306 @@ sub ShowStreamLimitError()
         end if
         m.errorIsAuth = false ' M-ROKU-06: not a re-auth command - OK closes normally
         m.errorOverlay.visible = true
-        if m.errorOkButton <> invalid then m.errorOkButton.SetFocus(true)
+        ' [S-roku-032 phlix-roku-036] A 429 is a TRANSIENT verdict - another
+        ' stream ends, the limiter window rolls - so the arm drives a bounded
+        ' retry-with-backoff instead of quitting on the spot (the
+        ' S-roku-26/S-roku-051 named-constant idiom; the OK button stays the
+        ' honest exit while the driver runs).
+        ArmStreamLimitRetry()
     end if
+end sub
+
+' =====================================================================
+' [S-roku-032 phlix-roku-036] ACCESS-SCHEDULE PIN UNLOCK.
+'
+' The server's AccessScheduleMiddleware answers 403 with no PIN override
+' anywhere in the estate, and the web PinPrompt (S-ui-once-04) discloses
+' why: the ceremony guards the UX gate, it defends no wire. This client
+' therefore reuses the estate's REAL verify path rather than inventing a
+' second one - ProfilePinShapeReason refuses a mistyped PIN before the
+' round-trip (no wasted limiter tick; the server owns 5/300s outright and
+' this scene never counts attempts), ProfileVerifyOutcome classifies the
+' verdict, and a verified/no-pin answer retries the playback request that
+' was blocked. The active profile's id is not persisted client-side (the
+' switchProfile re-mint embeds the claim in the token and stops there), so
+' the ceremony asks the wire - GET /profiles, the is_active row via
+' ProfileRowIsActive - exactly like ProfilesScene's self-service list.
+'
+' The task node is DEDICATED (m.unlockTask, the trickplayTask/syncListTask
+' one-node-per-trick precedent): the ceremony's verdicts must never collide
+' with the playback lane that rides m.apiTask, and a response belonging to a
+' closed ceremony is dropped at the m.unlockOpen belt below.
+' =====================================================================
+
+function IsUnlockPanelVisible() as Boolean
+    if m.unlockPanel <> invalid then
+        if m.unlockPanel.visible then return true
+    end if
+    return false
+end function
+
+' Lazily create the ceremony's ApiTask (the syncListTask idiom): the default
+' playback path never spins up the extra node.
+sub EnsureUnlockTask()
+    if m.unlockTask <> invalid then return
+    m.unlockTask = CreateObject("roSGNode", "ApiTask")
+    if m.unlockTask <> invalid then
+        m.unlockTask.ObserveField("response", "OnUnlockApiResponse")
+        m.top.Append(m.unlockTask)
+    end if
+end sub
+
+sub OpenAccessUnlock()
+    if m.unlockPanel = invalid then return
+    m.unlockOpen = true
+    m.unlockPending = false
+    m.unlockProfileId = ""
+    m.unlockPanel.visible = true
+    ' The overlay's header re-titles to the ceremony's own word (the minted
+    ' player.unlock_title row) - the surface the viewer lands on says WHY.
+    if m.errorHeaderLabel <> invalid then
+        m.errorHeaderLabel.text = PlayerCopyText("player_unlock_title")
+    end if
+    ' The OK button is the QUIT arm; while the unlock offer owns the surface
+    ' it comes out, and Cancel puts it back. Focus rides the digits entry.
+    if m.errorOkButton <> invalid then m.errorOkButton.visible = false
+    if m.unlockPinInput <> invalid then
+        m.unlockPinInput.text = ""
+        m.unlockPinInput.SetFocus(true)
+    end if
+    SetUnlockStatus("")
+    EnsureUnlockTask()
+    if m.unlockTask = invalid then
+        ' No node, no wire: fold the ceremony back rather than strand an
+        ' input the viewer cannot submit.
+        CloseAccessUnlock()
+        return
+    end if
+    if m.unlockTask.state = "run" then return
+    m.unlockTask.request = { op: "listUserProfiles" }
+    m.unlockTask.control = "run"
+end sub
+
+sub CloseAccessUnlock()
+    m.unlockOpen = false
+    m.unlockPending = false
+    m.unlockProfileId = ""
+    if m.unlockPinInput <> invalid then m.unlockPinInput.text = ""
+    if m.unlockPanel <> invalid then m.unlockPanel.visible = false
+    ' The overlay's own exit returns to focus only when the overlay is still
+    ' the frontmost surface (Cancel), never while it is already coming down;
+    ' the header folds back to the plain error title with it.
+    if m.errorOverlay <> invalid then
+        if m.errorOverlay.visible then
+            if m.errorHeaderLabel <> invalid then
+                m.errorHeaderLabel.text = PlayerCopyText("player_playback_error")
+            end if
+            if m.errorOkButton <> invalid then
+                m.errorOkButton.visible = true
+                m.errorOkButton.SetFocus(true)
+            end if
+        end if
+    end if
+end sub
+
+sub SetUnlockStatus(msg as String)
+    if m.unlockStatusLabel <> invalid then m.unlockStatusLabel.text = msg
+end sub
+
+' Server word first, catalog copy as the floor - the ProfilesScene
+' SafeErrorMessage(outcome.message, Translate(...)) idiom, with the fallback
+' reading the PlayerCopyText seam so the verdict is headless-pinnable.
+function UnlockMessageOrCopy(message as String, key as String) as String
+    if message <> "" then return message
+    return PlayerCopyText(key)
+end function
+
+sub OnUnlockVerifyPressed(event as Object)
+    if not m.unlockOpen then return
+    ' Ceremony mutex (the S-roku-031 fix1 symmetry law): one verify in flight.
+    if m.unlockPending then return
+    if m.unlockProfileId = "" then
+        SetUnlockStatus(PlayerCopyText("player_unlock_error"))
+        return
+    end if
+
+    pin = ""
+    if m.unlockPinInput <> invalid and m.unlockPinInput.text <> invalid then pin = m.unlockPinInput.text
+
+    reason = ProfilePinShapeReason(pin)
+    if reason = "missing" then
+        SetUnlockStatus(PlayerCopyText("profiles_pin_missing"))
+        return
+    end if
+    if reason = "length" then
+        SetUnlockStatus(PlayerCopyText("profiles_pin_length"))
+        return
+    end if
+    if reason = "digits" then
+        SetUnlockStatus(PlayerCopyText("profiles_pin_digits"))
+        return
+    end if
+
+    if m.unlockTask = invalid then return
+    if m.unlockTask.state = "run" then return
+    m.unlockPending = true
+    SetUnlockStatus(PlayerCopyText("player_unlock_working"))
+    m.unlockTask.request = { op: "verifyProfilePin", profileId: m.unlockProfileId, pin: pin }
+    m.unlockTask.control = "run"
+end sub
+
+sub OnUnlockCancelPressed(event as Object)
+    if not m.unlockOpen then return
+    CloseAccessUnlock()
+end sub
+
+sub OnUnlockApiResponse(event as Object)
+    resp = event.getData()
+    if resp = invalid then return
+    ' Belt (the OnPinVerifyResponse posture): a late answer after Cancel or
+    ' after the overlay came down belongs to no ceremony.
+    if not m.unlockOpen then return
+
+    if resp.op = "listUserProfiles" then
+        OnUnlockProfileListed(resp)
+    else if resp.op = "verifyProfilePin" then
+        OnUnlockPinVerdict(resp)
+    end if
+end sub
+
+' The active row's id, off the wire. Same drill-your-own-reads contract
+' ProfilesScene rides: resp.data.profiles must EXIST and BE an array before
+' anything walks it (CHECK26), and every id lift goes through
+' ProfileRowIdText (a JSON-number id would crash a String concat).
+sub OnUnlockProfileListed(resp as Object)
+    if not resp.ok or resp.data = invalid then
+        SetUnlockStatus(PlayerCopyText("player_unlock_error"))
+        return
+    end if
+    if not resp.data.DoesExist("profiles") then
+        SetUnlockStatus(PlayerCopyText("player_unlock_error"))
+        return
+    end if
+    if type(resp.data.profiles) <> "roArray" then
+        SetUnlockStatus(PlayerCopyText("player_unlock_error"))
+        return
+    end if
+
+    m.unlockProfileId = ""
+    for each row in resp.data.profiles
+        if type(row) = "roAssociativeArray" then
+            if ProfileRowIsActive(row) then
+                m.unlockProfileId = ProfileRowIdText(row)
+            end if
+        end if
+    end for
+    if m.unlockProfileId = "" then
+        SetUnlockStatus(PlayerCopyText("player_unlock_error"))
+    end if
+end sub
+
+sub OnUnlockPinVerdict(resp as Object)
+    m.unlockPending = false
+    outcome = ProfileVerifyOutcome(resp.status, resp.data)
+
+    if outcome.kind = "verified" or outcome.kind = "no-pin" then
+        ' The unlock's promise: the blocked request goes out again under the
+        ' same (still-valid) session. If the schedule still refuses, the 403
+        ' lands back here and the ceremony reopens - an honest loop the viewer
+        ' owns, never a silent one. The overlay comes down FIRST so the fold
+        ' below never re-titles or re-focuses chrome that is leaving.
+        if m.errorOverlay <> invalid then m.errorOverlay.visible = false
+        CloseAccessUnlock()
+        RequestStartTranscode()
+        return
+    end if
+
+    if outcome.kind = "mismatch" then
+        if m.unlockPinInput <> invalid then m.unlockPinInput.text = ""
+        SetUnlockStatus(UnlockMessageOrCopy(SafeErrorMessage(outcome.message, ""), "player_unlock_failed"))
+        return
+    end if
+
+    if outcome.kind = "throttled" then
+        SetUnlockStatus(UnlockMessageOrCopy(SafeErrorMessage(outcome.message, ""), "profiles_throttled"))
+        return
+    end if
+
+    SetUnlockStatus(UnlockMessageOrCopy(SafeErrorMessage(outcome.message, ""), "player_unlock_error"))
+end sub
+
+' =====================================================================
+' [S-roku-032 phlix-roku-036] STREAM-LIMIT RETRY-WITH-BACKOFF.
+'
+' One-shot Timer re-arming the SINGLE playback custody point
+' (RequestStartTranscode, so a still-busy task defers through the existing
+' S-roku-26 hook rather than double-flight - CHECK11's busy guard is that
+' function's own). Named-constant cadence per the RedirectHopLimit /
+' TranscodeStartRetryDelay precedent; the overlay stays up while the driver
+' runs and the message label carries the live state, so the wait is visible
+' instead of a dead end. Budget spent = the shipped sentence is replaced by
+' the honest give-up line and the OK button becomes the only arm again.
+' =====================================================================
+
+' Retry cadence: every 10 seconds... a limiter window is minutes, not ticks,
+' and hammering a 429 is how a shared family account locks its own streams
+' out of the slots it could otherwise have.
+function StreamLimitRetryDelay() as Double
+    return 10.0#
+end function
+
+' ...at most 3 times (~30s of patience) before the give-up line takes over.
+function StreamLimitRetryBudget() as Integer
+    return 3
+end function
+
+sub ArmStreamLimitRetry()
+    ' Single-flight by handle (the ArmTranscodeStartRetry law): a re-entered
+    ' 429 never stacks drivers, it just lets the live one run.
+    if m.streamRetryTimer <> invalid then return
+    if m.streamRetryArms >= StreamLimitRetryBudget() then
+        if m.errorMessageLabel <> invalid then
+            m.errorMessageLabel.text = PlayerCopyText("player_stream_retry_gave_up")
+        end if
+        return
+    end if
+    m.streamRetryArms = m.streamRetryArms + 1
+    if m.errorMessageLabel <> invalid then
+        m.errorMessageLabel.text = PlayerCopyText("player_stream_retry_wait")
+    end if
+    m.streamRetryTimer = m.top.CreateChild("Timer")
+    m.streamRetryTimer.duration = StreamLimitRetryDelay()
+    m.streamRetryTimer.repeat    = false
+    m.streamRetryTimer.ObserveField("fire", "OnStreamLimitRetryFire")
+    m.streamRetryTimer.control   = "start"
+end sub
+
+' Clear the handle first so a re-blocked dispatch can re-arm, then re-enter
+' the one custody point (never dispatches over a busy task).
+sub OnStreamLimitRetryFire()
+    timer = m.streamRetryTimer
+    m.streamRetryTimer = invalid
+    if timer <> invalid then
+        timer.control = "stop"
+        timer.UnObserveField("fire")
+        ' Member-guard posture (the S-roku-051 ClosePlayer idiom): device-
+        ' inert, since m.top is always a real node while the scene lives.
+        if m.top <> invalid then m.top.RemoveChild(timer)
+    end if
+    RequestStartTranscode()
+end sub
+
+' Stop-and-drop custody: paired ObserveField/UnObserveField, arms forgotten.
+' Called by every exit that ends the wait - a play that started, a dismissal,
+' a teardown, a fresh item.
+sub StopStreamLimitRetry()
+    if m.streamRetryTimer <> invalid then
+        m.streamRetryTimer.control = "stop"
+        m.streamRetryTimer.UnObserveField("fire")
+        if m.top <> invalid then m.top.RemoveChild(m.streamRetryTimer)
+        m.streamRetryTimer = invalid
+    end if
+    m.streamRetryArms = 0
 end sub
 
 ' Handle OK button press on the error overlay. Ordinary errors return to
@@ -2822,7 +3174,14 @@ end sub
 ' root scene is by parent chain rather than a fixed depth, and it fails soft:
 ' with no OnLogout host found the close behaves exactly as before.
 sub OnErrorOkPressed()
+    ' [S-roku-032 phlix-roku-036] Dismissing the overlay ends BOTH new arms:
+    ' the backoff driver stops (the viewer chose to leave, so no retry may
+    ' fire behind them) and the ceremony folds with its digits wiped. The
+    ' overlay comes down first so the fold never re-lights chrome on a
+    ' surface that is leaving.
     if m.errorOverlay <> invalid then m.errorOverlay.visible = false
+    StopStreamLimitRetry()
+    CloseAccessUnlock()
     wasAuthFailure = (m.errorIsAuth = true)
     m.errorIsAuth = false
     if wasAuthFailure then
@@ -4460,6 +4819,11 @@ end sub
 ' job's clamped ladder (e.g. a 1080p pin against a 720p-max source). With no
 ' ladder this is byte-identical to the old PlayHls(master_url) behavior.
 sub PlayPreferredOrMaster()
+    ' [S-roku-032 phlix-roku-036] A stream that actually starts playing ends
+    ' the 429 backoff for good: the driver stops, its arms are forgotten and
+    ' the overlay that carried the limit notice comes down.
+    StopStreamLimitRetry()
+    if m.errorOverlay <> invalid then m.errorOverlay.visible = false
     pref = GetStorage().get("preferred_quality")
     if pref = invalid then pref = ""
 
@@ -6250,5 +6614,17 @@ sub ApplyXmlChrome()
     n = m.top.findNode("upNextPlayButton")
     if n <> invalid then n.text = Translate("common_play")
     n = m.top.findNode("upNextCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
+    ' [S-roku-032 phlix-roku-036] the schedule-unlock ceremony chrome rides
+    ' the same override path (CHECK25's net; the XML literals are en-fallback).
+    ' The Verify / PIN-entry literals reuse the shipped profiles rows rather
+    ' than minting ceremony twins - the same wire, the same words.
+    n = m.top.findNode("unlockPromptLabel")
+    if n <> invalid then n.text = Translate("player_unlock_prompt")
+    n = m.top.findNode("unlockPinInput")
+    if n <> invalid then n.hintText = Translate("profiles_pin_hint")
+    n = m.top.findNode("unlockVerifyButton")
+    if n <> invalid then n.text = Translate("profiles_verify")
+    n = m.top.findNode("unlockCancelButton")
     if n <> invalid then n.text = Translate("common_cancel")
 end sub

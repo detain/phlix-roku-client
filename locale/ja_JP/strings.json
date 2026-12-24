@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.48.0",
+    "version": "1.49.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -402,7 +402,14 @@
     "subtitle_search_failed": "字幕の検索に失敗しました",
     "subtitle_download_failed": "字幕のダウンロードに失敗しました",
     "subtitle_download_quota": "字幕プロバイダーのダウンロード上限を超えました",
-    "subtitle_added": "字幕を追加しました"
+    "subtitle_added": "字幕を追加しました",
+    "unlock_title": "再生をロック解除",
+    "unlock_prompt": "視聴するにはこのプロファイルのPINを入力してください",
+    "unlock_working": "PINを確認中…",
+    "unlock_failed": "そのPINは承認されませんでした。もう一度お試しください。",
+    "unlock_error": "PINを確認できませんでした。後でもう一度お試しください。",
+    "stream_retry_wait": "空きストリームを再試行しています…",
+    "stream_retry_gave_up": "まだ空きストリームがありません。OKを選択して戻ってください。"
   },
   "home": {
     "continue_watching": "続きを見る",
