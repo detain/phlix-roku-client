@@ -261,7 +261,10 @@ convert-on-ingest) are history; what actually shipped is the pre-generate-and-ca
 All of the above is pinned by the `PlayerSceneTrickplay` suite
 (`tests/unit/PlayerSceneTrickplay.test.brs`, 8 legs — dispatch shape, apply byte-exact,
 hostile non-String refusal, and the remaining no-op arms), registered via the PlayerScene door in
-`tests/scripts/run-headless-unit.mjs` and armed in `TRAILER_REQUIRED_SUITES`.
+`tests/scripts/run-headless-unit.mjs`, whose completion-trailer law is opt-OUT
+(S-roku-037 / finding roku-042): every executed leg of every allowed suite must
+reach its `Name passed` sentinel unless its suite carries a documented
+exemption, so this suite's 8 trailers are enforced by default.
 
 > **Why a separate route and not the playback-info payload?** The old wiring read
 > `m.playbackInfo.trickplay_bif_url` — a key **no** playback-info response ever carried, so the

@@ -34,6 +34,11 @@
  *     check executed/suite totals against a measured floor, cap the excluded
  *     count, floor the EXCLUSION_CHECKS gate size, and the test extractor
  *     matches both `sub Test...` and `function Test...` declaration forms.
+ *   - Trailer discipline is opt-OUT (S-roku-037 / finding roku-042): every
+ *     executed leg must print its 'Name passed' completion sentinel unless
+ *     its suite stands in TRAILER_EXEMPT_SUITES with a measured reason, and
+ *     a tests/unit/*.test.brs file that is neither ALLOWED nor EXCLUDED
+ *     reddens the run at boot — omission cannot report vacuous green.
  *
  * Usage:  node tests/scripts/run-headless-unit.mjs [--suite Name] [--list]
  * Exit:   0 all allow-listed suites fully green AND coverage floor held;
@@ -279,6 +284,12 @@ const EXCLUDED_TESTS = {
     Utilities: {
         TestConcurrentStreamLimitTextSelectionLaw: "brs gap: ConcurrentStreamLimitText -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state (Utilities.brs:1542) — the same exclusion family as the TranslateWithParams trio above; device runs execute it — now PINNED: S-roku-03 batch 1 puts the whole Utilities file in the Rooibos device plan (tests/rooibos/unit-batch.spec.bs + bsconfig.rooibos.json remap)",
         TestTrackAndChapterCountSelectionLaw: "brs gap: the four [S-roku-14c] count helpers -> TranslateWithParams -> Translate -> LoadLocaleStrings._loaded function-object state — same family as TestConcurrentStreamLimitTextSelectionLaw above (its 1542 ref was already era-stale; the measured crash point at this commit is Utilities.brs:1992); device runs execute it — PINNED at mint: tests/rooibos/unit-batch.spec.bs Utilities suite @it entry (the S-roku-03 batch 1 whole-file remap)",
+        // [S-roku-037 / roku-042] DISCOVERED BY INVERTING THE TRAILER DOOR TO
+        // OPT-OUT: this leg executed 'green' (HDR-OK) all along but never
+        // reached its trailer — the opt-in door simply never looked at the
+        // Utilities suite. Exclusion converts it into an honest headless-
+        // absence, the S-roku-16 timesync-family precedent.
+        TestParseTime: "brs gap [S-roku-037 measured]: the leg drives ParseTime's 3-part arm, which returns the Integer product Val(h)*3600+Val(m)*60+Val(s) through the 'as Float' declaration (Utilities.brs:46) — brs aborts the typed return 'Attempting to return value of type Integer, but function ParseTime declares return value of type Float' (measured: HDR-OK with NO trailer, so every conviction after the abort was vacuous); the device coerces Integer->Float; device runs execute it — @it in tests/rooibos/unit-batch.spec.bs; return-declaration shape pinned by EXCLUSION_CHECKS",
     },
     WireGuard: {
         // RT-095: the catalog-minted GetErrorMessage returns now traverse
@@ -353,6 +364,27 @@ const EXCLUDED_TESTS = {
     PlayerSceneChapterBelt: {
         TestChapterIndexSkipsBoxedStringRow: "brs gap [S-roku-023 measured]: the leg's row 0 is a quoted number, so the getter's ONLY route past it is the nextGetChapter: label and brs 0.45 throws 'Not implemented' executing any label line (measured; the first-row HIT legs, which return before the label, run green); device runs execute it (labels are core BrightScript) — label-route shape pinned by EXCLUSION_CHECKS",
         TestChapterIndexSkipsInvalidAndMissingRows: "brs gap [S-roku-023 measured]: same nextGetChapter: label-route crash — the leg's conviction starts on malformed row 0, skippable only via the label; the absence arms themselves are unchanged by the cure; device runs execute it — label-route shape pinned by EXCLUSION_CHECKS",
+    },
+    // [S-roku-037 / roku-042] DISCOVERED BY INVERTING THE TRAILER DOOR TO
+    // OPT-OUT. Five of the nine TrackSelection legs executed 'green' (HDR-OK)
+    // while aborting mid-body before their trailers — every one routes a
+    // String-valued id through TrackStringifyId, whose String arm returns the
+    // boxed Object (Utilities.brs:2605); brs enforces the declared type, the
+    // device coerces. The four legs that never hand TrackStringifyId a String
+    // (the subtitle-unmatched and the three TestSubtitle* legs) execute
+    // headless with trailers and stay admitted.
+    TrackSelection: {
+        TestNodeAudioTrackKeyMatch: "brs gap [S-roku-037 measured]: NodeAudioTrackKey -> TrackStringifyId returns the boxed roString through the 'as String' declaration (Utilities.brs:2605) — brs aborts 'Attempting to return value of type Object, but function TrackStringifyId declares return value of type String' then 'return void value from function NodeAudioTrackKey with non-void return type' (measured: HDR-OK with NO trailer — post-abort convictions vacuous); the device coerces; device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; boxed-String-return shape pinned by EXCLUSION_CHECKS",
+        TestNodeAudioTrackKeyUnmatchedIsNotApplied: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeAudioTrackKey (the String needle is stringified the same way the matched ids are; measured HDR-OK with NO trailer); device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; pinned by EXCLUSION_CHECKS",
+        TestNodeSubtitleTrackNameMatch: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeSubtitleTrackName (measured 'return void value from function NodeSubtitleTrackName' after the :2605 abort; HDR-OK with NO trailer); device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; pinned by EXCLUSION_CHECKS",
+        TestSidecarSubtitleTrackListAdmissibleOnly: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through SidecarSubtitleTrackList (measured 'return void value from function SidecarSubtitleTrackList'; HDR-OK with NO trailer); DISCLOSED: the Rooibos device plan does not carry this leg (@it grep = 0 hits at this commit) — minting its device executor is follow-up work outside this step; abort shape pinned by EXCLUSION_CHECKS so a product cure forces re-admission headless",
+        TestNodeSidecarTrackNameMatchesAttachedNames: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeSidecarTrackName (measured 'return void value from function NodeSidecarTrackName'; HDR-OK with NO trailer); DISCLOSED: no @it device entry at this commit (same follow-up as the leg above); abort shape pinned by EXCLUSION_CHECKS",
+    },
+    // [S-roku-037 / roku-042] Same inversion: the boot-theme verdict leg
+    // aborts inside DiagnosticText, which returns the boxed roString through
+    // its 'as String' declaration (AppContext.brs:423).
+    PhlixApp: {
+        TestBootThemeAdoptVerdictTable: "brs gap [S-roku-037 measured]: BootThemeAdoptVerdict -> DiagnosticText returns the boxed roString through the 'as String' declaration (AppContext.brs:423) — brs aborts 'Attempting to return value of type Object, but function DiagnosticText declares return value of type String' then 'return void value from function BootThemeAdoptVerdict with non-void return type' (measured: HDR-OK with NO trailer — the verdict-table convictions after the first String-valued diagnostic were vacuous); the device coerces; DISCLOSED: the Rooibos device plan does not carry this leg (@it grep = 0 hits at this commit) — minting its device executor is follow-up work outside this step; boxed-String-return shape pinned by EXCLUSION_CHECKS",
     },
 };
 
@@ -461,102 +493,34 @@ const EXTRA_SOURCES = {
     // alike). The r4 review proved tail subs calling through the extras path bound
     // silently without executing their convictions; the indexed module is the cure.
 };
-// [S-roku-37 r4 fix] Opt-in completion sentinel: a sub that aborts mid-body (brs
-// silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed' trailer,
-// so HDR-OK alone can mask a vacuous PASS. Suites listed here must reach trailers.
-// Scoped opt-in per r5 INFO-1: the estate-wide vacuity sweep is closeout's.
-// S-roku-12 r1: PlayerSceneTrickplay opts in — its suite header claims trailer
-// conviction for every leg (and the hostile-value leg is themed on exactly that
-// silent-abort class); reviewer mutation M5 proved all 8 legs reach their trailers
-// today, so the claim is armed, not reworded.
-const TRAILER_REQUIRED_SUITES = {
-    DetailSceneCollectionPicker: true,
-    // S-roku-40b: every manage-escape law leg prints its trailer; a silently
-    // truncated brs leg must redden the battery, not vacuously pass.
-    DetailScenePlaylistManage: true,
-    // S-roku-43c: every chain/label leg prints its trailer; a silently
-    // truncated brs leg must redden the battery, not vacuously pass.
-    DetailEnrichmentLaws: true,
-    DetailSceneExtrasChain: true,
-    // S-roku-47: every marker law leg prints its trailer; a silently
-    // truncated brs leg must redden the battery, not vacuously pass.
-    MarkerLaws: true,
-    // S-roku-39: every DVR-law leg prints its trailer; a silently
-    // truncated brs leg must redden the battery, not vacuously pass.
-    LiveTvLaws: true,
-    PlayerSceneTrickplay: true,
-    // S-roku-06: every leg convicts through typed gates; a silently
-    // truncated brs leg must redden the battery, not vacuously pass.
-    PlayerSceneUpNext: true,
-    // S-roku-36: every inbound-dispatch leg convicts through the door — the
-    // extras-path silence class (S-roku-37 r4) must redden the battery here,
-    // not vacuously pass: each of the thirteen legs prints its trailer.
-    SyncPlayTaskInboundLaws: true,
-    // S-roku-36b: every consumption leg prints its own trailer (era law).
-    PlayerSceneSyncPlayInbound: true,
-    // S-roku-36c: every sender-half and composer leg prints its own trailer
-    // (era law) — the extras-path silence class must redden the battery here.
-    SyncPlayTaskOutboundLaws: true,
-    PlayerSceneSyncPlayOutbound: true,
-    // S-roku-35: every replay/clock-fallback leg prints its own trailer
-    // (era law) — the extras-path silence class must redden the battery.
-    SyncPlayTaskTransportReplay: true,
-    // [S-roku-14] re-aimed onto the live component through the door: this
-    // suite convicts the RT-003 parse boundary, so a silently truncated
-    // leg must redden the battery instead of vacuously passing.
-    SkipButton: true,
-    // S-roku-09: every pairing leg convicts through typed gates; the suite
-    // header claims trailer conviction for all eleven legs (the eleventh
-    // joined with S-roku-09b's boxed-String leaf pin) - armed, not reworded.
-    QuickConnectPairing: true,
-    // S-roku-57: the advisory-copy legs convict through catalog equality;
-    // all eight legs print trailers (the eighth joined with the mint), so a
-    // silently truncated leg must redden the battery, not vacuously pass.
-    PlayerSceneSessionClassification: true,
-    // S-roku-10: every verdict-table and shape-guard leg pins a conviction
-    // that the scene/task read paths depend on; the suite header claims
-    // trailer conviction for all twelve legs (the twelfth joined with the
-    // S-roku-10 fix1 render-latch table), so the claim is armed here.
-    ProfileSwitchLaws: true,
-    // S-roku-45b: every caption/id/shape/latch leg pins a conviction the
-    // device-session scene and task read paths depend on; the suite header
-    // claims trailer conviction for all of its legs, so the claim is armed
-    // here (the ProfileSwitchLaws idiom).
-    DeviceSessionsLaws: true,
-    // [S-roku-16] armed with the framing family: every SyncPlayProtocol leg
-    // (executed ones included the two re-admitted handshake builders and the
-    // sixteen ParseFrames vectors) prints its name-bearing completion trailer
-    // — the one stale trailer this file carried (EncodeDecode) was fixed in
-    // the same commit, so the sentinel convicts every leg.
-    SyncPlayProtocol: true,
-    // [S-roku-17] the storage round-trip legs convict through real asserts;
-    // all four print their completion trailers, so a silently truncated leg
-    // must redden the battery rather than vacuously pass.
-    Storage: true,
-    // [S-roku-17b] the construction-chain legs admitted by the ChannelInfo
-    // cure; every ApiClient leg prints its completion trailer, so a silently
-    // truncated leg reddens the battery rather than vacuously passing.
-    ApiClient: true,
-    // S-roku-018: every guard-refusal leg convicts through typed gates; all
-    // four print their completion trailer, so a silently truncated brs leg
-    // must redden the battery rather than vacuously pass.
-    PlayerSceneQualitySwitchGuard: true,
-    // S-roku-019: every pre-manifest-seek leg convicts through typed gates
-    // (the refusal, the advisory, the crown's untouched resume point); all
-    // six print their completion trailer, so a silently truncated brs leg
-    // must redden the battery rather than vacuously pass.
-    PlayerSceneDurationGuard: true,
-    // S-roku-023: the three headless-reachable chapter-belt legs (the
-    // predicate shapes and both first-row HIT paths — the two label-route
-    // skip legs ride EXCLUDED_TESTS, the brs LABEL gap pin below) each
-    // print their completion trailer, so a silently truncated brs leg
-    // reddens the battery rather than passing vacuously.
-    PlayerSceneChapterBelt: true,
-    // S-roku-051: every poll-exit leg convicts through typed gates (the
-    // count, the advisory, the give-up dialog, the recovery clear); all
-    // seven print their completion trailer, so a silently truncated brs leg
-    // must redden the battery rather than vacuously pass.
-    PlayerSceneTranscodePollExit: true,
+// [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
+// silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'
+// trailer, so HDR-OK alone can mask a vacuous PASS.
+// [S-roku-037 / finding roku-042] The requirement is INVERTED to opt-OUT. It
+// used to be an opt-IN list (TRAILER_REQUIRED_SUITES): a suite that omitted
+// its trailers stayed green by absence and every new suite defaulted to
+// unenforced — the finding's inverted-door defect. Now EVERY executed leg of
+// EVERY allowed suite must reach its trailer unless the suite stands in
+// TRAILER_EXEMPT_SUITES below with a MEASURED reason (the EXCLUDED_TESTS
+// idiom), and the boot census convicts a tests/unit/*.test.brs file that is
+// neither ALLOWED nor EXCLUDED, so a new suite cannot dodge the law by not
+// being listed. The exemption map itself is guarded at boot: a key outside
+// ALLOWED is a stale exemption and a non-string value an undocumented one —
+// both abort the run, so the opt-out cannot rot into the old opt-in's hole.
+// Measured at this commit: every executed leg of all 56 allowed suites
+// prints its completion trailer, so the map ships EMPTY — full estate
+// coverage, zero exemptions. The inversion DID convict seven legs that ran
+// 'green' under the opt-in door without ever reaching their trailers (the
+// boxed-typed-return abort class: Utilities::TestParseTime, five
+// TrackSelection legs through TrackStringifyId, PhlixApp::
+// TestBootThemeAdoptVerdictTable through DiagnosticText) — measured red at
+// this commit, converted to honest EXCLUDED_TESTS absences with executable
+// EXCLUSION_CHECKS pins, the S-roku-16 precedent, rather than exempted: a
+// suite-level opt-out would have disarmed the law for the 51 healthy legs of
+// those three suites too. The former 25-suite opt-in roster and its
+// per-suite arming notes live in git history.
+const TRAILER_EXEMPT_SUITES = {
+    // Shape: SuiteName: "measured reason the legs cannot reach trailers"
 };
 
 // --- symbol index -----------------------------------------------------------
@@ -906,6 +870,36 @@ const EXCLUSION_CHECKS = {
             throw new Error("exclusion stale: GetMediaBaseUrl no longer delegates to GetServerUrl — re-run the clean-registry leg and re-admit");
         }
     },
+    // [S-roku-037 / roku-042] The three boxed-typed-return families the
+    // opt-out trailer door convicted (7 legs, reasons in EXCLUDED_TESTS
+    // above): while those legs stand excluded, the product must still carry
+    // the declared return brs cannot cross; a cure that widens or coerces the
+    // return re-admits the legs — the pin aborts the run to force the
+    // re-measure (the S-roku-16 Float-vs-Double family precedent).
+    "Utilities::ParseTimeFloatReturn": (load) => {
+        const src = load("ParseTime");
+        if (!/function\s+ParseTime\s*\([^)]*\)\s*as\s+Float/i.test(src)) {
+            throw new Error("exclusion stale: ParseTime no longer declares an 'as Float' return — re-run TestParseTime (the Integer-through-Float abort may be cured) and re-admit");
+        }
+    },
+    "Utilities::TrackStringifyIdBoxedStringReturn": (load) => {
+        const src = load("TrackStringifyId");
+        if (!/TrackStringifyId\s*\([^)]*\)\s*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: TrackStringifyId no longer declares an 'as String' return — re-run the five TrackSelection legs and re-admit");
+        }
+        if (!/return\s+v\s*$/im.test(src)) {
+            throw new Error("exclusion stale: TrackStringifyId no longer returns the boxed v through its String arm — re-run the five TrackSelection legs and re-admit");
+        }
+    },
+    "AppContext::DiagnosticTextBoxedStringReturn": (load) => {
+        const src = load("DiagnosticText");
+        if (!/DiagnosticText\s*\([^)]*\)\s*as\s+String/i.test(src)) {
+            throw new Error("exclusion stale: DiagnosticText no longer declares an 'as String' return — re-run TestBootThemeAdoptVerdictTable and re-admit");
+        }
+        if (!/return\s+value\s*$/im.test(src)) {
+            throw new Error("exclusion stale: DiagnosticText no longer returns the boxed value through its String arm — re-run TestBootThemeAdoptVerdictTable and re-admit");
+        }
+    },
     // [S-roku-023] The chapter-belt label-route exclusions: the legs sit out
     // ONLY while the getter's skip arm routes through a label brs cannot
     // execute, and only while the gate the legs convict is still shipped.
@@ -951,8 +945,8 @@ const testRe = /^\s*(?:sub|function)\s+(Test[A-Za-z0-9_]*)/im;
 const COVERAGE_FLOOR = {
     suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
     executed: 486,      // legs executed (test disappearance -> red)
-    excludedMax: 50,    // legs excluded (silent exclusion growth -> red)
-    checks: 22,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite
+    excludedMax: 57,    // legs excluded (silent exclusion growth -> red); re-blessed 50->57 IN THE S-roku-037 commit that inverted the trailer door to opt-OUT — the seven boxed-typed-return legs it convicted as vacuous passes (reasons + pins above) moved executed->excluded, measured red first per the rotation law
+    checks: 23,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite; S-roku-037 adds three pins (23->26) — the MINIMUM stays 23, growth is free
 };
 
 function extractTests(src) {
@@ -975,6 +969,30 @@ async function main() {
     if (argv.includes("--suite")) {
         only = argv[argv.indexOf("--suite") + 1];
         if (!only) { console.error("--suite needs a name"); return 2; }
+    }
+    // [S-roku-037 / roku-042] Census guards for the opt-out trailer law.
+    // (1) Every tests/unit/*.test.brs on disk must be accounted for: a file
+    // outside ALLOWED ∪ EXCLUDED never executes, and a suite that never runs
+    // cannot convict anything — silent absence was the original sin (see the
+    // header). (2) The exemption map may not rot: every entry must name a
+    // live allowed suite and carry a non-empty measured reason string.
+    const unitDirBoot = path.join(REPO, "tests", "unit");
+    for (const f of fs.readdirSync(unitDirBoot).filter((x) => x.endsWith(".test.brs"))) {
+        const u = f.slice(0, -".test.brs".length);
+        if (!ALLOWED.includes(u) && !EXCLUDED[u]) {
+            console.error("SUITE CENSUS: tests/unit/" + f + " is neither ALLOWED nor EXCLUDED — admit it (trailer law is opt-OUT: every executed leg must print its trailer) or exclude it with a measured reason");
+            return 1;
+        }
+    }
+    for (const [u, why] of Object.entries(TRAILER_EXEMPT_SUITES)) {
+        if (typeof why !== "string" || why.trim() === "") {
+            console.error("TRAILER EXEMPTION UNDOCUMENTED [" + u + "]: opt-outs must carry a measured reason string (the EXCLUDED_TESTS idiom)");
+            return 1;
+        }
+        if (!ALLOWED.includes(u)) {
+            console.error("TRAILER EXEMPTION STALE [" + u + "]: exempted suite is not in ALLOWED — drop the exemption or re-admit the suite");
+            return 1;
+        }
     }
     const brs = loadBrs();
     const { index, files: sourceFiles } = buildIndex();
@@ -1058,7 +1076,7 @@ async function main() {
                 out += msgs;
             }
             let crashed = /HDR-BAD/.test(out) || !/HDR-OK /.test(out);
-            if (!crashed && TRAILER_REQUIRED_SUITES[s] === true && !out.includes(t + " passed")) {
+            if (!crashed && TRAILER_EXEMPT_SUITES[s] === undefined && !out.includes(t + " passed")) {
                 console.log("NO-TRAILER " + s + "::" + t);
                 crashed = true;
             }

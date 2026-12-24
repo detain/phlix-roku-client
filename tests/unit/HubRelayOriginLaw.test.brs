@@ -30,6 +30,10 @@
 ' compile-covered via `npx bsc` here. The same truth table was executed under
 ' the brs interpreter in the fix lane (pure globals run for real) — output
 ' recorded in .reviews/fixlog/M-ROKU-23__fix.md.
+'
+' Trailer discipline (S-roku-037): the single leg prints its 'Name passed'
+' completion sentinel as its final statement, so the runner's opt-OUT trailer
+' law convicts a mid-body abort here exactly as it does estate-wide.
 ' ===========================================
 
 sub TestHubRelayCleartextRefusedForOriginTruthTable()
@@ -52,4 +56,9 @@ sub TestHubRelayCleartextRefusedForOriginTruthTable()
     assertFalse(HubRelayCleartextRefusedForOrigin("https:/hub.example.com"))
     assertFalse(HubRelayCleartextRefusedForOrigin("httpss://hub.example.com"))
     assertFalse(HubRelayCleartextRefusedForOrigin("ws://hub.example.com"))
+    ' [S-roku-037 / roku-042] Completion trailer as the final statement: the
+    ' runner's trailer law is now opt-OUT, so every executed leg must reach
+    ' its 'Name passed' sentinel — an abort before this line reddens the
+    ' battery instead of reporting HDR-OK vacuously.
+    print "TestHubRelayCleartextRefusedForOriginTruthTable passed"
 end sub
