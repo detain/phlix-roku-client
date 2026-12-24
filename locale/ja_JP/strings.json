@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.47.0",
+    "version": "1.48.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -475,6 +475,9 @@
     "no_results": "結果がありません — 単語を減らすか、別の単語でお試しください"
   },
   "admin": {
+    "done": "完了",
+    "request_failed": "リクエストが失敗しました",
+    "job_queued": "ジョブをキューに入れました",
     "select_section": "管理者セクションを選択してください",
     "access_required": "管理者権限が必要です"
   },
@@ -523,6 +526,11 @@
   },
   "recommendations": {
     "empty": "おすすめがまだありません"
+  },
+  "music": {
+    "empty_artists": "アーティストがありません",
+    "empty_albums": "アルバムがありません",
+    "empty_tracks": "トラックがありません"
   },
   "musicalbum": {
     "no_tracks": "トラックがありません"

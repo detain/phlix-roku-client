@@ -253,8 +253,8 @@ function MessageOf(resp as Object) as String
         end if
     end if
 
-    if resp <> invalid and resp.ok then return "Done"
-    return "Request failed"
+    if resp <> invalid and resp.ok then return Translate("admin_done")
+    return Translate("admin_request_failed")
 end function
 
 ' Build a multi-line summary of a profile row. name guards DoesExist + invalid +

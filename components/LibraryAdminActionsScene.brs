@@ -202,7 +202,7 @@ sub OnApiResponse(event as Object)
         SetStatus("")
     else if resp.op = "scanLibrary" or resp.op = "rescanLibrary" or resp.op = "matchLibraryMetadata" then
         if resp.ok and resp.data <> invalid then
-            message = SafeErrorMessage(resp.data.message, "Job queued")
+            message = SafeErrorMessage(resp.data.message, Translate("admin_job_queued"))
             SetStatus(message)
             ' Chain a status refresh so the new job state shows (m.pendingOp is
             ' already cleared above, so this is a fresh serialized call).
@@ -274,12 +274,12 @@ function MessageOf(resp as Object) as String
         end if
     end if
 
-    if resp <> invalid and resp.ok then return "Job queued"
+    if resp <> invalid and resp.ok then return Translate("admin_job_queued")
     if resp <> invalid then
         transportError = SafeErrorMessage(resp.error, "")
         if transportError <> "" then return transportError
     end if
-    return "Request failed"
+    return Translate("admin_request_failed")
 end function
 
 sub SetStatus(text as String)

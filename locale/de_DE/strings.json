@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.47.0",
+    "version": "1.48.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -475,6 +475,9 @@
     "no_results": "Keine Ergebnisse — weniger oder andere Wörter versuchen"
   },
   "admin": {
+    "done": "Fertig",
+    "request_failed": "Anfrage fehlgeschlagen",
+    "job_queued": "Job eingereiht",
     "select_section": "Verwaltungsbereich auswählen",
     "access_required": "Admin-Zugriff erforderlich"
   },
@@ -523,6 +526,11 @@
   },
   "recommendations": {
     "empty": "Noch keine Empfehlungen"
+  },
+  "music": {
+    "empty_artists": "Keine Künstler",
+    "empty_albums": "Keine Alben",
+    "empty_tracks": "Keine Titel"
   },
   "musicalbum": {
     "no_tracks": "Keine Titel"

@@ -289,12 +289,12 @@ function MessageOf(resp as Object) as String
         end if
     end if
 
-    if resp <> invalid and resp.ok then return "Done"
+    if resp <> invalid and resp.ok then return Translate("admin_done")
     if resp <> invalid then
         transportError = SafeErrorMessage(resp.error, "")
         if transportError <> "" then return transportError
     end if
-    return "Request failed"
+    return Translate("admin_request_failed")
 end function
 
 ' Build a multi-line summary of a user row. String fields guard DoesExist +

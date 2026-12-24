@@ -163,7 +163,7 @@ sub RenderList()
     emptyText = ""
 
     if m.mode = "artists" then
-        emptyText = "No artists"
+        emptyText = Translate("music_empty_artists")
         list = m.artists
         if list <> invalid then
             for each artist in list
@@ -176,7 +176,7 @@ sub RenderList()
             end for
         end if
     else if m.mode = "tracks" then
-        emptyText = "No tracks"
+        emptyText = Translate("music_empty_tracks")
         list = m.tracks
         if list <> invalid then
             for each track in list
@@ -188,7 +188,7 @@ sub RenderList()
         end if
     else
         ' albums (optionally filtered by m.artistFilter)
-        emptyText = "No albums"
+        emptyText = Translate("music_empty_albums")
         list = m.albums
         if list <> invalid then
             for each album in list
