@@ -205,6 +205,12 @@ const ALLOWED = [
     // UpdateSyncCrownChrome/SyncCrownModeOpen); thirteenth PlayerScene door
     // entry, per-test runs.
     "PlayerSceneCrownPicker",
+    // S-roku-058: the Settings playback toggle (finding roku-067 — the row
+    // was "info" over a theater that rendered client defaults the wire never
+    // carries) is component scope (TogglePlaybackPrefs/NextPlaybackBitrate/
+    // SettingsCopyText/OnApiResponse arms); first SettingsScene door entry,
+    // per-test runs.
+    "SettingsScenePlayback",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -492,6 +498,11 @@ const EXTRA_SOURCES = {
     // PlayerScene entry, one component per suite (brs refuses duplicate global
     // fns across components).
     PlayerSceneCrownPicker: ["components/PlayerScene.brs"],
+    // S-roku-058 door: the playback-toggle legs are component scope
+    // (TogglePlaybackPrefs/NextPlaybackBitrate/SettingsCopyText/
+    // OnApiResponse arms); first SettingsScene entry, one component per
+    // suite (brs refuses duplicate global fns across components).
+    SettingsScenePlayback: ["components/SettingsScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

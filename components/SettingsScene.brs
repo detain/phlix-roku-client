@@ -35,7 +35,16 @@ sub Init()
         { title: Translate("settings_section_server"), type: "header" },
         { title: Translate("settings_item_server_url"), type: "info", description: Translate("settings_desc_server_url") },
         { title: Translate("settings_section_playback"), type: "header" },
-        { title: Translate("settings_item_playback_preferences"), type: "info", description: Translate("settings_desc_playback_preferences") },
+        ' [S-roku-058 phlix-roku-058] The playback row stops being a display
+        ' shell: it was "info" over a dialog that rendered client defaults
+        ' dressed as server truth (the /me/playback/preferences payload
+        ' carries ONLY crossfade fields - finding roku-067). Pressing it now
+        ' toggles the one playback knob the server settings contract really
+        ' admits (max_bitrate, phlix-server UserRepository::updateSettings
+        ' whitelist) through the proven updateUserSettings leg, and re-reads
+        ' server truth. The notification pair above keeps its S-roku-38
+        ' honest-static posture (that contract admits no notification key).
+        { title: Translate("settings_item_playback_preferences"), type: "toggle", description: Translate("settings_desc_playback_preferences") },
         { title: Translate("settings_section_captions"), type: "header" },
         { title: Translate("settings_item_caption_mode"), type: "info", description: Translate("settings_desc_caption_mode") },
         { title: Translate("settings_item_picture_in_picture"), type: "toggle", description: Translate("settings_desc_picture_in_picture") },
@@ -102,6 +111,14 @@ sub Init()
     m.serverTheme = ""
     m.themeOptions = invalid
     m.pendingTheme = invalid
+    ' [S-roku-058 phlix-roku-058] The playback row's server truth and save
+    ' custody: m.serverBitrate is the max_bitrate lifted from the boot
+    ' getUserSettings chain (invalid = never read - the ladder treats it as
+    ' the server default); m.pendingBitrate marks a playback save in flight
+    ' (the pendingTheme idiom, same single-task custody law). Plain scene
+    ' members, NOT Storage keys - CHECK33's six-key wipe law stays whole.
+    m.serverBitrate = invalid
+    m.pendingBitrate = invalid
     m.apiTask.request = { op: "getMe" }
     ' M-ROKU-16: a dead no-op field write used to sit here and was the only
     ' shape Check 11's busy-guard census saw in this function. Init runs
@@ -173,7 +190,11 @@ sub OnItemSelected(event as Object)
     else if action = "server" then
         ShowServer()
     else if action = "playback" then
-        ShowPlayback()
+        ' [S-roku-058 phlix-roku-058] The theater dialog is gone: the row is
+        ' now a writable toggle over the server's max_bitrate. CHECK110's
+        ' ratified table keeps its 7->playback token untouched - only the
+        ' handler behind it moved.
+        TogglePlaybackPrefs()
     else if action = "captions" then
         ShowCaptions()
     else if action = "pip" then
@@ -301,44 +322,68 @@ sub OnSwitchServerConfirmed(index as Integer)
     end if
 end sub
 
-sub ShowPlayback()
-    ' R1 (render-thread unblock): dispatch the preferences read onto the scene's
-    ' ApiTask (created once in Init). The status label already promises
-    ' "loading" - now that state is actually observable because the render loop
-    ' is free to draw it instead of blocking in sendRaw's wait(35000).
-        m.statusLabel.text = Translate("settings_status_loading_preferences")
-
-        if m.apiTask.state = "run" then return
-        m.apiTask.request = { op: "getPlaybackPreferences" }
-        m.apiTask.control = "run"
+' [S-roku-058 phlix-roku-058] ShowPlayback (the R1-era theater dialog) is
+' gone here. Its read was real - GET /me/playback/preferences - but that
+' route carries ONLY the crossfade fields (phlix-server
+' WebPortalRouter::getPlaybackPreferences), so the "Quality:" and
+' "Autoplay:" lines it rendered were always the client's own defaults
+' dressed as server truth (finding roku-067). The honest cure is the server
+' contract's real playback knob: PUT /users/me/settings {max_bitrate} on
+' the proven theme-arm leg, with a fresh getUserSettings re-read settling
+' the truth - the same server-wins posture S-roku-41 ratified for themes.
+sub TogglePlaybackPrefs()
+    ' ShowTheme's ceremony shape, same single-task custody: the saving line
+    ' first, then the busy guard (a press during another caller's in-flight
+    ' op changes nothing server-side - the RT-091 arm-after-guard law),
+    ' then custody and the guarded dispatch.
+    m.statusLabel.text = SettingsCopyText("settings_status_saving_playback")
+    if m.apiTask.state = "run" then return
+    m.pendingBitrate = NextPlaybackBitrate(m.serverBitrate)
+    m.apiTask.request = { op: "updateUserSettings", settings: { max_bitrate: m.pendingBitrate } }
+    m.apiTask.control = "run"
 end sub
 
-' Task-thread responses for this scene (getPlaybackPreferences,
-' clearWatchHistory). Envelope: {op, ok, data, error} with data unwrapped to
-' the server payload by the ApiTask branch.
+function NextPlaybackBitrate(current as Object) as Integer
+    ' The two-stop ladder over the server's writable max_bitrate:
+    ' 100000000 is the server default (GET /users/me/settings - auto, no
+    ' practical cap), 5000000 the 5 Mbps data-saver ceiling. Unknown,
+    ' unread or boxed-junk truth starts at the server default, so the
+    ' first press engages the saver; any cap below auto releases it.
+    if current = invalid then return 5000000
+    t = type(current)
+    if t <> "roInt" and t <> "roInteger" and t <> "Integer" and t <> "roLong" and t <> "Long" and t <> "roFloat" and t <> "Float" and t <> "Double" and t <> "roDouble" then
+        return 5000000
+    end if
+    if Int(current) >= 100000000 then return 5000000
+    return 100000000
+end function
+
+function SettingsCopyText(key as String) as String
+    ' Copy seam (the PlayerCopyText precedent, PlayerScene.brs): the global
+    ' override map lets the headless door convict this scene's save/copy
+    ' arms without LoadLocaleStrings' function-object state (the documented
+    ' brs gap in run-headless-unit.mjs EXCLUDED_TESTS). On device the map
+    ' is absent and the catalog answers every key directly.
+    overrides = GetGlobalAA().phlixSettingsCopy
+    if overrides <> invalid then
+        if overrides.doesExist(key) then
+            return overrides[key]
+        end if
+    end if
+    return Translate(key)
+end function
+
+' Task-thread responses for this scene (clearWatchHistory, getMe,
+' getUserSettings, getThemes, updateUserSettings). Envelope: {op, ok, data,
+' error} with data unwrapped to the server payload by the ApiTask branch.
+' [S-roku-058] The getPlaybackPreferences arm retired with the theater -
+' the transport op itself stays shipped (ApiClient/ApiTask keep the leg;
+' the server route is real and carries the crossfade fields).
 sub OnApiResponse(event as Object)
     resp = event.getData()
     if resp = invalid then return
 
-    if resp.op = "getPlaybackPreferences" then
-        ' Server GET /api/v1/me/playback/preferences -> {preferences:{...}}
-        ' (phlix-server WebPortalRouter::getPlaybackPreferences).
-        if resp.ok and resp.data <> invalid and resp.data.preferences <> invalid then
-            prefs = resp.data.preferences
-            qualityValue = IIF(prefs.quality <> invalid, prefs.quality, "Auto")
-            prefStr = TranslateWithParams("settings_quality_label", { quality: qualityValue }) + Chr(10)
-            autoplayValue = IIF(prefs.autoplay <> invalid, IIF(prefs.autoplay, Translate("settings_autoplay_on"), Translate("settings_autoplay_off")), Translate("settings_autoplay_on"))
-            prefStr = prefStr + TranslateWithParams("settings_autoplay_label", { state: autoplayValue })
-            m.statusLabel.text = prefStr
-        else
-            ' M-ROKU-11: the reason roApiTask classified used to be dropped on
-            ' the floor here (the status line is a fixed sentence). Record it
-            ' on the render-thread diagnostics ring so Settings -> About can
-            ' show what actually failed.
-            RecordDiagnosticsError("settingsPrefs", "reason=" + DiagnosticText(resp.error))
-            m.statusLabel.text = Translate("settings_status_unable_to_load_preferences")
-        end if
-    else if resp.op = "clearWatchHistory" then
+    if resp.op = "clearWatchHistory" then
         ' Server DELETE /api/v1/users/me/history -> {message} on success,
         ' {error} / 401 / 503 otherwise (WebPortalRouter::clearHistory).
         if resp.ok then
@@ -380,11 +425,30 @@ sub OnApiResponse(event as Object)
         ' text rides the type-guarded path (CHECK43 law). A failure is
         ' recorded, not shouted: the picker still offers the full server
         ' catalogue and the row copy stays the truth.
-        if resp.ok and resp.data <> invalid and resp.data.DoesExist("settings") and type(resp.data.settings) = "roAssociative" then
+        ' Type-spelling both ways (the PhlixApp BootThemeAdoptVerdict twin
+        ' reads this same envelope, S-roku-41b): a device JSON-decoded map
+        ' reports type()="roAssociative"; the headless brs interpreter
+        ' reports its literal maps "roAssociativeArray" (probe-measured).
+        ' The second arm never fires on device, so the door convicts the
+        ' real shape instead of faking one the device would reject.
+        if resp.ok and resp.data <> invalid and resp.data.DoesExist("settings") and (type(resp.data.settings) = "roAssociative" or type(resp.data.settings) = "roAssociativeArray") then
             if resp.data.settings.DoesExist("theme") and type(resp.data.settings.theme) = "String" and resp.data.settings.theme <> "" then
                 m.serverTheme = resp.data.settings.theme
             else
                 m.serverTheme = ""
+            end if
+            ' [S-roku-058 phlix-roku-058] max_bitrate is the playback row's
+            ' writable truth (server default 100000000 = auto). Numeric wire
+            ' read with the boxed-shape law (RT-093 family): integers and
+            ' floats adopt, anything else leaves the truth UNREAD (invalid)
+            ' and the ladder starts from the server default.
+            m.serverBitrate = invalid
+            if resp.data.settings.DoesExist("max_bitrate") then
+                br = resp.data.settings.max_bitrate
+                bt = type(br)
+                if bt = "roInt" or bt = "roInteger" or bt = "Integer" or bt = "roLong" or bt = "Long" or bt = "roFloat" or bt = "Float" or bt = "Double" or bt = "roDouble" then
+                    m.serverBitrate = Int(br)
+                end if
             end if
         else
             RecordDiagnosticsError("settingsUserPrefs", "reason=" + DiagnosticText(resp.error))
@@ -398,7 +462,32 @@ sub OnApiResponse(event as Object)
         ' success. Server-wins posture (the estate's theme-persist
         ' precedent): the local mirror moves ONLY on an ok verdict, so a
         ' rejected theme leaves the picker on the old truth.
-        if resp.ok then
+        if m.pendingBitrate <> invalid then
+            ' [S-roku-058 phlix-roku-058] While a playback save owns the
+            ' custody, the verdict is its arm (one op rides the task at a
+            ' time; last-write-wins is ApiTask's ratified cache law).
+            ' Server-wins posture, the same law the theme mirror below
+            ' obeys: the local truth moves ONLY on an ok verdict, and the
+            ' ok verdict then chains a fresh getUserSettings re-read on the
+            ' guarded task, so the settled value is the wire's, never the
+            ' press's. A rejected save keeps the stale truth for the next
+            ' ladder step. No RecordDiagnosticsError on this branch: the
+            ' settingsUserPrefs record already convicts a dead read, and
+            ' this verdict runs headless (the documented function-object
+            ' gap in run-headless-unit.mjs EXCLUDED_TESTS).
+            if resp.ok then
+                m.serverBitrate = m.pendingBitrate
+                m.pendingBitrate = invalid
+                m.statusLabel.text = SettingsCopyText("settings_status_playback_saved")
+                if m.apiTask.state <> "run" then
+                    m.apiTask.request = { op: "getUserSettings" }
+                    m.apiTask.control = "run"
+                end if
+            else
+                m.pendingBitrate = invalid
+                m.statusLabel.text = SettingsCopyText("settings_status_playback_save_failed")
+            end if
+        else if resp.ok then
             if type(m.pendingTheme) = "String" and m.pendingTheme <> "" then
                 GetStorage().set("theme_id", m.pendingTheme)
                 GetStorage().flush()

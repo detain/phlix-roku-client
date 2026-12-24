@@ -124,8 +124,10 @@ sub TestTranslateWithParamsKnownCodeNeverEmpty()
     keys.push("settings_about_version")
     keys.push("settings_about_device_model")
     keys.push("settings_about_device_id")
-    keys.push("settings_autoplay_label")
-    keys.push("settings_quality_label")
+    ' [S-roku-058 phlix-roku-067] settings_autoplay_label and
+    ' settings_quality_label left this sweep with the display-only
+    ' ShowPlayback theater they were minted for - the route behind them
+    ' never carried those fields, and CHECK-24 convicts dead token copy.
     keys.push("settings_dialog_account_message")
     keys.push("settings_dialog_server_message")
     keys.push("settings_dialog_captions_message")
