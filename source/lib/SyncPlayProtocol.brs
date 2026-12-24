@@ -299,10 +299,42 @@ function SyncPlayProtocol() as Object
                                 rejected = true
                             else
                                 payLen = (buffer[cur + 6] * 16777216) + (buffer[cur + 7] * 65536) + (buffer[cur + 8] * 256) + buffer[cur + 9]
-                                if payLen > m.MaxFrameBytes then
+                                ' [S-roku-038, review roku-044] symmetric belt:
+                                ' the 126-form carries an explicit lower-bound
+                                ' disjunct (`payLen < 126` above); this arm now
+                                ' mirrors it with `payLen < 0`. The high-word
+                                ' and sign-bit guards above make a negative
+                                ' sum unreachable from any byte vector, so the
+                                ' disjunct is defence-in-depth, not a new
+                                ' conviction - and CHECK66 R4 still counts
+                                ' exactly two MaxFrameBytes bound sites.
+                                if payLen < 0 or payLen > m.MaxFrameBytes then
                                     rejected = true
                                 end if
                             end if
+                        end if
+
+                        ' [S-roku-038, review roku-044/roku-060] two header-
+                        ' level protocol violations join the same rejection
+                        ' class (produce nothing; both consumers drop the
+                        ' socket via rejectedOversize):
+                        '   RSV != 0 - RFC6455 5.2: with no extension
+                        '     negotiated every RSV bit MUST be clear, and a
+                        '     set bit is a protocol error, not noise to skip.
+                        '     byte0 bits 4-6 (mask 112) carry RSV1-3.
+                        '   opcode 3-7 - RFC6455 5.2: a non-control frame
+                        '     whose opcode is reserved MUST close the
+                        '     connection. The old parser silently dropped
+                        '     these, so a hostile host could mask violations
+                        '     inside otherwise-clean traffic.
+                        ' Like the roku-035 control ceiling, the conviction
+                        ' fires at the header, BEFORE the frameEnd wait, so
+                        ' withholding the declared bytes cannot dodge it.
+                        if (byte0 and 112) <> 0 then
+                            rejected = true
+                        end if
+                        if opcode >= 3 and opcode <= 7 then
+                            rejected = true
                         end if
 
                         ' [phlix-roku-035] RFC 6455 §5.5 control ceiling: a

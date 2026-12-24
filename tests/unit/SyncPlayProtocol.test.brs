@@ -21,6 +21,14 @@
 ' product's 'as Double' typed returns the device coerces; they now sit on the
 ' measured EXCLUDED_TESTS list with signature pins. The full family runs
 ' on-box through the Rooibos device plan (tests/rooibos/unit-batch.spec.bs).
+' [S-roku-038, review roku-044/roku-060] the ParseFrames belt widened: the
+' 127-form now carries the payLen<0 disjunct its 126 twin ships (a defence-
+' in-depth belt - unreachable from any byte vector behind the high-word and
+' sign-bit guards), and RSV!=0 plus reserved opcodes 3-7 are header-level
+' protocol violations closing through the existing rejectedOversize arm.
+' The old ReservedOpcodeNoSlotPoison leg ROTATED with the law (silent drop
+' -> rejection); the new legs are zero-payload pure-math vectors, headless-
+' executable under the same framing law as the rest of this family.
 
 sub TestSyncPlayProtocolInit()
     ' Test initialization
@@ -765,14 +773,17 @@ sub TestSyncPlayProtocolParseFramesFragmentCustody()
 end sub
 
 sub TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison()
-    ' Reserved non-control opcode 3 with FIN clear opens NOTHING: dropped
-    ' like an orphan, slot stays invalid (the slot-open door is OP_TEXT or
-    ' OP_BINARY only).
+    ' [S-roku-038 ROTATED] Reserved non-control opcode 3 with FIN clear used
+    ' to be dropped like an orphan; RFC6455 5.2 says a reserved opcode MUST
+    ' close the connection, so it now REJECTS through the header-level class
+    ' (nothing consumed). The slot law survives in substance: the fragment
+    ' slot stays invalid - the frame never reaches the slot-open arm because
+    ' the header conviction halts the parse first.
     proto = SyncPlayProtocol()
     r = proto.ParseFrames([3, 0])
     assertEqual(r.frames.Count(), 0)
-    assertEqual(r.consumed, 2)
-    assertFalse(r.rejectedOversize)
+    assertEqual(r.consumed, 0)
+    assertTrue(r.rejectedOversize)
     assertTrue(proto.fragOpcode = invalid)
     print "TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison passed"
 end sub
@@ -789,4 +800,122 @@ sub TestSyncPlayProtocolParseFramesEmptyBinaryFrame()
     assertEqual(r.frames[0].opcode, 2)
     assertEqual(r.frames[0].payload, "")
     print "TestSyncPlayProtocolParseFramesEmptyBinaryFrame passed"
+end sub
+
+sub TestSyncPlayProtocolParseFrames127NegativeBeltPinsLegalShapes()
+    ' [S-roku-038, review roku-044] the 127-form now carries the payLen<0
+    ' disjunct its 126 twin ships. The high-word and sign-bit guards bound
+    ' the sum to [0, 2^31-1], so NO byte vector can drive payLen negative -
+    ' the disjunct is a belt, not a new conviction. These legs pin that the
+    ' belt does not over-convict the honest 127 shapes: zero-length delivery
+    ' unmasked and masked, exactly-MaxFrameBytes declaring a WAIT (byte 8 =
+    ' 16 -> 16*65536 = 1048576 = the ceiling, at the ceiling is legal), and
+    ' the two hostile shapes (one over, sign bit set) still rejected.
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([137, 127, 0, 0, 0, 0, 0, 0, 0, 0])
+    assertEqual(r1.frames.Count(), 1)
+    assertEqual(r1.consumed, 10)
+    assertFalse(r1.rejectedOversize)
+    assertEqual(r1.frames[0].opcode, 9)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([137, 255, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4])
+    assertEqual(r2.frames.Count(), 1)
+    assertEqual(r2.consumed, 14)
+    assertFalse(r2.rejectedOversize)
+    p3 = SyncPlayProtocol()
+    r3 = p3.ParseFrames([130, 127, 0, 0, 0, 0, 0, 16, 0, 0])
+    assertEqual(r3.frames.Count(), 0)
+    assertEqual(r3.consumed, 0)
+    assertFalse(r3.rejectedOversize)
+    p4 = SyncPlayProtocol()
+    r4 = p4.ParseFrames([130, 127, 0, 0, 0, 0, 0, 17, 0, 0])
+    assertEqual(r4.frames.Count(), 0)
+    assertEqual(r4.consumed, 0)
+    assertTrue(r4.rejectedOversize)
+    p5 = SyncPlayProtocol()
+    ' The W-min93 overflow shape (byte 6 = 130, sign bit set): the guard
+    ' chain rejects it BEFORE the sum, which is what keeps payLen >= 0.
+    r5 = p5.ParseFrames([130, 127, 0, 0, 0, 0, 130, 0, 0, 0])
+    assertEqual(r5.frames.Count(), 0)
+    assertEqual(r5.consumed, 0)
+    assertTrue(r5.rejectedOversize)
+    print "TestSyncPlayProtocolParseFrames127NegativeBeltPinsLegalShapes passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesRsvBitsRejected()
+    ' [S-roku-038, review roku-044] RFC6455 5.2: this client negotiates no
+    ' extension in the handshake, so every RSV bit (byte0 mask 112) MUST be
+    ' clear - a set bit is a protocol error and joins the rejectedOversize
+    ' class both consumers already honour (produce nothing, drop the
+    ' socket). Each RSV bit alone and all three at once, on zero-payload
+    ' frames; plus the fail-fast shape - the conviction fires at the HEADER
+    ' before the frameEnd wait, so withholding the declared bytes cannot
+    ' dodge it (the same vector with RSV clear is an honest wait, pinned
+    ' by TestSyncPlayProtocolParseFramesWaitsForMoreBytes).
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([200, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertTrue(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([169, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertTrue(r2.rejectedOversize)
+    p3 = SyncPlayProtocol()
+    r3 = p3.ParseFrames([146, 0])
+    assertEqual(r3.frames.Count(), 0)
+    assertEqual(r3.consumed, 0)
+    assertTrue(r3.rejectedOversize)
+    p4 = SyncPlayProtocol()
+    r4 = p4.ParseFrames([248, 0])
+    assertEqual(r4.frames.Count(), 0)
+    assertEqual(r4.consumed, 0)
+    assertTrue(r4.rejectedOversize)
+    p5 = SyncPlayProtocol()
+    ' RSV1 TEXT declaring 300 payload bytes, none arrived: rejected, not
+    ' waited. (byte1 126 = extended-16, unmasked.)
+    r5 = p5.ParseFrames([193, 126, 1, 44])
+    assertEqual(r5.frames.Count(), 0)
+    assertEqual(r5.consumed, 0)
+    assertTrue(r5.rejectedOversize)
+    print "TestSyncPlayProtocolParseFramesRsvBitsRejected passed"
+end sub
+
+sub TestSyncPlayProtocolParseFramesReservedOpcodesRejected()
+    ' [S-roku-038, review roku-060] RFC6455 5.2: a non-control frame with a
+    ' reserved opcode (3-7) MUST close the connection. Before this step a
+    ' FIN=1 reserved opcode was DELIVERED to consumers and a FIN=0 one was
+    ' silently dropped; both now reject through the header-level class.
+    ' Opcodes 3, 4 and the 7 boundary, the FIN=0 shape (slot stays invalid),
+    ' and a mid-stream conviction that leaves the healthy prefix standing
+    ' (same shape as ControlCeilingMidStream).
+    p1 = SyncPlayProtocol()
+    r1 = p1.ParseFrames([131, 0])
+    assertEqual(r1.frames.Count(), 0)
+    assertEqual(r1.consumed, 0)
+    assertTrue(r1.rejectedOversize)
+    p2 = SyncPlayProtocol()
+    r2 = p2.ParseFrames([132, 0])
+    assertEqual(r2.frames.Count(), 0)
+    assertEqual(r2.consumed, 0)
+    assertTrue(r2.rejectedOversize)
+    p3 = SyncPlayProtocol()
+    r3 = p3.ParseFrames([135, 0])
+    assertEqual(r3.frames.Count(), 0)
+    assertEqual(r3.consumed, 0)
+    assertTrue(r3.rejectedOversize)
+    p4 = SyncPlayProtocol()
+    r4 = p4.ParseFrames([7, 0])
+    assertEqual(r4.frames.Count(), 0)
+    assertEqual(r4.consumed, 0)
+    assertTrue(r4.rejectedOversize)
+    assertTrue(p4.fragOpcode = invalid)
+    p5 = SyncPlayProtocol()
+    r5 = p5.ParseFrames([136, 0, 131, 0])
+    assertEqual(r5.frames.Count(), 1)
+    assertEqual(r5.consumed, 2)
+    assertTrue(r5.rejectedOversize)
+    assertEqual(r5.frames[0].opcode, 8)
+    print "TestSyncPlayProtocolParseFramesReservedOpcodesRejected passed"
 end sub
