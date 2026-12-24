@@ -302,6 +302,16 @@ cp "$REAL_REPO/tests/unit/RedirectCustody.test.brs" "$FAKE_REPO/tests/unit/Redir
 # ToastScene.brs absence via the whole-components cp -a, the PhlixApp
 # coordinator, the PlayerScene delivery wire) are staged already. M-ROKU-17r2's R7 (dispatch contract + pre-attach drain) pins the same staged ToastManager.brs and the whole-components PhlixApp.brs.
 cp "$REAL_REPO/source/lib/ToastManager.brs" "$FAKE_REPO/source/lib/ToastManager.brs"
+# CHECK-119 (S-roku-041): the leg's repo-wide 'req.op = ' census counts the three
+# guard-arm laws files (ProfileSwitchLaws 3, QuickConnectLaws 2,
+# DeviceSessionsLaws 1) on top of components/ApiTask.brs's 118, so the CI layout
+# must stage them or the positive run measures 118/0 where the doc recites
+# 124/6 (the CHECK41/CHECK60 staging-gap precedent; new-files-join-the-stage-list
+# law). None of the three carries a checks-1-13 needle (grep-verified at mint),
+# so staging is inert to the git-grep legs.
+cp "$REAL_REPO/source/lib/ProfileSwitchLaws.brs" "$FAKE_REPO/source/lib/ProfileSwitchLaws.brs"
+cp "$REAL_REPO/source/lib/QuickConnectLaws.brs" "$FAKE_REPO/source/lib/QuickConnectLaws.brs"
+cp "$REAL_REPO/source/lib/DeviceSessionsLaws.brs" "$FAKE_REPO/source/lib/DeviceSessionsLaws.brs"
 mkdir -p "$FAKE_REPO/tests/fixtures"
 cp "$REAL_REPO/tests/fixtures/server-route-manifest.json" "$FAKE_REPO/tests/fixtures/server-route-manifest.json"
 # Check 62 (M-ROKU-31) censuses the WHOLE tests/ tree against README.md, so every

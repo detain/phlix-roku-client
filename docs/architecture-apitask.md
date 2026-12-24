@@ -80,13 +80,16 @@ Each scene that dispatches through `ApiTask` must observe this rule. R1.4 added 
 
 ---
 
-## The 95-Branch Dispatch (Known Scaling Problem)
+## The 114-Branch Dispatch (Known Scaling Problem)
 
-The `req.op` chain inside `ExecRequest()` (`components/ApiTask.brs`, from the `getLibraries` branch to the `logout` branch) is a 95-branch if/else
-chain (re-measured 2026-12-04 at tip `02bfc7f1` by counting `req.op = ` matches scoped to `sub ExecRequest()`; the cache-helper layer above
-`ExecRequest()` is not the dispatch — a `grep -c 'req.op = '` over `components/ApiTask.brs` returns 98, the 3 extra hits sit in the
-`ContentIdRequestRefused` id-gate above the chain, not in it; a repo-wide grep across all `.brs` returns 103, the further 5 being
-`ProfileSwitchLaws.brs`/`QuickConnectLaws.brs` guard arms, not dispatch ops). A table dispatch would be better:
+The `req.op` chain inside `ExecRequest()` (`components/ApiTask.brs`, from the `getLibraries` branch to the `logout` branch) is a 114-branch if/else
+chain (re-measured 2026-12-24 at tip `bfc0246` by counting `req.op = ` matches scoped to `sub ExecRequest()`; the cache-helper layer above
+`ExecRequest()` is not the dispatch — a `grep -c 'req.op = '` over `components/ApiTask.brs` returns 118, the 4 extra hits sit in the
+`ContentIdRequestRefused` id-gate above the chain, not in it; a repo-wide grep across all `.brs` returns 124, the further 6 being
+`ProfileSwitchLaws.brs`/`QuickConnectLaws.brs`/`DeviceSessionsLaws.brs` guard arms, not dispatch ops). The recital above rotated
+silently once already (finding roku-047: this section still recited the `02bfc7f1`-era 95/98/3/103/5 census long after ops landed);
+CHECK-119 in `make verify-runtime` now re-runs this census on every commit and reddens when any stated number no longer matches the
+grep. A table dispatch would be better:
 
 ```brightscript
 ' Better: table-based dispatch
@@ -120,8 +123,13 @@ The shipped chain stays as-is: this document records the problem only. Any move 
 - `quickConnectInitiate`, `quickConnectStatus`, `quickConnectToken` — connection ceremony state ([S-roku-09])
 - `listUserProfiles`, `switchProfile`, `verifyProfilePin`, `setProfilePin` — profile/auth state ([S-roku-10])
 - `createMarker`, `deleteMarker`, `getItemMarkers` — marker mutations and their immediate read-back ([S-roku-47])
+- `listAuthSessions`, `revokeAuthSession` — self device-session state: a revoke re-lists for server truth, so a cached list would keep showing the spent row and a cached revoke would replay a spent revocation as a fresh success ([S-roku-45b])
+- `getUserSettings`, `updateUserSettings`, `getThemes` — the per-user settings ceremony: the theme-carrying read must reflect the freshest server state after a PUT, a cached save would replay a spent success, and a cached catalogue could offer a theme the server has since uninstalled ([S-roku-41])
+- `createLiveTvRecording`, `deleteLiveTvRecording`, `createLiveTvSeriesRule`, `deleteLiveTvSeriesRule` — live-tv write surfaces: a cached replay would answer a ghost success over a request that never hit the server, and a cached DELETE would tombstone a fresh row the next schedule re-mints ([S-roku-39])
 
-(Authoritative list: `CacheShouldSkip()` in `components/ApiTask.brs`.)
+(Authoritative list: `CacheShouldSkip()` in `components/ApiTask.brs`; CHECK-119 in `make verify-runtime` pins this list to the code by
+bidirectional op-name equality — the CHECK-60 structure-map shape — so an op that joins or leaves `CacheShouldSkip()` without rotating
+this list reddens the gate; the list had silently lost exactly those nine ops to the roku-047 drift.)
 
 ---
 

@@ -18360,4 +18360,226 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 119: the ApiTask dispatch census and the cache-exclusion list in docs/architecture-apitask.md equal the shipped code (S-roku-041 / roku-047) ==="
+# NUMBERING: 119 is the next-free check at mint time (highest existing 118; the
+# grep census for 'Check 119'/'CHECK119'/'CHECK-119' was zero across scripts/,
+# tests/, docs/, README.md and CHANGELOG.md before this insert — git grep rc=1,
+# measured this lane). No CHANGELOG self-pin leg: CHECK-107-118 carrier
+# precedent — the reviews/exec/changelog-bank/phlix-roku-client/ fold owns step
+# entries.
+# WHY (finding roku-047, Medium): docs/architecture-apitask.md recited a
+# 95-branch dispatch (re-measured 2026-12-04 at tip 02bfc7f1: file grep 98, id-
+# gate 3, repo-wide 103, guard arms 5) long after ops landed and HEAD measured
+# 114/118/4/124/6 — the recital aged silently because nothing re-ran the grep.
+# The R5.9 cache-exclusion bullet list had drifted the same way: it claimed
+# authority for a set while silently omitting the nine ops that joined
+# CacheShouldSkip() after it (the device-session pair, the settings trio, the
+# live-tv quartet). Hand-patching prose again would re-rot exactly like this.
+# The cure inverts the dependency in the CHECK-60 structure-map shape: the doc
+# becomes SELF-PINNING. R1 re-runs the dispatch census (chain = 'req.op = '
+# lines inside sub ExecRequest(); file = the same count over the whole file;
+# repo = git grep -F over tracked *.brs) and demands every stated number equal
+# the fresh measurement — heading, in-prose chain, file count, id-gate extras,
+# repo-wide count, guard-arm extras. R2 compares the exclusion bullets against
+# the ops CacheShouldSkip() actually skips, BIDIRECTIONALLY: a listed op the
+# code never skips is a phantom (R2a), a skipped op the list omits is a miss
+# (R2b) — basename equality, so the list can neither under-claim nor over-claim
+# the authority it names. R3 anti-vacuity: a vanished section, a vanished
+# function, or a zero-parse on either side is a red, never a green-by-emptiness
+# (CHECK-60's zero-map shape). R4 the docs pair — this row exists in
+# docs/static-checks.md with its S-roku-041 attribution. Teeth ride an IN-LEG
+# detector self-probe (CHECK-65 R4 / CHECK-66 precedent) rather than a twin
+# scratch plant: the planted era-stale census, a planted phantom op + planted
+# missing op, and a planted zero-list must each convict, or the leg is
+# toothless and says so. The twin's positive-run header-pin set is deliberately
+# untouched (CHECK-73 derives its narration from that set; recent legs 62-118
+# never joined it), but the three guard-arm laws files this leg's repo-wide
+# census counts now join the twin's stage list, so the CI layout measures the
+# identical 124.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, subprocess, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+
+DOC = "docs/architecture-apitask.md"
+SRC = "components/ApiTask.brs"
+LEDGER = "docs/static-checks.md"
+NEEDLE = "req.op = "
+
+def read(path):
+    try:
+        return open(path, encoding="utf-8").read()
+    except OSError as err:
+        print("  %s - CHECK119: unreadable: %s — the pin cannot run vacuously" % (path, err))
+        sys.exit(1)
+
+def measure(src_text):
+    """(chain, file_total, repo_total) over the shipped tree; None if the
+    ExecRequest body cannot be bounded (fail loud, never census zero)."""
+    lines = src_text.splitlines()
+    start = None
+    for i, l in enumerate(lines):
+        if re.match(r"^sub ExecRequest\(", l):
+            start = i
+            break
+    if start is None:
+        return None
+    end = None
+    for j in range(start + 1, len(lines)):
+        if re.match(r"^end sub[ \t]*$", lines[j]):
+            end = j
+            break
+    if end is None:
+        return None
+    chain = sum(1 for l in lines[start + 1:end] if NEEDLE in l)
+    file_total = sum(1 for l in lines if NEEDLE in l)
+    out = subprocess.run(["git", "grep", "-F", "-n", NEEDLE, "--", "*.brs"],
+                         capture_output=True, text=True)
+    if out.returncode not in (0, 1):
+        print("  CHECK119: the git grep census failed: " + (out.stderr.strip() or "rc=%d" % out.returncode))
+        sys.exit(1)
+    repo_total = len([x for x in out.stdout.splitlines() if x])
+    return chain, file_total, repo_total
+
+def parse_census(text):
+    d = {}
+    m = re.search(r"^## (?:The )?(\d+)-Branch Dispatch", text, re.M)
+    d["heading"] = int(m.group(1)) if m else None
+    m = re.search(r"is a (\d+)-branch if/else", text)
+    d["chain"] = int(m.group(1)) if m else None
+    m = re.search(r"returns (\d+), the (\d+) extra hits", text)
+    d["file"] = int(m.group(1)) if m else None
+    d["idgate"] = int(m.group(2)) if m else None
+    m = re.search(r"returns (\d+), the further (\d+) being", text)
+    d["repo"] = int(m.group(1)) if m else None
+    d["laws"] = int(m.group(2)) if m else None
+    return d
+
+CENSUS_LABELS = {
+    "heading": "the '## N-Branch Dispatch' heading",
+    "chain": "the in-prose chain count",
+    "file": "the components/ApiTask.brs grep count",
+    "idgate": "the id-gate extra-hits count",
+    "repo": "the repo-wide grep count",
+    "laws": "the guard-arm further-hits count",
+}
+
+def check_census(stated, meas):
+    chain, file_total, repo_total = meas
+    want = {"heading": chain, "chain": chain, "file": file_total,
+            "idgate": file_total - chain, "repo": repo_total,
+            "laws": repo_total - file_total}
+    conv = []
+    for key in ("heading", "chain", "file", "idgate", "repo", "laws"):
+        if stated[key] is None:
+            conv.append("  %s - CHECK119 R1: %s vanished — the recital lost its number; the census cannot be checked against a document that no longer states it" % (DOC, CENSUS_LABELS[key]))
+        elif stated[key] != want[key]:
+            conv.append("  %s - CHECK119 R1: %s recites %d but the grep measures %d — rotate the census with the ops in the same commit, never let it age like the 02bfc7f1 recital did (finding roku-047)" % (DOC, CENSUS_LABELS[key], stated[key], want[key]))
+    return conv
+
+def parse_doc_exclusions(text):
+    m = re.search(r"\*\*Excluded from cache\*\*[^\n]*\n(.*?)\n\(Authoritative", text, re.S)
+    if m is None:
+        return None
+    ops = set()
+    for line in m.group(1).splitlines():
+        if line.startswith("- "):
+            ops.update(re.findall(r"`([A-Za-z][A-Za-z0-9]*)`", line))
+    return ops
+
+def code_cache_ops(src_text):
+    lines = src_text.splitlines()
+    start = None
+    for i, l in enumerate(lines):
+        if re.match(r"^function CacheShouldSkip\(", l):
+            start = i
+            break
+    if start is None:
+        return None
+    ops = set()
+    for j in range(start + 1, len(lines)):
+        if re.match(r"^end function[ \t]*$", lines[j]):
+            break
+        ops.update(re.findall(r'op = "([A-Za-z][A-Za-z0-9]*)"', lines[j]))
+    return ops
+
+def check_exclusions(doc_ops, code_ops):
+    if doc_ops is None:
+        return ["  %s - CHECK119 R2: the '**Excluded from cache**' bullet block or its '(Authoritative' anchor vanished — the list cannot be checked against a section that is gone" % DOC]
+    if code_ops is None:
+        return ["  %s - CHECK119 R2: CacheShouldSkip() vanished — the authoritative exclusion set has no home to check against" % SRC]
+    if not doc_ops:
+        return ["  %s - CHECK119 R3: the exclusion block parses to ZERO ops — a list of nothing cannot be a list (CHECK-60's zero-map shape: never green by emptiness)" % DOC]
+    if not code_ops:
+        return ["  %s - CHECK119 R3: CacheShouldSkip() parses to ZERO skipped ops — the walker or the function body changed shape; rotate this leg in lockstep, never let it go vacuous" % SRC]
+    conv = []
+    for phantom in sorted(doc_ops - code_ops):
+        conv.append("  %s - CHECK119 R2a: the exclusion list names `%s` but CacheShouldSkip() never skips it (phantom op: renamed, retired, or never shipped — the map is no longer true)" % (DOC, phantom))
+    for miss in sorted(code_ops - doc_ops):
+        conv.append("  %s - CHECK119 R2b: CacheShouldSkip() skips `%s` but the exclusion list omits it (missing entry: the list no longer describes the authority it names — the nine-op drift finding roku-047 convicted)" % (DOC, miss))
+    return conv
+
+problems = []
+src = read(SRC)
+doc = read(DOC)
+
+meas = measure(src)
+if meas is None:
+    print("  %s - CHECK119: sub ExecRequest() or its end anchor cannot be bounded — the census cannot run vacuously" % SRC)
+    sys.exit(1)
+
+problems += check_census(parse_census(doc), meas)
+problems += check_exclusions(parse_doc_exclusions(doc), code_cache_ops(src))
+
+# ---- R4: the docs pair — this leg's ledger row exists -----------------------
+ledger = read(LEDGER)
+if not re.search(r"(?m)^\|\s*119\s*\|.*S-roku-041", ledger):
+    problems.append("  %s - CHECK119 R4: the checks ledger lost the row 119 S-roku-041 carrier (the docs pair)" % LEDGER)
+
+# ---- detector self-probe (in-leg plant, CHECK-65 R4 / CHECK-66 precedent) ---
+# Plant A: the exact era-stale recital finding roku-047 convicted must produce
+# all six R1 convictions (heading, chain, file, idgate, repo, laws).
+era = doc
+era = re.sub(r"(?m)^## (The )?\d+-Branch Dispatch", r"## \g<1>95-Branch Dispatch", era, count=1)
+era = re.sub(r"is a \d+-branch if/else", "is a 95-branch if/else", era, count=1)
+era = re.sub(r"returns \d+, the \d+ extra hits", "returns 98, the 3 extra hits", era, count=1)
+era = re.sub(r"returns \d+, the further \d+ being", "returns 103, the further 5 being", era, count=1)
+conv = check_census(parse_census(era), meas)
+if len(conv) != 6:
+    problems.append("  CHECK119 self-probe: the planted era-stale census (the exact 95/98/3/103/5 recital roku-047 convicted) produced %d/6 R1 convictions — the detector cannot re-convict the drift it exists to catch" % len(conv))
+
+# Plant B: a phantom op and a missing op must each convict by name.
+pb = doc.replace("- `getItemPlaybackInfo`", "- `getItemPlaybackInfoX`", 1)
+pb = re.sub(r"(?m)^- `createLiveTvRecording`.*\n", "", pb, count=1)
+conv = check_exclusions(parse_doc_exclusions(pb), code_cache_ops(src))
+if not any("R2a" in c and "getItemPlaybackInfoX" in c for c in conv):
+    problems.append("  CHECK119 self-probe: the planted phantom op getItemPlaybackInfoX was not convicted by name — R2a is toothless")
+if not any("R2b" in c and "createLiveTvRecording" in c for c in conv):
+    problems.append("  CHECK119 self-probe: the planted missing op createLiveTvRecording was not convicted by name — R2b is toothless")
+
+# Plant C: an emptied bullet list must go vacuous-RED, never green.
+pc = re.sub(r"(\*\*Excluded from cache\*\*[^\n]*\n)(?:- [^\n]*\n)+", r"\1", doc, count=1)
+conv = check_exclusions(parse_doc_exclusions(pc), code_cache_ops(src))
+if not any("R3" in c for c in conv):
+    problems.append("  CHECK119 self-probe: the zero-op plant sailed through — the leg can go vacuously green")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK119: %d ApiTask-doc pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK119: docs/architecture-apitask.md recites the live dispatch census (%d chain / %d file / %d repo-wide, id-gate %d + guard arms %d)"
+      % (meas[0], meas[1], meas[2], meas[1] - meas[0], meas[2] - meas[1]))
+print("           and its cache-exclusion list equals, bidirectionally, the %d ops CacheShouldSkip() skips —" % len(code_cache_ops(src)))
+print("           no phantoms, no misses, detector self-probe green")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
