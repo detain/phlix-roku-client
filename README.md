@@ -26,12 +26,17 @@ A native Roku application for the Phlix Media Server platform. Stream your media
 - **Profile Management (admin)**: View a user's profiles and adjust the parental-control rating or clear a forgotten PIN — button-driven, no keyboard. Reached via `Admin → Users → (select user) → Profiles`
 - **Profile switching (self-service)**: the signed-in user switches their own active profile on TV — `Settings → Profiles` opens `ProfilesScene` in self-service mode over `GET /api/v1/profiles` (caller-scoped rows; `is_active` marks the current binding). A non-active row opens the PIN ceremony when the profile carries a PIN (`pin/verify` pre-gate; 409 "no pin" proceeds — the switch route itself never verifies); a successful `POST /api/v1/profiles/{id}/switch` persists the re-minted token pair. Shipped at S-roku-10 / S-roku-10b (finding phlix-roku-010 — the server has always carried both routes; the client had only shipped the admin halves).
 - **Device sessions (self-service)**: `Settings → Devices & sessions` lists every live session for the signed-in user (`GET /api/v1/auth/sessions`, caller-scoped) with the current TV tagged; a non-current row opens a confirm Dialog and a POST-less `DELETE /api/v1/auth/sessions/{id}` revokes it (204 idempotent for the caller's own gone rows, 404 "Session not found" for unknown or foreign — no probe oracle); the scene never offers revoke on the current-device row. `device_type`/`device_name` are NULL on server-minted rows today, so captions fall back to the generic device label plus the session-id tail — never a fabricated device name. Shipped at S-roku-45b (finding phlix-roku-075 — the server/hub crown feature finally has its TV surface).
+- **Quick Connect (pair by code)**: `LoginScene` mints a short pairing code on the TV (the **Quick Connect** button); the viewer enters it in the Phlix app on their phone and approves there, and the TV polls to adoption — the token pair is persisted on the one-shot exchange, no typing on the remote. Transport: `quickConnectInitiate` / `quickConnectStatus` / `quickConnectToken` (`POST /auth/quick-connect/initiate`, `GET /auth/quick-connect/{code}/status`, `POST /auth/quick-connect/{code}/token`); the poll decision table, backoff cadence and payload gates are pure laws in `source/lib/QuickConnectLaws.brs`. Shipped at S-roku-09 (finding phlix-roku-011).
+- **Theme picker**: `Settings → Appearance → Theme` opens the server's theme catalogue (`GET /themes`) and saving rides the flat `PUT /users/me/settings {theme}` map — server-wins: the local `theme_id` mirror lands only on an ok response, and the stored theme is adopted at boot/login (`RequestBootThemeAdopt` in `PhlixApp.brs`). Shipped at S-roku-41 / S-roku-41b (finding phlix-roku-038).
+- **Markers (create / list / delete)**: the player's transport-row **Marker** button + type picker stamps the playhead as one of the five server marker types (`POST /media/{id}/markers`); the detail page's **Markers** panel fans the five per-type `GET /media/{id}/markers/search` legs, merges the id-bearing rows, and row-select deletes (`DELETE /media/{id}/markers/{markerId}`). Every judgement is owned by `source/lib/MarkerLaws.brs`. Shipped at S-roku-47 (finding phlix-roku-077).
+- **Subtitles (device caption mode + sidecar search/download)**: the player observes the `Video` node's `globalCaptionMode`, so a caption-mode change from the Roku system menu is honored mid-playback; the subtitle surface also searches and downloads server-proxied sidecar subtitles (`GET /media/{id}/subtitles/search?lang=…`, `POST /media/{id}/subtitles/download`) and adds the chosen track to playback. Shipped at S-roku-42 (findings phlix-roku-039 + phlix-roku-045).
+- **Live TV DVR (writes)**: record a program from the guide or record-now from a channel (`POST /admin/livetv/recordings`), add series-recording rules (`POST /admin/livetv/series-rules`), delete either (`DELETE …/{id}`), and play back finished recordings — all on top of the read-only admin views. Write shapes and verdicts ride `source/lib/LiveTvLaws.brs`. Shipped at S-roku-39 / S-roku-39c (findings phlix-roku-043 + phlix-roku-073).
+- **Playlists**: the Home header **Playlists** button opens `PlaylistScene` — browse, create (with library pick + keyboard), rename, delete confirm — riding the collections alias surface via `ApiTask`; the detail-picker route joins the same scene. CHECK-115 keeps the home-entry chain true (S-roku-40c).
 
 ### Not Yet Implemented
 
 The following features are not currently available:
 - Books / e-reader functionality
-- DVR write operations
 - Casting / screen mirroring
 
 
@@ -862,9 +867,9 @@ phlix-roku-client/
 │   │   ├── QuickConnectLaws.brs  # Quick Connect pure laws (server-mint code/secret shape mirror, poll decision table, backoff cadence, payload gates; [S-roku-09])
 │   │   ├── ProfileSwitchLaws.brs  # Self-service profile-switch pure laws (GET /profiles + switch/pin/pin-verify wire mirror: raw PIN shape law, verify verdict table, task-thread guard, adoption gate; [S-roku-10])
 │   │   ├── DeviceSessionsLaws.brs  # Device-session list/revoke pure laws (GET /auth/sessions + DELETE /auth/sessions/{id} wire mirror: id-text stringify gate, current-flag truthiness, caption composition, task-thread shape guard, renderer latch; [S-roku-45b])
-│   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
-│   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
-│   ├── LiveTvLaws.brs           # Live-tv DVR pure laws (POST/DELETE /admin/livetv/recordings + /admin/livetv/series-rules wire mirror: write-shape task guard, recording_id delete gate, playback-target read, deletable table, schedule-body builders; [S-roku-39])
+│   │   ├── DetailEnrichmentLaws.brs  # DetailScene enrichment pure laws (request-chain build order, trailers/extras response envelopes, detail-payload cast/crew rows, section labels; [S-roku-43c])
+│   │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
+│   │   ├── LiveTvLaws.brs           # Live-tv DVR pure laws (POST/DELETE /admin/livetv/recordings + /admin/livetv/series-rules wire mirror: write-shape task guard, recording_id delete gate, playback-target read, deletable table, schedule-body builders; [S-roku-39])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())
@@ -995,12 +1000,24 @@ phlix-roku-client/
 See [docs/debugging.md](docs/debugging.md) for the full error dictionary and telnet guide.
 
 ```bash
-# Connect to Roku debug console
+# Connect to the Roku debug console (developer mode required)
 telnet ROKU_IP 8080
 
-# Check app logs
-# View variable values
-# Step through BrightScript code
+# Static gates that run from the repo instead of the device
+make lint     # npx bsc --project bsconfig.json — brighterscript type-check
+make bslint   # npx bslint --project bsconfig.json — style gate
+```
+
+The commands below are typed at the BrightScript debugger REPL prompt inside
+that telnet session — they are not shell commands:
+
+```text
+help        ' Show available commands
+list        ' List all components
+vars        ' Show global variables
+bt          ' Stack backtrace
+continue    ' Resume execution
+quit        ' Disconnect
 ```
 
 ## Contributing
