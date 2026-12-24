@@ -30,9 +30,15 @@
 ' The cure mirrors the switchingQuality suppression at the head of
 ' the same branch and sits beside the error-dialog defer: the stop
 ' is still FINALIZED (StopPlayback runs above, idempotent per the
-' S-roku-07 ordering law, so the final report and the completion
-' still go out), and only the EGRESS is skipped when
-' m.endOfPlaybackFallbackFired or m.upNextCardShown owns the screen.
+' S-roku-07 ordering law, so the final report still goes out), and
+' only the EGRESS is skipped when m.endOfPlaybackFallbackFired or
+' m.upNextCardShown owns the screen. [S-roku-004, phlix-roku-004]
+' re-cast: a bare firmware "stopped" is a MID-VIDEO signal under the
+' new custody law, so the stop no longer completes the session -
+' these legs pin the stop write + final report and the ABSENCE of
+' any complete (the completion belongs to the natural-end arms only).
+' The old pins (apiTask.request.op = "completeSession") convicted the
+' defect this step cured.
 '
 ' Observation seams (brs-safe per the measured gap families):
 '   - the seed set is the QualitySwitchGuard/FinalizeOrder precedent:
@@ -127,8 +133,8 @@ sub TestStopUnderEndFallbackFinalizesButNeverCloses()
     g.endOfPlaybackFallbackFired = true
     OnPlayerStateChange(stopCustodyEvent("stopped"))
     assertTrue(g.videoPlayer.control = "stop", "the stop is still finalized under the fallback")
-    assertEqual(g.apiTask.request.op, "completeSession", "the fallback stop must still complete the session")
-    assertTrue(g.sessionCompleteReported, "the completion flag arms exactly once")
+    assertEqual(g.apiTask.request, invalid, "the stopped arm no longer completes (S-roku-004: the fallback arm already claimed the natural end)")
+    assertTrue(g.sessionCompleteReported = false, "a bare stopped echo claims nothing")
     assertTrue(g.top.requestClose <> true, "a stopped under the Up Next fallback must not tear the scene down")
     print "TestStopUnderEndFallbackFinalizesButNeverCloses passed"
 end sub
@@ -144,7 +150,7 @@ sub TestStopWithCardShownNeverCloses()
     seedStopCustody(g)
     g.upNextCardShown = true
     OnPlayerStateChange(stopCustodyEvent("stopped"))
-    assertEqual(g.apiTask.request.op, "completeSession", "the card-visible stop still finalizes the session")
+    assertEqual(g.apiTask.request, invalid, "the card-visible stop finalizes the stop without completing (S-roku-004)")
     assertTrue(g.top.requestClose <> true, "a stopped with the Up Next card shown must not run ClosePlayer")
     print "TestStopWithCardShownNeverCloses passed"
 end sub
@@ -157,7 +163,7 @@ sub TestStopWithoutUpNextCustodyStillCloses()
     g = GetGlobalAA()
     seedStopCustody(g)
     OnPlayerStateChange(stopCustodyEvent("stopped"))
-    assertEqual(g.apiTask.request.op, "completeSession", "an ordinary stop still completes the session")
+    assertEqual(g.apiTask.request, invalid, "an ordinary mid-video stop sends no complete (S-roku-004)")
     assertEqual(g.top.requestClose, true, "an ordinary stop must still close the player")
     print "TestStopWithoutUpNextCustodyStillCloses passed"
 end sub

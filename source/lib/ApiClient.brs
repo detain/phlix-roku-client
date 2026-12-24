@@ -1130,10 +1130,20 @@ function ApiClient(baseUrl as String) as Object
         end function
 
         ' POST /sessions/{id}/complete — marks the episode as fully watched so it
-        ' is removed from Continue Watching.
-        completeSession: function() as Object
+        ' is removed from Continue Watching. [S-roku-004, phlix-roku-004] The
+        ' body names BOTH fields the endpoint reads: media_item_id (required —
+        ' the server 400s a complete without it) and reached_end. The server
+        ' SessionController defaults reached_end TRUE when the flag is absent,
+        ' so silence on the wire is a claim; the client states it explicitly.
+        ' true = natural end (finalize as watched), false = stopped early
+        ' (clear the resume row). PlayerScene only ever completes at a natural
+        ' end and passes true; a mid-video exit sends no complete at all.
+        completeSession: function(mediaItemId as String, reachedEnd as Boolean) as Object
             if m.sessionId = "" then return invalid
-            return m.request("POST", "/sessions/" + UrlEncode(m.sessionId) + "/complete", invalid)
+            return m.request("POST", "/sessions/" + UrlEncode(m.sessionId) + "/complete", {
+                media_item_id: mediaItemId
+                reached_end: reachedEnd
+            })
         end function
 
         ' ---------------------------------------------------------------------

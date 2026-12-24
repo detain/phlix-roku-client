@@ -146,10 +146,15 @@ end sub
 
 sub TestQualitySwitchRefusalStillReportsNextGenuineStop()
     ' THE ACCEPTANCE, crown leg: after the refusal cleared the guard, the
-    ' user's NEXT genuine "stopped" must finalize the session (report +
-    ' complete) instead of being swallowed by the stopped-arm skip.
+    ' user's NEXT genuine "stopped" must finalize the session - under the
+    ' [S-roku-004, phlix-roku-004] custody law a bare stopped is a
+    ' MID-VIDEO signal, so finalizing means the stop write + the resume-
+    ' saving report, and NO completion (the old pin asserted
+    ' completeSession here; the empty-body complete rode the server's
+    ' reached_end=true default and zeroed the very resume row the report
+    ' saved - the defect this step cured).
     ' RED AT BASE: the armed guard survives the refusal, so the stopped arm
-    ' early-returns and no completion is ever issued - the finding's "session
+    ' early-returns and no report is ever issued - the finding's "session
     ' left open, resume lost".
     g = GetGlobalAA()
     seedGuard(g)
@@ -160,9 +165,9 @@ sub TestQualitySwitchRefusalStillReportsNextGenuineStop()
     ' so restore one for the exit leg (device m.top is always a node).
     g.top = {}
     OnPlayerStateChange(guardStateEvent("stopped"))
-    assertEqual(g.apiTask.request.op, "completeSession", "the next genuine stop must still report session completion")
-    assertEqual(g.apiTask.control, "run")
-    assertTrue(g.sessionCompleteReported, "the completion flag arms exactly once")
+    assertEqual(g.apiTask.request, invalid, "a mid-video stop sends no complete (S-roku-004)")
+    assertTrue(g.sessionCompleteReported = false, "nothing claimed watched on the guard-cleared stop")
+    assertTrue(g.bufferedPosition = 240!, "the genuine stop still saves the resume position")
     assertTrue(g.videoPlayer.control = "stop", "the stop is finalized")
     assertEqual(g.top.requestClose, true, "the scene closes after the finalized stop")
     print "TestQualitySwitchRefusalStillReportsNextGenuineStop passed"

@@ -787,7 +787,8 @@ sub OnPlayerStateChange(event as Object)
         ' been posted (ShowProgressAuthError/ShowAccessError/ShowStreamLimit
         ' Error run StopPlayback, then the node stop fires this arm). Closing
         ' here destroyed the dialog unread. The stop is already finalized
-        ' above (report-then-complete is idempotent); the egress waits for
+        ' above (the stop write and report are idempotent; completion is
+        ' owned by the natural-end arms, S-roku-004); the egress waits for
         ' the user: OnErrorOkPressed (OK/BACK via OnBackPressed) routes the
         ' dismissal - plain errors close normally, the session-expired one
         ' runs the sign-in ceremony. Both become an explained stop.
@@ -813,6 +814,12 @@ sub OnPlayerStateChange(event as Object)
         ' Playback reached the end naturally — send completion before tearing down.
         m.isPlaying = false
         StopPlayback()
+        ' [S-roku-004, phlix-roku-004] Natural end is one of the two places
+        ' a completion is issued (the R4.4 fallback below is the twin for
+        ' firmware that never sends "finished"). It rides AFTER the stop's
+        ' final report, keeping the S-roku-07 ordering law true at the call
+        ' site, and carries reached_end:true explicitly on the wire.
+        CompleteSession()
         ' R7.2: Show Up Next card with 10s countdown.
         ' Do NOT call ClosePlayer() here — the scene must stay open so the user
         ' can interact with the Up Next card. ClosePlayer() is called from
@@ -1156,19 +1163,24 @@ sub OnPositionUpdate(event as Object)
         ' R4.4 [cured RT-089, review roku__crossfe C1]: Fallback for devices
         ' where "finished" does not fire. The pre-fix gate tripped at 95% of
         ' runtime - it cut the last five minutes off every film, pre-set
-        ' m.sessionCompleteReported so StopPlayback skipped the completeSession
-        ' POST (the item never left Continue Watching), tore the scene down
-        ' with ClosePlayer under the Up Next card, and re-tripped instantly on
-        ' the 95% resume stamp (unwatchable loop). Now it fires ONCE at the
-        ' real end (under a second of material left) and routes exactly like
-        ' the firmware "finished" branch below: StopPlayback reports
-        ' completion (CompleteSession OWNS the flag), and ShowUpNextCard keeps
-        ' the scene open and interactive. The one-shot latch exists because
-        ' position ticks keep arriving for the final second.
+        ' m.sessionCompleteReported so the completion was skipped (the item
+        ' never left Continue Watching), tore the scene down with ClosePlayer
+        ' under the Up Next card, and re-tripped instantly on the 95% resume
+        ' stamp (unwatchable loop). Now it fires ONCE at the real end (under
+        ' a second of material left) and routes exactly like the firmware
+        ' "finished" branch: StopPlayback reports, CompleteSession issues the
+        ' completion (OWNS the flag, S-roku-004 - this arm is a natural end),
+        ' and ShowUpNextCard keeps the scene open and interactive. The
+        ' one-shot latch exists because position ticks keep arriving for the
+        ' final second.
         if not m.endOfPlaybackFallbackFired and duration - position < 1 then
             m.endOfPlaybackFallbackFired = true
             m.isPlaying = false
             StopPlayback()
+            ' [S-roku-004] The natural-end twin of the firmware "finished"
+            ' arm: this exists precisely for the firmware that never reports
+            ' the end, so the completion rides here, after the report.
+            CompleteSession()
             ShowUpNextCard()
         end if
     end if
@@ -1314,6 +1326,18 @@ end sub
 ' (see its header) that makes "complete is the last finalize write issued"
 ' hold for every trailing progress path (second call, residual ticks, late
 ' buffered flushes). Server-side ordering twin is routed to phlix-server.
+'
+' [S-roku-004, phlix-roku-004] COMPLETION CUSTODY: StopPlayback no longer
+' issues the completion itself. It used to complete on EVERY stop - the
+' mid-video BACK exit, the firmware "stopped" echo, the error dialogs - and
+' since the wire body rode empty while the server SessionController DEFAULTS
+' reached_end to TRUE on an absent flag, every exit marked the item watched
+' and destroyed the resume point the final report had just saved. The
+' ordering law above is preserved by call site: the two natural-end arms
+' (OnPlayerStateChange state="finished" and the R4.4 end-of-playback
+' fallback) run this sub and then CompleteSession, report-then-complete.
+' Every other exit stops and reports only, leaving the Continue-Watching row
+' alive at the reported position.
 sub StopPlayback()
     if m.videoPlayer <> invalid then
         ' RT-035: the final-position read lives INSIDE the guard. The stop
@@ -1330,19 +1354,13 @@ sub StopPlayback()
         m.videoPlayer.control = "stop"
         position = m.videoPlayer.position
         if position > 0 then
-            ' Finalize write #1: the trailing report (buffered when the API
+            ' Finalize write: the trailing report (buffered when the API
             ' session is not ready - OnProgressResponse flushes it on the
             ' same connection, still ahead of any completion on the other).
+            ' On a natural end the completion follows this call immediately
+            ' at the arm (S-roku-004), keeping it the LAST finalize write.
             ReportProgress(position)
         end if
-    end if
-
-    ' Finalize write #2 - LAST one issued, per the ordering law above.
-    ' Guard against double-sends using the per-item flag (reset when new
-    ' item plays); CompleteSession is itself skip-if-busy, and a skipped
-    ' call leaves the flag unset so a later exit path re-issues it.
-    if not m.sessionCompleteReported then
-        CompleteSession()
     end if
 end sub
 
@@ -1352,9 +1370,10 @@ sub ReportProgress(positionSeconds as Float)
     ' [S-roku-07, phlix-roku-008] Suppression gate: once session completion
     ' has been reported, ANY progress write landing behind the /complete call
     ' re-creates the Continue-Watching row the completion just cleared (the
-    ' server-side UPSERT re-materialises 'playing'). StopPlayback issues the
-    ' final report before completion, so this flag is still false at that
-    ' write; everything that can fire afterwards — the state="stopped"
+    ' server-side UPSERT re-materialises 'playing'). The natural-end arms
+    ' issue the final report (StopPlayback) before the completion, so this
+    ' flag is still false at that write; everything that can fire afterwards
+    ' — the state="stopped"
     ' observer's second StopPlayback, residual position ticks during the
     ' stop, late buffered flushes from OnProgressResponse — is refused here.
     ' Comparison form (not `if m.sessionCompleteReported`) so an un-initialised
@@ -1390,9 +1409,17 @@ sub ReportProgress(positionSeconds as Float)
 end sub
 
 ' Sends POST /api/v1/sessions/{id}/complete via m.apiTask to remove the item
-' from Continue Watching. Guarded by m.sessionCompleteReported to prevent double-
-' sends when called from multiple paths (e.g., both "finished" state and back
-' button). Skip-if-busy [cured S-roku-06 / phlix-roku-006]: the pre-fix bare
+' from Continue Watching. [S-roku-004, phlix-roku-004] NATURAL-END ONLY: this
+' sub is called from the two natural-end arms (state="finished" and the R4.4
+' fallback) - never from a mid-video exit, so the resume row survives a BACK
+' press. The request body names BOTH fields the endpoint requires: the
+' media_item_id (the server 400s a complete without it) and reached_end sent
+' EXPLICITLY as true - the server defaults the flag TRUE on an absent body,
+' so silence on the wire is a claim, and this client only makes that claim
+' where the media really ended. Guarded by m.sessionCompleteReported to
+' prevent double-sends when called from multiple paths (the finished state
+' and the fallback latch are independent signals of the same natural end).
+' Skip-if-busy [cured S-roku-06 / phlix-roku-006]: the pre-fix bare
 ' return BURNED the completion whenever the shared task was mid-flight on the
 ' up-next chain — the finished exit then had no path left to re-issue it, and
 ' the ghost Continue-Watching row lived forever (the docblock's "retried when
@@ -1413,7 +1440,7 @@ sub CompleteSession()
     end if
 
     m.sessionCompleteReported = true
-    m.apiTask.request = { op: "completeSession" }
+    m.apiTask.request = { op: "completeSession", mediaItemId: m.itemId, reachedEnd: true }
     m.apiTask.control = "run"
 end sub
 

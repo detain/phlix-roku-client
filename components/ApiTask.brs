@@ -728,7 +728,12 @@ sub ExecRequest()
         else if req.op = "reportProgress" then
             ApplyEnvelope(result, api.reportProgress(req.mediaItemId, req.positionTicks, req.durationTicks, req.isPaused))
         else if req.op = "completeSession" then
-            ApplyEnvelope(result, api.completeSession())
+            ' [S-roku-004, phlix-roku-004] The scene names both wire fields:
+            ' the item being completed and reached_end sent EXPLICITLY (the
+            ' server defaults it true on an absent flag — the client must not
+            ' let silence make that claim). The scene only arms this op at a
+            ' natural end, so reachedEnd rides true.
+            ApplyEnvelope(result, api.completeSession(req.mediaItemId, req.reachedEnd))
         else if req.op = "getContinueWatching" then
             ' R5.9: Cache at request level.
             cachedResp = CacheTryGet(api, "GET", "/me/continue-watching")
