@@ -71,7 +71,7 @@ ui_resolutions=hd
 ' has passed and this channel carries a live certification intent
 ' (docs/certification.md), so 1.3 is the cert-required shipped value.
 ' Feature-usage honesty: the channel relies on NO >=1.1-exclusive behavior —
-' the 489 ObserveField sites and roSGNodeEvent task loops are core SceneGraph
+' the ObserveField sites and roSGNodeEvent task loops are core SceneGraph
 ' at every rsg version — and 1.3 costs nothing: its hard rule is that Eval()
 ' cannot be used at rsg_version>=1.2, and the shipped .brs set calls Eval zero
 ' times. CHECK39 pins the value space, the 1.3 certification posture, this

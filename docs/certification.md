@@ -45,9 +45,16 @@ value** (`manifest`, with its rationale comment block; CHECK-39 in
 comment's presence, and Roku's companion rule that "Eval() cannot be used with
 `rsg_version=1.2`" — shipped code calls Eval zero times, keeping the
 declaration honest). Feature-usage note, per the observer-model semantics: the
-channel's 489 `ObserveField` sites and `roSGNodeEvent` task loops are core
+channel's `ObserveField` sites and `roSGNodeEvent` task loops are core
 SceneGraph at every rsg version — nothing in the codebase relies on a >=1.1
-exclusive behavior; 1.3 is declared for certification, not capability.
+exclusive behavior; 1.3 is declared for certification, not capability. The
+site count is deliberately not recited here: a number in prose rots with every
+wave (the repo's own drift law — name > number), so when a figure is needed
+re-measure it live with
+`grep -roE '\bObserveField\(' --include='*.brs' source components | wc -l`.
+The static-check register that belts these postures lives in
+`docs/static-checks.md`; its header states the CHECK count as the single
+source, cited here and never restated.
 
 ---
 
