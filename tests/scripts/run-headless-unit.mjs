@@ -211,6 +211,13 @@ const ALLOWED = [
     // SettingsCopyText/OnApiResponse arms); first SettingsScene door entry,
     // per-test runs.
     "SettingsScenePlayback",
+    // S-roku-001: the PlayHls pair-accepts law (finding roku-001, RT-092 —
+    // the boxed roString master url the device's transcode lane actually
+    // hands over must play, not re-open the no-stream dialog its own Retry
+    // feeds the same url into) is component scope (PlayHlsUrlRefused/
+    // PlayHls/CaptureVariants/PlayPreferredOrMaster/OnTranscodeNoStreamRetry);
+    // fourteenth PlayerScene door entry, per-test runs.
+    "PlayerSceneBoxedMasterUrl",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -503,6 +510,12 @@ const EXTRA_SOURCES = {
     // OnApiResponse arms); first SettingsScene entry, one component per
     // suite (brs refuses duplicate global fns across components).
     SettingsScenePlayback: ["components/SettingsScene.brs"],
+    // S-roku-001 door: the boxed-roString admission law is component scope
+    // (PlayHlsUrlRefused/PlayHls/CaptureVariants/PlayPreferredOrMaster/
+    // OnTranscodeNoStreamRetry); fourteenth PlayerScene entry, one
+    // component per suite (brs refuses duplicate global fns across
+    // components).
+    PlayerSceneBoxedMasterUrl: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

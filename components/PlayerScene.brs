@@ -1042,7 +1042,19 @@ function PlayHlsUrlRefused(url as Object) as Boolean
         print "[RT-002] refusing invalid transcode stream URL"
         return true
     end if
-    if type(url) <> "String" then
+    ' [S-roku-001, phlix-roku-001] The RT-092 pair law: JSON-parsed wire
+    ' strings arrive at the scene BOXED, and the device spells their type()
+    ' "roString" (the same divergence CaptureVariants, ApiClient.parseVariants
+    ' and IsImageUrlAdmissible already admit both spellings for). The old
+    ' single-spelling gate refused the transcode lane's OWN master url: the
+    ' no-stream dialog opened, whose Retry IS OnTranscodeNoStreamRetry ->
+    ' PlayPreferredOrMaster -> the SAME boxed url -> refused again — the
+    ' finding's un-exitable loop. Accept BOTH spellings; everything below the
+    ' gate unboxes at its typed 'as String' boundary exactly as the device
+    ' does (probe-measured on brs 0.45, where even a native string arrives
+    ' here boxed: this Object formal is precisely where the two spellings
+    ' meet).
+    if type(url) <> "String" and type(url) <> "roString" then
         print "[RT-002] refusing non-string transcode stream URL"
         return true
     end if

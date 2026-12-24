@@ -444,7 +444,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **58 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **59 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -528,7 +528,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 58 rooibos suites, one *.test.brs per module
+├── unit/                                   # 59 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -560,6 +560,7 @@ tests/
 │   ├── PlayerSceneTranscodePollExit.test.brs  # bounded transcode-wait exit: degraded getTranscodeStatus answers counted + advisory surfaced, give-up into the existing timeout dialog at the named budget (S-roku-051)
 │   ├── PlayerSceneUpNextStopCustody.test.brs  # firmware "stopped" under the Up Next fallback / with the card shown finalizes the session but never runs ClosePlayer; the card's own close law owns the egress (S-roku-002)
 │   ├── PlayerSceneCrownPicker.test.brs  # keyless crown handoff: the panel picker drives the same transfer cursor + host_transfer egress the list/info keys drove; trigger gating, fold custody, honest no-peers line (S-roku-049)
+│   ├── PlayerSceneBoxedMasterUrl.test.brs  # PlayHls pair-accepts the boxed roString master url (RT-092): the transcode lane's own shape plays instead of re-opening the no-stream dialog its Retry feeds the same url into (S-roku-001)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
