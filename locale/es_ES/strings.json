@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.42.0",
+    "version": "1.43.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -386,6 +386,9 @@
     "sync_transfer_hint": "Pulsa lista para elegir un miembro al que ceder el alojamiento",
     "sync_transfer_offer": "Pulsa info para dar el alojamiento a {member}",
     "sync_transfer_sent": "Se pidió al grupo que {member} sea el alojamiento",
+    "sync_crown_button": "Ceder el alojamiento",
+    "sync_crown_hint": "Elige un miembro al que ceder el alojamiento",
+    "sync_crown_no_member": "No hay más miembros a los que ceder el alojamiento",
     "track_default": "Predeterminado",
     "track_forced": "Forzado",
     "track_unknown": "Desconocido",

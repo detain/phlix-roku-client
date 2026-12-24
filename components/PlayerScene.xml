@@ -177,8 +177,20 @@
                        text="Watch Together"
                        font="font:LargeBoldSystemFont"
                        color="#FFFFFF" />
-                <LabelList height="290" width="540" translation="[30,90]"
+                <LabelList height="230" width="540" translation="[30,90]"
                            id="syncGroupList" />
+                <!-- [S-roku-049] review roku-056: the crown handoff needs a
+                     keyless entry. The pre-cure path made the host_transfer
+                     relay reachable ONLY by pressing "list" (cycle the
+                     transfer target) and "info" (confirm) - two crown keys
+                     Streamliner-era voice remotes do not ship. This row is
+                     that same relay's panel picker: visible while this device
+                     is the host of a joined group (UpdateSyncCrownChrome owns
+                     the flip, exactly like the chat trigger beside it), and
+                     it sets the SAME m.syncTransferTargetId custody field the
+                     list key used, so the wire arm is untouched. -->
+                <Button height="60" width="260" translation="[30,330]"
+                        text="Hand Off Hosting" id="syncCrownButton" visible="false" />
                 <Button height="60" width="260" translation="[30,400]"
                         text="Join With Code" id="syncJoinCodeButton" />
                 <!-- [S-roku-36c] outbound chat trigger: chrome-visible only
@@ -224,6 +236,26 @@
                             text="Send" id="syncChatSendButton" />
                     <Button height="60" width="260" translation="[280,120]"
                             text="Cancel" id="syncChatCancelButton" />
+                </Group>
+                <!-- [S-roku-049] review roku-056: the keyless crown picker.
+                     Third mutually-exclusive in-panel swap (the code form and
+                     the composer own the other two). The pick label shows the
+                     bare member name once cycled (roster data, no caption
+                     needed); Next/Confirm/Cancel are the list+info crown keys
+                     made walkable with d-pad + OK alone. -->
+                <Group id="syncCrownGroup" translation="[30,90]" visible="false">
+                    <Label height="50" width="540" translation="[0,0]"
+                           wrap="true"
+                           id="syncCrownPickLabel"
+                           text="Choose a member to hand hosting to"
+                           font="font:MediumBoldSystemFont"
+                           color="#FFFFFF" />
+                    <Button height="60" width="260" translation="[0,120]"
+                            text="Next" id="syncCrownNextButton" />
+                    <Button height="60" width="260" translation="[280,120]"
+                            text="Confirm" id="syncCrownConfirmButton" />
+                    <Button height="60" width="260" translation="[0,190]"
+                            text="Cancel" id="syncCrownCancelButton" />
                 </Group>
                 <Label height="80" width="540" translation="[30,550]"
                        wrap="true"

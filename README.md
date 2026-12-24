@@ -273,6 +273,14 @@ never opened the player path is byte-identical to a non-SyncPlay build.
    are applied to the local `Video` node with NTP drift correction (ms→s at the boundary) and
    echo-suppressed by your own member id. When **this** device is the host, your local play / pause /
    seek are broadcast to the group.
+4. **Hand off hosting (keyless).** While this device is the host, the overlay shows a **Hand Off
+   Hosting** row. Selecting it opens an in-panel picker that cycles the roster with **Next**, hands
+   the crown with **Confirm**, and backs out with **Cancel** — d-pad and OK only, no crown keys
+   needed ([S-roku-049], review roku-056: Streamliner-era voice remotes ship neither `list` nor
+   `info`, which were the handoff's only entry before this row). The picker drives the same
+   `host_transfer` wire the crown keys drive, and while the form is open `list` is Next and `info`
+   is Confirm, so remotes that DO ship the keys keep their shortcut. A host with no other members
+   gets an honest status line instead of a form it cannot complete.
 
 #### Wire contract (canonical `syncplay_*`)
 
@@ -436,7 +444,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **56 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **57 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -520,7 +528,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 55 rooibos suites, one *.test.brs per module
+├── unit/                                   # 56 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -551,6 +559,7 @@ tests/
 │   ├── PlayerSceneChapterBelt.test.brs  # chapter getter's IsBoxedNumber belt: predicate shapes + first-row HIT paths headless; the two label-route skip legs ride EXCLUDED_TESTS (S-roku-023)
 │   ├── PlayerSceneTranscodePollExit.test.brs  # bounded transcode-wait exit: degraded getTranscodeStatus answers counted + advisory surfaced, give-up into the existing timeout dialog at the named budget (S-roku-051)
 │   ├── PlayerSceneUpNextStopCustody.test.brs  # firmware "stopped" under the Up Next fallback / with the card shown finalizes the session but never runs ClosePlayer; the card's own close law owns the egress (S-roku-002)
+│   ├── PlayerSceneCrownPicker.test.brs  # keyless crown handoff: the panel picker drives the same transfer cursor + host_transfer egress the list/info keys drove; trigger gating, fold custody, honest no-peers line (S-roku-049)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
@@ -683,7 +692,7 @@ deliberately absent from the server manifest.
 | Fast Forward | Seek forward 30 seconds |
 | Replay (Instant Replay) | Seek backward 10 seconds and briefly flash captions if they are off. Standard Roku behavior per [remote control UX guidance](https://developer.roku.com/dev/docs/remote-control-events). |
 | Info | Show item title and current playback position for 3 seconds. |
-| Options (`*`) | Open/close the **Watch Together** (SyncPlay) overlay (direct mode only; shows a disabled message in hub mode). While the overlay is open, Back/Options close it. |
+| Options (`*`) | Open/close the **Watch Together** (SyncPlay) overlay (direct mode only; shows a disabled message in hub mode). While the overlay is open, Back/Options close it. While the overlay's **Hand Off Hosting** picker is open, `list` cycles the transfer target and `info` confirms it — the same cursor and the same `host_transfer` egress the picker's Next/Confirm buttons drive (S-roku-049; the picker exists because voice remotes ship neither key). |
 | Up | Open/close the **video quality picker** (Auto + each ABR rung the current transcode advertises, server-advertised; shows Auto-only when there's no ladder). While the overlay is open, Back/Up close it and the list owns Up/Down/Select. |
 | Down | Open/close the **Settings** panel (**Audio** / **Subtitles** track selection). Selecting a row opens the track list (or an empty-state message); Back/Down close the panel. |
 | Skip Button | Skip intro/outro section (shown automatically during marker ranges) |

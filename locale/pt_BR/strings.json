@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.42.0",
+    "version": "1.43.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -386,6 +386,9 @@
     "sync_transfer_hint": "Pressione lista para escolher um membro para transferir a hospedagem",
     "sync_transfer_offer": "Pressione informações para passar a hospedagem a {member}",
     "sync_transfer_sent": "Pedimos ao grupo para tornar {member} o anfitrião",
+    "sync_crown_button": "Transferir a hospedagem",
+    "sync_crown_hint": "Escolha um membro para transferir a hospedagem",
+    "sync_crown_no_member": "Não há outros membros para transferir a hospedagem",
     "track_default": "Padrão",
     "track_forced": "Forçado",
     "track_unknown": "Desconhecido",

@@ -197,6 +197,14 @@ const ALLOWED = [
     // stopped arm / OnUpNextCancel); twelfth PlayerScene door entry,
     // per-test runs.
     "PlayerSceneUpNextStopCustody",
+    // S-roku-049: the keyless crown picker (finding roku-056 — the host-
+    // transfer relay reachable without the list/info crown keys: the panel
+    // trigger + the Next/Confirm/Cancel swap driving the same cursor and the
+    // same SendSyncHostTransfer egress) is component scope (OnSyncCrownPressed/
+    // OnSyncCrownNextPressed/OnSyncCrownConfirmPressed/OnSyncCrownCancelPressed/
+    // UpdateSyncCrownChrome/SyncCrownModeOpen); thirteenth PlayerScene door
+    // entry, per-test runs.
+    "PlayerSceneCrownPicker",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -479,6 +487,11 @@ const EXTRA_SOURCES = {
     // one component per suite (brs refuses duplicate global fns across
     // components).
     PlayerSceneUpNextStopCustody: ["components/PlayerScene.brs"],
+    // S-roku-049 door: the keyless crown picker is component scope
+    // (OnSyncCrown* + UpdateSyncCrownChrome + SyncCrownModeOpen); thirteenth
+    // PlayerScene entry, one component per suite (brs refuses duplicate global
+    // fns across components).
+    PlayerSceneCrownPicker: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

@@ -261,6 +261,10 @@ sub Init()
     m.syncChatMode = false
     m.syncTypingSent = false
     m.syncTypingIdleTimer = invalid
+    ' [S-roku-049] review phlix-roku-056: the KEYLESS crown picker is a third
+    ' mutually-exclusive swap inside syncPanel (mirror of MJ-2's code mode and
+    ' 36c's composer). Read it through SyncCrownModeOpen(), never raw `not`.
+    m.syncCrownMode = false
 
     m.syncPanel = m.top.FindNode("syncPanel")
     m.syncGroupList = m.top.FindNode("syncGroupList")
@@ -284,6 +288,14 @@ sub Init()
     m.syncChatInput = m.top.FindNode("syncChatInput")
     m.syncChatSendButton = m.top.FindNode("syncChatSendButton")
     m.syncChatCancelButton = m.top.FindNode("syncChatCancelButton")
+    ' [S-roku-049] the crown handoff trigger row + its picker swap (same
+    ' one-swap-in-panel idiom as the code form and the composer).
+    m.syncCrownButton = m.top.FindNode("syncCrownButton")
+    m.syncCrownGroup = m.top.FindNode("syncCrownGroup")
+    m.syncCrownPickLabel = m.top.FindNode("syncCrownPickLabel")
+    m.syncCrownNextButton = m.top.FindNode("syncCrownNextButton")
+    m.syncCrownConfirmButton = m.top.FindNode("syncCrownConfirmButton")
+    m.syncCrownCancelButton = m.top.FindNode("syncCrownCancelButton")
 
     ' M-ROKU-19: scene-level attribution banner (visible while the sync panel is
     ' closed) + its auto-hide timer. syncUserStopped suppresses the "disconnected"
@@ -306,6 +318,11 @@ sub Init()
     if m.syncChatSendButton <> invalid then m.syncChatSendButton.ObserveField("buttonSelected", "OnSyncChatSendPressed")
     if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.ObserveField("buttonSelected", "OnSyncChatCancelPressed")
     if m.syncChatInput <> invalid then m.syncChatInput.ObserveField("text", "OnSyncChatTextChanged")
+    ' [S-roku-049] the crown trio (same buttonSelected idiom - focus + OK).
+    if m.syncCrownButton <> invalid then m.syncCrownButton.ObserveField("buttonSelected", "OnSyncCrownPressed")
+    if m.syncCrownNextButton <> invalid then m.syncCrownNextButton.ObserveField("buttonSelected", "OnSyncCrownNextPressed")
+    if m.syncCrownConfirmButton <> invalid then m.syncCrownConfirmButton.ObserveField("buttonSelected", "OnSyncCrownConfirmPressed")
+    if m.syncCrownCancelButton <> invalid then m.syncCrownCancelButton.ObserveField("buttonSelected", "OnSyncCrownCancelPressed")
 
     ' REST group-list snapshot task is created LAZILY on first panel open (see
     ' ToggleSyncPanel) so the default playback path is truly byte-unchanged - no
@@ -1588,7 +1605,11 @@ end sub
 ' unavailable." line spoken per degraded answer — plus the timeout dialog's
 ' four common_error / player_err_transcode_timeout / common_retry /
 ' common_cancel, which this seam carries so the give-up leg is
-' headless-pinnable exactly as it carries the S-roku-018 refusal dialog).
+' headless-pinnable exactly as it carries the S-roku-018 refusal dialog), AND
+' the S-roku-049 crown picker's two player keys (sync_crown_no_member — the
+' honest no-peers refusal spoken on the status line, and sync_crown_hint — the
+' picker label's pre-pick state, which this seam re-renders after a fold;
+' both mint for this lane and ship in all seven catalogs).
 ' The dialog copy keys are shared: every OTHER
 ' ShowErrorDialog site in this file still reads Translate(...) directly —
 ' PlayerCopyText is the route for these legs only, and the mixed roster is
@@ -2033,6 +2054,11 @@ sub ClosePlayer()
     if m.syncChatSendButton <> invalid then m.syncChatSendButton.UnObserveField("buttonSelected")
     if m.syncChatCancelButton <> invalid then m.syncChatCancelButton.UnObserveField("buttonSelected")
     if m.syncChatInput <> invalid then m.syncChatInput.UnObserveField("text")
+    ' [S-roku-049]: pairs the crown trio wired in Init (observer-pairing law).
+    if m.syncCrownButton <> invalid then m.syncCrownButton.UnObserveField("buttonSelected")
+    if m.syncCrownNextButton <> invalid then m.syncCrownNextButton.UnObserveField("buttonSelected")
+    if m.syncCrownConfirmButton <> invalid then m.syncCrownConfirmButton.UnObserveField("buttonSelected")
+    if m.syncCrownCancelButton <> invalid then m.syncCrownCancelButton.UnObserveField("buttonSelected")
     if m.syncListTask <> invalid then m.syncListTask.UnObserveField("response")
 
     ' --- G4 Quality picker teardown (pairs the ObserveField from Init). ---
@@ -2311,7 +2337,13 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 ' is showing, "back"/"options" return to the list (ShowSyncListMode
                 ' retracts the typing announcement + wipes typed text — the same
                 ' stranded-input law MJ-2 bound to the code form).
-                if m.syncChatMode then
+                if SyncCrownModeOpen() then
+                    ' [S-roku-049] the crown picker folds under the SAME law:
+                    ' back/options returns to the list, never closes the whole
+                    ' panel from mid-pick.
+                    ShowSyncListMode()
+                    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
+                else if m.syncChatMode then
                     ShowSyncListMode()
                     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.SetFocus(true)
                 else if m.syncCodeMode then
@@ -2328,7 +2360,19 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 ' in part 1 (SyncPlayTask.HandleCommand) and the part-1 body
                 ' declared this scene trigger as its sibling duty. A member who
                 ' owns nothing to hand over never enters this branch.
-                if key = "list" then
+                ' S-roku-049 [phlix-roku-056]: while the keyless picker is
+                ' OPEN the crown keys drive the very subs its buttons call —
+                ' one cursor, two entries, so the remotes that DO ship the keys
+                ' keep their shortcut and the ones that do not keep the form.
+                if SyncCrownModeOpen() then
+                    if key = "list" then
+                        OnSyncCrownNextPressed()
+                        handled = true
+                    else if key = "info" then
+                        OnSyncCrownConfirmPressed()
+                        handled = true
+                    end if
+                else if key = "list" then
                     target = CycleSyncTransferTarget()
                     if target <> "" and m.syncStatusLabel <> invalid then
                         SetSyncStatus(TranslateWithParams("player_sync_transfer_offer", { member: SyncRosterName(target) }))
@@ -2360,6 +2404,9 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 rowFocused = m.syncChatInput <> invalid and m.syncChatInput.HasFocus()
             else if m.syncCodeMode then
                 rowFocused = m.syncCodeInput <> invalid and m.syncCodeInput.HasFocus()
+            else if SyncCrownModeOpen() then
+                ' [S-roku-049] the picker's action row is its button trio.
+                rowFocused = (m.syncCrownNextButton <> invalid and m.syncCrownNextButton.HasFocus()) or (m.syncCrownConfirmButton <> invalid and m.syncCrownConfirmButton.HasFocus()) or (m.syncCrownCancelButton <> invalid and m.syncCrownCancelButton.HasFocus())
             else
                 rowFocused = (m.syncGroupList <> invalid and m.syncGroupList.HasFocus()) or (m.syncJoinCodeButton <> invalid and m.syncJoinCodeButton.HasFocus()) or (m.syncCreateButton <> invalid and m.syncCreateButton.HasFocus()) or (m.syncLeaveButton <> invalid and m.syncLeaveButton.HasFocus())
             end if
@@ -3090,6 +3137,10 @@ sub ShowSyncCodeMode()
     ' and the code form's button pair rides over that row — same reason the
     ' trio above goes invisible, so it goes invisible too.
     if m.syncChatButton <> invalid then m.syncChatButton.visible = false
+    ' [S-roku-049] the crown trigger joins the same exclusion set: the picker
+    ' swap owns the panel while it is open.
+    if m.syncCrownButton <> invalid then m.syncCrownButton.visible = false
+    if m.syncCrownGroup <> invalid then m.syncCrownGroup.visible = false
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = true
 end sub
 
@@ -3108,13 +3159,22 @@ sub ShowSyncListMode()
     StopSelfTyping()
     m.syncChatMode = false
     if m.syncChatInput <> invalid then m.syncChatInput.text = ""
+    ' [S-roku-049] the crown form folds under the same per-mode custody: the
+    ' half-picked target dies with the fold (CloseSyncPanel's per-open law,
+    ' mirrored per-swap), so a later "info" press can never confirm a pick the
+    ' viewer did not see.
+    m.syncCrownMode = false
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
     if m.syncGroupList <> invalid then m.syncGroupList.visible = true
     if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = true
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = true
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = true
     if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = false
     if m.syncChatGroup <> invalid then m.syncChatGroup.visible = false
+    if m.syncCrownGroup <> invalid then m.syncCrownGroup.visible = false
     UpdateSyncChatChrome()
+    UpdateSyncCrownChrome()
 end sub
 
 ' Create a new group (no on-screen keyboard - name is derived from the device).
@@ -3145,6 +3205,7 @@ sub OnSyncLeavePressed()
     m.syncIsHost = false
     m.syncGroupId = ""
     UpdateSyncChatChrome()
+    UpdateSyncCrownChrome()
     SetSyncStatus(Translate("player_sync_status_left"))
 
     ' M-ROKU-19: intentional stop — suppress the disconnect banner (we just said
@@ -3208,6 +3269,8 @@ sub StopSyncTaskNow()
     end if
     ' [S-roku-36c] no task, no send, no trigger row.
     UpdateSyncChatChrome()
+    ' [S-roku-049] no task, no crown to hand, no trigger row either.
+    UpdateSyncCrownChrome()
 end sub
 
 ' MJ-7: give the task a bounded grace window to flush the leave + close frames
@@ -3338,6 +3401,9 @@ sub HandleSyncEvent(ev as Object)
         ' [S-roku-36c] join state just moved (id learned, roster parsed) —
         ' the chat trigger appears exactly when a send could succeed.
         UpdateSyncChatChrome()
+        ' [S-roku-049] same resting-state law for the crown trigger: it
+        ' appears exactly when this device holds a crown to hand over.
+        UpdateSyncCrownChrome()
 
         ' MJ-9: SPEC §4 declares group.playback_position "what a joiner adopts
         ' as its starting point"; it carries no as-of stamp (§10.2 join catch-up
@@ -3436,6 +3502,8 @@ sub HandleSyncEvent(ev as Object)
         else
             NotifyPartyEvent(Translate("player_party_host_changed"), 4.0!)
         end if
+        ' [S-roku-049] the crown just moved — the picker row follows it.
+        UpdateSyncCrownChrome()
 
     else if kind = "timesync" then
         ' A bool crossing the task->scene field boundary may box as "roBoolean"
@@ -4040,6 +4108,167 @@ sub SendSyncHostTransfer(targetId as String)
 end sub
 
 ' ======================================================================
+' S-roku-049 [phlix-roku-056] THE KEYLESS CROWN PICKER.
+'
+' The crown relay S-roku-36b shipped was reachable ONLY through two crown
+' keys: "list" cycled m.syncTransferTargetId through the roster and "info"
+' confirmed it. Streamliner-era Roku voice remotes ship neither key visibly,
+' so for those viewers the whole host-handoff affordance was dead — and the
+' panel offered no alternative entry and said nothing about the requirement.
+'
+' The cure puts the SAME custody field behind a walkable control: the panel's
+' Hand Off Hosting row opens an in-panel picker (third mutually-exclusive
+' swap, the code form and the composer own the other two) whose Next/Confirm/
+' Cancel buttons drive exactly the state machine the crown keys drove. The
+' wire arm is untouched — SendSyncHostTransfer is still the single egress and
+' m.syncTransferTargetId/m.syncTransferIdx are still the only state — so the
+' crown keys keep working and now ride the identical path: while the picker
+' is open, "list" is Next and "info" is Confirm (OnKeyEvent routes them
+' through these very subs), which is what "honor host_transfer once enabled
+' by any means" means here.
+'
+' NOTICE DISCIPLINE (era law, ApplyRemotePlayback seek arm): every
+' Translate-bearing sink sits behind a node-presence guard so the off-device
+' harness never evaluates the argument, and the picker's own copy rides
+' PlayerCopyText (the S-roku-57 seam) — device-identical, since the override
+' map exists only under the harness and the device falls through to the real
+' Translate catalog.
+' ======================================================================
+
+' Flag reader that survives an UNSEEDED door: brs evaluates `not` of a
+' missing assoc field (invalid) as a type fault, so every read of
+' m.syncCrownMode goes through here. The outbound-suite door predates this
+' field and stays unseeded on purpose — one suite per component, and that
+' suite's legs never enter crown mode.
+function SyncCrownModeOpen() as Boolean
+    if m.syncCrownMode = true then return true
+    return false
+end function
+
+' Structural gate shared by the picker's four controls: the handoff is a
+' HOST act inside a LEARNED group, exactly the shape the crown-key arm tested
+' before it existed (S-roku-36b). A session that lost either mid-form can
+' only idle the controls, never misfire a frame.
+function SyncCrownSessionLive() as Boolean
+    if not SyncJoined() then return false
+    if not m.syncIsHost then return false
+    return true
+end function
+
+' Render the current pick into the form label. The bare member name is roster
+' DATA, not caption copy — so this leg is Translate-free by construction, and
+' a member the wire never named falls back to its id rather than a blank row.
+sub RenderSyncCrownPick()
+    if m.syncCrownPickLabel = invalid then return
+    target = m.syncTransferTargetId
+    if target = invalid or target = "" then
+        m.syncCrownPickLabel.text = PlayerCopyText("player_sync_crown_hint")
+        return
+    end if
+    name = SyncRosterName(target)
+    if name = "" then name = target
+    m.syncCrownPickLabel.text = name
+end sub
+
+' Trigger row visibility: only while joined AND this device is the host (the
+' crown has something to hand over). Same recomputes-the-RESTING-state idiom
+' as UpdateSyncChatChrome, and node-guarded for the headless doors.
+sub UpdateSyncCrownChrome()
+    if m.syncCrownButton = invalid then return
+    crownRowVisible = false
+    if SyncJoined() then
+        if m.syncIsHost then
+            crownRowVisible = not SyncCrownModeOpen() and not m.syncCodeMode and not m.syncChatMode
+        end if
+    end if
+    m.syncCrownButton.visible = crownRowVisible
+end sub
+
+' Visibility swap: list widgets out, crown picker in. Focus landing is the
+' caller's (the panel has several focus owners; SetFocus fights per law).
+sub ShowSyncCrownMode()
+    m.syncCrownMode = true
+    if m.syncGroupList <> invalid then m.syncGroupList.visible = false
+    if m.syncJoinCodeButton <> invalid then m.syncJoinCodeButton.visible = false
+    if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
+    if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
+    if m.syncChatButton <> invalid then m.syncChatButton.visible = false
+    if m.syncCrownButton <> invalid then m.syncCrownButton.visible = false
+    if m.syncCodeGroup <> invalid then m.syncCodeGroup.visible = false
+    if m.syncChatGroup <> invalid then m.syncChatGroup.visible = false
+    if m.syncCrownGroup <> invalid then m.syncCrownGroup.visible = true
+end sub
+
+' Open the picker. The first press IS the first pick (CycleSyncTransferTarget
+' is the single cursor owner), so the form never opens on an empty label. A
+' host with nobody to hand to is answered on the status line instead of being
+' shown a form it cannot complete — the finding's "no on-screen hint" half.
+sub OnSyncCrownPressed()
+    if not SyncCrownSessionLive() then return
+    target = CycleSyncTransferTarget()
+    if target = "" then
+        if m.syncStatusLabel <> invalid then SetSyncStatus(PlayerCopyText("player_sync_crown_no_member"))
+        return
+    end if
+    ShowSyncCrownMode()
+    RenderSyncCrownPick()
+    if m.syncCrownNextButton <> invalid then m.syncCrownNextButton.SetFocus(true)
+end sub
+
+' Next: advance the cursor and re-render. A roster that emptied while the
+' form was open folds back to the list with the same honest line the trigger
+' refuses with (the departed-member purge in SyncParseRoster can clear the
+' pick underneath us).
+sub OnSyncCrownNextPressed()
+    if not SyncCrownSessionLive() then return
+    target = CycleSyncTransferTarget()
+    if target = "" then
+        ShowSyncListMode()
+        if m.syncStatusLabel <> invalid then SetSyncStatus(PlayerCopyText("player_sync_crown_no_member"))
+        if m.syncGroupList <> invalid then m.syncGroupList.SetFocus(true)
+        return
+    end if
+    RenderSyncCrownPick()
+    if m.syncCrownNextButton <> invalid then m.syncCrownNextButton.SetFocus(true)
+end sub
+
+' Confirm: the crown act itself. The wire write happens FIRST and unconditionally
+' through the single egress (SendSyncHostTransfer), then the pick custody is
+' dropped and the form folds — the exact ordering the "info" key arm runs, so
+' both entries cannot diverge. The party notice rides the key arm's own guarded
+' caption (TranslateWithParams is the CHECK-24 law for a token-bearing key).
+sub OnSyncCrownConfirmPressed()
+    if not SyncCrownSessionLive() then return
+    target = m.syncTransferTargetId
+    if target = "" then
+        ShowSyncListMode()
+        if m.syncGroupList <> invalid then m.syncGroupList.SetFocus(true)
+        return
+    end if
+    name = SyncRosterName(target)
+    if name = "" then name = target
+    SendSyncHostTransfer(target)
+    if m.partyNotice <> invalid or m.syncStatusLabel <> invalid then
+        NotifyPartyEvent(TranslateWithParams("player_sync_transfer_sent", { member: name }), 5.0!)
+    end if
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
+    ShowSyncListMode()
+    if m.syncGroupList <> invalid then m.syncGroupList.SetFocus(true)
+end sub
+
+' Cancel: fold WITHOUT touching the wire. The half-picked target dies with the
+' fold, mirroring CloseSyncPanel's per-open custody (a stale pick must not
+' survive into the next open and be confirmed by a later "info" press).
+sub OnSyncCrownCancelPressed()
+    if not SyncCrownSessionLive() then return
+    m.syncTransferTargetId = ""
+    m.syncTransferIdx = 0
+    ShowSyncListMode()
+    if m.syncGroupList <> invalid then m.syncGroupList.SetFocus(true)
+end sub
+
+' ======================================================================
 ' S-roku-36c [phlix-roku-040]: SPEC §3 OUTBOUND sender half — chat +
 ' typing. The finding's core charge was one-way watch-party UX: 36 wired
 ' the protocol catalog, 36b the inbound consumption, this is the side the
@@ -4090,6 +4319,9 @@ sub ShowSyncChatMode()
     if m.syncCreateButton <> invalid then m.syncCreateButton.visible = false
     if m.syncLeaveButton <> invalid then m.syncLeaveButton.visible = false
     if m.syncChatButton <> invalid then m.syncChatButton.visible = false
+    ' [S-roku-049] the crown trigger + form join the composer's exclusion set.
+    if m.syncCrownButton <> invalid then m.syncCrownButton.visible = false
+    if m.syncCrownGroup <> invalid then m.syncCrownGroup.visible = false
     if m.syncChatGroup <> invalid then m.syncChatGroup.visible = true
 end sub
 
@@ -5953,6 +6185,18 @@ sub ApplyXmlChrome()
     n = m.top.findNode("syncChatSendButton")
     if n <> invalid then n.text = Translate("syncplay_send")
     n = m.top.findNode("syncChatCancelButton")
+    if n <> invalid then n.text = Translate("common_cancel")
+    ' [S-roku-049] the crown picker chrome rides the same override path
+    ' (CHECK25's net; the XML literals are en-fallback).
+    n = m.top.findNode("syncCrownButton")
+    if n <> invalid then n.text = Translate("player_sync_crown_button")
+    n = m.top.findNode("syncCrownPickLabel")
+    if n <> invalid then n.text = Translate("player_sync_crown_hint")
+    n = m.top.findNode("syncCrownNextButton")
+    if n <> invalid then n.text = Translate("common_next")
+    n = m.top.findNode("syncCrownConfirmButton")
+    if n <> invalid then n.text = Translate("common_confirm")
+    n = m.top.findNode("syncCrownCancelButton")
     if n <> invalid then n.text = Translate("common_cancel")
     n = m.top.findNode("qualityHeaderLabel")
     if n <> invalid then n.text = Translate("player_video_quality")

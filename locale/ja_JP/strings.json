@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.42.0",
+    "version": "1.43.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -386,6 +386,9 @@
     "sync_transfer_hint": "リストボタンを押してホストを譲るメンバーを選択",
     "sync_transfer_offer": "情報ボタンで {member} にホストを譲ります",
     "sync_transfer_sent": "{member} をホストにするようグループに依頼しました",
+    "sync_crown_button": "ホストを譲る",
+    "sync_crown_hint": "ホストを譲るメンバーを選択",
+    "sync_crown_no_member": "ホストを譲れる他のメンバーがいません",
     "track_default": "デフォルト",
     "track_forced": "強制",
     "track_unknown": "不明",

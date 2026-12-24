@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.42.0",
+    "version": "1.43.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -386,6 +386,9 @@
     "sync_transfer_hint": "Appuyez sur liste pour choisir un membre à passer l'hébergement",
     "sync_transfer_offer": "Appuyez sur infos pour donner l'hébergement à {member}",
     "sync_transfer_sent": "Le groupe a été invité à nommer {member} hôte",
+    "sync_crown_button": "Céder l'hébergement",
+    "sync_crown_hint": "Choisissez un membre à qui céder l'hébergement",
+    "sync_crown_no_member": "Aucun autre membre à qui céder l'hébergement",
     "track_default": "Par défaut",
     "track_forced": "Forcé",
     "track_unknown": "Inconnu",
