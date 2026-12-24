@@ -576,7 +576,10 @@
     "already_active": "Questo profilo è già in uso.",
     "switched": "Accesso eseguito come {profile}.",
     "switch_failed": "Impossibile cambiare profilo.",
-    "throttled": "Troppi tentativi con il PIN. Riprova tra qualche minuto."
+    "throttled": "Troppi tentativi con il PIN. Riprova tra qualche minuto.",
+    "set_pin": "Imposta PIN",
+    "pin_set": "PIN salvato.",
+    "pin_set_failed": "Impossibile salvare il PIN."
   },
   "devicesessions": {
     "title": "Dispositivi e sessioni",

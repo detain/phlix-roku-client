@@ -576,7 +576,10 @@
     "already_active": "Ce profil est déjà utilisé.",
     "switched": "Connecté en tant que {profile}.",
     "switch_failed": "Impossible de changer de profil.",
-    "throttled": "Trop de tentatives de code PIN. Réessayez dans quelques minutes."
+    "throttled": "Trop de tentatives de code PIN. Réessayez dans quelques minutes.",
+    "set_pin": "Définir le code PIN",
+    "pin_set": "Code PIN enregistré.",
+    "pin_set_failed": "Impossible d'enregistrer ce code PIN."
   },
   "devicesessions": {
     "title": "Appareils et sessions",

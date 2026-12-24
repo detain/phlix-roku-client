@@ -576,7 +576,10 @@
     "already_active": "Dieses Profil ist bereits aktiv.",
     "switched": "Angemeldet als {profile}.",
     "switch_failed": "Profilwechsel fehlgeschlagen.",
-    "throttled": "Zu viele PIN-Versuche. In wenigen Minuten erneut versuchen."
+    "throttled": "Zu viele PIN-Versuche. In wenigen Minuten erneut versuchen.",
+    "set_pin": "PIN setzen",
+    "pin_set": "PIN gespeichert.",
+    "pin_set_failed": "PIN konnte nicht gespeichert werden."
   },
   "devicesessions": {
     "title": "Geräte & Sitzungen",

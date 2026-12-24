@@ -131,6 +131,57 @@ function ProfileVerifyOutcome(status as Object, data as Object) as Object
 end function
 
 ' ---------------------------------------------------------------------
+' [S-roku-031 phlix-roku-035] The SET half of the PIN lifecycle. The
+' transport + task-thread op shipped at S-roku-10 (POST
+' /profiles/{id}/pin, body {pin}) but no scene ever dispatched it - the
+' device could verify (self) and clear (admin) a PIN yet never SET one,
+' so the kid-profile gate was undebuggable from the TV. The verdict
+' table below single-sources the ceremony's SET arm; the request the
+' scene dispatches is the SAME shape the task-thread guard further down
+' admits or convicts (the sibling verify arm's literal idiom).
+'
+' WIRE TRUTH (ProfilesController::setPin, read at implementation): 2xx
+' answers {message} prose for BOTH set and clear - there is no
+' structural code token to read, unlike verify; an empty/absent pin
+' REMOVES the PIN (the documented removal payload: the shape guard
+' admits it, the SCENE pre-refuses it - Clear belongs to the admin
+' arm's confirm dialog, never to a mistyped keystroke here); refusals
+' are 400 prose ("Invalid PIN length", "PIN must contain only digits")
+' and the ownership-as-404 ("Profile not found") that
+' denyUnlessProfileManageable answers to hide existence. No limiter
+' strikes this route - the write is gated by the bearer token itself.
+' The scene dispatches the literal {op:"setProfilePin", profileId, pin}
+' (the sibling verify arm's idiom) - the task-thread guard below is
+' what admits or convicts that shape before the wire.
+' ---------------------------------------------------------------------
+function ProfilePinSetOutcome(status as Object, data as Object) as Object
+    ' kind: "set" on the 2xx band (the body is irrelevant - the route
+    ' answers {message} prose, never a token), "error" on everything
+    ' else, transport death and task-side refusals (absent status)
+    ' included. message lifts the SERVER'S OWN word (data.error) when
+    ' it is a boxed string, else "" so the scene composes catalog copy
+    ' - the same hostile-prose choke as the verify table (CHECK43 arm
+    ' (e): the guard call IS the law).
+    st = -1
+    t = type(status)
+    if t = "Integer" or t = "roInt" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then
+        st = Int(status)
+    end if
+
+    kind = "error"
+    if st >= 200 and st <= 299 then
+        kind = "set"
+    end if
+
+    message = ""
+    if type(data) = "roAssociativeArray" and data.DoesExist("error") then
+        message = SafeErrorMessage(data.error, "")
+    end if
+
+    return { kind: kind, message: message }
+end function
+
+' ---------------------------------------------------------------------
 ' Switch-success payload gate. The re-minted auth response is THE
 ' credential: without a non-empty access_token nothing was switched and
 ' the session must stay where it was (the scene treats ok-but-unshaped

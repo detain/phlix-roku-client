@@ -61,9 +61,15 @@ sub Init()
     m.pinCeremony = m.top.FindNode("pinCeremony")
     m.pinInput = m.top.FindNode("pinInput")
     m.pinVerifyButton = m.top.FindNode("pinVerifyButton")
+    m.pinSetButton = m.top.FindNode("pinSetButton")
     m.pinCancelButton = m.top.FindNode("pinCancelButton")
     if m.pinCeremony <> invalid then m.pinCeremony.visible = false
     if m.pinVerifyButton <> invalid then m.pinVerifyButton.ObserveField("buttonSelected", "OnVerifyPin")
+    ' [S-roku-031 phlix-roku-035] SET/CHANGE PIN arm: the shipped op had no
+    ' dispatch site - the kid-profile gate was undebuggable from the TV. Same
+    ' digits entry (m.pinInput) and same shape law as verify; the response
+    ' verdict table is ProfileSwitchLaws.ProfilePinSetOutcome.
+    if m.pinSetButton <> invalid then m.pinSetButton.ObserveField("buttonSelected", "OnSetPin")
     if m.pinCancelButton <> invalid then m.pinCancelButton.ObserveField("buttonSelected", "OnCancelCeremony")
 
     ' Route all data access through a SINGLE observed ApiTask node (off the
@@ -138,6 +144,12 @@ sub OnApiResponse(event as Object)
 
     if resp.op = "switchProfile" then
         OnSwitchResponse(resp)
+    end if
+
+    ' [S-roku-031 phlix-roku-035] The SET leg of the PIN lifecycle rides the
+    ' same single observed ApiTask; its verdict table is ProfilePinSetOutcome.
+    if resp.op = "setProfilePin" then
+        OnPinSetResponse(resp)
     end if
 end sub
 
@@ -429,6 +441,62 @@ sub OnCancelCeremony(event as Object)
     SetStatus("")
 end sub
 
+' [S-roku-031 phlix-roku-035] Set/Change PIN press. The SAME shape law as
+' verify (ProfilePinShapeReason, server order) refuses an impossible PIN
+' before the wire, and additionally refuses the EMPTY string here: the
+' task-thread guard admits "" as the server's documented REMOVE payload,
+' but removing a PIN belongs to the admin arm's confirm dialog
+' (ProfileActionsScene OnClearPin), never to a mistyped keystroke in a
+' self-service ceremony.
+sub OnSetPin(event as Object)
+    if m.verifyingId = "" then return
+    if m.pendingOp <> "" then return
+
+    pin = ""
+    if m.pinInput <> invalid and m.pinInput.text <> invalid then pin = m.pinInput.text
+
+    reason = ProfilePinShapeReason(pin)
+    if reason = "missing" then
+        SetStatus(Translate("profiles_pin_missing"))
+        return
+    end if
+    if reason = "length" then
+        SetStatus(Translate("profiles_pin_length"))
+        return
+    end if
+    if reason = "digits" then
+        SetStatus(Translate("profiles_pin_digits"))
+        return
+    end if
+
+    m.pendingOp = "setProfilePin"
+    SetStatus(Translate("common_working"))
+    m.apiTask.request = { op: "setProfilePin", profileId: m.verifyingId, pin: pin }
+    m.apiTask.control = "run"
+end sub
+
+' The set verdict (ProfilePinSetOutcome: 2xx = "set", everything else =
+' "error" — the route answers {message} prose on success and carries no
+' structural token, unlike verify). The write never touches the session:
+' no re-mint, no re-list. Success closes the ceremony and speaks the
+' saved copy; a failure keeps the panel open so the user can correct the
+' PIN or cancel — the server's word when it is a sane one, catalog copy
+' otherwise (the same SafeErrorMessage choke as the verify arm).
+sub OnPinSetResponse(resp as Object)
+    if m.pendingOp <> "setProfilePin" then return
+    m.pendingOp = ""
+
+    outcome = ProfilePinSetOutcome(resp.status, resp.data)
+
+    if outcome.kind = "set" then
+        CloseCeremony()
+        SetStatus(Translate("profiles_pin_set"))
+        return
+    end if
+
+    SetStatus(SafeErrorMessage(outcome.message, Translate("profiles_pin_set_failed")))
+end sub
+
 ' Pair every ObserveField with an UnObserveField so the scene does not leak.
 sub Teardown()
     if m.profileList <> invalid then
@@ -436,6 +504,7 @@ sub Teardown()
         m.profileList.UnObserveField("itemFocused")
     end if
     if m.pinVerifyButton <> invalid then m.pinVerifyButton.UnObserveField("buttonSelected")
+    if m.pinSetButton <> invalid then m.pinSetButton.UnObserveField("buttonSelected")
     if m.pinCancelButton <> invalid then m.pinCancelButton.UnObserveField("buttonSelected")
     if m.apiTask <> invalid then m.apiTask.UnObserveField("response")
 end sub
@@ -507,6 +576,10 @@ sub ApplyXmlChrome()
     if n <> invalid then n.hintText = Translate("profiles_pin_hint")
     n = m.top.findNode("pinVerifyButton")
     if n <> invalid then n.text = Translate("profiles_verify")
+    ' [S-roku-031 phlix-roku-035] SET/CHANGE PIN button — the XML literal
+    ' byte-matches the en_US catalog value (CHECK25).
+    n = m.top.findNode("pinSetButton")
+    if n <> invalid then n.text = Translate("profiles_set_pin")
     n = m.top.findNode("pinCancelButton")
     if n <> invalid then n.text = Translate("common_cancel")
 end sub

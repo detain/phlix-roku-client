@@ -66,6 +66,12 @@
                              maxLength="6"
                              id="pinInput" />
                 <Button width="300" height="64" text="Verify" id="pinVerifyButton" />
+                <!-- [S-roku-031 phlix-roku-035] Set/Change PIN rides the SAME
+                     digits entry (pinInput) and the same shape law as Verify;
+                     wired to the shipped setProfilePin op (the kid-profile
+                     gate was undebuggable from the TV without it). The
+                     literal byte-matches the en_US catalog value (CHECK25). -->
+                <Button width="300" height="64" text="Set PIN" id="pinSetButton" />
                 <Button width="300" height="64" text="Cancel" id="pinCancelButton" />
             </LayoutGroup>
         </Group>

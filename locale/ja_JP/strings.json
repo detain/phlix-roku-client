@@ -576,7 +576,10 @@
     "already_active": "このプロファイルは既に使用中です。",
     "switched": "{profile}としてサインインしました。",
     "switch_failed": "プロファイルを切り替えできませんでした。",
-    "throttled": "PINの入力試行が多すぎます。数分後に再試行してください。"
+    "throttled": "PINの入力試行が多すぎます。数分後に再試行してください。",
+    "set_pin": "PINを設定",
+    "pin_set": "PINを保存しました。",
+    "pin_set_failed": "PINを保存できませんでした。"
   },
   "devicesessions": {
     "title": "デバイスとセッション",

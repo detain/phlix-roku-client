@@ -303,3 +303,86 @@ sub TestSettingsMenuActionTable()
     assertEqual(SettingsMenuActionForIndex(2.0), "", "a float is NOT an index - no action")
     print "TestSettingsMenuActionTable passed"
 end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-031 phlix-roku-035] The SET half of the PIN lifecycle. The op
+' shipped at S-roku-10 (ApiClient.setProfilePin + the ApiTask arm + the
+' task-thread guard admission) but NO scene ever dispatched it, so the
+' kid-profile gate was undebuggable from the TV. These legs pin the
+' headless round-trip of the ceremony's SET arm exactly as the file's
+' header demands: the REQUEST SHAPE the scene dispatches is convicted
+' or admitted by the same ProfileSwitchRequestRefused guard the Task
+' runs before the wire (ApiClient itself is brs-excluded - function-
+' object state), and the RESPONSE verdict table maps every answer the
+' route can give. WIRE TRUTH re-read at implementation
+' (ProfilesController::setPin): 2xx answers {message} prose for BOTH
+' set and clear with NO structural token, an empty pin REMOVES the PIN,
+' refusals are 400 prose / the ownership-as-404, and NO limiter strikes
+' this route (unlike verify's 5-per-300s).
+' ---------------------------------------------------------------------
+sub TestProfilePinSetRoundTripAdmitsTheCeremonyRequest()
+    ' The dispatch the SET button performs: the op leaf byte-matches the
+    ' ApiTask arm, the id rides ProfileRowIdText's stringify (a JSON-
+    ' number id would CRASH the URL concat), the pin crosses RAW.
+    row = { id: 42, name: "Kids" }
+    req = { op: "setProfilePin", profileId: ProfileRowIdText(row), pin: "1234" }
+    assertFalse(ProfileSwitchRequestRefused(req), "the ceremony's well-shaped SET reaches the wire")
+    assertEqual(req.op, "setProfilePin", "the op leaf is the shipped ApiTask arm")
+    assertEqual(req.profileId, "42", "a numeric row id crosses as text")
+    assertEqual(req.pin, "1234", "the pin is untouched - RAW, no trim")
+
+    req6 = { op: "setProfilePin", profileId: "p1", pin: "123456" }
+    assertFalse(ProfileSwitchRequestRefused(req6), "6 digits is the other legal length")
+
+    ' The scene pre-refuses what the guard would admit: "" is the
+    ' server's documented REMOVE payload, and a self-service keystroke
+    ' must never clear a PIN silently - removal is the ADMIN arm's
+    ' confirm-dialog path (ProfileActionsScene OnClearPin). The task
+    ' guard keeps its admission (the wire contract is unchanged); the
+    ' ceremony refuses it locally.
+    assertTrue(ProfilePinShapeReason("") = "missing", "the ceremony's SET refuses the empty string locally")
+    assertTrue(ProfilePinShapeReason("12a4") = "digits", "an impossible shape never reaches the wire")
+    assertTrue(ProfilePinShapeReason("123") = "length", "3 digits refuse on raw length")
+    assertFalse(ProfileSwitchRequestRefused({ op: "setProfilePin", profileId: "p1", pin: "" }), "the guard still admits removal for any caller that means it")
+    print "TestProfilePinSetRoundTripAdmitsTheCeremonyRequest passed"
+end sub
+
+sub TestProfilePinSetOutcomeTable()
+    ' 2xx band wins regardless of body: the route answers {message}
+    ' prose, never a structural token, so there is nothing to read
+    ' beneath the band (unlike the verify table's code-first law).
+    outcome = ProfilePinSetOutcome(200, { message: "PIN set successfully." })
+    assertEqual(outcome.kind, "set", "200 with the set prose is a set")
+    outcome = ProfilePinSetOutcome(200, { message: "PIN cleared successfully." })
+    assertEqual(outcome.kind, "set", "the clear prose is the same 2xx verdict")
+    outcome = ProfilePinSetOutcome(204, invalid)
+    assertEqual(outcome.kind, "set", "the whole 2xx band lands regardless of body")
+
+    ' Refusals are errors: the 400 prose arms, the ownership-as-404
+    ' (denyUnlessProfileManageable hides existence), the 5xx fault and
+    ' transport death (absent status reads as error, never success).
+    outcome = ProfilePinSetOutcome(400, { error: "Invalid PIN length" })
+    assertEqual(outcome.kind, "error", "400 length prose is an error")
+    assertEqual(outcome.message, "Invalid PIN length", "the server word lifts for the scene")
+    outcome = ProfilePinSetOutcome(400, { error: "PIN must contain only digits" })
+    assertEqual(outcome.kind, "error", "400 digit prose is an error")
+    outcome = ProfilePinSetOutcome(404, { error: "Profile not found" })
+    assertEqual(outcome.kind, "error", "the ownership 404 is an error, never a verdict")
+    outcome = ProfilePinSetOutcome(500, invalid)
+    assertEqual(outcome.kind, "error", "a server fault stays an error")
+    outcome = ProfilePinSetOutcome(invalid, invalid)
+    assertEqual(outcome.kind, "error", "absent status (task-side refusal) is an error")
+    outcome = ProfilePinSetOutcome("200", invalid)
+    assertEqual(outcome.kind, "error", "a STRING status is not a numeric 2xx")
+
+    ' The hostile-prose choke (CHECK43 arm (e) family): only a boxed
+    ' string lifts, everything else degrades to "" so the scene
+    ' composes its own catalog copy.
+    outcome = ProfilePinSetOutcome(400, { error: 5 })
+    assertEqual(outcome.message, "", "a boxed number never lifts as prose")
+    outcome = ProfilePinSetOutcome(400, { message: "wrong key" })
+    assertEqual(outcome.message, "", "the .error key is the only prose lift")
+    outcome = ProfilePinSetOutcome(400, invalid)
+    assertEqual(outcome.message, "", "no data at all is still a verdict")
+    print "TestProfilePinSetOutcomeTable passed"
+end sub
