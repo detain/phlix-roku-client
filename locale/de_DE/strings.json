@@ -430,7 +430,7 @@
     "title": "Mit Server verbinden",
     "err_empty": "Bitte eine Serveradresse eingeben",
     "err_invalid": "Bitte eine gültige Serveradresse eingeben",
-    "err_dns": "Servername nicht gefunden. Adresse prüfen oder \"Server finden\" benutzen.",
+    "err_dns": "Servername nicht gefunden. Adresse prüfen oder \"Phlix-Server im Netzwerk finden\" benutzen.",
     "err_refused": "Der Server hat die Verbindung abgelehnt. Läuft Phlix unter dieser Adresse?",
     "err_tls": "Sichere Verbindung fehlgeschlagen. https-Adresse oder Zertifikat des Servers prüfen.",
     "err_timeout": "Der Server hat zu lange nicht geantwortet. Erneut versuchen.",

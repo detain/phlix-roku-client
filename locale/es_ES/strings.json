@@ -430,7 +430,7 @@
     "title": "Conectar al servidor",
     "err_empty": "Introduce una dirección de servidor",
     "err_invalid": "Introduce una dirección de servidor válida",
-    "err_dns": "No se encontró el nombre del servidor. Revisa la dirección o usa Buscar servidor.",
+    "err_dns": "No se encontró el nombre del servidor. Revisa la dirección o usa Buscar servidor Phlix en la red.",
     "err_refused": "El servidor rechazó la conexión. ¿Se está ejecutando Phlix en esa dirección?",
     "err_tls": "Error en la conexión segura. Revisa la dirección https o el certificado del servidor.",
     "err_timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo.",

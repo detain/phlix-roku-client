@@ -430,7 +430,7 @@
     "title": "Se connecter au serveur",
     "err_empty": "Saisissez une adresse de serveur",
     "err_invalid": "Saisissez une adresse de serveur valide",
-    "err_dns": "Nom du serveur introuvable. Vérifiez l'adresse ou utilisez Rechercher un serveur.",
+    "err_dns": "Nom du serveur introuvable. Vérifiez l'adresse ou utilisez Rechercher un serveur Phlix sur le réseau.",
     "err_refused": "Le serveur a refusé la connexion. Phlix fonctionne-t-il à cette adresse ?",
     "err_tls": "Échec de la connexion sécurisée. Vérifiez l'adresse https ou le certificat du serveur.",
     "err_timeout": "Le serveur a mis trop de temps à répondre. Réessayez.",
