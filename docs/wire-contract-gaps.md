@@ -70,6 +70,71 @@ yet. The client renders only what the wire carries; it never fabricates state.
   profile (mirroring WC-1's row shape). Once present, the client replaces the
   continue-watching scan in `DetailScene.brs` with the direct read.
 
+## WC-3 (phlix-roku-073): server-side rendition selection for multi-audio items — DEVICE-INHERENT, no ticket
+
+- **Need:** a multi-audio item's `GET /api/v1/media/{id}/playback-info`
+  carries a richer audio shape than the TV can act on.
+  `StreamTrackShaper::audioTracks()` (phlix-server
+  `src/Media/Library/StreamTrackShaper.php`) emits
+  `{id, codec, language, channels, bitrate, title, index, stream_index,
+  default}` per track, and the rendition ladder
+  (`src/Media/Streaming/Rendition.php`, `toArray()`) carries
+  `{id, label, width, height, bitrate, codecs, url, is_original, is_copy,
+  video_bitrate}`. The parity question this answers: why the client cannot
+  select a rendition server-side and receive its audio with it.
+- **Platform law (why it cannot — the device-inherent half):** Roku gives a
+  channel no rendition surface to bind a server id to. Per the live Video
+  node reference — https://developer.roku.com/dev/docs/video, the "Audio
+  fields" table and the "Automatic audio track selection" section, retrieved
+  2026-12-24 — `availableAudioTracks` is READ_ONLY and each entry carries
+  only `{Language, Name, Track, HasAccessibilityDescription,
+  HasAccessibilityEAI}`: no server track id, no codec, no bitrate, no
+  variant handle. The single writable audio control is `audioTrack`, a
+  string set to the device's own `Track` value, and even that is advisory:
+  `currentAudioTrack` is READ_ONLY and "may be different than the track
+  being selected (for example, when the Roku media player cannot play a
+  certain format)". The same page states the OS picks the track itself from
+  device-level settings (preferred language, country code and descriptive
+  flag, then bitrate/format quality) and recommends that apps "use the audio
+  track selection logic provided by the Roku OS instead of implementing
+  their own"; switching without a gap needs `seamlessAudioTrackSelection`
+  (Roku OS 13.0+), is HLS-only, must be set before any command reaches the
+  node and "may not be changed during video playback". No wire field widens
+  any of that, so this row files no ticket against phlix-server or
+  `@phlix/contracts`: the divergence is the platform, not a missing server
+  capability.
+- **Client behavior (shipped, and the legitimate shape Roku carves out):**
+  `PlayerScene` does run a user-controlled track menu —
+  `OpenAudioTrackList()` builds the rows from `playbackInfo.audio_tracks`
+  and `OnAudioTrackSelected()` writes the node's `audioTrack`, with the
+  node's own list authoritative: the pure `NodeAudioTrackKey` leaf
+  (`source/lib/Utilities.brs`) answers `""` for any id the node does not
+  list, so an unmatched pick is neither applied nor persisted (the
+  persist-only-if-applied law, ROK-S2). An accepted choice is stored under
+  `preferred_audio_track` and re-applied on the first `playing` state. The
+  `audioTrack` note above permits exactly this — an app-side write "unless
+  they are implementing their own track selection menu that users control" —
+  so the menu is platform-sanctioned, not a parity defect.
+- **Disclosed residual (client-side, not a wire gap, not cured here):** the
+  join in `NodeAudioTrackKey` matches on an `id` key read off each
+  `availableAudioTracks` entry — and `id` is not among the keys the page
+  above documents for those entries. Either firmware adds that key
+  undocumented (the switch works, and the docs are incomplete), or it does
+  not (every server pick answers `""`, is never applied nor persisted, and
+  the UI reports `player_err_track_unavailable`). Which arm is live is
+  device-unverifiable off-hardware, exactly the class this file's
+  device-inherent rows exist to record rather than guess past. The headless
+  suite cannot settle it either way: `tests/unit/TrackSelection.test.brs`
+  hand-builds node entries carrying `id`, a shape the platform docs do not
+  promise, so its green is a matcher-shape pin, not device evidence. The
+  follow-up is client-only — measure on hardware, then join on the
+  documented `Language`/`Name` keys (or drop the `id` leg) behind a
+  red-first leg whose fixture matches the documented entry shape — and no
+  server or contracts change substitutes for it. It stays outside this row
+  (the ledger, not the code) so the next auditor reads the whole divergence
+  at once: the rendition half is device-inherent and closed here; the
+  matcher half is a named client card, not a wire gap.
+
 ## Design note DN-1 (ROK-51 / ROK-S36): profile switch, PIN-guarded switch vs QR pairing — DEFERRED, no code
 
 - **Question:** how a household member switches the active profile on the
