@@ -16,8 +16,14 @@
 ' - Batch flush: writes accumulate in memory, flushed on explicit flush() call
 '   OR on any key in the immediate-flush set (auth_token, refresh_token,
 '   session_id, device_id — durability matters more than batching for these)
+' - Write-failure notice: registry.Write's Boolean return is logged on false
+'   at every call site (set/flush) — registry.Flush() is a void commit on the
+'   platform, so the per-key Write verdict is the only persist-failure signal
+'   there is (finding roku-082)
 ' - Invalidation: ResetCachedStorage() clears all cached reads
-' - Budget tracking: sizeEstimate() reports bytes; warns past 12 KB threshold
+' - Budget tracking: sizeEstimate() reports bytes across the FULL registry
+'   key set (GetKeys walk deduped against the thread's cache/dirty maps);
+'   warns past 12 KB threshold
 ' - Custody law: bearer tokens held here are device-class BY DESIGN, not a
 '   deferral — a Roku channel has no cookie jar and never participates in
 '   browser-session cookie semantics, so these registry values plus the
@@ -114,7 +120,8 @@ end sub
 ' tests/scripts/run-headless-unit.mjs has no registry component — CreateObject
 ' returns invalid there (same absent-component class as its missing
 ' roByteArray) — so headless runs fall back to a volatile in-memory stand-in
-' exposing the identical Read/Write/Delete/DeleteAll/Flush surface.  The
+' exposing the identical Read/Write/Delete/GetKeys/DeleteAll/Flush surface.
+' The
 ' fallback announces itself loudly once per creation so a green headless run
 ' can never be mistaken for persisted-to-NVRAM.
 ' @return Object - registry-section component (device) or stand-in (headless)
@@ -145,6 +152,12 @@ function _phlixStorageRegistry() as Object
                 return true
             end if
             return false
+        end function,
+
+        ' Mirrors roRegistrySection.GetKeys() as String — the enumeration the
+        ' device component provides and sizeEstimate() walks (finding roku-082).
+        GetKeys: function() as Object
+            return m.values.Keys()
         end function,
 
         DeleteAll: sub()
@@ -200,10 +213,16 @@ function Storage() as Object
         ' only on explicit flush() or on GetStorage().delete/clear.
         ' @param key String - registry key
         ' @param value String - value to store
+        ' The Write return is checked and logged on false (finding roku-082):
+        ' roRegistrySection.Write() answers Boolean — false when the value
+        ' could not be stored (registry full) — and Flush() is a void commit,
+        ' so this is the only persist-failure signal the platform offers.
         set: function(key as String, value as String)
             m._cache[key] = value
             m._dirty[key] = value
-            m.registry.Write(key, value)
+            if not m.registry.Write(key, value) then
+                print "[Storage] WARNING: registry Write failed for key '"; key; "' (not persisted; registry may be full)"
+            end if
             if _isImmediateFlushKey(key) then
                 m.registry.Flush()
                 m._dirty.Delete(key)
@@ -233,7 +252,11 @@ function Storage() as Object
         flush: function()
             if m._dirty.Count() = 0 then return true
             for each key in m._dirty
-                m.registry.Write(key, m._dirty[key])
+                ' Same log-on-false discipline as set() (finding roku-082):
+                ' a dropped batched write must not pass silently.
+                if not m.registry.Write(key, m._dirty[key]) then
+                    print "[Storage] WARNING: registry Write failed for key '"; key; "' during flush (not persisted; registry may be full)"
+                end if
             end for
             m.registry.Flush()
             m._dirty.Clear()
@@ -252,21 +275,48 @@ function Storage() as Object
             m._dirty.Clear()
         end function,
 
-        ' Estimate total registry bytes used by this channel.  Iterates all known
-        ' keys (cache + dirty + any persisted in registry) to compute a
-        ' conservative byte count (key + value strings + overhead per entry).
-        ' Logs a warning when estimate exceeds 12 KB (Roku limit is 16 KB).
+        ' Estimate total registry bytes used by this channel.  Walks the FULL
+        ' registry key set via roRegistrySection.GetKeys() (finding roku-082):
+        ' keys persisted on disk but never read on this thread are invisible to
+        ' _cache/_dirty, and the old cache+dirty-only walk under-reported the
+        ' set the 12 KB budget guards.  Dedup rules: a key present in _dirty
+        ' is measured at its PENDING value (the write flush() is about to
+        ' commit — a conservative upper bound), otherwise the value is read
+        ' straight from the registry (the on-disk truth, bypassing this
+        ' thread's cache).  _cache/_dirty keys the registry does not (yet)
+        ' answer are added on top.  Each entry costs key + value strings plus
+        ' a per-entry overhead; warns when the total exceeds 12 KB (Roku hard
+        ' limit is 16 KB per channel).  GetKeys() is a documented
+        ' roRegistrySection method; the headless stand-in in
+        ' _phlixStorageRegistry mirrors it over its in-memory map.
         ' @return Integer - estimated total bytes
         sizeEstimate: function() as Integer
             total = 0
-            seen = {}
+            counted = {}
+            ' 1) The persisted set — the registry itself is the authority.
+            keys = m.registry.GetKeys()
+            if keys <> invalid then
+                for each key in keys
+                    counted[key] = true
+                    if m._dirty.DoesExist(key) then
+                        val = m._dirty[key]
+                    else
+                        val = m.registry.Read(key)
+                    end if
+                    total = total + Len(key) + Len(val) + 16
+                end for
+            end if
+            ' 2) Keys this thread knows about that the walk did not answer
+            ' (headless stand-ins or a registry without GetKeys support).
             for each key in m._cache
-                seen[key] = true
-                total = total + Len(key) + Len(m._cache[key]) + 16
+                if not counted.DoesExist(key) then
+                    counted[key] = true
+                    total = total + Len(key) + Len(m._cache[key]) + 16
+                end if
             end for
             for each key in m._dirty
-                if not seen.DoesExist(key) then
-                    seen[key] = true
+                if not counted.DoesExist(key) then
+                    counted[key] = true
                     total = total + Len(key) + Len(m._dirty[key]) + 16
                 end if
             end for

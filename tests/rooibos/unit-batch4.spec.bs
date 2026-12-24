@@ -259,6 +259,16 @@ class PhlixRooibosStorageSuite extends rooibos.BaseTestSuite
     sub t_TestStorageClear()
         TestStorageClear()
     end sub
+
+    @it("TestStorageSizeEstimateCountsDiskPresentCacheAbsentKeys")
+    sub t_TestStorageSizeEstimateCountsDiskPresentCacheAbsentKeys()
+        TestStorageSizeEstimateCountsDiskPresentCacheAbsentKeys()
+    end sub
+
+    @it("TestStorageWriteFailureIsNoticedNotThrown")
+    sub t_TestStorageWriteFailureIsNoticedNotThrown()
+        TestStorageWriteFailureIsNoticedNotThrown()
+    end sub
 end class
 
 @suite
