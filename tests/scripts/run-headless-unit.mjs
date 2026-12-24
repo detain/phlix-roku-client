@@ -408,6 +408,20 @@ const EXCLUDED_TESTS = {
         TestPhotoAlbumCaptionEmpty: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Utilities2 file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestRatingLabelValid: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Utilities2 file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestRatingLabelOutOfRange: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole Utilities2 file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
+        // [S-roku-005 r1] The two catalog-copy arms of the newly added
+        // hostile-shape legs. Each routes through Translate, so brs 0.45
+        // aborts reading LoadLocaleStrings._loaded; measured at
+        // Utilities.brs:2050 on this commit (identical family to the five
+        // entries above, whose carrier shape is pinned by
+        // Utilities::LoadLocaleStringsFunctionObjectState — that pin reddens
+        // the run the moment the GetGlobalAA carrier cure lands, forcing
+        // both legs' re-admission). Each helper's belt DECISION still
+        // convicts headless: the boxed-date refusal rides the TextOrEmpty
+        // truth table plus TestPhotoAlbumCaptionDateArmsSurviveBelt, and the
+        // quoted-iso refusal (the conviction arm) runs inside
+        // TestFormatExifSummaryLiftsMalformedShapes.
+        TestPhotoAlbumCaptionBoxedDateDropsToUndated: "brs gap [S-roku-005 r1 measured]: the malformed-box arm answers the catalog \"Undated\" through Translate -> LoadLocaleStrings._loaded, which brs 0.45 cannot read (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050); device runs execute it — @it in tests/rooibos/unit-batch2.spec.bs; carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState)",
+        TestFormatExifSummaryBoxedIsoArm: "brs gap [S-roku-005 r1 measured]: the admitted-iso arm composes the localized \"ISO \" prefix through Translate -> LoadLocaleStrings._loaded (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050); device runs execute it — @it in tests/rooibos/unit-batch2.spec.bs; carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState); the quoted-iso REFUSAL the belt convicts runs headless in TestFormatExifSummaryLiftsMalformedShapes",
     },
     CaptionsMode: {
         TestCaptionsModeLabelsAreIndexParallel: "brs gap: CaptionsModeLabels -> Translate -> LoadLocaleStrings function-object state (Utilities.brs:1462); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole CaptionsMode file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
@@ -1153,7 +1167,7 @@ const testRe = /^\s*(?:sub|function)\s+(Test[A-Za-z0-9_]*)/im;
 const COVERAGE_FLOOR = {
     suites: 41,         // full-battery suites executed (ALLOWED shrink -> red)
     executed: 486,      // legs executed (test disappearance -> red)
-    excludedMax: 58,    // legs excluded (silent exclusion growth -> red); re-blessed 50->57 IN THE S-roku-037 commit that inverted the trailer door to opt-OUT — the seven boxed-typed-return legs it convicted as vacuous passes (reasons + pins above) moved executed->excluded, measured red first per the rotation law; re-blessed 57->58 IN THE S-roku-005 commit that admitted EpisodeListTaskSeasonBelt — the Translate-family wall (documented cluster, pin above) moves its admitted-number conviction executed->excluded, measured red first
+    excludedMax: 60,    // legs excluded (silent exclusion growth -> red); re-blessed 50->57 IN THE S-roku-037 commit that inverted the trailer door to opt-OUT — the seven boxed-typed-return legs it convicted as vacuous passes (reasons + pins above) moved executed->excluded, measured red first per the rotation law; re-blessed 57->58 IN THE S-roku-005 commit that admitted EpisodeListTaskSeasonBelt — the Translate-family wall (documented cluster, pin above) moves its admitted-number conviction executed->excluded, measured red first; re-blessed 58->60 IN THE S-roku-005 r1 CURE that added the Utilities.brs hostile-shape legs — the two catalog-copy arms (PhotoAlbumCaption's boxed-date "Undated" answer and FormatExifSummary's admitted-iso "ISO " line) route through the same LoadLocaleStrings function-object wall, measured red first (both FAIL at Utilities.brs:2050 before this entry existed), each pinned by Utilities::LoadLocaleStringsFunctionObjectState and each with a headless sibling that convicts the belt refusal (TestPhotoAlbumCaptionDateArmsSurviveBelt, TestFormatExifSummaryLiftsMalformedShapes)
     checks: 23,         // EXCLUSION_CHECKS entries (gate deletion -> red); re-blessed 24->22 IN THE S-roku-52 commit that retired the two SyncPlayManager exclusion legs with the suite; S-roku-037 adds three pins (23->26) — the MINIMUM stays 23, growth is free
 };
 

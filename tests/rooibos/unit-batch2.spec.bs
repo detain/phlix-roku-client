@@ -495,6 +495,51 @@ class PhlixRooibosUtilities2Suite extends rooibos.BaseTestSuite
     sub t_TestUrlEncodeBuilderLongExact()
         TestUrlEncodeBuilderLongExact()
     end sub
+
+    @it("TestCaptionBeltPredicateShapes")
+    sub t_TestCaptionBeltPredicateShapes()
+        TestCaptionBeltPredicateShapes()
+    end sub
+
+    @it("TestEpisodeCaptionLiftsMalformedShapes")
+    sub t_TestEpisodeCaptionLiftsMalformedShapes()
+        TestEpisodeCaptionLiftsMalformedShapes()
+    end sub
+
+    @it("TestNormalizeAlbumTrackLiftsMalformedShapes")
+    sub t_TestNormalizeAlbumTrackLiftsMalformedShapes()
+        TestNormalizeAlbumTrackLiftsMalformedShapes()
+    end sub
+
+    @it("TestTrackCaptionLiftsMalformedShapes")
+    sub t_TestTrackCaptionLiftsMalformedShapes()
+        TestTrackCaptionLiftsMalformedShapes()
+    end sub
+
+    @it("TestAlbumCaptionLiftsMalformedShapes")
+    sub t_TestAlbumCaptionLiftsMalformedShapes()
+        TestAlbumCaptionLiftsMalformedShapes()
+    end sub
+
+    @it("TestPhotoAlbumCaptionDateArmsSurviveBelt")
+    sub t_TestPhotoAlbumCaptionDateArmsSurviveBelt()
+        TestPhotoAlbumCaptionDateArmsSurviveBelt()
+    end sub
+
+    @it("TestPhotoAlbumCaptionBoxedDateDropsToUndated")
+    sub t_TestPhotoAlbumCaptionBoxedDateDropsToUndated()
+        TestPhotoAlbumCaptionBoxedDateDropsToUndated()
+    end sub
+
+    @it("TestFormatExifSummaryLiftsMalformedShapes")
+    sub t_TestFormatExifSummaryLiftsMalformedShapes()
+        TestFormatExifSummaryLiftsMalformedShapes()
+    end sub
+
+    @it("TestFormatExifSummaryBoxedIsoArm")
+    sub t_TestFormatExifSummaryBoxedIsoArm()
+        TestFormatExifSummaryBoxedIsoArm()
+    end sub
 end class
 
 @suite

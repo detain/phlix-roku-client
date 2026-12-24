@@ -119,7 +119,14 @@ sub LoadList()
         ' poster_url is an absolute URL (TMDB or local) or null.
         ' ROK-S3: lazy poster - URL stored now, HDPosterUrl set by the shared
         ' windowed activator (Season/Series visibleRect handlers).
-        SetLazyPosterUrl(contentItem, item, "poster_url")
+        ' RT-092 [review roku-005 r1 minor]: the row is CONFORMED before it
+        ' reaches the helper — SetLazyPosterUrl gates `item.lookup(urlField)`
+        ' with a `<> ""` String compare and writes the typed _lazyPosterUrl
+        ' String field, so a boxed-number poster_url aborted this task thread
+        ' on the old raw hand-off. Same lift law RecommendationsScene carries
+        ' for `posterUrl` (components/RecommendationsScene.brs); a dropped URL
+        ' lands on the helper's own placeholder arm, not on a lie.
+        SetLazyPosterUrl(contentItem, { poster_url: TextOrEmpty(item.poster_url) }, "poster_url")
     end for
 
     m.top.content = content

@@ -922,3 +922,212 @@ sub TestUrlEncodeBuilderLongExact()
     assertEqual(Len(result), 1200)
     print "TestUrlEncodeBuilderLongExact passed"
 end sub
+
+' ===============================================================
+' S-roku-005 r1 [review roku-005 major] — hostile-shape legs for the
+' six Utilities.brs helpers this step belted. The cure landed in
+' EpisodeCaption / NormalizeAlbumTrack / TrackCaption / AlbumCaption /
+' PhotoAlbumCaption / FormatExifSummary, but the seat's acceptance
+' ("hostile-shape fixtures run every helper without thread abort") was
+' only convicted for the component half: the pre-existing legs above are
+' benign-shape (invalid / string id / `track_number: 5`), and
+' EpisodeCaption and FormatExifSummary had NO test anywhere. A future
+' edit that drops the IsBoxedNumber / TextOrEmpty gate in one of these
+' bodies reddened nothing. These legs feed each helper the era's own
+' vectors — a quoted number where a number belongs, a boxed number where
+' a string belongs, and a third shape (AA / Array / Boolean) that must
+' answer NEITHER arm — the same shapes ListTaskCaptionBelt and
+' EpisodeListTaskSeasonBelt use (hand-built; brs has no DecodeJson, so a
+' native String stands in for the device's quoted-number roString and a
+' native Integer/Float for the roInteger family — the predicates are
+' type()-based, so each family answers identically).
+'
+' Two of the malformed arms route through Translate (the "Undated" and
+' "ISO " catalog copies), which brs 0.45 cannot execute — the documented
+' LoadLocaleStrings function-object wall this file already carries three
+' of. Those two legs ride EXCLUDED_TESTS with measured reasons and are
+' pinned by EXCLUSION_CHECKS; each helper's belt DECISION is still
+' convicted headless by the predicate-shape leg below plus the arms that
+' answer without touching the catalog.
+' ===============================================================
+
+sub TestCaptionBeltPredicateShapes()
+    ' The predicates the six bodies gate on, pinned against the EXACT
+    ' literal shapes the vectors below feed them: a quoted number is not
+    ' the numeric family (so no str(Int(...)) crossing), a native
+    ' number is, a boxed number is not text (so the lift drops it before
+    ' the plus-concat / typed sink), and invalid is absence, not shape.
+    ' Naming TextOrEmpty()/IsBoxedNumber() here is also the walker's
+    ' load-set edge for the legs beneath it.
+    assertTrue(IsBoxedNumber(2024), "a native integer is the numeric family - admitted")
+    assertTrue(IsBoxedNumber(2.5), "a native float is the numeric family - admitted")
+    assertFalse(IsBoxedNumber("2024"), "a quoted number is the string family - NOT admitted")
+    assertFalse(IsBoxedNumber(true), "a boolean is not the numeric family")
+    assertFalse(IsBoxedNumber({}), "an assocarray is not the numeric family")
+    assertFalse(IsBoxedNumber(invalid), "invalid is absence, not a number")
+    assertEqual(TextOrEmpty(42), "", "a boxed number lifts to the empty sentinel")
+    assertEqual(TextOrEmpty("2024-01-15"), "2024-01-15", "a real string passes the lift untouched")
+    assertEqual(TextOrEmpty({}), "", "an assocarray lifts to the empty sentinel")
+    assertEqual(TextOrEmpty(invalid), "", "invalid lifts to the empty sentinel")
+    print "TestCaptionBeltPredicateShapes passed"
+end sub
+
+sub TestEpisodeCaptionLiftsMalformedShapes()
+    ' Helper at source/lib/Utilities.brs (EpisodeCaption) — previously
+    ' untested anywhere in the repo. NO-REGRESSION: the well-formed row
+    ' composes byte-identically.
+    assertEqual(EpisodeCaption({ name: "Pilot", episode_number: 3 }), "E3. Pilot")
+    assertEqual(EpisodeCaption({ episode_title: "Arrival", name: "Fallback", episode_number: 1 }), "E1. Arrival")
+    ' name-as-number: the old gate waved 42 into the typed Title/concat
+    ' sink; TextOrEmpty drops it and the number arm still captions.
+    assertEqual(EpisodeCaption({ name: 42, episode_number: 7 }), "E7. ", "a boxed-number name drops; the episode number survives")
+    ' episode_title as a boxed number falls through to the real name.
+    assertEqual(EpisodeCaption({ episode_title: 42, name: "Rising" }), "Rising", "a boxed-number title yields to the name")
+    ' THE CONVICTION LEG: a quoted episode_number. Pre-cure it rode into
+    ' str(Int(...)) — measured abort 'Provided arguments don't match Int's
+    ' signature'. Post-cure IsBoxedNumber refuses the string family and the
+    ' row answers the name alone.
+    assertEqual(EpisodeCaption({ name: "Pilot", episode_number: "3" }), "Pilot", "a quoted episode_number is shape-gated out, never Int()'d")
+    ' A third shape answers NEITHER arm: no caption, no abort.
+    assertEqual(EpisodeCaption({ name: { a: 1 }, episode_number: { b: 2 } }), "", "an AA name + AA number answer the empty caption")
+    assertEqual(EpisodeCaption({ name: [1], episode_number: true }), "", "an array name + boolean number answer the empty caption")
+    assertEqual(EpisodeCaption(invalid), "", "invalid answers the empty caption")
+    print "TestEpisodeCaptionLiftsMalformedShapes passed"
+end sub
+
+sub TestNormalizeAlbumTrackLiftsMalformedShapes()
+    ' NO-REGRESSION: a well-formed raw row keeps every value verbatim.
+    good = NormalizeAlbumTrack({ id: "t1", name: "Song", artist: "Performer", track_number: 5, disc_number: 1, duration_secs: 180 })
+    assertEqual(good.id, "t1")
+    assertEqual(good.name, "Song")
+    assertEqual(good.artist, "Performer")
+    assertEqual(good.track_number, 5)
+    assertEqual(good.duration_secs, 180)
+    ' Wire drift: id/name arrive boxed as numbers and artist as an AA.
+    ' Pre-cure each one met a String sink (measured 'Attempting to add
+    ' non-homogeneous values'); post-cure the lift answers "" for all three.
+    bad = NormalizeAlbumTrack({ id: 12, name: 456, artist: { a: 1 }, track_number: "5", disc_number: "2", duration_secs: "180", metadata: { title: 789, artist: "Meta", track_number: 4, duration_secs: 90 } })
+    assertEqual(bad.id, "", "a boxed-number id lifts to the empty sentinel")
+    assertEqual(bad.name, "", "a boxed-number metadata title AND top-level name both lift to empty")
+    assertEqual(bad.artist, "Meta", "an AA top-level artist falls through to the metadata string")
+    ' A present-but-quoted top-level number now falls through to the
+    ' metadata's admitted number — the old gate waved the quoted value
+    ' straight into Int() (measured abort).
+    assertEqual(bad.track_number, 4, "a quoted top-level track_number falls through to the boxed metadata one")
+    assertEqual(bad.disc_number, 0, "a quoted disc_number with no metadata arm stays at the default")
+    assertEqual(bad.duration_secs, 90, "a quoted top-level duration falls through to the boxed metadata one")
+    ' metadata as a bare string (the docblock's named hazard) is not read.
+    strMeta = NormalizeAlbumTrack({ id: "t", name: "N", metadata: "not-an-aa" })
+    assertEqual(strMeta.name, "N")
+    assertEqual(strMeta.track_number, 0)
+    ' invalid collapses to the sentinel shape.
+    nulled = NormalizeAlbumTrack(invalid)
+    assertEqual(nulled.id, "")
+    assertEqual(nulled.track_number, 0)
+    print "TestNormalizeAlbumTrackLiftsMalformedShapes passed"
+end sub
+
+sub TestTrackCaptionLiftsMalformedShapes()
+    ' NO-REGRESSION: the native row composes exactly as before the belt.
+    assertEqual(TrackCaption({ name: "Song", track_number: 3, duration_secs: 180 }), "3. Song  (3:00)")
+    ' THE quoted-number arms: pre-cure both met str(Int(...)) /
+    ' FormatTime's typed numeric crossing (measured aborts).
+    assertEqual(TrackCaption({ name: "S", track_number: "5" }), "S", "a quoted track_number is shape-gated out, never Int()'d")
+    assertEqual(TrackCaption({ name: "S", duration_secs: "180" }), "S", "a quoted duration_secs is shape-gated out, never crossed")
+    ' name-as-number: pre-cure 42 met the plus-concat (measured abort).
+    assertEqual(TrackCaption({ name: 42, track_number: 3 }), "3. ", "a boxed-number name drops; the track number survives")
+    ' Third shapes answer neither arm.
+    assertEqual(TrackCaption({ name: { a: 1 }, track_number: [3], duration_secs: true }), "", "AA name + array number + boolean duration answer the empty caption")
+    assertEqual(TrackCaption(invalid), "", "invalid answers the empty caption")
+    print "TestTrackCaptionLiftsMalformedShapes passed"
+end sub
+
+sub TestAlbumCaptionLiftsMalformedShapes()
+    ' NO-REGRESSION: the native row composes exactly as before the belt.
+    assertEqual(AlbumCaption({ name: "My Album", artist: "My Artist", year: 2024 }), "My Album — My Artist (2024)")
+    assertEqual(AlbumCaption({ name: "My Album" }), "My Album")
+    ' THE quoted-year arm: pre-cure "2024" met str(Int(...)) (measured
+    ' abort); post-cure the gate refuses the string family and the year
+    ' segment is simply absent.
+    assertEqual(AlbumCaption({ name: "A", artist: "B", year: "2024" }), "A — B", "a quoted year is shape-gated out, never Int()'d")
+    ' name-as-number / artist-as-number: pre-cure each met the plus-concat
+    ' (measured aborts).
+    assertEqual(AlbumCaption({ name: 42, artist: "B" }), " — B", "a boxed-number name drops; the artist still composes")
+    assertEqual(AlbumCaption({ name: "A", artist: 7 }), "A", "a boxed-number artist drops; the name survives")
+    ' Third shapes answer no arm at all.
+    assertEqual(AlbumCaption({ name: { a: 1 }, artist: [2], year: true }), "", "AA name + array artist + boolean year answer the empty caption")
+    assertEqual(AlbumCaption(invalid), "", "invalid answers the empty caption")
+    print "TestAlbumCaptionLiftsMalformedShapes passed"
+end sub
+
+sub TestPhotoAlbumCaptionDateArmsSurviveBelt()
+    ' The headless-runnable half of PhotoAlbumCaption's belt: a real date
+    ' and a numeric STRING date both ride TextOrEmpty untouched (no
+    ' regression), and a bare AA date is admitted nowhere as text — the
+    ' malformed-box arms that answer the catalog "Undated" ride
+    ' TestPhotoAlbumCaptionBoxedDateDropsToUndated (device venue).
+    assertEqual(PhotoAlbumCaption({ date: "2024-01-15" }), "2024-01-15")
+    assertEqual(PhotoAlbumCaption({ date: "2024" }), "2024")
+    print "TestPhotoAlbumCaptionDateArmsSurviveBelt passed"
+end sub
+
+sub TestPhotoAlbumCaptionBoxedDateDropsToUndated()
+    ' THE malformed-box arm: {"date":2024} — a number where the label's
+    ' String compares belong. Pre-cure it met `date = ""` / `= "Unknown"`
+    ' and then the typed return (measured era: the device aborts the photo
+    ' grid render). Post-cure TextOrEmpty drops it to "" and the row
+    ' answers the localized "Undated" — paired against Translate so the
+    ' leg holds in BOTH catalog states (the CaptionsMode idiom).
+    assertEqual(PhotoAlbumCaption({ date: 2024 }), Translate("utilities_photo_album_undated"), "a boxed-number date answers the undated label, never an abort")
+    assertEqual(PhotoAlbumCaption({ date: { y: 1 } }), Translate("utilities_photo_album_undated"), "an AA date answers the undated label")
+    print "TestPhotoAlbumCaptionBoxedDateDropsToUndated passed"
+end sub
+
+sub TestFormatExifSummaryLiftsMalformedShapes()
+    ' Helper at source/lib/Utilities.brs (FormatExifSummary) — previously
+    ' untested anywhere in the repo. NO-REGRESSION: the fully native photo
+    ' row composes every line.
+    native = FormatExifSummary({ camera_make: "Canon", camera_model: "R5", lens: "24-70", aperture: "f/2.8", shutter_speed: "1/60", focal_length: "50mm", width: 4000, height: 3000, date_taken_formatted: "2024-01-15", gps_display: "1, 2" })
+    assertTrue(Instr(1, native, "Canon R5") > 0, "the camera line survives")
+    assertTrue(Instr(1, native, "24-70") > 0, "the lens line survives")
+    assertTrue(Instr(1, native, "f/2.8") > 0, "the settings line survives")
+    assertTrue(Instr(1, native, "4000") > 0, "the dimensions line survives")
+    assertTrue(Instr(1, native, "2024-01-15") > 0, "the date line survives")
+    assertTrue(Instr(1, native, "1, 2") > 0, "the GPS line survives")
+    ' ALL-HOSTILE arm: every text limb a boxed number, every numeric limb
+    ' quoted. Pre-cure the FIRST of them aborted the photo render
+    ' (measured: Int("1920") signature abort, then the boxed-number
+    ' concat abort); post-cure each answers the empty sentinel and the
+    ' summary is "" — the caller's "No photo info" placeholder, not a lie.
+    assertEqual(FormatExifSummary({ camera_make: 42, camera_model: 7, lens: 8, aperture: 9, shutter_speed: 10, focal_length: 11, width: "1920", height: "1080", gps_display: 99 }), "", "every hostile limb drops and the summary answers empty")
+    ' Half-hostile dimensions: BOTH limbs must be admitted numbers, so a
+    ' quoted partner sinks the line instead of reaching str(Int()).
+    assertEqual(FormatExifSummary({ width: 4000, height: "3000" }), "", "a quoted height sinks the dimensions line beside an admitted width")
+    ' A quoted iso is refused by the gate and never reaches Int(); with no
+    ' other limb present the summary is empty (the boxed-iso positive arm
+    ' needs the catalog prefix and rides
+    ' TestFormatExifSummaryBoxedIsoArm).
+    assertEqual(FormatExifSummary({ iso: "200" }), "", "a quoted iso is shape-gated out, never Int()'d")
+    ' Date arms: a boxed date_taken_formatted drops to the year limb,
+    ' which answers as text or as an admitted number, and a third shape
+    ' answers neither.
+    assertEqual(FormatExifSummary({ date_taken_formatted: 2024, date_taken_year: "2024" }), "2024", "a boxed formatted date yields to the year string")
+    assertEqual(FormatExifSummary({ date_taken_year: 1999 }), "1999", "a boxed year is Int()'d only after the IsBoxedNumber gate")
+    assertEqual(FormatExifSummary({ date_taken_year: { y: 1 } }), "", "an AA year answers neither arm")
+    ' Non-AA and absent input are the documented empty answers.
+    assertEqual(FormatExifSummary("not-an-aa"), "", "a bare string exif block answers empty")
+    assertEqual(FormatExifSummary({}), "", "an empty exif block answers empty")
+    assertEqual(FormatExifSummary(invalid), "", "invalid answers empty")
+    print "TestFormatExifSummaryLiftsMalformedShapes passed"
+end sub
+
+sub TestFormatExifSummaryBoxedIsoArm()
+    ' The iso positive arm: an admitted boxed number reaches the localized
+    ' "ISO " prefix through Translate, so this leg is device venue for the
+    ' catalog wall (measured: brs aborts reading LoadLocaleStrings._loaded
+    ' at Utilities.brs:2050). Paired against Translate(key) so it holds in
+    ' both catalog states; the QUOTED-iso refusal (the belt's conviction)
+    ' runs headless in TestFormatExifSummaryLiftsMalformedShapes.
+    assertEqual(FormatExifSummary({ iso: 200 }), Translate("utilities_iso_prefix") + "200", "an admitted boxed iso composes the localized ISO line")
+    print "TestFormatExifSummaryBoxedIsoArm passed"
+end sub
