@@ -2237,6 +2237,35 @@ end function
 ' forms. Both shapes normalize (law) onto distinct, fully-populated catalog
 ' keys, so the census and the seven catalogs are byte-stable across the flip
 ' - only this split moved.
+'
+' COPY-DUPLICATION LAW (review roku-102, S-roku-085): each create/join/leave
+' message is minted THREE times over, once per provenance family, and inside
+' one locale the three catalog values are byte-identical BY DESIGN:
+'   create  errors_create_failed (pre-flip SCREAMING CREATE_FAILED)
+'           + errors_syncplay_create_failed (current dotted
+'             syncplay.create_failed)
+'           + errors_local_room_create_failed (device-minted
+'             local.room_create_failed - never a wire code)
+'   join    errors_join_failed + errors_syncplay_join_failed
+'           + errors_local_room_join_failed
+'   leave   errors_leave_failed + errors_syncplay_leave_failed
+'           + errors_local_room_leave_failed
+' The triplication is forced by the registry law, not by oversight: the MAPPING
+' LAW above is one wire code -> one catalog key, Check 22 leg (a) convicts two
+' codes colliding on one key, and Check 23 separation law #3 forbids the wire
+' and local families normalizing onto one key. The three codes genuinely
+' differ - three emitters, three retirement clocks (a SCREAMING family retires
+' when pre-flip servers do, the dotted family when the server registry moves,
+' the local family when this client does) - so the KEYS must stay three and
+' only the VALUE repeats. There is no single-source shape available for that
+' value: CHECK24's token machinery (TranslateWithParams/ApplyNamedTokens)
+' fills a slot INSIDE one catalog value, it cannot alias one key onto another,
+' and any shared-base collapse would merge wire codes the law forbids merging.
+' What this note therefore pins is the maintenance duty: a copy edit to any one
+' member moves all three, in all seven catalogs - 21 strings per message.
+' CHECK-21 pins cross-locale KEY parity and CHECK-22/23 pin the code census;
+' nothing on any gate catches a half-edited trio, so a one-key copy edit is
+' exactly the drift this law exists to make visible.
 ' ===========================================
 
 ' Canonical client-reachable syncplay wire codes: the 20 emitted-verified
@@ -2396,6 +2425,9 @@ end function
 ' REST paths). Every element MUST resolve to an errors_<law(key)> entry in
 ' ALL seven locale catalogs - Check 23 enforces the en_US side plus the
 ' separation law, Check 21 pins cross-locale parity.
+' The room create/join/leave trio here repeats the copy of its two wire
+' siblings verbatim; that is the COPY-DUPLICATION LAW recorded in the W5
+' header above (review roku-102) - three codes, three clocks, one string.
 ' Pure: returns a fresh array; callers must not mutate module state through it.
 ' @return Object - roArray of "local.*" code strings (never wire values)
 function SyncPlayLocalErrorCodes() as Object
