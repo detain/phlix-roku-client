@@ -28,6 +28,8 @@ sub Init()
     m.collectionButton = m.top.FindNode("collectionButton")
     ' [S-roku-47 phlix-roku-077] marker list/delete surface button.
     m.markerButton = m.top.FindNode("markerButton")
+    ' [S-roku-029 phlix-roku-033] next-episode CTA button (row three).
+    m.nextEpisodeButton = m.top.FindNode("nextEpisodeButton")
 
     if m.backButton <> invalid then
         m.backButton.ObserveField("buttonSelected", "OnBackPressed")
@@ -59,6 +61,11 @@ sub Init()
     ' [S-roku-47 phlix-roku-077] marker button opens the listing panel.
     if m.markerButton <> invalid then
         m.markerButton.ObserveField("buttonSelected", "OnMarkersPressed")
+    end if
+    ' [S-roku-029 phlix-roku-033] the next-episode stop launches the row the
+    ' rail op answered for this series.
+    if m.nextEpisodeButton <> invalid then
+        m.nextEpisodeButton.ObserveField("buttonSelected", "OnNextEpisodePressed")
     end if
 
     ' [S-roku-37 phlix-roku-041] Collection picker wiring: selection is
@@ -259,6 +266,18 @@ sub Init()
     m.playPending = false
     m.mutationPending = false
 
+    ' [S-roku-029 phlix-roku-033] Next-episode CTA state. m.nextEpisode is the
+    ' rail row selected for the series on screen (invalid = no stop); the read
+    ' rides its OWN held ApiTask node in the HomeScene LoadUpNextAsync shape
+    ' (lazy-create once, never re-fire while running), so the shared m.apiTask
+    ' stays dedicated to the mutation/playback chain (W-min93 serialization
+    ' law) and this global feed never queues behind a marker leg.
+    m.nextEpisode = invalid
+    m.nextUpTask = invalid
+    ' One auto-playing child launch at a time (the M-ROKU-22 concurrent-player
+    ' class); cleared by OnChildRequestClose when whatever child was up is gone.
+    m.nextLaunchOpen = false
+
     ' [MJ-1] Resume position for this item, in seconds, fetched once at load
     ' from the continue-watching feed (the only wire source of a per-item
     ' bookmark) and handed to PlayerScene.Show. Stays 0.0 when the item is
@@ -346,6 +365,15 @@ sub LoadItem(itemId as String)
     end if
     m.optionsItemId = ""
     m.startOverItemId = ""
+
+    ' [S-roku-029 phlix-roku-033] The next-episode stop belongs to the PREVIOUS
+    ' item on the reuse law: it hides at load and the row dies with it, so a
+    ' re-render of a movie/episode page can never keep a series stop. The read
+    ' itself needs no cancellation — an answer can only arm the stop when one
+    ' of its rows names the item NOW on screen (DetailNextUpRowForSeries), so a
+    ' strayed reply for a switched series is inert by construction.
+    if m.nextEpisodeButton <> invalid then m.nextEpisodeButton.visible = false
+    m.nextEpisode = invalid
 
     ' [S-roku-43c phlix-roku-044] The reuse law over the detail listings: the
     ' scene node survives deep-link re-pushes, so every previous item's
@@ -713,6 +741,16 @@ sub OnApiResponse(event as Object)
         ' start over, and a failed clear still plays from the beginning
         ' (the resume row only re-appears on the next feed read).
         OnPlayPressed()
+    else if resp.op = "getNextUp" then
+        ' [S-roku-029 phlix-roku-033] The rail answer for the series page. It
+        ' rides its OWN held task node (the LoadResumePosition shape — the
+        ' shared m.apiTask stays dedicated to the mutation/playback chain) but
+        ' the same op-multiplexed observer, so the file's single-response-
+        ' handler shape is preserved. NO EndMutation: this leg never claimed
+        ' the serialization door (SendMutation is for mutations on m.apiTask),
+        ' so releasing a door it does not hold would open the door under an
+        ' in-flight mutation.
+        ApplyNextUpRow(resp)
     end if
 end sub
 
@@ -831,6 +869,18 @@ sub RenderItem()
     ' Trailers/extras stops are gated here too so a re-render of a rowless
     ' item cannot resurrect a stale stop from the previous render.
     ApplyDetailSectionStops()
+
+    ' [S-roku-029 phlix-roku-033] The next-episode CTA is a SERIES-page
+    ' affordance: GET /users/me/next-up answers one row per STARTED series
+    ' (server WatchHistory::getNextUp walks the episode order to the first
+    ' unwatched episode and stamps each row with its series_id), so the read
+    ' fires only for a series item — a movie/episode page costs zero requests
+    ' and grows no stop. The answer arms the button in the getNextUp response
+    ' arm; a finished series (no row names it), an anonymous user and a failed
+    ' read all leave it hidden — the empty-means-no-stop law every other
+    ' section on this page obeys (OpenSimilarPanel). The ApiTask leg caches the
+    ' path, so the common case rides the Home rail fetch that just happened.
+    if DetailItemIsSeries(item) then LoadNextUpAsync()
 end sub
 
 sub RenderFavorite()
@@ -1786,6 +1836,11 @@ sub OnChildRequestClose(event as Object)
     if child = invalid or child.GetParent() <> m.top then return
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
+    ' [S-roku-029 phlix-roku-033] A closed child frees the next-episode CTA to
+    ' launch again: the stamp exists only to keep one auto-playing child alive
+    ' at a time (the M-ROKU-22 concurrent-player class), and whatever child the
+    ' user came back from, nothing is outstanding any more.
+    m.nextLaunchOpen = false
     ' [S-roku-40b phlix-roku-037] A closed playlist manager may have
     ' created/renamed/deleted collections while it was up — everything this
     ' scene caches about them is stale by construction. Drop the cache
@@ -1947,6 +2002,10 @@ function StripRowDetails() as Object
     if m.trailersButton <> invalid and m.trailersButton.visible then row.Push("trailers")
     if m.extrasButton <> invalid and m.extrasButton.visible then row.Push("extras")
     if m.castButton <> invalid and m.castButton.visible then row.Push("cast")
+    ' [S-roku-029 phlix-roku-033] The next-episode stop joins row three after
+    ' cast (its x-order on the panel); it exists ONLY while the rail answered a
+    ' row for this series, so a finished series never grows the member.
+    if m.nextEpisodeButton <> invalid and m.nextEpisodeButton.visible then row.Push("nextEpisode")
     return row
 end function
 
@@ -1961,6 +2020,7 @@ function StripButton(name as String) as Object
     if name = "trailers" then return m.trailersButton ' [S-roku-43c]
     if name = "extras" then return m.extrasButton ' [S-roku-43c]
     if name = "cast" then return m.castButton ' [S-roku-43c]
+    if name = "nextEpisode" then return m.nextEpisodeButton ' [S-roku-029]
     return invalid
 end function
 
@@ -2282,6 +2342,132 @@ sub ApplyDetailSectionStops()
     if m.extrasButton <> invalid then m.extrasButton.visible = SectionHasRows(m.extrasRows) and SectionHasRowAction("extras")
 end sub
 
+' ---------------------------------------------------------------------
+' [S-roku-029 phlix-roku-033] THE NEXT-EPISODE CTA (finding roku-033).
+' The series page made the viewer hunt the season grid for the next
+' unwatched episode even though the resume intelligence already ships: the
+' Home Up Next rail op (components/HomeScene.brs LoadUpNextAsync ->
+' { op: "getNextUp" }) answers GET /users/me/next-up, one row per STARTED
+' series, and every row carries the series_id of the series it belongs to
+' (server WatchHistory::shapeNextEpisode; the row's media id rides
+' media_item_id/id per the RT-090 wrapper law). This is that same op
+' reused at the series level: one stop on the detail's third row,
+' content-gated on the empty-means-no-stop law every other section here
+' obeys, and selecting it launches the returned episode. Zero new wire
+' routes, zero new catalog leaves (the label is the EXISTING
+' common_up_next copy, CHECK25-paired below), and the read rides its own
+' held ApiTask node so the shared mutation door stays free (W-min93).
+' ---------------------------------------------------------------------
+
+' Does the detail payload describe a series? The only shape allowed to ask
+' the rail. Case-insensitive on a defensive copy (the IsPlayableType
+' type-guard rationale): a missing or non-string type member answers false
+' and never crashes the compare.
+function DetailItemIsSeries(item as Object) as Boolean
+    if item = invalid or type(item) <> "roAssociativeArray" then return false
+    if not item.DoesExist("type") then return false
+    t = type(item.type)
+    if t <> "String" and t <> "roString" then return false
+    return LCase(item.type.Trim()) = "series"
+end function
+
+' Pick the rail row that belongs to THIS series (pure, headless-pinned —
+' the S-roku-37 r4 idiom). `payload` is the UNWRAPPED envelope body: the
+' caller passes resp.data positionally exactly like HandleEnrichmentArm,
+' because CHECK26 owns the unwrap choke. The wrapper is {items: [...]}
+' (RT-090): a non-AA payload, an absent/non-array items key, an empty
+' items array (the series is finished — the honest zero) and a wrapper
+' naming no such series all answer invalid: no row, no stop.
+function DetailNextUpRowForSeries(payload as Object, seriesId as String) as Object
+    if seriesId = "" then return invalid
+    if payload = invalid or type(payload) <> "roAssociativeArray" then return invalid
+    if not payload.DoesExist("items") then return invalid
+    items = payload.items
+    if items = invalid or type(items) <> "roArray" then return invalid
+    for each row in items
+        if type(row) = "roAssociativeArray" and DetailNextUpRowSeriesId(row) = seriesId then
+            return row
+        end if
+    end for
+    return invalid
+end function
+
+' The row's series stamp, lifted through the boxed-string choke (a JSON
+' number or an invalid member is not a series id).
+function DetailNextUpRowSeriesId(row as Object) as String
+    if row = invalid or type(row) <> "roAssociativeArray" then return ""
+    if not row.DoesExist("series_id") then return ""
+    return TextOrEmpty(row.series_id)
+end function
+
+' The row's play target: shapeNextEpisode mints media_item_id from the
+' episode row id and id carries the same value; either can be absent or
+' malformed on a strayed payload, so each candidate meets the estate
+' content-id shape law (RT-093) before it may name a launch. No legal id
+' answers "" — the stop never arms for a row the player could not load.
+function NextEpisodeLaunchId(row as Object) as String
+    if row = invalid or type(row) <> "roAssociativeArray" then return ""
+    if row.DoesExist("media_item_id") and IsSafeContentId(row.media_item_id) then return TextOrEmpty(row.media_item_id)
+    if row.DoesExist("id") and IsSafeContentId(row.id) then return TextOrEmpty(row.id)
+    return ""
+end function
+
+' Fire the rail read on its own held node (the HomeScene LoadUpNextAsync
+' law: lazy-create once, never re-fire while running, one dedicated
+' observer, and the node is Appended because an unattached task never runs
+' on device — S-roku-21). The shared m.apiTask stays dedicated to the
+' mutation/playback chain; the ApiTask leg's own GET /users/me/next-up
+' cache usually serves this from the Home rail fetch that just happened.
+sub LoadNextUpAsync()
+    if m.nextUpTask = invalid then
+        m.nextUpTask = CreateObject("roSGNode", "ApiTask")
+        m.nextUpTask.ObserveField("response", "OnApiResponse")
+        m.top.Append(m.nextUpTask)
+    end if
+    if m.nextUpTask.state = "run" then return
+    m.nextUpTask.request = { op: "getNextUp" }
+    m.nextUpTask.control = "run"
+end sub
+
+' Arm the stop from the rail answer (the response arm hands it the
+' envelope). A failed or empty answer is a silent no-op: the button stays
+' hidden, never a dead-end dialog. The row must name the item on screen
+' NOW, so an answer that lands after a deep-link switch finds a different
+' seriesId and is refused — the stop can never be armed for a series the
+' user left (the S-roku-37 r3 ownership class, applied to a read).
+sub ApplyNextUpRow(resp as Object)
+    if resp = invalid or not resp.ok or resp.data = invalid then return
+    if m.itemId = "" or not DetailItemIsSeries(m.item) then return
+    row = DetailNextUpRowForSeries(resp.data, m.itemId)
+    if row = invalid then return
+    if NextEpisodeLaunchId(row) = "" then return
+    m.nextEpisode = row
+    if m.nextEpisodeButton <> invalid then m.nextEpisodeButton.visible = true
+end sub
+
+' The CTA: launch the row's episode. Playback rides the shipped auto-play-
+' after-load leg (R6.3, the deep-link shape): a fresh DetailScene child for
+' the episode, told to play when it lands. That is the repo's single honest
+' play path — getItem -> getItemPlaybackInfo -> PlayItem — because the rail
+' row carries no playback info and the series page must not guess one; the
+' child also threads its own resume bookmark (a fresh next-up episode
+' carries none, so it starts at zero). The one-shot stamp is the W-min93
+' M-ROKU-22 posture this CTA newly needs: unlike the similar grid, a press
+' here starts a stream, so a second press while the launched child lives is
+' refused instead of stacking a second player.
+sub OnNextEpisodePressed()
+    if m.nextEpisode = invalid then return
+    if m.nextLaunchOpen then return
+    episodeId = NextEpisodeLaunchId(m.nextEpisode)
+    if episodeId = "" then return
+    child = CreateObject("roSGNode", "DetailScene")
+    m.top.Append(child)
+    child.ObserveField("requestClose", "OnChildRequestClose")
+    child.autoPlayOnLoad = true
+    child.LoadItem(episodeId)
+    m.nextLaunchOpen = true
+end sub
+
 ' Section buttons open their cached panel — NO fetch on press (the legs ran
 ' at load; a re-fetch would re-race the chain for zero freshness the listing
 ' needs). Empty means the button is already hidden, so the guard is for
@@ -2520,6 +2706,13 @@ sub ApplyXmlChrome()
     if n <> invalid then n.text = Translate("detail_row_trailers")
     n = m.top.findNode("extrasButton")
     if n <> invalid then n.text = Translate("detail_row_extras")
+    ' [S-roku-029 phlix-roku-033] CHECK25 pairing for the next-episode stop:
+    ' the "Up Next" XML literal is the EXISTING common_up_next leaf (the same
+    ' copy the Home rail heading and the player card speak), so the CTA ships
+    ' with zero catalog change — the mint + set-bump rotation the S-roku-14
+    ' lesson describes is owed only when a NEW leaf enters the seven catalogs.
+    n = m.top.findNode("nextEpisodeButton")
+    if n <> invalid then n.text = Translate("common_up_next")
     n = m.top.findNode("castButton")
     if n <> invalid then n.text = Translate("detail_row_cast")
 end sub

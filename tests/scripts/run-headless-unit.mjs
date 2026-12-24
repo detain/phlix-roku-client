@@ -243,6 +243,13 @@ const ALLOWED = [
     // DetailScene door entry (the DetailScenePlaylistManage precedent),
     // per-test runs.
     "DetailSceneStartOver",
+    // S-roku-029: the series page's next-episode CTA laws (the RT-090
+    // {items:[...]} wrapper walk matched by series_id, the RT-093 content-id
+    // belt on the row's launch target, the arm's ownership re-judge, and the
+    // empty-when-complete no-stop degrade) are component-scope pure fns + one
+    // response arm in components/DetailScene.brs; fifth DetailScene door
+    // entry (the DetailSceneStartOver precedent), per-test runs.
+    "DetailSceneNextEpisode",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -574,6 +581,10 @@ const EXTRA_SOURCES = {
     // DetailScene entry, one component per suite (brs refuses duplicate global
     // fns across components).
     DetailSceneStartOver: ["components/DetailScene.brs"],
+    // S-roku-029 door: the next-up row match + launch-id + arm laws are
+    // component scope (DetailNextUpRowForSeries/NextEpisodeLaunchId/
+    // ApplyNextUpRow); fifth DetailScene entry, one component per suite.
+    DetailSceneNextEpisode: ["components/DetailScene.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'

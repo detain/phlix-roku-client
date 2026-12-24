@@ -16753,7 +16753,13 @@ CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode
 # subtitle search/download); its owning m.top.Append keeps the per-file
 # per-variable equality leg exact, and the census is re-derived from the
 # measured red (found 68) in this same commit.
-EXPECTED_CREATE_SITES = 68
+# [S-roku-029 phlix-roku-033] rotation 68 -> 69: DetailScene.brs
+# LoadNextUpAsync adds one ApiTask creation site (the series detail page's
+# own held next-up rail node — the W-min93 serialization law keeps the
+# dedicated read off the shared mutation door); its owning m.top.Append
+# keeps the per-file per-variable equality leg exact, and the census is
+# re-derived from the measured red (found 69) in this same commit.
+EXPECTED_CREATE_SITES = 69
 
 brs_files = []
 for root in ("components", "source"):

@@ -169,6 +169,25 @@
                         visible="false"
                         focusable="true"
                         id="castButton" />
+
+                <!-- [S-roku-029 phlix-roku-033] The next-episode stop: the
+                     series page's play-next-unwatched CTA. Content-gated on
+                     the same law as every section stop above — it becomes
+                     visible ONLY when the getNextUp rail answers with a row
+                     whose series_id is the series on screen, so a finished
+                     series grows no stop at all (the OpenSimilarPanel
+                     empty-means-no-stop posture). The literal is the en_US
+                     value of the EXISTING common_up_next leaf, paired with
+                     its Translate() override in ApplyXmlChrome (CHECK25), so
+                     this ships with ZERO catalog change. Box [730,470]
+                     +140 ends at 870 inside the 880-wide info panel and
+                     starts past the cast stop (560..710): no box overlaps
+                     another (the S-roku-01 collection/Like overlap class). -->
+                <Button height="60" width="140" translation="[730,470]"
+                        text="Up Next"
+                        visible="false"
+                        focusable="true"
+                        id="nextEpisodeButton" />
             </Rectangle>
 
         </Rectangle>
