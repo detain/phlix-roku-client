@@ -37,10 +37,12 @@ Gotchas, all verified against the shipped Makefile + CLI:
    device branch of the recipe, but the CLI itself only reads `ROKU_HOST`, so a
    run armed by the alias alone dies at target resolution ("You must provide a
    target device"). Export `ROKU_HOST` for any leg that must actually run.
-2. **The Makefile defaults never reach the CLI.** `ROKU_PASSWORD ?=
-   rokipassword` (and `ROKU_IP`/`ROKU_DEV`) are make variables expanded into
-   the curl recipes for `install`/`launch`/`stop`; the Makefile exports nothing,
-   so the child rooibos process only sees what YOUR shell environment provides.
+2. **The Makefile defaults never reach the CLI.** `ROKU_IP`/`ROKU_DEV` are
+   make variables expanded into the curl recipes for `install`/`launch`/`stop`;
+   `ROKU_PASSWORD` has had NO Makefile default since S-roku-068 (roku-077) —
+   the three device legs refuse before any network call when it is unset. The
+   Makefile exports nothing, so the child rooibos process only sees what YOUR
+   shell environment provides.
 3. **Install ≠ test.** The device unit leg sideloads its own test package via
    rooibos/roku-deploy (`make install` is not a prerequisite); the curl-based
    `make install` path authenticates HTTP digest against port 80's

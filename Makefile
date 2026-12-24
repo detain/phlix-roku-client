@@ -9,7 +9,17 @@
 # Roku IP address (set via environment or edit here)
 ROKU_IP ?= 192.168.1.100
 ROKU_DEV ?= rokudev
-ROKU_PASSWORD ?= rokipassword
+# ROKU_PASSWORD ships NO default (S-roku-068 / roku-077). The old repo-tracked
+# placeholder was an invitation: anyone who ran a device leg without exporting
+# their own password silently dialed a credential copied out of a public file,
+# and the digest failure that followed read like a wrong password rather than a
+# missing one. The value is the password set while enabling developer mode
+# (README Installation step 1; docs/device-verification.md section 1) and must be
+# supplied per invocation (ROKU_PASSWORD=... or the environment). All three
+# device legs refuse BEFORE any network call — see 'define device_guard'.
+# ROKU_IP/ROKU_DEV keep their LAN-plausible defaults because they are
+# addresses, not secrets.
+ROKU_PASSWORD ?=
 
 # Package name
 PKG_NAME = phlix
@@ -137,18 +147,48 @@ body=$$(mktemp) && \
 	rm -f "$$body"; exit $$rc
 endef
 
+# S-roku-068 (roku-077): the fail-loud half of dropping the ROKU_PASSWORD
+# placeholder. Decided at MAKE parse time (ifeq on the expanded variable), so
+# the password's own characters never enter a shell test and cannot break one;
+# $(1) is the target name quoted in the refusal. Each device leg calls this as
+# its first recipe line and refuses before any curl leaves the machine.
+ifeq ($(strip $(ROKU_PASSWORD)),)
+define device_guard
+echo "ERROR: $(1): ROKU_PASSWORD is not set — this Makefile ships no device-password default (S-roku-068 / roku-077)." >&2; \
+	echo "       Set it per invocation: make $(1) ROKU_PASSWORD=<developer-mode password> — the one you set while enabling dev mode (README 'Installation' step 1, docs/device-verification.md §1)." >&2; \
+	exit 1
+endef
+else
+define device_guard
+:
+endef
+endif
+
 install: package
+	@$(call device_guard,install)
 	@echo "Installing to Roku at $(ROKU_IP)..."
 	@$(call roku_call,install,user = "%s:%s"\ndigest\nurl = "http://%s/plugin_install"\nrequest = "POST"\nform = "mysubmit=Install"\nform = "archive=@%s.zip"\nform = "passwd="\n,"$(ROKU_DEV)" "$(ROKU_PASSWORD)" "$(ROKU_IP)" "$(PKG_NAME)")
 
-# Launch the app (after install)
+# Launch the dev channel (after install). S-roku-068 (roku-078): the old URL
+# rode '?channel=dev' — not an ECP launch parameter at all; the path segment
+# /launch/<channel-id> already names the channel ('dev' is the sideloaded
+# developer channel), so the query was a bogus shape the docs' own ECP table
+# (docs/debugging.md) does not carry. Dropped.
 launch:
+	@$(call device_guard,launch)
 	@echo "Launching $(PKG_NAME)..."
-	@$(call roku_call,launch,user = "%s:%s"\nurl = "http://%s:8060/launch/dev?channel=dev"\nrequest = "POST"\n,"$(ROKU_DEV)" "$(ROKU_PASSWORD)" "$(ROKU_IP)")
+	@$(call roku_call,launch,user = "%s:%s"\nurl = "http://%s:8060/launch/dev"\nrequest = "POST"\n,"$(ROKU_DEV)" "$(ROKU_PASSWORD)" "$(ROKU_IP)")
 
-# Stop the app
+# Leave the dev channel. S-roku-068 (roku-078): the name promised ECP stop
+# semantics the recipe never had — ECP has no per-channel stop route; this leg
+# POSTs /keypress/home, i.e. sends the device HOME key, which backgrounds the
+# running channel (the host-side way to leave a dev channel). The target name
+# stays 'stop' — CHECK75 R6 pins the install/launch/stop trio and every doc
+# cites 'make stop'; the honest arm is this comment plus the echo line, so the
+# name no longer teaches the wrong ECP shape silently.
 stop:
-	@echo "Stopping $(PKG_NAME)..."
+	@$(call device_guard,stop)
+	@echo "Leaving $(PKG_NAME) on $(ROKU_IP) (ECP keypress/home — backgrounds the channel; ECP has no per-channel stop)..."
 	@$(call roku_call,stop,user = "%s:%s"\nurl = "http://%s:8060/keypress/home"\nrequest = "POST"\n,"$(ROKU_DEV)" "$(ROKU_PASSWORD)" "$(ROKU_IP)")
 
 # Clean build artifacts (RT-008: the digest sibling and the version-derived

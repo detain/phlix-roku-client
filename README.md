@@ -356,7 +356,7 @@ Implemented in `SyncPlayProtocol.brs` TimeSync, mirroring `@phlix/syncplay` SPEC
 |---------|-------------|---------|
 | `ROKU_IP` | IP address of the Roku device (sideload/launch targets: `install`, `launch`, `stop`) | `192.168.1.100` |
 | `ROKU_DEV` | Developer username | `rokudev` |
-| `ROKU_PASSWORD` | Developer password | `rokipassword` |
+| `ROKU_PASSWORD` | Developer password — the Makefile ships **no default** (S-roku-068 / roku-077): `install`/`launch`/`stop` fail loud before touching the device when it is unset | — (required; example value `rokipassword`) |
 | `ROKU_HOST` | Device address for the **test** targets — setting it makes `make test` / `make test-unit` drive rooibos on hardware instead of the device-free headless gate. It is NOT read by `install` (that uses `ROKU_IP`) | — (unset) |
 | `ROKU_TEST_HOST` | Test-gate alias for `ROKU_HOST` — either name arms the device path; neither arms anything outside the test targets | — (unset) |
 
@@ -398,11 +398,11 @@ make install ROKU_IP=192.168.1.100 ROKU_DEV=rokudev ROKU_PASSWORD=yourpass
 
 ```bash
 # 1. Make code changes
-# 2. Package and install
-make package install ROKU_IP=192.168.1.100
+# 2. Package and install (ROKU_PASSWORD has no Makefile default — pass it)
+make package install ROKU_IP=192.168.1.100 ROKU_PASSWORD=yourpass
 
 # 3. Launch app
-make launch ROKU_IP=192.168.1.100
+make launch ROKU_IP=192.168.1.100 ROKU_PASSWORD=yourpass
 
 # 4. Debug via telnet on port 8080
 telnet 192.168.1.100 8080
@@ -625,8 +625,8 @@ Device token storage is plaintext per-channel registry non-volatile RAM
 ### Private Channel Testing
 
 ```bash
-# Sideload directly for testing
-make install
+# Sideload directly for testing (ROKU_PASSWORD: no Makefile default — required)
+make install ROKU_PASSWORD=yourpass
 ```
 
 ## API Endpoints
