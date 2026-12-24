@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.44.0",
+    "version": "1.45.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -161,7 +161,9 @@
     "row_extras": "エクストラ",
     "row_trailers": "予告編＆プロモ",
     "row_crew": "スタッフ",
-    "collection_no_id": "コレクションにIDがありません"
+    "collection_no_id": "コレクションにIDがありません",
+    "options": "オプション",
+    "play_from_beginning": "最初から再生"
   },
   "utilities": {
     "err_forbidden": "この操作を行う権限がありません。",

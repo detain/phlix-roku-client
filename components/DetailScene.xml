@@ -271,6 +271,23 @@
                        translation="[60,120]" />
         </Rectangle>
 
+        <!-- [S-roku-028 phlix-roku-032] Play-from-beginning options menu,
+             built on the markers-panel overlay precedent above: opaque
+             full-plane Rectangle + heading Label whose text is EMPTY in
+             XML (the heading rides Translate("detail_options") at open,
+             the picker/markers CHECK25 idiom — no static chrome literal)
+             + a one-row LabelList whose row title is minted from the
+             catalog at open (detail_play_from_beginning). Selecting the
+             row starts playback at position 0 and clears the server
+             resume row (reached_end:false) — the ONLY producer of that
+             overwrite. -->
+        <Rectangle id="optionsPanel" height="720" width="1280" color="#0d0d1a" visible="false">
+            <Label id="optionsPanelTitle" text="" height="60" width="1160"
+                   translation="[60,40]" font="font:LargeBoldSystemFont" color="#FFFFFF" />
+            <LabelList id="optionsList" height="480" width="1160"
+                       translation="[60,120]" />
+        </Rectangle>
+
         <!-- Loading Indicator -->
         <!-- Loading Indicator — MN-10: full-plane centering,
              hidden until a fetch starts (no boot-time flicker),

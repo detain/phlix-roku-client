@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.44.0",
+    "version": "1.45.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -161,7 +161,9 @@
     "row_extras": "Extras",
     "row_trailers": "Tráilers y promos",
     "row_crew": "Equipo",
-    "collection_no_id": "La colección no tiene ID"
+    "collection_no_id": "La colección no tiene ID",
+    "options": "Opciones",
+    "play_from_beginning": "Reproducir desde el principio"
   },
   "utilities": {
     "err_forbidden": "No tienes permiso para hacer eso.",

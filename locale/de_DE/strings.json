@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.44.0",
+    "version": "1.45.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -161,7 +161,9 @@
     "row_extras": "Extras",
     "row_trailers": "Trailer & Promo",
     "row_crew": "Crew",
-    "collection_no_id": "Die Sammlung hat keine ID"
+    "collection_no_id": "Die Sammlung hat keine ID",
+    "options": "Optionen",
+    "play_from_beginning": "Von vorn abspielen"
   },
   "utilities": {
     "err_forbidden": "Sie haben keine Berechtigung für diese Aktion.",

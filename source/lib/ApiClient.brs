@@ -1440,6 +1440,14 @@ function ApiClient(baseUrl as String) as Object
         ' true = natural end (finalize as watched), false = stopped early
         ' (clear the resume row). PlayerScene only ever completes at a natural
         ' end and passes true; a mid-video exit sends no complete at all.
+        ' [S-roku-028 phlix-roku-032] The reached_end:false arm is also the
+        ' START law for play-from-beginning: the server has no start_from
+        ' playback-info param (verified read-only against SessionController),
+        ' so clearing the resume row IS the start-over semantics — DetailScene
+        ' dispatches it ONLY from the options-menu row select (the explicit
+        ' user choice), then plays with resumeSeconds zeroed. No other call
+        ' site may ever pass false: the server resume survives every path
+        ' except that one.
         completeSession: function(mediaItemId as String, reachedEnd as Boolean) as Object
             if m.sessionId = "" then return invalid
             return m.request("POST", "/sessions/" + UrlEncode(m.sessionId) + "/complete", {

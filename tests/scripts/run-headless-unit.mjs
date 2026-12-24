@@ -236,6 +236,13 @@ const ALLOWED = [
     // (HandleSocketEvent/HandleFrame/FlushPendingEvents); first HubCommandTask
     // door entry, per-test runs.
     "HubCommandTaskDrainCustody",
+    // S-roku-028: the play-from-beginning menu laws (start-over answer
+    // ownership over the completeSession reached_end:false clear, and the
+    // menu-open gate table — playable + real bookmark + idle door) are
+    // component-scope pure fns in components/DetailScene.brs; fourth
+    // DetailScene door entry (the DetailScenePlaylistManage precedent),
+    // per-test runs.
+    "DetailSceneStartOver",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -562,6 +569,11 @@ const EXTRA_SOURCES = {
     // which the symbol index resolves normally (device program + headless suite
     // alike). The r4 review proved tail subs calling through the extras path bound
     // silently without executing their convictions; the indexed module is the cure.
+    // S-roku-028 door: the start-over ownership + menu-gate laws are component
+    // scope (DetailStartOverAnswerOwnsItem/DetailOptionsMenuAllowed); fourth
+    // DetailScene entry, one component per suite (brs refuses duplicate global
+    // fns across components).
+    DetailSceneStartOver: ["components/DetailScene.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'

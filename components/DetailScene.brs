@@ -103,6 +103,24 @@ sub Init()
         m.markersList.ObserveField("itemSelected", "OnMarkerRowSelected")
     end if
 
+    ' [S-roku-028 phlix-roku-032] Play-from-beginning options menu, built on
+    ' the markers/picker overlay precedent: an in-scene mode opened by the
+    ' Options key, its single row committing the ONLY producer of the
+    ' resume-overwrite (completeSession reached_end:false — the server has
+    ' no start_from param; verified read-only against SessionController).
+    ' Ownership stamp rides the S-roku-37 r3 law: the rows were built for
+    ' THIS item. m.startOverItemId stamps the in-flight clear so a strayed
+    ' answer never chains a play onto a switched screen item.
+    m.optionsPanel = m.top.FindNode("optionsPanel")
+    m.optionsPanelTitle = m.top.FindNode("optionsPanelTitle")
+    m.optionsList = m.top.FindNode("optionsList")
+    m.optionsPanelVisible = false
+    m.optionsItemId = ""
+    m.startOverItemId = ""
+    if m.optionsList <> invalid then
+        m.optionsList.ObserveField("itemSelected", "OnOptionsRowSelected")
+    end if
+
     ' [S-roku-43c phlix-roku-044] Trailers / extras / cast listing surface
     ' (the display half of S-roku-43; part 1 f08175fe landed the ApiClient
     ' legs). [S-roku-011 phlix-roku-011] A section earns a strip stop only
@@ -313,6 +331,21 @@ sub LoadItem(itemId as String)
     m.markerReqQueue = []
     m.markersItemId = ""
     m.pendingDeleteMarkerId = ""
+    ' [S-roku-028 phlix-roku-032] The options menu and its in-flight
+    ' start-over clear belong to the PREVIOUS item on the same reuse law:
+    ' tear the overlay down through its focus-restore path first, then drop
+    ' the stamp — a strayed completion answer for the old item meets the
+    ' stamp guard below and is refused, never chained onto a new play.
+    if m.actionFocus = "optionsMenu" then
+        CloseOptionsMenu()
+    end if
+    if m.optionsPanelVisible then
+        m.optionsPanelVisible = false
+        if m.optionsPanel <> invalid then m.optionsPanel.visible = false
+        if m.optionsList <> invalid then m.optionsList.content = invalid
+    end if
+    m.optionsItemId = ""
+    m.startOverItemId = ""
 
     ' [S-roku-43c phlix-roku-044] The reuse law over the detail listings: the
     ' scene node survives deep-link re-pushes, so every previous item's
@@ -662,6 +695,24 @@ sub OnApiResponse(event as Object)
         ' own task node but the same op-multiplexed observer, so the file's
         ' single-response-handler shape is preserved.
         ApplyResumeFromContinueWatching(resp)
+    else if resp.op = "completeSession" then
+        ' [S-roku-028 phlix-roku-032] The start-over resume clear answers
+        ' through the shared serialized door: release it FIRST (the
+        ' S-roku-37 chain-arm law), then resolve ownership. The clear was
+        ' dispatched for the item stamped at send; a strayed answer after a
+        ' deep-link item switch is refused and never chains a play.
+        EndMutation()
+        clearItemId = m.startOverItemId
+        m.startOverItemId = ""
+        if not DetailStartOverAnswerOwnsItem(clearItemId, m.itemId) then return
+        ' The bookmark is gone: the button speaks PLAY again, and the row
+        ' that fed it leaves the scene state so PlayItem threads 0.
+        m.resumeSeconds = 0.0
+        if m.playButton <> invalid then m.playButton.setField("text", PlayButtonLabel())
+        ' Fire the play whether the clear landed or not — the user chose to
+        ' start over, and a failed clear still plays from the beginning
+        ' (the resume row only re-appears on the next feed read).
+        OnPlayPressed()
     end if
 end sub
 
@@ -1088,6 +1139,104 @@ sub OnMarkerRowSelected(event as Object)
     end if
     if SendMutation(req) then
         m.pendingDeleteMarkerId = req.markerId
+    end if
+end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-028 phlix-roku-032] THE play-from-beginning options menu.
+' Finding roku-032: Play always honored the server resume and no surface
+' offered start-over. The chosen semantics are the seat's first arm —
+' the server exposes NO start_from playback-info param (verified
+' read-only against phlix-server SessionController + the vendored route
+' manifest), and POST /sessions/{id}/complete with reached_end:false
+' DELETES the resume row (PlaybackController::clearProgress), so the
+' explicit user choice clears the bookmark through the already-wired
+' completeSession op and plays from 0. The row-select leg is the ONLY
+' producer of that overwrite in the client — resume is otherwise
+' untouched. The menu is the markers/picker overlay precedent: opaque
+' full-plane Rectangle, heading + row title minted from the catalog at
+' open (zero XML chrome), focus mode with Back as the exit and
+' left/right walls, up/down deferred so the LabelList scrolls.
+' ---------------------------------------------------------------------
+
+' Ownership law (pure, headless-pinned): the completion answer may chain
+' a play ONLY for the item it was dispatched for. An empty/foreign/
+' switched stamp refuses — the S-roku-37 r3 ownership class.
+function DetailStartOverAnswerOwnsItem(stampedId as String, currentItemId as String) as Boolean
+    if stampedId = "" then return false
+    return stampedId = currentItemId
+end function
+
+' The menu is for a playable item with a bookmark to clear. No resume
+' means the request would be a no-op POST against the server's row for
+' the CURRENT session — and the door stays free for real mutations.
+' MEASURED brs defect class (this lane's probe): a primitive passed
+' through an `as Object` parameter arrives BOXED (Float -> roFloat) and
+' brs aborts `Attempting to compare non-primitive values` on `roFloat > 0`
+' where the device unboxes it; `Dynamic` keeps the primitive shape on
+' both runtimes (the OpCarriesContentId(op as Dynamic) precedent), so the
+' value rides Dynamic and the numeric census (the
+' ApplyResumeFromContinueWatching shape family) gates the compare —
+' invalid and non-numbers answer false, never an abort.
+function DetailOptionsMenuAllowed(playable as Boolean, resumeSeconds as Dynamic, mutationPending as Boolean) as Boolean
+    if not playable then return false
+    if mutationPending then return false
+    t = type(resumeSeconds)
+    if t <> "Integer" and t <> "roInt" and t <> "LongInteger" and t <> "roLongInteger" and t <> "Float" and t <> "roFloat" and t <> "Double" and t <> "roDouble" then return false
+    return resumeSeconds > 0
+end function
+
+sub ShowOptionsMenu()
+    if m.optionsPanel = invalid or m.optionsList = invalid then return
+
+    content = CreateObject("roSGNode", "ContentNode")
+    node = content.CreateChild("ContentNode")
+    node.Title = Translate("detail_play_from_beginning")
+    node.accessibleLabel = node.Title
+
+    if m.optionsPanelTitle <> invalid then m.optionsPanelTitle.text = Translate("detail_options")
+    m.optionsList.content = content
+    m.optionsPanel.visible = true
+    m.optionsList.SetFocus(true)
+    m.optionsPanelVisible = true
+    m.optionsItemId = m.itemId
+    m.actionFocus = "optionsMenu"
+end sub
+
+' Leave the menu: hide the overlay, drop the ownership stamp, and hand
+' focus back through the strip button only while it can legally hold it
+' (the CloseMarkersPanel law).
+sub CloseOptionsMenu()
+    if m.optionsPanel <> invalid then m.optionsPanel.visible = false
+    m.optionsPanelVisible = false
+    m.optionsItemId = ""
+    if m.playButton <> invalid and m.playButton.visible then
+        m.playButton.SetFocus(true)
+        m.actionFocus = "play"
+    else
+        m.actionFocus = "none"
+        m.top.SetFocus(true)
+    end if
+end sub
+
+' Row selection = the explicit start-over choice. The overlay closes
+' FIRST (the picker's result-lands-on-the-page law), then the resume
+' clear rides the serialized mutation door; the completeSession response
+' arm owns the zeroing and the play.
+sub OnOptionsRowSelected(event as Object)
+    index = event.getData()
+    if index = invalid then return
+    if m.optionsItemId <> m.itemId then
+        ' Deep-link reuse switched the item while the menu was open: these
+        ' rows were never about the current item — refuse, never mis-clear.
+        CloseOptionsMenu()
+        return
+    end if
+    if index <> 0 then return
+    itemId = m.itemId
+    CloseOptionsMenu()
+    if SendMutation({ op: "completeSession", mediaItemId: itemId, reachedEnd: false }) then
+        m.startOverItemId = itemId
     end if
 end sub
 
@@ -1695,8 +1844,33 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 ' above enforces.
                 CloseCollectionPicker()
                 handled = true
+            else if m.actionFocus = "optionsMenu" then
+                ' [S-roku-028 phlix-roku-032] Back inside the options menu
+                ' exits the MODE, not the scene — same law.
+                CloseOptionsMenu()
+                handled = true
             else
                 m.top.requestClose = true
+                handled = true
+            end if
+        else if key = "options" then
+            ' [S-roku-028 phlix-roku-032] The Options key opens the play-
+            ' from-beginning menu — the Plex/Roku convention the finding
+            ' names. Options while the menu is up closes it (the PlayerScene
+            ' sync-panel toggle law). It is offered ONLY when the scene
+            ' holds focus or a strip stop does (never from inside another
+            ' overlay: the picker/markers/panel/similar modes own the screen
+            ' while they are up) and ONLY while a bookmark exists to clear;
+            ' with no resume the key is inert, not a dead-end dialog. A
+            ' pending mutation OR an outstanding playback-info fetch keeps
+            ' the door clear for what is already in flight.
+            if m.actionFocus = "optionsMenu" then
+                CloseOptionsMenu()
+                handled = true
+            else if m.actionFocus <> "collectionPicker" and m.actionFocus <> "markersPanel" and m.actionFocus <> "detailPanel" and m.actionFocus <> "similar" then
+                if DetailOptionsMenuAllowed(IsPlayableItem(m.item), m.resumeSeconds, m.mutationPending or m.playPending) then
+                    ShowOptionsMenu()
+                end if
                 handled = true
             end if
         else if key = "play" then
@@ -1831,6 +2005,9 @@ function OnActionDown() as Boolean
     ' extras/cast) consume Down as scrolling the same way — never a strip
     ' move; Back is the mode's exit, mirroring the markers law.
     if m.actionFocus = "detailPanel" then return false
+    ' [S-roku-028 phlix-roku-032] The options list consumes Down as
+    ' scrolling the same way — never a strip move.
+    if m.actionFocus = "optionsMenu" then return false
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
@@ -1876,6 +2053,7 @@ function OnActionUp() as Boolean
     if m.actionFocus = "collectionPicker" then return false ' [S-roku-37] list scroll, not a strip move
     if m.actionFocus = "markersPanel" then return false ' [S-roku-47] same list-scroll law
     if m.actionFocus = "detailPanel" then return false ' [S-roku-43c] same list-scroll law
+    if m.actionFocus = "optionsMenu" then return false ' [S-roku-028] same list-scroll law
 
     topRow = StripRowTop()
     bottomRow = StripRowBottom()
@@ -1923,6 +2101,8 @@ function OnActionHorizontal(current as String, goLeft as Boolean) as Boolean
     if current = "markersPanel" then return true
     ' [S-roku-43c] The detail-section overlays wall left/right identically.
     if current = "detailPanel" then return true
+    ' [S-roku-028] The options menu walls left/right identically.
+    if current = "optionsMenu" then return true
 
     if current = "rating" then
         if goLeft then

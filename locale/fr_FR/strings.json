@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.44.0",
+    "version": "1.45.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -161,7 +161,9 @@
     "row_extras": "Bonus",
     "row_trailers": "Bandes-annonces et promos",
     "row_crew": "Équipe",
-    "collection_no_id": "La collection n’a pas d’ID"
+    "collection_no_id": "La collection n’a pas d’ID",
+    "options": "Options",
+    "play_from_beginning": "Lire depuis le début"
   },
   "utilities": {
     "err_forbidden": "Vous n'avez pas l'autorisation de faire cela.",

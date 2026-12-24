@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.44.0",
+    "version": "1.45.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -161,7 +161,9 @@
     "row_extras": "Extras",
     "row_trailers": "Trailers and Promos",
     "row_crew": "Crew",
-    "collection_no_id": "Collection has no ID"
+    "collection_no_id": "Collection has no ID",
+    "options": "Options",
+    "play_from_beginning": "Play from beginning"
   },
   "utilities": {
     "err_forbidden": "You don't have permission to do that.",

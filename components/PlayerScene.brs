@@ -462,6 +462,12 @@ sub Show(itemId as String, args as Object)
     ' Optional resume position (F3 continue-watching rail; since MJ-1 the
     ' DetailScene play path threads it too). Absent or zero -> playback
     ' starts from the beginning.
+    ' [S-roku-028 phlix-roku-032] The play-from-beginning choice threads
+    ' HERE, not through a new field: DetailScene's options-menu leg clears
+    ' the server resume row (completeSession reached_end:false) and zeroes
+    ' its own m.resumeSeconds before it dispatches this Show, so the start-
+    ' over play arrives as a plain resumeSeconds:0 call — the zero already
+    ' means "from the beginning" and no seek is armed.
     m.resumeSeconds = 0.0
     m.resumeApplied = false
 
