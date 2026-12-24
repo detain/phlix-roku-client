@@ -225,6 +225,17 @@ const ALLOWED = [
     // over the ApiClient parse boundary); fifteenth PlayerScene door entry,
     // per-test runs.
     "PlayerSceneRungMiniMaster",
+    // S-roku-022: the read-drain custody law (finding roku-025 — one
+    // roSocketEvent can cover a burst larger than one 4096-byte Receive, and
+    // the single-read body stalled a frame split across the chunk boundary
+    // forever) is component scope (HandleSocketEvent/FlushBatchedEvents);
+    // fifth SyncPlayTask door entry, per-test runs.
+    "SyncPlayTaskDrainCustody",
+    // S-roku-022 twin door: the hub-command socket adopts the same drain;
+    // the recv pass + MN-14 queue custody are component scope
+    // (HandleSocketEvent/HandleFrame/FlushPendingEvents); first HubCommandTask
+    // door entry, per-test runs.
+    "HubCommandTaskDrainCustody",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -475,6 +486,13 @@ const EXTRA_SOURCES = {
     // are top-level fns in the task component; the symbol index auto-resolves
     // the source/lib/SyncPlayProtocol.brs closure (same door as 36/36c).
     SyncPlayTaskTransportReplay: ["components/SyncPlayTask.brs"],
+    // S-roku-022 door: the drained recv pass + batched flush sink are
+    // top-level fns in the task component; the symbol index auto-resolves
+    // the source/lib/SyncPlayProtocol.brs closure (same door family).
+    SyncPlayTaskDrainCustody: ["components/SyncPlayTask.brs"],
+    // S-roku-022 twin door: the hub-command drain + MN-14 queue custody are
+    // top-level fns in the hub task component; same closure family.
+    HubCommandTaskDrainCustody: ["components/HubCommandTask.brs"],
     // S-roku-36c door: composer legs (seventh PlayerScene entry - one component
     // per suite; brs refuses duplicate global fns across components).
     PlayerSceneSyncPlayOutbound: ["components/PlayerScene.brs"],

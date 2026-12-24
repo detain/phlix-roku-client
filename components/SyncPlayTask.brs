@@ -487,86 +487,116 @@ sub AppendRemainderBytes(ba as Object, startIdx as Integer)
     end while
 end sub
 
-' Read available bytes, parse complete frames, route each. Returns false when the
-' connection should close (server close frame). Returns true otherwise.
+' Read EVERY available byte of one socket event, parse complete frames, route
+' each. Returns false when the connection should close (server close frame,
+' peer death, a rejected declared length, or a residual-cap breach). Returns
+' true otherwise.
+'
+' [finding roku-025 / S-roku-022] ONE roSocketEvent can cover a burst larger
+' than a single Receive: the old body read exactly one 4096-byte chunk per
+' event and returned, and the rest of the burst sat in the socket buffer with
+' no guarantee of a follow-up event — a frame split across the chunk boundary
+' stalled as a permanent partial read (party traffic behind any busy relay
+' died silently mid-frame). Cure: adopt the documented drain pattern
+' DiscoveryTask.brs:169-181 already ships — IsReadable() is the non-blocking
+' probe so Receive never stalls the thread, and the read stops at would-block
+' (an empty drain ends the loop, no spin).
+'
+' MN-14 batching law intact: the whole drain is ONE recv pass — every frame
+' decoded across chunks is collected and exactly ONE scene event field write
+' lands at the end of the pass, and on every death path what already decoded
+' ships before the drop.
 function HandleSocketEvent() as Boolean
-    chunk = CreateObject("roByteArray")
-    n = m.sock.Receive(chunk, 0, 4096)
-    if n < 0 then
-        ' Would-block / transient - keep going.
-        return true
-    else if n = 0 then
-        ' Peer closed. MJ-8: the LADDER decides terminality - a death
-        ' mid-session backs off and re-dials; "closed" reaches the scene only
-        ' at exhaustion, so a transient drop never resets the party chrome.
-        return false
-    end if
-
-    m.buffer.Append(chunk)
-
-    res = m.proto.ParseFrames(m.buffer)
-    ' [W-min93 M-ROKU-16 (part)] ParseFrames rejects declared lengths it cannot
-    ' safely consume (negative-overflow / beyond-sane-max classes, review
-    ' roku__crossfe m8) - and since phlix-roku-005 also fragmented-control
-    ' (FIN=0 opcode >= 8) protocol errors, reported under the same key.
-    ' A rejection means the peer is desynced or hostile:
-    ' drop the socket; the reconnect ladder (MJ-8 era) re-dials from a fresh
-    ' handshake, and the scene's closed-arm chrome fires only at exhaustion.
-    if res.rejectedOversize = true then
-        ' MJ-8: desynced/hostile stream - drop into the ladder.
-        return false
-    end if
-    if res.consumed > 0 then
-        m.buffer = m.proto.RemainderBuffer(m.buffer, res.consumed)
-    end if
-    ' [minors W-min95 M-ROKU-39, review roku__secnet m3] a peer that declares an
-    ' honest-looking frame then slow-drips it (or dribbles fewer bytes than a
-    ' full 126/127 extended header, which ParseFrames cannot even reject yet)
-    ' grew this accumulator WITHOUT bound between receives — ParseFrames bounds
-    ' declared lengths, not arrival volume. The post-consumption residual of an
-    ' honest stream is one incomplete frame (<= MaxFrameBytes + 14-byte header)
-    ' plus at most one already-sent follow-on chunk; anything beyond that cap
-    ' can never complete legitimately, so drop the socket; the ladder
-    ' re-dials (MJ-8) and the scene sees "closed" only at exhaustion.
-    if m.buffer.Count() > m.proto.MaxFrameBytes + 4096 + 64 then
-        return false
-    end if
-
-    ' A single Receive can yield MULTIPLE complete frames. Rapid same-field writes
-    ' to m.top.event can coalesce under SceneGraph, so collect ALL scene events
-    ' from this pass and emit ONE batch field write at the end. Control-frame
-    ' responses (pong) and connectionState writes stay direct.
+    ' A drained burst can yield MULTIPLE complete frames across MULTIPLE
+    ' Receives. Rapid same-field writes to m.top.event can coalesce under
+    ' SceneGraph, so collect ALL scene events from this pass and emit ONE
+    ' batch field write at the end. Control-frame responses (pong) and
+    ' connectionState writes stay direct.
     pending = []
     closed = false
 
-    for each frame in res.frames
-        op = frame.opcode
-        if op = m.proto.OP_CLOSE then
-            closed = true
-            exit for
-        else if op = m.proto.OP_PING then
-            ' Echo the payload bytes in a pong (direct, not batched).
-            ' MN-11: a short pong write desyncs the stream - drop to the ladder.
-            pong = m.proto.BuildPongFrame(frame.payloadBytes)
-            sent = m.sock.Send(pong, 0, pong.Count())
-            if sent < pong.Count() then return false
-        else if op = m.proto.OP_PONG then
-            ' Ignore unsolicited pongs.
-        else if op = m.proto.OP_TEXT then
-            ' [S-roku-36] the raw frame bytes ride along (invalid-tolerant):
-            ' the chat leg carries them untouched as messageBytes for UTF-8
-            ' custody per [phlix-roku-066]; every other arm ignores them.
-            one = BuildSceneEvent(frame.payload, frame.payloadBytes)
-            if one <> invalid then pending.Push(one)
+    while m.sock.IsReadable()
+        chunk = CreateObject("roByteArray")
+        n = m.sock.Receive(chunk, 0, 4096)
+        if n < 0 then
+            ' Would-block / transient - the burst is drained. Nothing read is
+            ' nothing lost; the connection stays up (the old single-read
+            ' posture for a negative receive).
+            exit while
+        else if n = 0 then
+            ' Peer closed. MJ-8: the LADDER decides terminality - a death
+            ' mid-session backs off and re-dials; "closed" reaches the scene
+            ' only at exhaustion, so a transient drop never resets the party
+            ' chrome. MN-14: what already decoded ships before the death.
+            FlushBatchedEvents(pending)
+            return false
         end if
-    end for
+
+        m.buffer.Append(chunk)
+
+        res = m.proto.ParseFrames(m.buffer)
+        ' [W-min93 M-ROKU-16 (part)] ParseFrames rejects declared lengths it cannot
+        ' safely consume (negative-overflow / beyond-sane-max classes, review
+        ' roku__crossfe m8) - and since phlix-roku-005 also fragmented-control
+        ' (FIN=0 opcode >= 8) protocol errors, reported under the same key.
+        ' A rejection means the peer is desynced or hostile:
+        ' drop the socket; the reconnect ladder (MJ-8 era) re-dials from a fresh
+        ' handshake, and the scene's closed-arm chrome fires only at exhaustion.
+        if res.rejectedOversize = true then
+            ' MJ-8: desynced/hostile stream - drop into the ladder.
+            FlushBatchedEvents(pending)
+            return false
+        end if
+        if res.consumed > 0 then
+            m.buffer = m.proto.RemainderBuffer(m.buffer, res.consumed)
+        end if
+        ' [minors W-min95 M-ROKU-39, review roku__secnet m3] a peer that declares an
+        ' honest-looking frame then slow-drips it (or dribbles fewer bytes than a
+        ' full 126/127 extended header, which ParseFrames cannot even reject yet)
+        ' grew this accumulator WITHOUT bound between receives — ParseFrames bounds
+        ' declared lengths, not arrival volume. The post-consumption residual of an
+        ' honest stream is one incomplete frame (<= MaxFrameBytes + 14-byte header)
+        ' plus at most one already-sent follow-on chunk; anything beyond that cap
+        ' can never complete legitimately, so drop the socket; the ladder
+        ' re-dials (MJ-8) and the scene sees "closed" only at exhaustion.
+        ' S-roku-022: the drain makes per-event arrival volume real, so the
+        ' cap is re-checked after every drained chunk, not once per event.
+        if m.buffer.Count() > m.proto.MaxFrameBytes + 4096 + 64 then
+            FlushBatchedEvents(pending)
+            return false
+        end if
+
+        for each frame in res.frames
+            op = frame.opcode
+            if op = m.proto.OP_CLOSE then
+                closed = true
+                exit for
+            else if op = m.proto.OP_PING then
+                ' Echo the payload bytes in a pong (direct, not batched).
+                ' MN-11: a short pong write desyncs the stream - drop to the
+                ' ladder, and MN-14: ship what already decoded first.
+                pong = m.proto.BuildPongFrame(frame.payloadBytes)
+                sent = m.sock.Send(pong, 0, pong.Count())
+                if sent < pong.Count() then
+                    FlushBatchedEvents(pending)
+                    return false
+                end if
+            else if op = m.proto.OP_PONG then
+                ' Ignore unsolicited pongs.
+            else if op = m.proto.OP_TEXT then
+                ' [S-roku-36] the raw frame bytes ride along (invalid-tolerant):
+                ' the chat leg carries them untouched as messageBytes for UTF-8
+                ' custody per [phlix-roku-066]; every other arm ignores them.
+                one = BuildSceneEvent(frame.payload, frame.payloadBytes)
+                if one <> invalid then pending.Push(one)
+            end if
+        end for
+
+        if closed then exit while
+    end while
 
     ' Flush collected events as a single batch (the scene loops .items).
-    if pending.Count() = 1 then
-        EmitEvent(pending[0])
-    else if pending.Count() > 1 then
-        EmitEvent({ kind: "batch", items: pending })
-    end if
+    FlushBatchedEvents(pending)
 
     if closed then
         ' MJ-8: the server said goodbye - the ladder re-dials (a
@@ -576,6 +606,20 @@ function HandleSocketEvent() as Boolean
 
     return true
 end function
+
+' MN-14 coalescing sink (S-roku-022): every scene event decoded across ONE
+' recv pass — since the drain, that pass may span several readable chunks —
+' rides a single m.top.event write: direct when there is one event, the
+' {kind:"batch"} envelope when there are several, nothing when there are
+' none. Callers run it at the end of the pass and on every death path, so a
+' mid-drain drop never strands already-decoded party traffic.
+sub FlushBatchedEvents(events as Object)
+    if events.Count() = 1 then
+        EmitEvent(events[0])
+    else if events.Count() > 1 then
+        EmitEvent({ kind: "batch", items: events })
+    end if
+end sub
 
 ' Decode one text frame and BUILD the corresponding scene-event assoc (returned to
 ' the caller, which batches all events from one ParseFrames pass into a single

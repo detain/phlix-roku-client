@@ -346,52 +346,82 @@ function WaitForConnect(host as String, port as Integer, path as String, relayTo
     return true
 end function
 
-' One socket event: append received bytes to the frame accumulator and dispatch
-' any complete frames. Returns false when the peer closed.
+' One socket event: drain EVERY readable chunk into the frame accumulator and
+' dispatch any complete frames. Returns false when the peer closed (or the
+' stream was rejected).
+'
+' [finding roku-025 / S-roku-022] twin cure of the SyncPlayTask one: a single
+' roSocketEvent can cover a burst larger than one 4096-byte Receive, and the
+' old body read exactly one chunk per event and returned — the rest of the
+' burst sat in the socket buffer with no guarantee of a follow-up event, so a
+' pending_command frame split across the chunk boundary stalled as a
+' permanent partial read (the Alexa push silently never arriving). Cure: the
+' documented drain pattern DiscoveryTask.brs:169-181 already ships —
+' IsReadable() is the non-blocking probe so Receive never stalls the thread,
+' and the drain ends when the socket stops being readable (no spin).
+'
+' MN-14 coalescing law intact: the whole drain is ONE recv pass — every
+' decoded command across chunks queues into m.pendingEvents and exactly ONE
+' event-field write lands at the end of the pass; every death path flushes
+' what already decoded before it drops.
 function HandleSocketEvent() as Boolean
-    chunk = CreateObject("roByteArray")
-    n = m.sock.Receive(chunk, 0, 4096)
-    if n = 0 then
-        return false
-    else if n < 0 then
-        return false
-    end if
     if not m.handshakeDone then return true
-    m.buffer.Append(chunk)
 
-    parsed = m.proto.ParseFrames(m.buffer)
-    ' [minors W-min95 M-ROKU-39 parity, review roku__exploiter m3 / secnet m3]
-    ' SyncPlayTask already drops on a rejected declared length (W-min93); this
-    ' hub-command socket was missing the same guard, so a hostile/compromised
-    ' relay could wedge a garbage frame header here forever without the socket
-    ' ever closing. Mirror the room-task law: rejection means desynced/hostile
-    ' peer -> drop; Run()'s BackoffAndCheckSpent handles the reconnect.
-    if parsed <> invalid and parsed.rejectedOversize = true then
-        return false
-    end if
-    if parsed <> invalid and parsed.consumed > 0 then
-        m.buffer = m.proto.RemainderBuffer(m.buffer, parsed.consumed)
-        for each frame in parsed.frames
-            HandleFrame(frame)
-            ' MN-11: a pong shortfall invalidates the socket mid-pass;
-            ' stop feeding frames - the next loop is the ladder's.
-            if m.sock = invalid then
-                ' MN-14: what already decoded still ships before the death.
-                FlushPendingEvents()
-                return false
-            end if
-        end for
-        ' MN-14: one recv pass, one event-field write.
-        FlushPendingEvents()
-    end if
-    ' [minors W-min95 M-ROKU-39, review roku__secnet m3] post-consumption residual
-    ' of an honest stream is one incomplete frame (<= MaxFrameBytes + 14-byte
-    ' header) plus at most one already-sent follow-on chunk; anything beyond the
-    ' canonical estate bound can never complete, so drop rather than buffer an
-    ' unbounded slow-drip.
-    if m.buffer.Count() > m.proto.MaxFrameBytes + 4096 + 64 then
-        return false
-    end if
+    while m.sock <> invalid and m.sock.IsReadable()
+        chunk = CreateObject("roByteArray")
+        n = m.sock.Receive(chunk, 0, 4096)
+        if n = 0 then
+            ' Peer closed mid-drain. MN-14: what already decoded ships first.
+            FlushPendingEvents()
+            return false
+        else if n < 0 then
+            ' This file's posture (unchanged): a negative read on a socket the
+            ' probe said readable is an error, not a transient — drop into the
+            ' ladder; BackoffAndCheckSpent re-dials. MN-14: flush first.
+            FlushPendingEvents()
+            return false
+        end if
+        m.buffer.Append(chunk)
+
+        parsed = m.proto.ParseFrames(m.buffer)
+        ' [minors W-min95 M-ROKU-39 parity, review roku__exploiter m3 / secnet m3]
+        ' SyncPlayTask already drops on a rejected declared length (W-min93); this
+        ' hub-command socket was missing the same guard, so a hostile/compromised
+        ' relay could wedge a garbage frame header here forever without the socket
+        ' ever closing. Mirror the room-task law: rejection means desynced/hostile
+        ' peer -> drop; Run()'s BackoffAndCheckSpent handles the reconnect.
+        if parsed <> invalid and parsed.rejectedOversize = true then
+            FlushPendingEvents()
+            return false
+        end if
+        if parsed <> invalid and parsed.consumed > 0 then
+            m.buffer = m.proto.RemainderBuffer(m.buffer, parsed.consumed)
+            for each frame in parsed.frames
+                HandleFrame(frame)
+                ' MN-11: a pong shortfall invalidates the socket mid-pass;
+                ' stop feeding frames - the next loop is the ladder's.
+                if m.sock = invalid then
+                    ' MN-14: what already decoded still ships before the death.
+                    FlushPendingEvents()
+                    return false
+                end if
+            end for
+        end if
+        ' [minors W-min95 M-ROKU-39, review roku__secnet m3] post-consumption residual
+        ' of an honest stream is one incomplete frame (<= MaxFrameBytes + 14-byte
+        ' header) plus at most one already-sent follow-on chunk; anything beyond the
+        ' canonical estate bound can never complete, so drop rather than buffer an
+        ' unbounded slow-drip. S-roku-022: the drain makes per-event arrival
+        ' volume real, so the cap is checked after every drained chunk.
+        if m.buffer.Count() > m.proto.MaxFrameBytes + 4096 + 64 then
+            FlushPendingEvents()
+            return false
+        end if
+    end while
+
+    ' MN-14: one recv pass, one event-field write — the pass is the WHOLE
+    ' drain now, so the flush sits after the loop, not after one chunk.
+    FlushPendingEvents()
     return true
 end function
 

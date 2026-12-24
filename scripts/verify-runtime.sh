@@ -18584,4 +18584,162 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo ""
+echo "=== Check 120: both co-watch sockets drain every readable chunk behind an IsReadable probe - one recv pass, one batched event write (finding roku-025 / S-roku-022) ==="
+# WHY (finding roku-025, Medium, seat S-roku-022): one roSocketEvent can cover a
+# burst larger than a single Receive. Both task sockets used to read exactly one
+# 4096-byte chunk per event and return; the rest of the burst sat in the socket
+# buffer with NO guarantee of a follow-up event, so a WebSocket frame split
+# across the chunk boundary stalled as a permanent partial read (party traffic
+# behind any busy relay died silently mid-frame; the Alexa push silently never
+# arriving). Cure: adopt the documented drain pattern DiscoveryTask.brs:169-181
+# already ships - IsReadable() is the non-blocking probe so Receive never stalls
+# the thread, and the drain ends when the socket stops being readable (no spin).
+# WHAT THIS LEG PINS (portable shape arm — the seat's acceptance bar):
+#   R1  components/SyncPlayTask.brs HandleSocketEvent: the drain loop
+#       'while m.sock.IsReadable()' encloses the three-arg Receive (probe
+#       BEFORE read), the MN-14 batch custody moved to the named sink
+#       FlushBatchedEvents (direct-when-single / batch-envelope-when-many —
+#       the coalescing law survives the restructure), and the flush census
+#       stands: 5 call sites in the body (peer-close, parse-rejection,
+#       residual-cap, pong-short-write death paths + the terminal pass-end
+#       write) so no death path can strand decoded events.
+#   R2  components/HubCommandTask.brs HandleSocketEvent: the handshake gate
+#       'if not m.handshakeDone then return true' sits BEFORE the drain (the
+#       pre-101 bytes belong to WaitForConnect, not to the frame path), the
+#       drain loop 'while m.sock <> invalid and m.sock.IsReadable()' encloses
+#       the three-arg Receive (the invalid-guard is load-bearing: HandleFrame
+#       invalidates the socket on a pong shortfall, MN-11), and the
+#       FlushPendingEvents census stands at 6 sites (five death paths + the
+#       terminal pass-end write — one pass, one write, MN-14).
+#   R3  this leg's own ledger row (docs/static-checks.md row 120 names the
+#       finding + step; CHECK-79 R4 / CHECK-119 R4 precedent).
+#   Self-probe (CHECK-65 R4 / CHECK-66 precedent): the era shape — one
+#   unguarded Receive per event — is planted in memory and MUST convict; a
+#   detector that slept through the pre-cure body is worthless.
+# NUMBERING: 120 collision-probed at 5d6ff4d (grep 'Check 120'/'CHECK120'/
+# 'CHECK-120' over scripts tests docs README.md CHANGELOG.md -> rc=1, zero
+# mentions). Highest prior header = 119.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+
+problems = []
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError as err:
+        problems.append(f"  {path} - CHECK120 R0: unreadable: {err}")
+        return None
+
+
+def fn_body(text, sig):
+    m = re.search(r"\n" + re.escape(sig) + r"\n(.*?)\n(?:end function|end sub)", text, re.S)
+    return m.group(1) if m else None
+
+
+SYNC = read("components/SyncPlayTask.brs")
+HUB = read("components/HubCommandTask.brs")
+LEDGER = read("docs/static-checks.md")
+if SYNC is None or HUB is None or LEDGER is None:
+    print("  CHECK120: inputs unreadable — the pin cannot run vacuously")
+    sys.exit(1)
+
+RECV3 = "n = m.sock.Receive(chunk, 0, 4096)"
+
+
+def drain_convictions(name, body, loop_needle, extra_before=None):
+    """The shared shape law: a drain loop whose probe sits before the read."""
+    conv = []
+    if body is None:
+        conv.append(f"  {name} - CHECK120: HandleSocketEvent vanished — the leg lost its subject")
+        return conv
+    li = body.find(loop_needle)
+    ri = body.find(RECV3)
+    if li < 0:
+        conv.append(f"  {name} - CHECK120: drain loop {loop_needle!r} lost — the socket is back to one Receive per roSocketEvent, and a burst larger than 4096 bytes strands a split frame in the kernel buffer again (roku-025)")
+    if ri < 0:
+        conv.append(f"  {name} - CHECK120: the documented three-arg Receive({RECV3!r}) drifted — keep the estate read shape inside the drain")
+    if li >= 0 and ri >= 0 and li > ri:
+        conv.append(f"  {name} - CHECK120: the Receive sits BEFORE the IsReadable probe — the drain must probe first (the DiscoveryTask.brs:169-181 pattern); a read-then-probe loop is the old stall wearing the loop as makeup")
+    if extra_before is not None:
+        ei = body.find(extra_before[0])
+        if ei < 0:
+            conv.append(f"  {name} - CHECK120: {extra_before[1]!r} lost")
+        elif li >= 0 and ei > li:
+            conv.append(f"  {name} - CHECK120: {extra_before[1]!r} must sit BEFORE the drain loop, not inside or after it")
+    return conv
+
+
+# ---- R1 SyncPlayTask ------------------------------------------------------
+conv = drain_convictions("components/SyncPlayTask.brs",
+                         fn_body(SYNC, "function HandleSocketEvent() as Boolean"),
+                         "while m.sock.IsReadable()")
+sb = fn_body(SYNC, "function HandleSocketEvent() as Boolean")
+if sb is not None:
+    n = sb.count("FlushBatchedEvents(pending)")
+    if n != 5:
+        conv.append(f"  components/SyncPlayTask.brs - CHECK120 R1: {n}/5 FlushBatchedEvents(pending) call sites in the body — the batched events must ship at the pass end AND on EVERY death path (peer-close, parse-rejection, residual-cap, pong-short-write + terminal); a death path without the flush strands decoded party traffic (MN-14 custody across the drain)")
+sink = fn_body(SYNC, "sub FlushBatchedEvents(events as Object)")
+if sink is None:
+    conv.append("  components/SyncPlayTask.brs - CHECK120 R1: the FlushBatchedEvents sink vanished — the MN-14 one-write-per-pass law needs its named home (direct-when-single, batch-envelope-when-many)")
+else:
+    for needle in ('if events.Count() = 1 then', 'EmitEvent(events[0])',
+                   'EmitEvent({ kind: "batch", items: events })'):
+        if needle not in sink:
+            conv.append(f"  components/SyncPlayTask.brs - CHECK120 R1: the sink lost {needle!r} — the coalescing envelope shape is the scene's contract (PlayerScene loops .items)")
+problems += conv
+
+# ---- R2 HubCommandTask ----------------------------------------------------
+conv = drain_convictions("components/HubCommandTask.brs",
+                         fn_body(HUB, "function HandleSocketEvent() as Boolean"),
+                         "while m.sock <> invalid and m.sock.IsReadable()",
+                         extra_before=("if not m.handshakeDone then return true",
+                                       "the handshake gate ahead of the drain"))
+hb = fn_body(HUB, "function HandleSocketEvent() as Boolean")
+if hb is not None:
+    n = hb.count("FlushPendingEvents()")
+    if n != 6:
+        conv.append(f"  components/HubCommandTask.brs - CHECK120 R2: {n}/6 FlushPendingEvents() call sites in the body — the MN-14 queue must flush at the pass end AND on EVERY death path (peer-close, negative read, parse-rejection, pong-shortfall mid-loop, residual-cap + terminal)")
+problems += conv
+
+# ---- R3 ledger self-pin ---------------------------------------------------
+if not re.search(r"(?m)^\|\s*120\s*\|.*S-roku-022", LEDGER):
+    problems.append("  docs/static-checks.md - CHECK120 R3: the checks ledger lost the row 120 S-roku-022 carrier (the docs pair; CHECK-79 R4 / CHECK-119 R4 precedent)")
+
+# ---- self-probe: the era shape MUST convict -------------------------------
+era = ("    chunk = CreateObject(\"roByteArray\")\n"
+       "    n = m.sock.Receive(chunk, 0, 4096)\n"
+       "    if n < 0 then\n"
+       "        return true\n"
+       "    end if\n"
+       "    m.buffer.Append(chunk)\n")
+planted = drain_convictions("era-plant", era, "while m.sock.IsReadable()")
+if not planted:
+    problems.append("  CHECK120 self-probe: the planted era body (one unguarded Receive per event — the exact roku-025 shape) sailed through — the detector cannot re-convict the stall it exists to catch")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK120: %d read-drain custody pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK120: both co-watch sockets drain every readable chunk behind the")
+print("           documented IsReadable probe (DiscoveryTask pattern), the hub")
+print("           gate keeps the handshake bytes out of the frame path, and the")
+print("           MN-14 one-pass-one-write law ships through its named flush")
+print("           sinks on every death path - a burst-over-4096 partial-frame")
+print("           stall is now shape-impossible; era-plant self-probe green")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))
