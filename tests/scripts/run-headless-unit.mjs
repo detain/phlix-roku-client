@@ -185,6 +185,13 @@ const ALLOWED = [
     // HandleTranscodePollDegraded/TranscodePollFailureBudget/
     // startTranscodePollTimer); eleventh PlayerScene door entry, per-test runs.
     "PlayerSceneTranscodePollExit",
+    // S-roku-002: the Up Next stop-custody law (a firmware "stopped"
+    // arriving under the end-of-playback fallback or with the card shown
+    // finalizes the session but never runs ClosePlayer - the card's own
+    // close law owns the egress) is component scope (OnPlayerStateChange
+    // stopped arm / OnUpNextCancel); twelfth PlayerScene door entry,
+    // per-test runs.
+    "PlayerSceneUpNextStopCustody",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -435,6 +442,11 @@ const EXTRA_SOURCES = {
     // PlayerScene entry, one component per suite (brs refuses duplicate
     // global fns across components).
     PlayerSceneTranscodePollExit: ["components/PlayerScene.brs"],
+    // S-roku-002 door: the stopped-arm Up Next custody guard is component
+    // scope (OnPlayerStateChange/OnUpNextCancel); twelfth PlayerScene entry,
+    // one component per suite (brs refuses duplicate global fns across
+    // components).
+    PlayerSceneUpNextStopCustody: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],

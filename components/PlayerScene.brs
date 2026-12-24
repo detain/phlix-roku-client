@@ -792,6 +792,22 @@ sub OnPlayerStateChange(event as Object)
         ' dismissal - plain errors close normally, the session-expired one
         ' runs the sign-in ceremony. Both become an explained stop.
         if IsErrorDialogVisible() then return
+        ' [S-roku-002, phlix-roku-002] The Up Next custody arm. The end-of-
+        ' playback fallback (OnPositionUpdate) and the T-10 card presenter keep
+        ' the scene open ON PURPOSE: the card's own close law (OnUpNextCancel,
+        ' the auto-advance, OnUpNextPlayNow) owns the egress. But on the very
+        ' firmware families the fallback exists for, the node ALSO emits a
+        ' real "stopped" around end-of-playback, and this arm used to run
+        ' ClosePlayer under the visible card - the same defect R4.4 cured
+        ' inside the fallback body, now arriving from the event side. The stop
+        ' is already finalized above (idempotent per the S-roku-07 ordering
+        ' law, so the fallback's own StopPlayback and this one cannot
+        ' double-send); only the egress is gated, beside the error-dialog arm
+        ' and mirroring the switchingQuality suppression at the head of this
+        ' branch. BACK still exits (OnBackPressed closes directly, as under
+        ' the switch guard), and so does the card's Cancel.
+        if m.endOfPlaybackFallbackFired then return
+        if m.upNextCardShown then return
         ClosePlayer()
     else if state = "finished" then
         ' Playback reached the end naturally — send completion before tearing down.
