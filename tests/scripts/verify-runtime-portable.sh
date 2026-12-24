@@ -269,6 +269,11 @@ cp "$REAL_REPO/docs/BLOCKED_R0.1.md" "$FAKE_REPO/docs/BLOCKED_R0.1.md"
 cp "$REAL_REPO/docs/BLOCKED_R0.8.md" "$FAKE_REPO/docs/BLOCKED_R0.8.md"
 cp "$REAL_REPO/docs/device-verification.md" "$FAKE_REPO/docs/device-verification.md"
 cp "$REAL_REPO/docs/image_generation_info.md" "$FAKE_REPO/docs/image_generation_info.md"
+# CHECK118 (S-roku-017): the port-truth leg reads docs/testing.md (its cured
+# block is an R2 truth carrier and an R3 mandatory member); without it the
+# CI-layout positive run would convict 'truth carrier vanished' — the
+# new-files-join-the-stage-list law (:213 comment).
+cp "$REAL_REPO/docs/testing.md" "$FAKE_REPO/docs/testing.md"
 # Check 44 (M-ROKU-11 completion) pins the task-thread version leaf in
 # source/lib/SyncPlayProtocol.brs (the two task components ride via cp -a).
 cp "$REAL_REPO/source/lib/SyncPlayProtocol.brs" "$FAKE_REPO/source/lib/SyncPlayProtocol.brs"

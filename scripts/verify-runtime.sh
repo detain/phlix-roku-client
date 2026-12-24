@@ -18230,4 +18230,134 @@ PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+# =============================================================================
+echo "=== Check 118: the port literals across the shipped doc surface stay the adjudicated truth (S-roku-017 / roku-018) ==="
+# NUMBERING: 118 is the next-free check at mint time (highest existing 117; the
+# grep census for 'Check 118'/'CHECK118' was zero before this insert). Rebase
+# collisions rotate the number per the CHECK54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: CHECK-107-117 carrier precedent — the
+# reviews/exec/changelog-bank/phlix-roku-client/ fold owns step entries.
+# WHY: the 2026-10-30 bracket-note in docs/BLOCKED_R0.1.md fabricated a claim
+# that Roku's BrightScript debug console moved off port 8080 to the device's
+# system-log stream; review M-ROKU-21 retracted it (2026-11-02/03, adjudicated
+# truth: the console has always been 8080) with the census "zero live-doc
+# 8085-console claims remain". docs/testing.md later re-grew the fiction
+# (finding roku-018): it restated the move, disparaged
+# docs/device-verification.md's CORRECT 8080 cite as pre-move, and sent the
+# verdict stream to the wrong port. This leg pins the adjudicated literals
+# (8060 ECP / 8080 debug console) across the shipped doc surface, so a
+# paste-back reddens the gate instead of re-aging the docs (CHECK-75's
+# one-time-prose-surgery lesson, applied to the port class).
+# SELF-BURN (CHECK-69/71/75 law): the banned number is assembled from adjacent
+# fragments so neither this script nor its twin carries a contiguous needle;
+# the verbatim forms live only in docs/static-checks.md row 118 (the ledger,
+# excluded from R1) and inside the retraction note in docs/BLOCKED_R0.1.md
+# (the adjudication file is the second quote-carrier by design), plus
+# CHANGELOG.md verbatim history (outside the scan by law).
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import glob, io, os, re, sys
+
+
+def read(path):
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+problems = []
+
+# ---- R1: the fabricated console port number stays extinct on live prose ----
+BANNED = "80" + "85"  # SELF-BURN: assembled from adjacent fragments
+# Quote-carriers R1 deliberately excludes: the ledger row that names the
+# banned class verbatim, and the adjudication whose bracket-note quotes the
+# fiction in order to retract it. CHANGELOG.md is outside the scan entirely
+# (verbatim-history law, CHECK-75 precedent).
+CARRIERS = {"docs/static-checks.md", "docs/BLOCKED_R0.1.md"}
+FILES = ["Makefile", "README.md", "CLAUDE.md", "DEVELOPER.md"]
+FILES += [f for f in sorted(glob.glob("docs/*.md")) if f not in CARRIERS]
+
+for path in FILES:
+    src = read(path)
+    if src is None:
+        problems.append("CHECK118 R1: scan member " + path + " unreadable")
+        continue
+    for i, line in enumerate(src.splitlines(), 1):
+        if BANNED in line:
+            problems.append(
+                "  " + path + ":" + str(i) + " - CHECK118 R1: the fabricated "
+                "debug-console port (the device's system-log stream re-pasted "
+                "as the console) is back on the shipped doc surface — the "
+                "BLOCKED_R0.1 adjudication (review M-ROKU-21) settled that "
+                "Roku's debug console is 8080; cure the prose, never re-grow "
+                "this claim"
+            )
+
+# ---- R2: the adjudicated truth literals stay positively present -------------
+# The flip side of R1: the leg cannot be satisfied by deleting the port prose
+# it protects. Each carrier keeps the exact phrase the adjudication credits.
+TRUTH = [
+    ("README.md", "Debug via telnet on port 8080"),
+    ("README.md", "Control Protocol (ECP) :8060"),
+    ("docs/debugging.md", "The console (telnet, port 8080)"),
+    ("docs/debugging.md", "ECP router (port 8060)"),
+    ("docs/device-verification.md", "debug console listens on **port 8080**"),
+    ("docs/BLOCKED_R0.1.md", "8080, as README.md:380"),
+    ("docs/testing.md", "it is right about the ports"),
+    ("docs/testing.md", "console at port 8080"),
+    ("docs/testing.md", "Port 8060 is ECP only"),
+]
+for path, needle in TRUTH:
+    src = read(path)
+    if src is None:
+        problems.append("CHECK118 R2: truth carrier " + path + " vanished")
+        continue
+    if needle not in src:
+        problems.append(
+            "  " + path + " - CHECK118 R2: the adjudicated port-truth needle "
+            + repr(needle) + " vanished — the doc surface must keep stating "
+            "8060 ECP / 8080 debug console, not merely avoid the fiction"
+        )
+
+# ---- R3: the scan cannot go vacuous ------------------------------------------
+# Mandatory members: both quote-carriers and the three truth docs the
+# adjudication credits. If the surface changes shape, rotate in lockstep.
+for path in sorted(CARRIERS | {"README.md", "docs/testing.md",
+                               "docs/device-verification.md",
+                               "docs/debugging.md"}):
+    if not os.path.isfile(path):
+        problems.append(
+            "CHECK118 R3: required carrier " + path + " vanished — the doc "
+            "surface changed shape; rotate this leg in lockstep, never let "
+            "it shrink silently")
+DOCS_N = len(glob.glob("docs/*.md"))
+if DOCS_N < 12:
+    problems.append(
+        "CHECK118 R3: the docs glob observed " + str(DOCS_N) + " files "
+        "(floor 12, measured 15 at mint) — the glob or the tree changed "
+        "shape; rotate with disclosure, never let this leg go vacuous")
+
+# ---- R4: the docs pair — this leg's ledger row exists ------------------------
+doc = read("docs/static-checks.md")
+if doc is None or not re.search(r"(?m)^\|\s*118\s*\|.*S-roku-017", doc):
+    problems.append("CHECK118 R4: docs/static-checks.md lost the row 118 "
+                    "S-roku-017 carrier (the docs pair)")
+
+if problems:
+    for x in problems:
+        print("VIOLATION: " + x)
+    sys.exit(1)
+print("  the shipped doc surface keeps the adjudicated port truth:")
+print("  8060 ECP / 8080 debug console across README, debugging.md,")
+print("  device-verification.md and the corrected testing.md block,")
+print("  the BLOCKED_R0.1 adjudication line intact, and the fabricated")
+print("  console-port number extinct outside the two quote-carriers")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 exit $((VIOLATIONS))

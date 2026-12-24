@@ -52,9 +52,14 @@ The password is the one you set while enabling developer mode — README
 "Installation §1" carries the full device-side sequence (Home×3, Up×2,
 Right/Left/Right, Left, Right; enable the Development Application Installer,
 accept the license, set the password). `docs/device-verification.md` §1 is the
-same flow; telnet debug output on port 8085 is what streams the verdicts back
-(Roku moved the debug console 8080→8085; the port-8080 cite in
-`docs/device-verification.md` predates that move — the rooibos CLI dials 8085).
+same flow, and it is right about the ports: telnet debug output on the debug
+console at port 8080 — the dev channel's payload surface, where BrightScript
+`print` streams — is what carries the verdicts back. The "console moved off
+8080" story that briefly lived in this paragraph was a fabricated port
+fiction, retracted by the `docs/BLOCKED_R0.1.md` adjudication (review
+M-ROKU-21): Roku's debug console has always been 8080. Port 8060 is ECP only
+(launch/keypress/query) — it is not a console. CHECK-118 pins these port
+literals across `docs/`.
 
 ## Running the suite on a device
 
