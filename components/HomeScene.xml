@@ -82,14 +82,65 @@
                     visible="false"
                     id="adminButton" />
         </Rectangle>
-        <!-- Continue Watching rail (single row, hidden until populated) -->
-        <Label height="36" width="1200" translation="[40,104]"
+        <!-- Continue Watching rail (single row, hidden until populated)
+             [S-roku-070 / roku-086] LEFT RHYTHM: the heading sat at x=40
+             while its grid started at x=0 — the label floated 40px right of
+             the cell column it names, and the first cell drew hard against
+             the plane edge, 64px inside the left overscan band. Both now
+             ride x=64, the MN-9 / CHECK85 R2 safe origin the brand label
+             ([64,36]) and libraryLabel ([64,448]) already sit on, so the
+             home column keeps ONE left rhythm (M-ROKU-30 precedent: pick
+             one rhythm, keep every edge inside the 1280 plane).
+             Width arithmetic: the rail is 5 x 220px posters on a 240px pitch
+             = 1180 of content, so once x moved to 64 the old 1280 box would
+             have claimed 64px of off-canvas space. The box trims to 1216 —
+             cells draw 64..1244 and the box ends flush with the plane at
+             1280, leaving 36px right of the last cell for focus chrome (the
+             old box had 100px of that slack, at [0,1280]). Disclosed
+             residual: the fifth cell's right edge stands 28px past the safe
+             band's 1216. The alternative that fits the band exactly trims
+             the box to 1152 and CLIPS that poster by 28px — a worse trade
+             than 28px of FFA intrusion on a scrollable rail — and cell size
+             and pitch stay byte-identical to the code-built twins either
+             way.
+             [S-roku-070 / roku-080] DECODE SCOPING, and why no load* hint is
+             pasted here: loadWidth/loadHeight/loadDisplayMode are POSTER
+             fields — Roku's type table (vendored at
+             node_modules/brighterscript/dist/roku-types/data.json) documents
+             loadWidth on `poster` alone, and the DetailScene.xml <Poster
+             id="posterImage"> this finding cited as the template is indeed a
+             Poster. PosterGrid descends from ArrayGrid and has no such
+             field, so pasting the pair on a grid is a device-side
+             unknown-field error that NO host gate catches — measured at this
+             commit: bsc exits 0 with loadWidth="220" loadHeight="280"
+             loadDisplayMode="scaleToFit" planted on continueGrid (bsc checks
+             no XML attribute names), and make validate-xml passes it too.
+             The scoping the finding wants is already shipped twice over:
+             basePosterSize [220,280] with useAtlas at its documented default
+             true (the texture atlas packs each poster at the cell size), and
+             the RT-004 windowed lazy family — SetLazyPosterUrl /
+             ActivateVisibleRange in HomeScene.brs — which never assigns a
+             URL outside the visible window at all. The one documented grid
+             lever, posterDisplayMode, is inert while useAtlas is true ("if
+             useAtlas is set to false" per its own table entry), so buying it
+             means switching the atlas optimization off — a net loss of the
+             very memory this finding exists to protect. Nothing is added;
+             the law is written where the next editor meets it.
+             DISCLOSED TWIN: BuildSlotRail mints the mostWatched /
+             recentlyAdded rails at the OLD geometry ([40,104] label,
+             [0,144] grid) and its own comment recites those numbers. That
+             file is locked to S-roku-059/-075 (and soft-prereq S-roku-012),
+             not to this step, so the mirror is a named follow-up; the four
+             slot rails share ONE screen slot (CHECK32 R2 +
+             HideSlotRailSiblings), so two rhythms are never on screen at the
+             same time. -->
+        <Label height="36" width="1152" translation="[64,104]"
                text="Continue Watching"
                font="font:MediumBoldSystemFont"
                color="#FFFFFF"
                visible="false"
                id="continueLabel" />
-        <PosterGrid height="300" width="1280" translation="[0,144]"
+        <PosterGrid height="300" width="1216" translation="[64,144]"
                     numColumns="5" numRows="1"
                     itemSpacing="[20, 15]"
                     basePosterSize="[220, 280]"
@@ -98,7 +149,7 @@
         </PosterGrid>
 
         <!-- Up Next rail (R7.2) — shares the Continue Watching slot (label
-             [40,104] / grid [0,144]). The 720p home layout hosts exactly ONE
+             [64,104] / grid [64,144]). The 720p home layout hosts exactly ONE
              top rail above the Libraries row; the old [40,448]/[0,488]
              placement stacked this rail byte-identically onto libraryLabel
              ([40,448]) and inside libraryGrid's footprint ([0,484]+200), and
@@ -106,14 +157,20 @@
              could reach [review roku__casualgamer M6]. Continue Watching
              wins the slot when it has items; Up Next only surfaces in the
              empty slot (both loaders enforce the exclusion in
-             HomeScene.brs; scripts/verify-runtime.sh CHECK32 pins it). -->
-        <Label height="36" width="1200" translation="[40,104]"
+             HomeScene.brs; scripts/verify-runtime.sh CHECK32 pins it).
+             [S-roku-070 / roku-086] CHECK32 R2 pins this pair's translation
+             EQUAL to the continue pair's (shared slot by design), so the
+             slot's left rhythm moves as one: both ride x=64 with the grid
+             box trimmed 1280 -> 1216. See the Continue Watching rail above
+             for the arithmetic and for the roku-080 decode-scoping note (no
+             load* hint is a legal PosterGrid attribute). -->
+        <Label height="36" width="1152" translation="[64,104]"
                text="Up Next"
                font="font:MediumBoldSystemFont"
                color="#FFFFFF"
                visible="false"
                id="upNextLabel" />
-        <PosterGrid height="300" width="1280" translation="[0,144]"
+        <PosterGrid height="300" width="1216" translation="[64,144]"
                     numColumns="5" numRows="1"
                     itemSpacing="[20,15]"
                     basePosterSize="[220,280]"
