@@ -639,12 +639,28 @@ function BuildSceneEvent(jsonText as String, wireBytes as Object) as Object
         ' t1 echoed client_time, t2 server_time (server receive). t4 = NowMs().
         ' MJ-15: t1 is OUR monotonic stamp echoed verbatim; t4 rides the same
         ' base, so rtt = t4 - t1 cannot be forged by an NTP step mid-flight.
+        ' [phlix-roku-024] S-roku-006: t2 is a STAMP, not a position — it is
+        ' read through the epoch trust windows (SPEC §4.5: the pong's
+        ' server_time is epoch MILLISECONDS on both carriers) and an unsane
+        ' one never reaches the sampler. The old `ReadLong(..., 0&)` handed a
+        ' missing/zero server_time straight to AddPong, where offset = t2 - t1
+        ' + rtt/2 stored -t1-scale garbage that then rode the weighted mean,
+        ' the variance gate and every adjusted_ms for the whole rolling
+        ' window; a seconds-scaled stamp passed the same way and teleported
+        ' the group clock ~1000x. The sampler refuses both shapes at its own
+        ' door now (AddPong), so this arm's flag is the announcement, not the
+        ' only defence.
         t1 = ReadLong(msg, "client_time", m.lastPingT1)
-        t2 = ReadLong(msg, "server_time", 0&)
-        m.proto.AddPong(t1, t2, m.proto.NowMonoMs())
+        t2Reported = ReadStampReported(msg, "server_time", 0&)
+        pongSane = (not t2Reported.degraded)
+        if pongSane then
+            m.proto.AddPong(t1, t2Reported.value, m.proto.NowMonoMs())
+        else
+            print "SyncPlay warning: time_pong carries no sane server_time - the offset sampler skipped this sample [phlix-roku-024]"
+        end if
         ' MJ-8: the route answered - the pong watchdog restarts.
         m.missedPings = 0
-        return { kind: "timesync", offset: m.proto.GetOffset(), stable: m.proto.IsStable() }
+        return { kind: "timesync", offset: m.proto.GetOffset(), stable: m.proto.IsStable(), clock_fallback: not pongSane }
 
     else if t = "syncplay_group_state" then
         yourId = ""
@@ -677,7 +693,12 @@ function BuildSceneEvent(jsonText as String, wireBytes as Object) as Object
         ' drift math silently degrades to the LOCAL wall clock. Announce it
         ' (content-free, MN-22 family) and flag the event at the node boundary
         ' instead of letting the substitution hide.
-        serverStamp = ReadLongReported(msg, "server_time", NowMs())
+        ' [phlix-roku-038] S-roku-006: the STAMP reader, not the position one.
+        ' The dial path (SyncPlayProtocol.SpecSceneEvent) already ran this
+        ' field through the epoch trust windows; these three arms passed the
+        ' raw stamped value, so a seconds-scale server_time landed ~1000x
+        ' small and every group correction computed against a bogus 'now'.
+        serverStamp = ReadStampReported(msg, "server_time", NowMs())
         serverTimeMs = serverStamp.value
         if serverStamp.degraded then
             print "SyncPlay warning: playback frame carries no usable server_time - drift math rides local wall clock [phlix-roku-061]"
@@ -978,9 +999,11 @@ end sub
 ' extraction (Integer -> Long promotion; Float/Double truncation), so VALUES
 ' are unchanged for every existing caller; it simply happens one level down,
 ' where brs (which ENFORCES the declared return type at runtime - the era
-' return-custody class) and firmware agree. The truncation difference on
-' NEGATIVE floats (Int floors, firmware truncates toward zero) is unreachable
-' on the wire: position/server_time/client_time fields are non-negative ms.
+' return-custody class) and firmware agree. The 64-bit narrowing now rides the
+' SSOT's AsLong64 parameter boundary (truncation toward zero on both engines,
+' measured on brs 0.45), not an Int() hop — and the fractional-input case that
+' difference could show is unreachable on the wire anyway: position/
+' server_time/client_time fields are non-negative ms.
 function ReadLong(msg as Object, key as String, dflt as LongInteger) as LongInteger
     reported = ReadLongReported(msg, key, dflt)
     return reported.value
@@ -992,20 +1015,39 @@ end function
 ' server-clocked drift math to client time — the caller must be able to tell.
 ' Value field: LongInteger-promoted exactly as the old ReadLong return was.
 function ReadLongReported(msg as Object, key as String, dflt as LongInteger) as Object
+    return ReadMsReported(msg, key, dflt, false)
+end function
+
+' [phlix-roku-038] S-roku-006: the STAMP sibling of ReadLongReported — the
+' same reported shape, but the value passes the epoch trust windows first.
+' A server_time is NOT a position: SPEC §4.2 lets the :8097 server stamp its
+' own time() SECONDS on a server-written playback frame (phlix-server
+' src/Session/SyncPlay/SyncPlayManager.php echoes the client stamp when the
+' payload carries one and stamps time() when it does not), so a plain widen
+' lands ~1000x small and every group correction computes against a bogus
+' 'now'. The dial path already read through that window
+' (SyncPlayProtocol.ProtoServerTimeMs); the play/pause/seek arms did not —
+' this is the same table, reached with the degraded carrier S-roku-35's
+' clock_fallback law needs.
+function ReadStampReported(msg as Object, key as String, dflt as LongInteger) as Object
+    return ReadMsReported(msg, key, dflt, true)
+end function
+
+' ONE coercion table for both readers, delegating to the module-level SSOT in
+' source/lib/SyncPlayProtocol.brs (this component's XML carries that file in
+' its script closure, so the party leg and the protocol share one home). The
+' old body's Float/Double arm ended `Int(v) + 0&`: Roku Int() is a SIGNED
+' 32-BIT Integer, so an epoch-ms float (1.764e12) low-32-wraps on firmware to
+' -1231558656 while the carrier still answered degraded:false — finding
+' roku-006, the High this step exists for. Values are unchanged for every
+' magnitude the old table handled right; the wrap class is where it bites.
+' @param epochWindow Boolean - true for a server_time stamp (scale decided by
+'        magnitude), false for a position/duration (already ms, plain widen)
+function ReadMsReported(msg as Object, key as String, dflt as LongInteger, epochWindow as Boolean) as Object
     if not msg.DoesExist(key) then return { value: dflt, degraded: true }
-    v = msg[key]
-    if v = invalid then return { value: dflt, degraded: true }
-    tp = type(v)
-    if tp = "Integer" or tp = "roInt" then
-        return { value: v + 0&, degraded: false }
-    end if
-    if tp = "LongInteger" or tp = "roLongInteger" then
-        return { value: v, degraded: false }
-    end if
-    if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
-        return { value: Int(v) + 0&, degraded: false }
-    end if
-    return { value: dflt, degraded: true }
+    reported = NormalizeMsReported(msg[key], epochWindow)
+    if reported.degraded then return { value: dflt, degraded: true }
+    return { value: AsLong64(reported.value), degraded: false }
 end function
 
 ' Read a string JSON field with a default. Guards DoesExist + invalid + type.

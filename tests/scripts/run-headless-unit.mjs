@@ -264,6 +264,17 @@ const ALLOWED = [
     // StreamLimitRetryDelay/StreamLimitRetryBudget); sixteenth PlayerScene
     // door entry, per-test runs.
     "PlayerSceneAccessUnlock",
+    // S-roku-006: the epoch-safe ms normalization SSOT (findings roku-006
+    // High, roku-023, roku-024, roku-038) — one table (NormalizeMsReported in
+    // source/lib/SyncPlayProtocol.brs) with an Int64 float arm + degraded
+    // flag, reached from BOTH scopes: the protocol's ProtoNum/
+    // ProtoServerTimeMs and the task's ReadLongReported/ReadStampReported.
+    // Legs pin the vectors (1.7e12 float kept, zero refused, seconds scaled
+    // exactly), the pong sampler's sub-epoch refusal, the play/pause/seek
+    // stamp normalization, and the single-path agreement between the scopes.
+    // Component scope (BuildSceneEvent/ReadMsReported); sixth SyncPlayTask
+    // door entry, per-test runs.
+    "SyncPlayMsSsotLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -521,6 +532,13 @@ const EXTRA_SOURCES = {
     // top-level fns in the task component; the symbol index auto-resolves
     // the source/lib/SyncPlayProtocol.brs closure (same door family).
     SyncPlayTaskDrainCustody: ["components/SyncPlayTask.brs"],
+    // S-roku-006 door: the ms-SSOT task readers (ReadMsReported/
+    // ReadStampReported/ReadLong/ReadLongReported) + the pong + play/pause/
+    // seek BuildSceneEvent arms are top-level fns in the task component; the
+    // symbol index auto-resolves the source/lib/SyncPlayProtocol.brs closure
+    // (same door family). The module-level SSOT itself (NormalizeMsReported/
+    // AsLong64) is reached through that closure as real product code.
+    SyncPlayMsSsotLaws: ["components/SyncPlayTask.brs"],
     // S-roku-022 twin door: the hub-command drain + MN-14 queue custody are
     // top-level fns in the hub task component; same closure family.
     HubCommandTaskDrainCustody: ["components/HubCommandTask.brs"],

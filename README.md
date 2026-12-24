@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **66 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **67 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -589,6 +589,7 @@ tests/
 │   ├── Storage.test.brs
 │   ├── SyncPlayErrors.test.brs
 │   ├── SyncPlayJoinCode.test.brs
+│   ├── SyncPlayMsSsotLaws.test.brs  # epoch-safe ms normalization SSOT (findings roku-006/023/024/038): one NormalizeMsReported table for both scopes — Int64 float arm + degraded flag, epoch windows scale/refuse, pong sampler gate, playback stamp normalization, single-path agreement (S-roku-006)
 │   ├── SyncPlayProtocol.test.brs
 │   ├── SyncPlayTaskDrainCustody.test.brs  # party socket read-drain custody (finding roku-025): IsReadable-probed burst drain, split frame completes in one event on the REAL parser, would-block/peer-close/pong-short-write/residual-cap arms, one batched field write per pass (S-roku-022)
 │   ├── SyncPlayTaskInboundLaws.test.brs

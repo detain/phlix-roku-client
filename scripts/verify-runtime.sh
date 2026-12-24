@@ -14030,10 +14030,17 @@ for needle in (
         missing3.append(f"protocol: {needle[:52]}")
 for needle in (
     "t1 = m.proto.NowMonoMs()",
-    "m.proto.AddPong(t1, t2, m.proto.NowMonoMs())",
 ):
     if needle not in SYNC:
         missing3.append(f"task: {needle}")
+# The pong CALL SITE, shape-matched (S-roku-006 rotation): MN-15's law is the
+# third argument — t4 must ride the monotonic base, never the wall clock. The
+# second argument used to be the bare `t2`; the roku-024 cure reads server_time
+# through the epoch trust window first, so the argument is now the reported
+# value. A literal `t1, t2,` needle would convict the CURE while the law it
+# guards is intact, so the leg keys on what MN-15 actually owns.
+if re.search(r"m\.proto\.AddPong\(\s*t1\s*,\s*[^,()]+\s*,\s*m\.proto\.NowMonoMs\(\)\s*\)", SYNC) is None:
+    missing3.append("task: no pong call hands AddPong (t1, <stamp>, m.proto.NowMonoMs()) — the monotonic t4 MN-15 requires is gone (if the t2 carrier changed deliberately, rotate this needle WITH the law)")
 if "synchronizedNow# = NowMs() + m.currentOffset" in PROTO:
     missing3.append("the adjusted-position math is back on the wall clock")
 if "m.proto.AddPong(t1, t2, NowMs())" in SYNC:

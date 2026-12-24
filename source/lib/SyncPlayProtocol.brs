@@ -1069,15 +1069,19 @@ function SyncPlayProtocol() as Object
             return dflt
         end function
 
+        ' [phlix-roku-023] S-roku-006: the float arm used to be `Int(v) + 0&`,
+        ' the same epoch-ms wrap roku-006 convicts in the task's reader — a
+        ' timestamp/position arriving as a JSON float above 2^31 low-32-wraps
+        ' on firmware while the carrier still looked clean. This is now a thin
+        ' wrapper over the module-level SSOT (NormalizeMsReported, plain-widen
+        ' mode: a position/duration is already ms, so no scale guess). Values
+        ' are unchanged for every magnitude the old table handled right; the
+        ' Float/Double arm is where the cure bites.
         ProtoNum: function(msg as Object, key as String, dflt as LongInteger) as LongInteger
             if not msg.DoesExist(key) then return dflt
-            v = msg[key]
-            if v = invalid then return dflt
-            tp = type(v)
-            if tp = "LongInteger" or tp = "roLongInteger" then return v
-            if tp = "Integer" or tp = "roInt" then return v + 0&
-            if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then return Int(v) + 0&
-            return dflt
+            reported = NormalizeMsReported(msg[key], false)
+            if reported.degraded then return dflt
+            return AsLong64(reported.value)
         end function
 
         ProtoFlag: function(msg as Object, key as String) as Boolean
@@ -1135,44 +1139,27 @@ function SyncPlayProtocol() as Object
         ' LongInteger-declared return statically rejects (measured; the
         ' declaration performs no coercion in either runtime - brs
         ' measured NO boxing of the returned numbers).
+        ' [S-roku-006] 2026-12-24 - SSOT delegation (findings roku-006/023/024/
+        ' 038). The window table lived HERE and nowhere else, which is exactly
+        ' why the family survived: the task's ReadLongReported and this module's
+        ' ProtoNum each kept their own `Int(v) + 0&` float arm, and the pong leg
+        ' read server_time past this helper entirely. The windows now have ONE
+        ' home - module-level NormalizeMsReported (epochWindow := true) - which
+        ' every ms reader on the wire calls, from either scope (the task's XML
+        ' script closure carries this file). Values are byte-identical to the
+        ' inlined table for every input shape (an Integer-kind stamp cannot
+        ' reach the >=1e12 arm on firmware, so the seconds band decides it both
+        ' ways); an unsane stamp keeps its honest local NowMs() estimate.
+        ' @return Dynamic - see the fix2 width law above; the SSOT returns
+        '         LongInteger-kind for an integral stamp and leaves a
+        '         fractional pass-through IEEE-64, coerced 64-bit-wide only at
+        '         the consumer's LongInteger boundary (AsLong64).
         ProtoServerTimeMs: function(msg as Object, key as String) as Dynamic
-            stamp = NowMs()
             if msg.DoesExist(key) then
-                v = msg[key]
-                tp = type(v)
-                if tp = "Integer" or tp = "roInt" then
-                    ' Live integer shape is the server time() seconds echo
-                    ' (epoch seconds fit Int32 until year 2038; firmware
-                    ' Integer cannot hold >=1e12 - that IS the wrap class).
-                    ' The 1000& literal widens the product 64-bit-safe.
-                    if v >= 1000000000 and v < 4000000000 then stamp = v * 1000&
-                else if tp = "LongInteger" or tp = "roLongInteger" then
-                    ' Live ms echo arrives LongInteger-kind on :8097 -
-                    ' zero-hop widen-through with the 0& literal.
-                    if v >= 1000000000000# then
-                        stamp = v + 0&
-                    else if v >= 1000000000# and v < 4000000000# then
-                        stamp = v * 1000&
-                    end if
-                else if tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble" then
-                    ' Defensive fractional pass-through (client.ts
-                    ' serverTimeToMs does plain number math, no floor):
-                    ' the fresh msg[key] read lands UNNARROWED in u so bsc
-                    ' keeps the widening arithmetic Dynamic-clean (an
-                    ' Object-declared return instead BOXES the number as
-                    ' roDouble and breaks every consumer comparison -
-                    ' both measured on fix2 candidates). IEEE-64 all the
-                    ' way; coercion happens only at the 64-bit
-                    ' GetAdjustedPositionMs LongInteger parameters.
-                    u = msg[key]
-                    if u >= 1000000000000# then
-                        stamp = u + 0&
-                    else if u >= 1000000000# and u < 4000000000# then
-                        stamp = u * 1000&
-                    end if
-                end if
+                reported = NormalizeMsReported(msg[key], true)
+                if not reported.degraded then return reported.value
             end if
-            return stamp
+            return NowMs()
         end function
 
         ' -----------------------------------------------------------------
@@ -1190,6 +1177,22 @@ function SyncPlayProtocol() as Object
         ' @param t2 LongInteger - server_time (ms)
         ' @param t4 LongInteger - local receive time (ms)
         AddPong: function(t1 as LongInteger, t2 as LongInteger, t4 as LongInteger) as Void
+            ' [S-roku-006] finding roku-024: the sampler used to take ANY t2.
+            ' A pong whose server_time was missing or zero reached the caller
+            ' as the 0& default and stored offset = 0 - t1 + rtt/2 — a
+            ' -t1-scale garbage sample that outlives its own pong by the whole
+            ' rolling window (2*OFFSET_SAMPLE_COUNT entries) and drags the
+            ' weighted mean, the variance gate and every adjusted_ms with it.
+            ' A seconds-scaled stamp (1.764e9 under an _ms label) passed the
+            ' same way and teleported the group clock by ~1000x. SPEC §4.5:
+            ' the pong's server_time is epoch MILLISECONDS on both carriers
+            ' (the §4 seconds exception does NOT cover time_pong), so the
+            ' sampler demands that scale. The wire boundary has already run
+            ' the trust windows (NormalizeMsReported, the SSOT every reader
+            ' now calls); anything still below 1e12 here is not a server
+            ' clock and never enters the buffer.
+            if t2 < 1000000000000# then return
+
             rtt# = t4 - t1
             if rtt# < 0 then return
             if rtt# > m.MAX_RTT then return
@@ -1374,6 +1377,103 @@ end function
 function NowMs() as LongInteger
     dt = CreateObject("roDateTime")
     return (dt.AsSeconds() * 1000&) + dt.GetMilliseconds()
+end function
+
+' === EPOCH-SAFE MS NORMALIZATION SSOT =========================================
+' [phlix-roku-006] S-roku-006 (findings roku-006 High, roku-023, roku-024,
+' roku-038). ONE coercion table for every millisecond value the co-watch wire
+' carries, reached from both scopes that read one: this module's ProtoNum /
+' ProtoServerTimeMs members and the task's ReadLong / ReadLongReported helpers
+' (components/SyncPlayTask.xml carries this file in its script closure, so the
+' table has exactly one home for the party leg too - the same trick
+' ProtocolChannelVersion is for the dial sides).
+'
+' WHY IT EXISTS. Both readers used to end their Float/Double arm with
+' `Int(v) + 0&`. Roku Int() returns a SIGNED 32-BIT Integer, so a JSON float
+' carrying an epoch-ms magnitude (1.764e12 - a live server_time shape) does not
+' fit: on firmware the low-32 wrap hands back -1231558656, and the carrier
+' still said degraded:false. Everything downstream (GetAdjustedPositionMs, the
+' TimeSync offset) then rode a corrupt stamp that looked clean - the group
+' desynced with no fallback signal. The headless harness cannot convict the
+' WRAP (brs Int() stores Math.trunc without it - the gap note in
+' tests/unit/SyncPlayTaskInboundLaws.test.brs), so the cure is shape-law: the
+' repo's own fix2 rule, widen in the INTEGER domain with the 0& / 1000&
+' LongInteger literals and never hop through Int()/Fix()/CInt()/Round() near
+' epoch magnitudes.
+'
+' SCALE LAW (SPEC §4.2 + §4.5, mirrored server-side by phlix-server
+' src/Session/SyncPlay/SyncPlayManager.php and src/Session/SyncPlay/TimeSync.php):
+' a server-WRITTEN playback server_time is time() SECONDS (SyncPlayManager.php
+' echoes the client stamp when the payload carries one and stamps `time()`
+' when it does not), while a client echo and the time_pong t2 are epoch
+' MILLISECONDS (§4.5 - the seconds exception does NOT cover time_pong). So a
+' STAMP consumer must decide the scale by magnitude, and a POSITION consumer
+' must not rescale what it is told: epochWindow=true applies the two trust
+' windows, epochWindow=false is the plain 64-bit widen.
+'
+' The windows (epochWindow = true):
+'   v >= 1e12         -> already ms; kept, widened 64-bit
+'   1e9 <= v < 4e9    -> epoch seconds; scaled by 1000& (64-bit product)
+'   anything else     -> REFUSED: degraded:true, value invalid. That covers
+'                        zero (the roku-024 poison: offset = t2 - t1 + rtt/2
+'                        with t2 = 0 stores -t1-scale garbage), negatives, the
+'                        9e11 monotonic-garbage band, NaN (fails every
+'                        comparison), a String, invalid and an absent member.
+'
+' KINDS. The value is LongInteger-kind for every Integer/LongInteger input and
+' stays IEEE-64 (Double/Float) for a fractional one - never through an Int32
+' hop. A reader that must hand back a LongInteger takes it through AsLong64
+' below, which is the same 64-bit-wide coercion firmware performs at a typed
+' parameter boundary (measured on brs 0.45: 1764000000000.25# arrives as
+' 1764000000&; the truncation difference on NEGATIVE floats the S-roku-35 note
+' recorded stays unreachable - position/server_time/client_time are
+' non-negative ms on the wire).
+'
+' @param raw Dynamic - the raw wire member (or a bare stamp value); pass
+'        invalid for an absent member
+' @param epochWindow Boolean - true for a server_time stamp, false for a
+'        position/duration/client_time read
+' @return Object - { value: <64-bit-wide ms numeric, or invalid>,
+'                    degraded: Boolean }
+function NormalizeMsReported(raw as Dynamic, epochWindow as Boolean) as Object
+    if raw = invalid then return { value: invalid, degraded: true }
+    tp = type(raw)
+    isLong = (tp = "LongInteger" or tp = "roLongInteger")
+    isInt = (tp = "Integer" or tp = "roInt")
+    isFloat = (tp = "Float" or tp = "roFloat" or tp = "Double" or tp = "roDouble")
+    if not isInt and not isLong and not isFloat then return { value: invalid, degraded: true }
+
+    if not epochWindow then
+        ' Plain widen - no scale guess. A LongInteger is already 64-bit; every
+        ' other numeric kind rides the 0& literal.
+        if isLong then return { value: raw, degraded: false }
+        return { value: raw + 0&, degraded: false }
+    end if
+
+    ' Stamp windows. A live Integer-kind stamp is the server time() seconds
+    ' echo (epoch seconds fit Int32 until 2038 and firmware Integer cannot hold
+    ' >=1e12 - that IS the wrap class); a live LongInteger is the ms echo.
+    if raw >= 1000000000000# then
+        if isLong then return { value: raw, degraded: false }
+        return { value: raw + 0&, degraded: false }
+    end if
+    if raw >= 1000000000# and raw < 4000000000# then
+        return { value: raw * 1000&, degraded: false }
+    end if
+    return { value: invalid, degraded: true }
+end function
+
+' The 64-bit-wide floor a typed reader needs, taken through the parameter
+' boundary instead of through Int32: BrightScript coerces a value flowing INTO
+' an `as LongInteger` formal 64-bit-wide on both engines (measured on brs
+' 0.45), while a function may not RETURN a Double through that declaration
+' (brs aborts it - the same enforcement the TimeSyncDoubleReturns exclusion
+' cites). So a reader that declares LongInteger narrows here, and no epoch
+' magnitude ever passes through a 32-bit floor again.
+' @param x LongInteger - the value, coerced on the way in
+' @return LongInteger - the same value, 64-bit kind
+function AsLong64(x as LongInteger) as LongInteger
+    return x
 end function
 
 ' M-ROKU-11: channel identity for the WS DIAL sides. The two roSocket tasks
