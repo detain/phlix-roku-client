@@ -18,6 +18,12 @@
 #                          source/lib/Utilities.brs,
 #                          source/lib/Storage.brs + source/main.brs +
 #                          source/lib/AppContext.brs (Check 35's wrapper home) +
+#                          every source/lib/*Laws.brs the gate or the README map
+#                          names + source/roku_modules/rokucommunity_bslib_v0/
+#                          bslib.brs + source/roku_modules/rooibos_promises/
+#                          promises.brs (S-roku-008: CHECK113 R5 + CHECK60 read
+#                          them, and the admission guard below refuses a stage
+#                          list that omits one) +
 #                          README.md + tests/fixtures/server-route-manifest.json
 #                          + tests/fixtures/error-codes.json (the CHECK99
 #                          vendored-registry pin rides the whole-tests cp -a)
@@ -136,6 +142,14 @@
 #       sagas.xml + sideload-testing lines planted into docs/publishing.md,
 #       and the "self-signed cert only sideloads" line planted into README.md
 #       must fire CHECK41 R5 naming each of the three files.
+#  (17) stage-list admission guard (S-roku-008 / finding roku-008): before the
+#       positive leg runs, every law module the gate references by path OR the
+#       README Project Structure map lists (CHECK60's census requires it on disk)
+#       must exist in the staged CI layout. Pre-fix the omission was invisible:
+#       CHECK113 convicted a missing contract symbol that was really a missing
+#       file, CHECK60 printed 6 phantom landmarks, and the leg died at
+#       "should exit 0 from a CI layout (got 1)" — the guard names the absent
+#       file and the law it broke instead.
 #
 # RUN:  bash tests/scripts/verify-runtime-portable.sh
 # There is no Makefile slot: `make check` is a prerequisites probe, not a script
@@ -312,6 +326,24 @@ cp "$REAL_REPO/source/lib/ToastManager.brs" "$FAKE_REPO/source/lib/ToastManager.
 cp "$REAL_REPO/source/lib/ProfileSwitchLaws.brs" "$FAKE_REPO/source/lib/ProfileSwitchLaws.brs"
 cp "$REAL_REPO/source/lib/QuickConnectLaws.brs" "$FAKE_REPO/source/lib/QuickConnectLaws.brs"
 cp "$REAL_REPO/source/lib/DeviceSessionsLaws.brs" "$FAKE_REPO/source/lib/DeviceSessionsLaws.brs"
+# [S-roku-008 / roku-008] the stage list had silently drifted behind the gate it
+# copies. CHECK113 R5 opens source/lib/DetailEnrichmentLaws.brs (S-roku-43c minted
+# the leg, never the cp line), and CHECK60's bidirectional structure-map census
+# walks source/ + components/ against the README map, so the four law modules and
+# the two vendored roku_modules members it names must exist in the CI layout
+# too. Measured at the pre-fix tip: CHECK113 printed R0 "cannot read
+# source/lib/DetailEnrichmentLaws.brs" + R5 "missing", and CHECK60 printed 6
+# phantom-landmark convictions — the positive leg died at "should exit 0 from a CI
+# layout (got 1)" with no pointer to the staging gap. The admission-guard belt
+# below now refuses that drift at the stage list itself.
+cp "$REAL_REPO/source/lib/DetailEnrichmentLaws.brs" "$FAKE_REPO/source/lib/DetailEnrichmentLaws.brs"
+cp "$REAL_REPO/source/lib/CollectionPickerLaws.brs" "$FAKE_REPO/source/lib/CollectionPickerLaws.brs"
+cp "$REAL_REPO/source/lib/LiveTvLaws.brs" "$FAKE_REPO/source/lib/LiveTvLaws.brs"
+cp "$REAL_REPO/source/lib/MarkerLaws.brs" "$FAKE_REPO/source/lib/MarkerLaws.brs"
+mkdir -p "$FAKE_REPO/source/roku_modules/rokucommunity_bslib_v0"
+mkdir -p "$FAKE_REPO/source/roku_modules/rooibos_promises"
+cp "$REAL_REPO/source/roku_modules/rokucommunity_bslib_v0/bslib.brs" "$FAKE_REPO/source/roku_modules/rokucommunity_bslib_v0/bslib.brs"
+cp "$REAL_REPO/source/roku_modules/rooibos_promises/promises.brs" "$FAKE_REPO/source/roku_modules/rooibos_promises/promises.brs"
 mkdir -p "$FAKE_REPO/tests/fixtures"
 cp "$REAL_REPO/tests/fixtures/server-route-manifest.json" "$FAKE_REPO/tests/fixtures/server-route-manifest.json"
 # Check 62 (M-ROKU-31) censuses the WHOLE tests/ tree against README.md, so every
@@ -333,6 +365,60 @@ cp "$REAL_REPO/manifest" "$FAKE_REPO/manifest"
 cp "$MIGRATION" "$FAKE_SERVER/migrations/034_media_items_type_audiobook.sql"
 # Check 20 resolves Translate() keys against the real catalog — ship it in the fake repo.
 cp -a "$REAL_REPO/locale" "$FAKE_REPO/locale"
+
+# --- admission guard: a CHECK that reads a law file must appear in the stage list --
+# [S-roku-008 / roku-008] The stage list above is a hand-maintained registry, and
+# until now nothing enforced admission: S-roku-43c minted CHECK113 (which opens
+# source/lib/DetailEnrichmentLaws.brs) without minting the cp line, so the CI
+# layout simply had no such file. The gate's own failure mode was maximally
+# misleading — CHECK113 printed "R0 cannot read … / R5 … missing" (a law-file
+# absence reads exactly like a lost contract symbol) and CHECK60 printed 6
+# phantom-landmark convictions for law modules and vendored roku_modules members
+# the README map names but the layout never staged; the positive leg died at
+# "should exit 0 from a CI layout (got 1)" with no pointer to the staging gap.
+# This belt is the shape of the existing source_files-registration law (CHECK56
+# R3 / CHECK114 R7: a census of a registry list that convicts by name): derive
+# the law modules the shipped surface depends on — every *Laws.brs the gate
+# references by path, plus every *Laws.brs the README Project Structure map
+# lists (CHECK60's bidirectional census requires it on disk) — and refuse to run
+# the positive leg unless each one exists in the staged layout. A law file that
+# cannot be admitted fails LOUD and names the fix.
+python3 - "$REAL_REPO" "$FAKE_REPO" <<'PYEOF_ADMIT'
+import os, re, sys
+
+real_repo, fake_repo = sys.argv[1], sys.argv[2]
+
+# Law modules referenced by path inside the gate script (the legs' read targets).
+gate = open(os.path.join(real_repo, "scripts", "verify-runtime.sh"),
+            encoding="utf-8").read()
+referenced = set(re.findall(r'source/lib/([A-Za-z0-9_]*Laws\.brs)', gate))
+
+# Law modules listed in the README Project Structure map — CHECK60 walks
+# source/ + components/ and demands basename equality with that block, so a
+# listed law module must exist in the CI layout too.
+readme = open(os.path.join(real_repo, "README.md"), encoding="utf-8").read()
+block = re.search(r"^## Project Structure\s*\n\n```\n(.*?)\n```", readme, re.S | re.M)
+if block is None:
+    sys.exit("FAIL: admission guard cannot read the README '## Project Structure' "
+             "block — the census would run vacuously")
+mapped = set(re.findall(r'([A-Za-z0-9_]*Laws\.brs)', block.group(1)))
+
+wanted = sorted(referenced | mapped)
+if not wanted:
+    sys.exit("FAIL: admission guard derived zero law modules — the census is "
+             "vacuous; rotate its derivations in lockstep (S-roku-008)")
+
+missing = [n for n in wanted
+           if not os.path.isfile(os.path.join(fake_repo, "source", "lib", n))]
+if missing:
+    sys.exit("FAIL: stage-list admission guard — %d law file(s) a CHECK reads are "
+             "absent from the CI layout: %s. A CHECK that reads a law file must "
+             "appear in the stage list of %s (S-roku-008 law)."
+             % (len(missing), ", ".join("source/lib/" + n for n in missing),
+                "tests/scripts/verify-runtime-portable.sh"))
+print("admission guard: %d law file(s) referenced by the gate or the README map "
+      "are all staged" % len(wanted))
+PYEOF_ADMIT
 
 # Checks 1-13 use `git grep` / `git ls-files`, so the fake repo needs an index.
 git -C "$FAKE_REPO" init -q
