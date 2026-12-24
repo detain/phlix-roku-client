@@ -13106,7 +13106,14 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       cert-review bounce risks) and mm_icon_focus_sd (dead weight beside the
 #       absent side_sd under ui_resolutions=hd) are extinct; the documented
 #       set that must survive is positively pinned too - absence laws alone
-#       cannot tell a cure from an accident.
+#       cannot tell a cure from an accident. Since S-roku-055 (finding
+#       phlix-roku-063) the surviving set includes minimum_firmware_version=:
+#       the 9.3.0 floor declared by S-roku-55 is load-bearing for shipped API
+#       assumptions (the row-3.1 transport-key posture, the rsg_version=1.3
+#       reference generation, the https-only media surface - see
+#       docs/certification.md row 1.8) and must not survive by convention
+#       only; deleting the line now reddens this arm, mutation-proven by
+#       plant-WW in tests/scripts/verify-runtime-portable.sh.
 #   R3  every TextEditBox/Keyboard input field in components/ carries
 #       maxLength: the registry-crypto half of MN-6 stays deferred (platform
 #       custody), but "unbounded text flows into server columns and the fixed
@@ -13159,7 +13166,8 @@ if r1:
 # ---- R2 the manifest ships only documented, hd-relevant keys ----
 BANNED = ("splash_width=", "splash_height=", "screensaver_private=", "mm_icon_focus_sd=")
 REQUIRED = ("mm_icon_focus_hd=", "mm_icon_side_hd=", "splash_color=",
-            "splash_min_time=", "screensaver_title=", "ui_resolutions=hd")
+            "splash_min_time=", "screensaver_title=", "ui_resolutions=hd",
+            "minimum_firmware_version=")
 r2 = []
 mani = read("manifest")
 if mani is None:

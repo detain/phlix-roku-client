@@ -4862,6 +4862,31 @@ sed -n '/=== Check 84:/,/=== Check 85:/p' <<<"$RED87DD_OUT" | grep -q "^  PASS\$
 sed -n '/=== Check 86:/,$p' <<<"$RED87DD_OUT" | grep -q "^  PASS\$" || fail "Check 86 (spoken-label sibling) must stay PASS while Check 87 is red (gate independence)"
 cp "$FAKE_REPO/components/LoginScene.xml" "$RED75_REPO/components/LoginScene.xml"
 
+# red-WW: the firmware-floor line deleted from the manifest (R2 alone —
+# S-roku-055, finding phlix-roku-063: the floor was load-bearing but survived
+# only by convention; this plant proves the REQUIRED-set pin has teeth).
+python3 - <<'PYEOF87WW'
+import os
+p = os.path.join(os.environ["RED75_REPO"], "manifest")
+anchor = "minimum_firmware_version=9.3.0\n"
+with open(p, encoding="utf-8") as f:
+    text = f.read()
+assert text.count(anchor) == 1, "CHECK87 plant-WW: the firmware-floor anchor drifted (%d found)" % text.count(anchor)
+with open(p, "w", encoding="utf-8") as f:
+    f.write(text.replace(anchor, "", 1))
+PYEOF87WW
+set +e
+RED87WW_OUT=$(bash "$RED75_REPO/scripts/verify-runtime.sh" 2>&1)
+RED87WW_RC=$?
+set -e
+[ "$RED87WW_RC" -ne 0 ] || fail "verify-runtime.sh should exit non-zero when the minimum_firmware_version line is deleted (got 0 - CHECK87 R2's floor pin is toothless)"
+sed -n '/=== Check 87:/,$p' <<<"$RED87WW_OUT" | grep -qF "documented key minimum_firmware_version= went missing" || fail "CHECK87 must name the deleted firmware floor (got: $RED87WW_OUT)"
+[ "$(sed -n '/=== Check 87:/,$p' <<<"$RED87WW_OUT" | grep -c 'CHECK87 R')" -eq 1 ] || fail "CHECK87 R2 plant-WW must fire exactly its 1 conviction (got: $RED87WW_OUT)"
+sed -n '/=== Check 38:/,/=== Check 39:/p' <<<"$RED87WW_OUT" | grep -q "^  PASS\$" || fail "Check 38 (ui_resolutions plane law, same file) must stay PASS while Check 87 is red (gate independence)"
+sed -n '/=== Check 39:/,/=== Check 40:/p' <<<"$RED87WW_OUT" | grep -q "^  PASS\$" || fail "Check 39 (rsg_version law, same file) must stay PASS while Check 87 is red (gate independence)"
+sed -n '/=== Check 86:/,$p' <<<"$RED87WW_OUT" | grep -q "^  PASS\$" || fail "Check 86 (spoken-label sibling) must stay PASS while Check 87 is red (gate independence)"
+cp "$FAKE_REPO/manifest" "$RED75_REPO/manifest"
+
 set +e
 GREEN87_OUT=$(bash "$RED75_REPO/scripts/verify-runtime.sh" 2>&1)
 GREEN87_RC=$?
