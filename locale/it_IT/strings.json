@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.46.0",
+    "version": "1.47.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -483,8 +483,12 @@
     "boot_unable": "Impossibile connettersi dopo numerosi tentativi",
     "content_unavailable_message": "Questo contenuto non è disponibile sul tuo server. Riprova più tardi.",
     "content_unavailable_title": "Contenuto non disponibile",
+    "deeplink_confirm_message": "Questa richiesta è arrivata durante la riproduzione di un altro contenuto. Riproducendola, la sessione corrente verrà interrotta.",
+    "deeplink_confirm_title": "Riprodurre il contenuto collegato?",
     "deeplink_error_message": "Impossibile caricare il contenuto richiesto. Riprova.",
     "deeplink_error_title": "Impossibile caricare il contenuto",
+    "deeplink_stashed_message": "Un link salvato durante una visita precedente è pronto per essere riprodotto nella sessione corrente.",
+    "deeplink_stashed_title": "Riprendere il contenuto collegato?",
     "server_problem_message": "Il server ha riscontrato un problema nel verificare l'accesso. Accedi di nuovo."
   },
   "favorites": {

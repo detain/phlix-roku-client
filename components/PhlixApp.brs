@@ -147,6 +147,13 @@ sub Init()
     ' R6.3: Capture cold-launch deep-link params passed from main.brs.
     ' Stored so they can be processed after the auth flow completes.
     m.deepLinkParams = invalid
+    ' [S-roku-033 phlix-roku-037] Consent state for the two unauthenticated-
+    ' origin lanes this step gates: pendingWarmDeepLink parks a warm ECP link
+    ' that arrived mid-playback until the viewer confirms it; pendingStashed-
+    ' DeepLink parks a stash-recovered link until the viewer confirms it may
+    ' route under the now-live credentials. invalid = nothing parked.
+    m.pendingWarmDeepLink = invalid
+    m.pendingStashedDeepLink = invalid
     if m.top.deepLinkParams <> invalid and type(m.top.deepLinkParams) = "roAssociativeArray" then
         m.deepLinkParams = m.top.deepLinkParams
         print "Deep link params captured: action=" m.deepLinkParams.action
@@ -157,9 +164,13 @@ sub Init()
     ' pending_deep_link consume law — parse, validate, and clear whether-or-
     ' valid, the once-per-run posture this block always had): a cold resume
     ' only CAPTURES the params here; routing still waits for the auth flow.
+    ' [S-roku-033 phlix-roku-037] A resumed link crossed the auth boundary
+    ' unsigned, so it ALSO parks for consent: the boot auth handlers route it
+    ' only through OnStashedDeepLinkConsentChoice, never directly.
     pendingParsed = TakePendingDeepLink(GetStorage())
     if pendingParsed <> invalid then
         m.deepLinkParams = pendingParsed
+        m.pendingStashedDeepLink = pendingParsed
         print "Resuming pending deep link: action=" m.deepLinkParams.action
     end if
 
@@ -459,7 +470,13 @@ sub OnAuthResponse(event as Object)
         ' server-wins — see RequestBootThemeAdopt).
         RequestBootThemeAdopt()
         ' Authenticated — check for a pending deep link (R6.3)
-        if m.deepLinkParams <> invalid then
+        ' [S-roku-033 phlix-roku-037] A link that rode the stash across the
+        ' auth boundary asks the viewer before it plays under the owner's
+        ' session; a cold-launch link (the user invoked it themselves, this
+        ' launch) still routes straight through the M-ROKU-13 choke.
+        if m.pendingStashedDeepLink <> invalid then
+            PromptStashedDeepLinkConsent()
+        else if m.deepLinkParams <> invalid then
             ' Authenticated with a deep link: process it instead of showing home
             ProcessDeepLink()
         else
@@ -519,7 +536,11 @@ sub OnHubAuthResponse(event as Object)
             ' SettingsScene's chain did in part 1 — the hub-host absence
             ' of the route degrades silently through the failed arm).
             RequestBootThemeAdopt()
-            if m.deepLinkParams <> invalid then
+            ' [S-roku-033 phlix-roku-037] Stash-resumed links consent-gate
+            ' in hub mode too (mirror of OnAuthResponse's arm).
+            if m.pendingStashedDeepLink <> invalid then
+                PromptStashedDeepLinkConsent()
+            else if m.deepLinkParams <> invalid then
                 ProcessDeepLink()
             else
                 ShowHome()
@@ -806,7 +827,12 @@ sub OnServerPicked()
     ' [S-roku-02 phlix-roku-082/092] Resume the deep link Outcome 3 stashed
     ' for the pick (mirror of OnLoginSuccess's post-login resume). ShowHome
     ' stays the fallback: no stash, or a garbage row Take clears once-per-run.
-    if ConsumePendingDeepLink(GetStorage()) then return
+    ' [S-roku-033 phlix-roku-037] A resumed pick-era link now PARKS in the
+    ' consume helper and prompts here before routing under the live session.
+    if ConsumePendingDeepLink(GetStorage()) then
+        PromptStashedDeepLinkConsent()
+        return
+    end if
     ShowHome()
 end sub
 
@@ -992,7 +1018,13 @@ sub OnLoginSuccess()
     ' truth wins over whatever mirror the previous account left behind.
     RequestBootThemeAdopt()
 
-    if ConsumePendingDeepLink(GetStorage()) then return
+    ' [S-roku-033 phlix-roku-037] The post-login resume is THE shared-creds
+    ' footgun the finding names: the stash crossed the auth boundary unsigned
+    ' (a guest parked it), so it parks for consent here instead of routing.
+    if ConsumePendingDeepLink(GetStorage()) then
+        PromptStashedDeepLinkConsent()
+        return
+    end if
     ShowHome()
 end sub
 
@@ -1369,9 +1401,22 @@ end sub
 ' Persist the live deep link for a later resume. The disclosure print fires
 ' even when FormatJson refuses (stashJson = ""), preserving the pre-fix
 ' arms' posture byte-for-byte; the label names the resume surface.
+' [S-roku-033 phlix-roku-037] Each write re-stamps stashedAt (epoch seconds)
+' into a COPY of the params — the live m.deepLinkParams is never polluted —
+' so the TTL on the take side measures from the LAST park, not the first.
 sub StashPendingDeepLink(store as Object, label as String)
     if m.deepLinkParams = invalid then return
-    stashJson = FormatJson(m.deepLinkParams)
+    nowSec = DeepLinkNowSeconds()
+    if nowSec = invalid then
+        ' Fail-closed: an unstamped row would expire on take anyway (the
+        ' default-deny leg), so writing it would only pretend to park.
+        print "Deep link stash refused: no epoch clock (TTL law is default-deny)"
+        return
+    end if
+    stamped = {}
+    stamped.append(m.deepLinkParams)
+    stamped.addReplace("stashedAt", Str(nowSec).trim())
+    stashJson = FormatJson(stamped)
     if stashJson <> "" then
         store.set("pending_deep_link", stashJson)
         store.flush()
@@ -1379,10 +1424,72 @@ sub StashPendingDeepLink(store as Object, label as String)
     print "Deep link stashed for " label
 end sub
 
+' Epoch-seconds clock for the stash TTL. roDateTime.AsSeconds() is the
+' documented API and the repo's own carrier idiom (ApiTask CacheNowSeconds,
+' SyncPlayProtocol NowMs); under the headless brs carrier the component is
+' real (S-roku-32's TTL pins run it), so this stays directly callable.
+function DeepLinkNowSeconds() as Dynamic
+    dt = CreateObject("roDateTime")
+    if dt = invalid then return invalid
+    return dt.AsSeconds()
+end function
+
+' [S-roku-033 phlix-roku-037] Cold-stash TTL law: a link parked before the
+' auth boundary is a GUEST-era intent — the finding's shared-TV footgun is a
+' guest cold-starting the channel with a link and the owner's later sign-in
+' executing it. Anything older than the window is not a promise, it is
+' debris, and it is discarded rather than prompted on. Default-deny: a
+' missing, non-numeric, non-positive or future stamp all read as expired (a
+' row written by a pre-TTL build crossed the same unauthenticated boundary,
+' so it forfeits the resume). nowSec is a parameter, not a clock read, so
+' the truth table is headless-testable without a fake roDateTime.
+function DeepLinkStashExpired(parsed as Object, nowSec as Dynamic) as Boolean
+    if parsed = invalid or nowSec = invalid then return true
+    ' 600 s: long enough to survive a pick/login ceremony on a shared TV,
+    ' short enough that a link left overnight never routes.
+    ttlSec = 600
+    stamp = parsed.stashedAt
+    if stamp = invalid then return true
+    stampSec = 0
+    st = type(stamp)
+    ' The two-spelling string gate (the repo's documented interpreter
+    ' divergence, LoginScene.brs:400): the device answers "roString" for a
+    ' primitive string, the headless brs carrier answers "String" — a read
+    ' admitting only one spelling is live on device AND vacuous headless.
+    if st = "roString" or st = "String" then
+        ' Val() maps junk to 0 on device — but to NaN on the headless brs
+        ' carrier (measured: Val("abc") -> NaN, type Integer). Both must
+        ' expire; the NaN case is caught by the not-provably-positive leg
+        ' below, not by `<= 0` (NaN <= 0 answers false). No isNumeric
+        ' dependency either way.
+        stampSec = Val(stamp)
+    else if st = "roInteger" or st = "roInt" or st = "Int" or st = "Integer" or st = "roLongInteger" or st = "LongInteger" or st = "roLong" or st = "Long" then
+        ' Boxed-numeric belt (the repo's boxed-lift family): our own writer
+        ' always emits the Str() string, but a hand-rolled or future-shaped
+        ' row must still read. Epoch seconds fit Int32 for a century.
+        stampSec = Int(stamp)
+    else if st = "roFloat" or st = "Float" or st = "roDouble" or st = "Double" then
+        stampSec = Fix(stamp)
+    end if
+    if stampSec <= 0 then return true
+    ' brs's Val() junk answer is NaN (probe-measured), which slips past
+    ' `<= 0` because every NaN comparison is false; on device Val("abc")
+    ' is 0 and never reaches here. Default-deny reads as "cannot prove a
+    ' positive age class", so an unprovable stamp is debris either way.
+    if not (stampSec > 0) then return true
+    age = nowSec - stampSec
+    ' A future stamp is a clock the two ends disagree with - untrusted.
+    if age < 0 then return true
+    return age > ttlSec
+end function
+
 ' Read, parse, validate and CONSUME the stashed link: returns the parsed
 ' params Array or invalid. The row is cleared whether or not it parsed —
 ' the once-per-run law Init's resume block already enforced: a corrupt row
-' must never replay in front of a later successful resume.
+' must never replay in front of a later successful resume. [S-roku-033
+' phlix-roku-037] An EXPIRED row is cleared by that same leg and then
+' discarded (disclosed print): TTL is decided at take, so a link cannot sit
+' in the registry across sessions waiting for the next authenticated boot.
 function TakePendingDeepLink(store as Object) as Object
     pending = store.get("pending_deep_link")
     if pending = invalid or pending = "" then return invalid
@@ -1390,22 +1497,88 @@ function TakePendingDeepLink(store as Object) as Object
     store.set("pending_deep_link", "")
     store.flush()
     if type(parsed) = "roAssociativeArray" and parsed.contentId <> invalid then
+        if DeepLinkStashExpired(parsed, DeepLinkNowSeconds()) then
+            print "Stashed deep link expired (TTL); discarded"
+            return invalid
+        end if
         return parsed
     end if
     return invalid
 end function
 
-' Take + route: a recovered stashed link becomes the live m.deepLinkParams
-' and ProcessDeepLink owns it — its shape gate and the RT-045 one-in-flight
-' choke guard the routing exactly as every other entry lane. Returns true
-' when a resume was routed (caller skips its ShowHome fallback).
+' Take + PARK: a recovered stashed link becomes the live m.deepLinkParams
+' AND the consent slot — [S-roku-033 phlix-roku-037] it crossed the auth
+' boundary unsigned, so it no longer auto-routes under the now-live owner
+' credentials: the caller raises PromptStashedDeepLinkConsent and only its
+' Play arm reaches ProcessDeepLink (whose shape gate and the RT-045
+' one-in-flight choke guard the routing exactly as every other entry lane).
+' The park-and-prompt split keeps this sub free of the Translate/Dialog
+' family (device-only under the headless carrier — the LoadLocaleStrings
+' function-object crash class), so the wire law stays headless-pinned in
+' tests/unit/PhlixApp.test.brs while the dialog surface rides the shipped
+' ShowErrorDialog machinery. Returns true when a resume was
+' parked (the caller skips its ShowHome fallback — the dialog owns the next
+' move).
 function ConsumePendingDeepLink(store as Object) as Boolean
     parsed = TakePendingDeepLink(store)
     if parsed = invalid then return false
     m.deepLinkParams = parsed
-    ProcessDeepLink()
+    m.pendingStashedDeepLink = parsed
     return true
 end function
+
+' Copy seam for the S-roku-033 deep-link consent dialogs (the PlayerCopyText
+' / SettingsCopyText precedent): the global override map lets the headless
+' door convict the park/prompt arms without LoadLocaleStrings' function-
+' object state (the documented brs crash family in run-headless-unit.mjs
+' EXCLUDED_TESTS). On device the map is absent and the catalog answers every
+' key directly. Mixed rosters are deliberate: every OTHER Translate site in
+' this file stays a direct Translate call.
+function PhlixAppCopyText(key as String) as String
+    overrides = GetGlobalAA().phlixAppCopy
+    if overrides <> invalid then
+        if overrides.doesExist(key) then
+            return overrides[key]
+        end if
+    end if
+    return Translate(key)
+end function
+
+' Surface the stash-consent dialog. The park slot is the single source the
+' callback reads, so an invalid park is a no-op (every caller gates first).
+sub PromptStashedDeepLinkConsent()
+    if m.pendingStashedDeepLink = invalid then return
+    ShowErrorDialog(m.top, PhlixAppCopyText("app_deeplink_stashed_title"), PhlixAppCopyText("app_deeplink_stashed_message"), [PhlixAppCopyText("common_play"), PhlixAppCopyText("common_cancel")], OnStashedDeepLinkConsentChoice)
+end sub
+
+' [S-roku-033 phlix-roku-037] Consent verdict on a link that rode the stash
+' across the auth boundary (ConnectScene cleartext-consent idiom: 0 = Play,
+' anything else refuses; a Back close fires no callback and leaves the park
+' slot stale, which is inert here — the link is already cleared from the
+' registry by Take, so a stale park can only ever re-prompt at most the
+' same intent, never replay a consumed row). Decline lands on Home, the
+' same fallback every refusal surface in this file uses; grant hands the
+' already-live m.deepLinkParams to ProcessDeepLink's choke.
+sub OnStashedDeepLinkConsentChoice(index as Integer)
+    parked = m.pendingStashedDeepLink
+    m.pendingStashedDeepLink = invalid
+    if parked = invalid then return
+    if index <> 0 then
+        print "Stashed deep link declined by viewer"
+        ' Identity by value, not by reference: brs throws "Attempting to
+        ' compare non-primitive values" on AA = AA (measured, and the same
+        ' runtime error class exists on device), and every writer of this
+        ' pair (Init's resume, ConsumePendingDeepLink) lands the SAME
+        ' parsed object in both slots, so the contentId+action pair is a
+        ' faithful "is the live link the parked one" read.
+        if m.deepLinkParams <> invalid and m.deepLinkParams.contentId = parked.contentId and m.deepLinkParams.action = parked.action then
+            m.deepLinkParams = invalid
+        end if
+        ShowHome()
+        return
+    end if
+    ProcessDeepLink()
+end sub
 
 ' Uses ApiTask (m.deepLinkFetchTask) to fetch item metadata off the render thread.
 ' Navigation is driven by the response callback OnDeepLinkItemResponse.
@@ -1453,6 +1626,18 @@ sub ProcessDeepLink()
     ' before routing. If the item doesn't exist, show the content-not-found
     ' dialog per R3.1 (not a blank screen).
     m.deepLinkFetchTask = CreateObject("roSGNode", "ApiTask")
+    if m.deepLinkFetchTask = invalid then
+        ' Measured headless posture (the probe that keeps
+        ' TestRequestBootThemeAdoptMissingComponentIsDisclosedNoOp honest):
+        ' the brs carrier answers invalid for every named-component create,
+        ' and without this guard the next line crashes the whole interpreter
+        ' run ('ObserveField' is not a function on invalid). On device the
+        ' create of a declared component never fails, so this arm is pure
+        ' disclosure insurance there — the same accepted shape as ShowHome's
+        ' node-create guard (S-roku-22).
+        print "ProcessDeepLink disclosed no-op: ApiTask node could not be created"
+        return
+    end if
     m.deepLinkFetchTask.ObserveField("response", "OnDeepLinkItemResponse")
     m.top.Append(m.deepLinkFetchTask)
 
@@ -1601,9 +1786,13 @@ function OnWarmDeepLinkNotice(event as Object) as Boolean
 end function
 
 ' R6.4: Handle a warm deep link that arrives via roInput while the channel is
-' already running. If a player is active (mid-playback), stop it cleanly per
-' R4.4 — report progress and completion — before navigating to the new content.
-' Do NOT leave an orphaned session.
+' already running. [S-roku-033 phlix-roku-037] If a player is active
+' (mid-playback) the link no longer tears it down unasked: an ECP deep link
+' is unauthenticated on the LAN, so it parks for a visible Play/Cancel
+' consent first, and only after the viewer grants it does the R4.4 clean
+' stop (report progress, send completion) run before navigating. With no
+' active player the link routes immediately as before — no session to
+' destroy, no prompt to pay for.
 '
 ' @param deepLinkParams {Object} - Validated deep-link params from ExtractDeepLinkParams
 '                                  { contentId, mediaType, action }
@@ -1623,15 +1812,60 @@ sub HandleWarmDeepLink(deepLinkParams as Object)
         return
     end if
 
-    m.deepLinkParams = deepLinkParams
-    print "HandleWarmDeepLink: action=" deepLinkParams.action
-
-    ' R6.4: If PlayerScene is active on the stack, stop playback cleanly.
-    ' StopPlayback reports final progress and sends session completion (R4.4).
-    ' Then ClosePlayer tears down the UI and triggers PopScreen via requestClose.
+    ' [S-roku-033 phlix-roku-037] Latest-link-wins on the park slot: a
+    ' second warm link while a consent dialog is open REPLACES the parked
+    ' payload and re-shows the dialog (ShowErrorDialog rewrites the scene's
+    ' dialog field, detaching the older one — no stacked prompts). The
+    ' replacement never touches m.deepLinkParams, so the RT-045 invariant
+    ' above is unbroken, and a dialog dismissed by Back (which fires no
+    ' callback) cannot wedge the lane shut for the rest of the session.
+    ' R6.4/[S-roku-033]: If PlayerScene is active on the stack, the viewer
+    ' is watching something. Park + prompt BEFORE any teardown — Cancel (or
+    ' Back, which ShowErrorDialog routes as a close with NO callback, see
+    ' OnDialogClosed) keeps the current playback byte-unchanged. Only the
+    ' explicit Play arm stops the session (StopPlayback reports final
+    ' progress and sends completion per R4.4) and defers ProcessDeepLink one
+    ' event-loop tick for PopScreen.
     playerScene = FindActivePlayerScene()
     if playerScene <> invalid then
-        print "HandleWarmDeepLink: stopping active playback before deep link"
+        m.pendingWarmDeepLink = deepLinkParams
+        print "HandleWarmDeepLink: playback active - deep link parked for viewer consent"
+        ShowErrorDialog(m.top, PhlixAppCopyText("app_deeplink_confirm_title"), PhlixAppCopyText("app_deeplink_confirm_message"), [PhlixAppCopyText("common_play"), PhlixAppCopyText("common_cancel")], OnWarmDeepLinkConsentChoice)
+        return
+    end if
+
+    ' No active player — the link rides the live lane immediately.
+    m.deepLinkParams = deepLinkParams
+    print "HandleWarmDeepLink: action=" deepLinkParams.action
+    ProcessDeepLink()
+end sub
+
+' [S-roku-033 phlix-roku-037] Consent callback for the warm-hijack dialog
+' (shipped two-button ShowErrorDialog idiom, ConnectScene cleartext-consent
+' precedent: 0 = the first button, anything else refuses; Back closes with
+' NO callback — OnDialogClosed never fires one — so the parked link is
+' simply abandoned and playback continues; a later warm link replaces the
+' park slot, which is why no refuse-while-parked guard is needed). Grant
+' path re-proves the RT-045 in-flight guard BEFORE the stomp (a fetch may
+' have started from another lane while the dialog was open) and then runs
+' the R6.4 teardown leg verbatim; if the player closed itself meanwhile
+' there is nothing to tear and the link routes directly.
+sub OnWarmDeepLinkConsentChoice(index as Integer)
+    parked = m.pendingWarmDeepLink
+    m.pendingWarmDeepLink = invalid
+    if parked = invalid then return
+    if index <> 0 then
+        print "Warm deep link declined by viewer; playback continues"
+        return
+    end if
+    if m.deepLinkFetchTask <> invalid then
+        print "Warm deep link consent dropped: deep-link fetch already in flight"
+        return
+    end if
+    m.deepLinkParams = parked
+    playerScene = FindActivePlayerScene()
+    if playerScene <> invalid then
+        print "HandleWarmDeepLink: stopping active playback after consent"
         playerScene.StopPlayback()
         playerScene.ClosePlayer()
         ' ClosePlayer set requestClose=true, which triggers PopScreen async.
@@ -1644,7 +1878,7 @@ sub HandleWarmDeepLink(deepLinkParams as Object)
         m.top.Append(deferTimer)
         deferTimer.control = "start"
     else
-        ' No active player — process the deep link immediately.
+        ' Player gone while the dialog was open — no teardown owed.
         ProcessDeepLink()
     end if
 end sub
@@ -1681,7 +1915,14 @@ function FindActivePlayerScene() as Object
     if m.screenStack.Count() = 0 then return invalid
 
     topScene = m.screenStack.Peek()
-    if topScene <> invalid and type(topScene) = "roSGNode" then
+    ' Two-spelling node gate (the repo's documented interpreter divergence,
+    ' the LoginScene.brs:400 string family): the device answers "roSGNode"
+    ' for a scene node, the headless brs carrier answers "Node" for its
+    ' mocked roSGNode (probe-measured brs 0.45). Admitting only the device
+    ' spelling is live on device but silently vacuous headless — every
+    ' stack-peek leg here would read "no player". An AssociativeArray fake
+    ' is still rejected by both arms, so the gate keeps its teeth.
+    if topScene <> invalid and (type(topScene) = "roSGNode" or type(topScene) = "Node") then
         ' PlayerScene initializes m.videoPlayer in Init(). If this node exists
         ' and is currently playing or paused, we have an active playback session.
         if topScene.videoPlayer <> invalid then

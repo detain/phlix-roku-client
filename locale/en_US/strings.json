@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.46.0",
+    "version": "1.47.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -483,8 +483,12 @@
     "boot_unable": "Unable to connect after multiple attempts",
     "content_unavailable_message": "This content is not available on your server. Please try again later.",
     "content_unavailable_title": "Content Not Available",
+    "deeplink_confirm_message": "This request arrived while something else was playing. Playing it will stop the current session.",
+    "deeplink_confirm_title": "Play Linked Content?",
     "deeplink_error_message": "Could not load the requested content. Please try again later.",
     "deeplink_error_title": "Unable to Load Content",
+    "deeplink_stashed_message": "A link saved during an earlier visit is ready to play under your current session.",
+    "deeplink_stashed_title": "Resume Linked Content?",
     "server_problem_message": "The server had a problem checking your login. Please log in again."
   },
   "favorites": {

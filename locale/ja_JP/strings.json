@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.46.0",
+    "version": "1.47.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -483,8 +483,12 @@
     "boot_unable": "複数の試行後に接続できませんでした",
     "content_unavailable_message": "このコンテンツはサーバーで利用できません。後でもう一度お試しください。",
     "content_unavailable_title": "コンテンツは利用できません",
+    "deeplink_confirm_message": "他のコンテンツを再生中にこのリクエストが届きました。再生すると現在のセッションが停止します。",
+    "deeplink_confirm_title": "リンクしたコンテンツを再生しますか?",
     "deeplink_error_message": "要求されたコンテンツを読み込めません。もう一度お試しください。",
     "deeplink_error_title": "コンテンツを読み込めません",
+    "deeplink_stashed_message": "以前の訪問時に保存されたリンクが、現在のセッションで再生する準備ができました。",
+    "deeplink_stashed_title": "リンクしたコンテンツを再開しますか?",
     "server_problem_message": "サーバーでログインの確認中に問題が発生しました。もう一度ログインしてください"
   },
   "favorites": {

@@ -1176,7 +1176,7 @@ echo ""
 echo "=== Check 20: Translate() keys resolve against the locale catalog ==="
 # The loader (source/lib/Utilities.brs LoadLocaleStrings) flattens every catalog
 # section into "<section>_<bareKey>", and Translate() probes that table first.
-# Every literal Translate("key")/PlayerCopyText("key")/SettingsCopyText("key") call in source/ and
+# Every literal Translate("key")/PlayerCopyText("key")/SettingsCopyText("key")/PhlixAppCopyText("key") call in source/ and
 # components/ must therefore have a matching flattened entry in locale/en_US/strings.json, or the UI
 # silently renders the raw key. This check closes that gap for CI.
 PYRET=0
@@ -1216,7 +1216,7 @@ for section, data in catalog.items():
             continue
         flat.add(section + '_' + bare_key)
 
-# Every literal Translate("...")/PlayerCopyText("...")/SettingsCopyText("...") call across the client. The \s* after the
+# Every literal Translate("...")/PlayerCopyText("...")/SettingsCopyText("...")/PhlixAppCopyText("...") call across the client. The \s* after the
 # paren keeps this safe when the call opens on one line and the string literal
 # sits on the next; matches are located in the comment-masked full text so
 # line numbers stay exact. BrightScript strings are double-quoted only, so a
@@ -1226,7 +1226,7 @@ for section, data in catalog.items():
 # can never resolve against the flat underscore table, so it must be VISIBLE
 # here and reported red — the historical blind spot was the dotless class
 # letting dotted literals slip through unchecked and render raw keys.
-TRANSLATE_RE = re.compile(r'(?:Translate|PlayerCopyText|SettingsCopyText)\(\s*"([A-Za-z0-9_.]+)"')
+TRANSLATE_RE = re.compile(r'(?:Translate|PlayerCopyText|SettingsCopyText|PhlixAppCopyText)\(\s*"([A-Za-z0-9_.]+)"')
 
 
 def mask_brs_comments(text):
@@ -1314,7 +1314,7 @@ if misses or bad_leaves:
     if misses:
         print(f"  CHECK20: {len(set(report))} unresolved key(s) of {len(checked_keys)} checked")
     sys.exit(1)
-print(f"  CHECK20: all {len(checked_keys)} Translate/PlayerCopyText/SettingsCopyText keys resolve under the flattened convention")
+print(f"  CHECK20: all {len(checked_keys)} Translate/PlayerCopyText/SettingsCopyText/PhlixAppCopyText keys resolve under the flattened convention")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -6595,8 +6595,8 @@ for L in LOCALES:
     for key in ("err_redirect_refused", "cleartext_title", "cleartext_message", "cleartext_continue"):
         if cat.get("connect", {}).get(key, "") == "":
             problems.append(f"  {path} - CHECK48 R3: connect.{key} missing — the refusal and the consent dialog must be SPEAKABLE in every shipped locale")
-    if cat.get("_metadata", {}).get("version") != "1.46.0":
-        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.46.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), then by the S-roku-40b batch with the one playlist-manage key beside the retired dead detail_no_collections_available copy (v1.37.0, net 538 leaves held - a moved keyset is a moved set), then by the S-roku-40c batch with the one common_playlists home-entry key (v1.38.0, 539 leaves), then by the S-roku-41 batch with the eleven settings theme-picker keys (v1.39.0, 550 leaves), then by the S-roku-39 batch with the thirteen live-tv DVR keys (v1.40.0, 563 leaves), then by the S-roku-39c batch with the nine live-tv record-now and series-rule-delete keys (v1.41.0, 572 leaves), then by the S-roku-42 batch with the seven subtitle search/download keys (v1.42.0, 579 leaves), then by the S-roku-049 batch with the three keyless-crown-picker keys (player.sync_crown_button / sync_crown_hint / sync_crown_no_member — the roku-056 crown handoff entry that needs no list/info key; v1.43.0, 582 leaves, disclosed), then by the S-roku-058 batch with the three playback-toggle keys and the six-key theater retirement beside the mint (v1.44.0, 579 leaves, disclosed), then by the S-roku-028 batch with the two options-menu keys (v1.45.0, 581 leaves, disclosed), then by the S-roku-031 batch with the three profiles set-PIN keys (set_pin / pin_set / pin_set_failed) (v1.46.0, 584 leaves, disclosed), disclosed)")
+    if cat.get("_metadata", {}).get("version") != "1.47.0":
+        problems.append(f"  {path} - CHECK48 R3: _metadata.version is not 1.47.0 — the catalogs bump as a set with this law (rotated by R-ROKU-10 with the common_notice mint, then by the review CR-2/Check74 batch with the ten form-chrome keys, then by the MJ-4 batch with home_start_failed, then by the MJ-20 pass (no mint), then by the MJ-11 batch with the four transport-label keys, then by the MN-26 batch retiring the dead detail.error_favorite_save key (removal, no mint), then by the MJ-2 deferred-lane batch with the seven syncplay join-code keys (v1.20.0, 391 leaves), then by the RT-032 batch with the concurrent-stream singular key (v1.21.0, 392 leaves), then by the RT-094 batch with the four browse-failure keys (v1.22.0, 396 leaves), then by the RT-095 batch with the thirteen dialog/error-copy keys (v1.23.0, 409 leaves), then by the S-roku-28 batch with the one media-mismatch notice key (v1.24.0, 439 leaves), then by the S-roku-46 batch with the four dashboard top-media/top-users keys (v1.25.0, 443 leaves), then by the S-roku-09 batch with the ten quickconnect pairing keys (v1.26.0, 453 leaves), then by the S-roku-14 batch with the two sleep-countdown/not-available keys (v1.27.0, 455 leaves), then by the S-roku-14b batch with the twenty-nine scene status-label keys (v1.28.0, 484 leaves), then by the S-roku-14c batch with the four singular-family keys and the three de-slashed player bases (v1.29.0, 488 leaves), then by the S-roku-57 batch with the two progress-advisory keys and the five humanized player bases (v1.30.0, 490 leaves), then by the S-roku-10 batch with the eleven profiles switch-ceremony keys (v1.31.0, 501 leaves), then by the S-roku-47 batch with the twelve marker create/list/delete keys (v1.32.0, 513 leaves - its thirteenth fetch-failure key was retired dead in the fix1 round, removal, no mint), then by the S-roku-10b batch with the two settings profile-entry keys (v1.33.0, 515 leaves), then by the S-roku-45b batch with the thirteen device-session keys (v1.34.0, 530 leaves), then un-versioned by the S-roku-36b six-key co-watch and S-roku-36c four-key composer chrome mints (540 leaves), then by the S-roku-40 batch with the sixteen playlist-surface keys (v1.35.0, 556 leaves), then by the S-roku-52 batch retiring the eighteen dead-scene syncplay room-chrome keys with the removed room pair (v1.36.0, 538 leaves, removal, no mint), then by the S-roku-40b batch with the one playlist-manage key beside the retired dead detail_no_collections_available copy (v1.37.0, net 538 leaves held - a moved keyset is a moved set), then by the S-roku-40c batch with the one common_playlists home-entry key (v1.38.0, 539 leaves), then by the S-roku-41 batch with the eleven settings theme-picker keys (v1.39.0, 550 leaves), then by the S-roku-39 batch with the thirteen live-tv DVR keys (v1.40.0, 563 leaves), then by the S-roku-39c batch with the nine live-tv record-now and series-rule-delete keys (v1.41.0, 572 leaves), then by the S-roku-42 batch with the seven subtitle search/download keys (v1.42.0, 579 leaves), then by the S-roku-049 batch with the three keyless-crown-picker keys (player.sync_crown_button / sync_crown_hint / sync_crown_no_member — the roku-056 crown handoff entry that needs no list/info key; v1.43.0, 582 leaves, disclosed), then by the S-roku-058 batch with the three playback-toggle keys and the six-key theater retirement beside the mint (v1.44.0, 579 leaves, disclosed), then by the S-roku-028 batch with the two options-menu keys (v1.45.0, 581 leaves, disclosed), then by the S-roku-031 batch with the three profiles set-PIN keys (set_pin / pin_set / pin_set_failed) (v1.46.0, 584 leaves, disclosed), then by the S-roku-033 batch with the four deep-link consent keys (deeplink_confirm_title / deeplink_confirm_message / deeplink_stashed_title / deeplink_stashed_message) (v1.47.0, 588 leaves, disclosed), disclosed)")
 
 # ---- R4 the device harness pins the law -----------------------------------
 test = read(TEST)
@@ -13242,7 +13242,7 @@ def read(path):
         return None
 
 
-# ---- R1 the retired favorite-save key stays buried; set rides the current v1.46.0 ----
+# ---- R1 the retired favorite-save key stays buried; set rides the current v1.47.0 ----
 r1 = []
 for loc in LOCALES:
     path = f"locale/{loc}/strings.json"
@@ -13260,8 +13260,8 @@ for loc in LOCALES:
         r1.append(f"{path} dead detail.error_favorite_save re-grown")
     if "error_favorite_save_message" not in detail:
         r1.append(f"{path} live detail.error_favorite_save_message vanished")
-    if cat.get("_metadata", {}).get("version") != "1.46.0":
-        r1.append(f"{path} _metadata.version is not 1.46.0")
+    if cat.get("_metadata", {}).get("version") != "1.47.0":
+        r1.append(f"{path} _metadata.version is not 1.47.0")
 if r1:
     problems.append("  locale/* - CHECK87 R1: catalog hygiene broken: " + "; ".join(r1))
 
@@ -13323,7 +13323,7 @@ if problems:
 
 print("  CHECK87: the buried catalog key stays buried, the manifest ships only its")
 print("           documented set, and no input field takes unbounded text - the")
-print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.46.0 - the current ride,")
+print("           MN-21/MN-26/MN-6 trio (catalog set rides v1.47.0 - the current ride,")
 print("           rotated again by the MJ-2 join-code mint, the RT-032")
 print("           singular-key mint, the RT-094 four browse-failure mint and the")
 print("           RT-095 thirteen dialog/error-copy mint and the S-roku-28 media-mismatch notice mint, through the S-roku-14b scene status-label mint, the S-roku-14c four-key singular-family mint, the S-roku-57 two-key progress-advisory mint, through the S-roku-40/40b/40c playlist mints and the S-roku-41 eleven-key settings theme-picker mint;")
@@ -13985,8 +13985,8 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
-#      en_US rides v1.46.0 and all seven ships hold exactly 584 leaf keys (556
-#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement; the S-roku-40b one-key playlist-manage mint beside the retired dead detail_no_collections_available copy moved the set net-held at 538, disclosed; the S-roku-40c one-key common_playlists home-entry mint raised it to 539; the S-roku-41 eleven-key settings theme-picker mint raised it to 550; the S-roku-39 thirteen-key live-tv DVR mint raised it to 563; the S-roku-39c nine-key live-tv record-now/series-rule-delete mint raised it to 572; the S-roku-42 seven-key subtitle search/download mint raised it to 579; the S-roku-049 three-key keyless-crown-picker mint raised it to 582; the S-roku-058 three-key playback-toggle mint beside the six-key theater retirement (the five ShowPlayback-era rows and the autoplay pair) moved it to 579; the S-roku-028 two-key options-menu mint raised it to 581; the S-roku-031 three-key profiles set-PIN mint raised it to 584)
+#      en_US rides v1.47.0 and all seven ships hold exactly 588 leaf keys (556
+#      until the S-roku-52 eighteen-key dead-scene room-chrome retirement; the S-roku-40b one-key playlist-manage mint beside the retired dead detail_no_collections_available copy moved the set net-held at 538, disclosed; the S-roku-40c one-key common_playlists home-entry mint raised it to 539; the S-roku-41 eleven-key settings theme-picker mint raised it to 550; the S-roku-39 thirteen-key live-tv DVR mint raised it to 563; the S-roku-39c nine-key live-tv record-now/series-rule-delete mint raised it to 572; the S-roku-42 seven-key subtitle search/download mint raised it to 579; the S-roku-049 three-key keyless-crown-picker mint raised it to 582; the S-roku-058 three-key playback-toggle mint beside the six-key theater retirement (the five ShowPlayback-era rows and the autoplay pair) moved it to 579; the S-roku-028 two-key options-menu mint raised it to 581; the S-roku-031 three-key profiles set-PIN mint raised it to 584; the S-roku-033 four-key deep-link consent mint raised it to 588)
 #      (measured: 387 at batch-21, 384 after the MN-26 removal, 391 after the
 #      MJ-2 join-code mint, 392 after the RT-032 concurrent-stream singular
 #      mint (w11L1), 396 after the RT-094 four browse-failure mint (w15L9
@@ -14160,8 +14160,8 @@ for loc in LOCALES:
     leaves = {s + "_" + k: v for s, sub in cat.items()
               if s != "_metadata" and isinstance(sub, dict)
               for k, v in sub.items() if isinstance(v, str)}
-    if len(leaves) != 584:
-        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 584 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed), S-roku-40b +1 playlists_manage key with -1 dead detail_no_collections_available key (the zero-collections dialog retired into the playlist-manager escape) net-holding the 538 leaves while the set moved to v1.37.0, disclosed), S-roku-40c +1 common_playlists home-entry key (v1.38.0, 539 leaves, disclosed), S-roku-41 +11 settings theme-picker keys (v1.39.0, 550 leaves, disclosed), S-roku-39 +13 live-tv DVR keys (v1.40.0, 563 leaves, disclosed), S-roku-39c +9 live-tv record-now/series-rule-delete keys (v1.41.0, 572 leaves, disclosed), S-roku-42 +7 subtitle search/download keys (v1.42.0, 579 leaves, disclosed), S-roku-049 +3 keyless-crown-picker keys (v1.43.0, 582 leaves, disclosed), S-roku-058 +3 playback-toggle keys with -6 ShowPlayback-era theater keys retired beside the mint (v1.44.0, 579 leaves, disclosed), S-roku-028 +2 options-menu keys (v1.45.0, 581 leaves, disclosed), S-roku-031 +3 profiles set-PIN keys (set_pin/pin_set/pin_set_failed) (v1.46.0, 584 leaves, disclosed) - the keyset moved")
+    if len(leaves) != 588:
+        missing3.append(f"{loc} carries {len(leaves)} leaf keys, not the measured 588 (minors batch +4 player quality-status / useradminactions password-status keys, ROK-S23 +1 common.watched key, ROK-50 +2 transcode_preparing keys, ROK-S2 +1 err_track_unavailable key, ROK-S21 +18 player-island/season keys, ROK-S22 +2 common.resume/player.resuming_from keys, ROK-S34 +1 settings_watch_together key, S-roku-28 +1 player.party_media_mismatch media-mismatch notice key, S-roku-46 +4 dashboard top-media/top-users header and play-count row keys, S-roku-09 +10 quickconnect pairing keys, S-roku-14 +2 sleep-countdown/not-available keys, S-roku-14b +29 scene status-label keys, S-roku-14c +4 singular-family keys, S-roku-57 +2 progress-advisory keys, S-roku-10 +11 profiles switch-ceremony keys, S-roku-47 +13 marker create/list/delete keys, S-roku-47 fix1 -1 dead fetch-failure key, S-roku-10b +2 settings profile-entry keys, S-roku-45b +13 device-session keys with the stale 515 recital reconciled against the 517 measured pre-mint set, disclosed, S-roku-36b +6 co-watch consumption keys (the party_chat caption, party_typing indicator and party_queue_updated notice + the sync_transfer hint/offer/sent crown relay keys) with the CHECK57 R3 identifier set rotated in the fix round, disclosed, S-roku-36c +4 composer chrome keys (the syncplay chat_hint/message_label/send/send_message mint feeding the CHECK25 ApplyXmlChrome overrides with this census rotated in the same commit, disclosed, S-roku-40 +16 playlist-surface keys (the full playlists group) bumping the set to v1.35.0 with the current-ride rotations and this census moved in the same commit, disclosed, S-roku-52 -18 dead-scene room-chrome keys retired with the room files (v1.36.0, 538 leaves, removal, no mint, disclosed), S-roku-40b +1 playlists_manage key with -1 dead detail_no_collections_available key (the zero-collections dialog retired into the playlist-manager escape) net-holding the 538 leaves while the set moved to v1.37.0, disclosed), S-roku-40c +1 common_playlists home-entry key (v1.38.0, 539 leaves, disclosed), S-roku-41 +11 settings theme-picker keys (v1.39.0, 550 leaves, disclosed), S-roku-39 +13 live-tv DVR keys (v1.40.0, 563 leaves, disclosed), S-roku-39c +9 live-tv record-now/series-rule-delete keys (v1.41.0, 572 leaves, disclosed), S-roku-42 +7 subtitle search/download keys (v1.42.0, 579 leaves, disclosed), S-roku-049 +3 keyless-crown-picker keys (v1.43.0, 582 leaves, disclosed), S-roku-058 +3 playback-toggle keys with -6 ShowPlayback-era theater keys retired beside the mint (v1.44.0, 579 leaves, disclosed), S-roku-028 +2 options-menu keys (v1.45.0, 581 leaves, disclosed), S-roku-031 +3 profiles set-PIN keys (set_pin/pin_set/pin_set_failed) (v1.46.0, 584 leaves, disclosed), S-roku-033 +4 deep-link consent keys (deeplink_confirm_title/deeplink_confirm_message/deeplink_stashed_title/deeplink_stashed_message) (v1.47.0, 588 leaves, disclosed) - the keyset moved")
     if not leaves.get("common_live_tv", "").strip():
         missing3.append(f"{loc} lost the shipped common_live_tv value")
     percent_keys = [k for k in leaves if "percent" in k.lower() or "progress_" in k.lower()]
@@ -14173,8 +14173,8 @@ try:
         en = json.load(f)
 except (OSError, ValueError):
     missing3.append("en_US unreadable for the version pin")
-if en is not None and en.get("_metadata", {}).get("version") != "1.46.0":
-    missing3.append("en_US _metadata.version is not 1.46.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned), S-roku-40b at v1.37.0 (the one-key playlist-manage mint net-held the 538 leaves by retiring the dead detail_no_collections_available copy beside it), S-roku-40c at v1.38.0 (the one-key common_playlists home-entry mint raising the census to 539 leaves), S-roku-41 at v1.39.0 (the eleven-key settings theme-picker mint raising the census to 550 leaves), S-roku-39 at v1.40.0 (the thirteen-key live-tv DVR mint raising the census to 563 leaves), S-roku-39c at v1.41.0 (the nine-key live-tv record-now + series-rule-delete mint raising the census to 572 leaves), S-roku-42 at v1.42.0 (the seven-key subtitle search/download mint raising the census to 579 leaves), S-roku-049 at v1.43.0 (the three-key keyless-crown-picker mint raising the census to 582 leaves), S-roku-058 at v1.44.0 (the three-key playback-toggle mint beside the six-key theater retirement, 579 leaves), S-roku-028 at v1.45.0 (the two-key options-menu mint raising the census to 581 leaves), S-roku-031 at v1.46.0 (the three-key profiles set-PIN mint raising the census to 584 leaves); batch-22 itself minted NOTHING and its absence law is what the census proves)")
+if en is not None and en.get("_metadata", {}).get("version") != "1.47.0":
+    missing3.append("en_US _metadata.version is not 1.47.0 - the census rides the CURRENT set (the literal rotates with every mint: MJ-2 at v1.20.0, RT-032 at v1.21.0, RT-094 at v1.22.0, RT-095 at v1.23.0, S-roku-28 at v1.24.0, S-roku-46 at v1.25.0, S-roku-09 at v1.26.0, S-roku-14 at v1.27.0, S-roku-14b at v1.28.0, S-roku-14c at v1.29.0, S-roku-57 at v1.30.0, S-roku-10 at v1.31.0, S-roku-47 at v1.32.0, S-roku-10b at v1.33.0, S-roku-45b at v1.34.0, S-roku-40 at v1.35.0, S-roku-52 at v1.36.0 (the eighteen-key dead-scene removal, no mint; the S-roku-36b/36c mints were un-versioned), S-roku-40b at v1.37.0 (the one-key playlist-manage mint net-held the 538 leaves by retiring the dead detail_no_collections_available copy beside it), S-roku-40c at v1.38.0 (the one-key common_playlists home-entry mint raising the census to 539 leaves), S-roku-41 at v1.39.0 (the eleven-key settings theme-picker mint raising the census to 550 leaves), S-roku-39 at v1.40.0 (the thirteen-key live-tv DVR mint raising the census to 563 leaves), S-roku-39c at v1.41.0 (the nine-key live-tv record-now + series-rule-delete mint raising the census to 572 leaves), S-roku-42 at v1.42.0 (the seven-key subtitle search/download mint raising the census to 579 leaves), S-roku-049 at v1.43.0 (the three-key keyless-crown-picker mint raising the census to 582 leaves), S-roku-058 at v1.44.0 (the three-key playback-toggle mint beside the six-key theater retirement, 579 leaves), S-roku-028 at v1.45.0 (the two-key options-menu mint raising the census to 581 leaves), S-roku-031 at v1.46.0 (the three-key profiles set-PIN mint raising the census to 584 leaves), S-roku-033 at v1.47.0 (the four-key deep-link consent mint raising the census to 588 leaves); batch-22 itself minted NOTHING and its absence law is what the census proves)")
 if missing3:
     problems.append("  locale catalogs - CHECK93 R3: " + "; ".join(missing3) + " (batch 22 ships ZERO new strings; the census proves the absence)")
 
@@ -14194,7 +14194,7 @@ if problems:
 
 print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
 print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 584-key v1.46.0 absence census, and the docs pair")
+print("  sides, the 588-key v1.47.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -14250,8 +14250,9 @@ echo "$PYOUT"
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
-#      ride is v1.46.0 since the S-roku-031 three-key profiles set-PIN mint raised
-#      the census to 584 leaves; the v1.45.0 ride was the S-roku-028 two-key
+#      ride is v1.47.0 since the S-roku-033 four-key deep-link consent mint raised
+#      the census to 588 leaves (the v1.46.0 ride was the S-roku-031 three-key
+#      profiles set-PIN mint at 584 leaves); the v1.45.0 ride was the S-roku-028 two-key
 #      options-menu mint at 581 leaves; the v1.44.0 ride was the S-roku-058 three-key
 #      playback-toggle mint beside the six-key theater retirement at 579 leaves (the v1.43.0
 #      ride was the S-roku-049 three-key keyless-crown-picker mint at 582 leaves (the S-roku-42 seven-key subtitle search/download
@@ -14500,8 +14501,8 @@ for loc in LOCALES:
         v = sec.get(key)
         if not isinstance(v, str) or v.strip() == "":
             r4.append(f"{path}: syncplay.{key} missing or empty")
-    if cat.get("_metadata", {}).get("version") != "1.46.0":
-        r4.append(f"{path}: _metadata.version is not 1.46.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rode v1.36.0 (removal, no mint); the S-roku-40b one-key playlist-manage mint beside the dead detail_no_collections_available retirement rode v1.37.0 (net-held the 538 leaves); the S-roku-40c one-key common_playlists home-entry mint rides v1.38.0 (539 leaves); the S-roku-41 eleven-key settings theme-picker mint rode v1.39.0 (550 leaves); the S-roku-39 thirteen-key live-tv DVR mint rode v1.40.0 (563 leaves); the S-roku-39c nine-key live-tv record-now + series-rule-delete mint rode v1.41.0 (572 leaves); the S-roku-42 seven-key subtitle search/download mint rode v1.42.0 (579 leaves); the S-roku-049 three-key keyless-crown-picker mint rode v1.43.0 (582 leaves); the S-roku-058 three-key playback-toggle mint beside the six-key theater retirement rode v1.44.0 (579 leaves); the S-roku-028 two-key options-menu mint rode v1.45.0 (581 leaves); the S-roku-031 three-key profiles set-PIN mint rides v1.46.0 (584 leaves)")
+    if cat.get("_metadata", {}).get("version") != "1.47.0":
+        r4.append(f"{path}: _metadata.version is not 1.47.0 - the MJ-2 mint rode v1.20.0, the RT-032 singular-key mint rode v1.21.0 and the RT-094 browse-failure mint rode v1.22.0; the RT-095 thirteen-key dialog/error-copy mint rode v1.23.0; the S-roku-28 media-mismatch notice mint rode v1.24.0; the S-roku-46 four-key dashboard mint rode v1.25.0; the S-roku-09 ten-key quickconnect pairing mint rode v1.26.0; the S-roku-14 two-key sleep-countdown/not-available mint rode v1.27.0; the S-roku-14b twenty-nine-key scene status-label sweep mint rode v1.28.0; the S-roku-14c four-key singular-family mint rode v1.29.0; the S-roku-57 two-key progress-advisory mint rode v1.30.0; the S-roku-10 eleven-key profiles switch-ceremony mint rode v1.31.0; the S-roku-47 twelve-key marker create/list/delete mint rode v1.32.0; the S-roku-10b two-key settings profile-entry mint rode v1.33.0; the S-roku-45b thirteen-key device-session mint rode v1.34.0 with the un-versioned S-roku-36b/36c mints; the S-roku-40 sixteen-key playlist-surface mint rode v1.35.0; the S-roku-52 eighteen-key dead-scene removal rode v1.36.0 (removal, no mint); the S-roku-40b one-key playlist-manage mint beside the dead detail_no_collections_available retirement rode v1.37.0 (net-held the 538 leaves); the S-roku-40c one-key common_playlists home-entry mint rides v1.38.0 (539 leaves); the S-roku-41 eleven-key settings theme-picker mint rode v1.39.0 (550 leaves); the S-roku-39 thirteen-key live-tv DVR mint rode v1.40.0 (563 leaves); the S-roku-39c nine-key live-tv record-now + series-rule-delete mint rode v1.41.0 (572 leaves); the S-roku-42 seven-key subtitle search/download mint rode v1.42.0 (579 leaves); the S-roku-049 three-key keyless-crown-picker mint rode v1.43.0 (582 leaves); the S-roku-058 three-key playback-toggle mint beside the six-key theater retirement rode v1.44.0 (579 leaves); the S-roku-028 two-key options-menu mint rode v1.45.0 (581 leaves); the S-roku-031 three-key profiles set-PIN mint rode v1.46.0 (584 leaves); the S-roku-033 four-key deep-link consent mint rides v1.47.0 (588 leaves)")
 en = None
 try:
     en = json.load(io.open("locale/en_US/strings.json", encoding="utf-8"))
@@ -14546,7 +14547,7 @@ if problems:
     sys.exit(1)
 
 print("  CHECK94: a code from any device opens the room - digest-only custody,")
-print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.46.0 via v1.36.0 through v1.45.0),")
+print("  the panel-owned form, the seven-key mint (born v1.20.0, riding v1.47.0 via v1.36.0 through v1.46.0),")
 print("  and the honest README")
 PYEOF
 ) || PYRET=$?
@@ -17931,8 +17932,8 @@ for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
         problems.append("R7 locale/%s/strings.json unreadable" % d)
         continue
     cat = json.loads(raw)
-    if cat.get("_metadata", {}).get("version") != "1.46.0":
-        problems.append("R7 locale/%s not riding v1.46.0" % d)
+    if cat.get("_metadata", {}).get("version") != "1.47.0":
+        problems.append("R7 locale/%s not riding v1.47.0" % d)
     if "components/DeviceSessionsScene.brs" not in cat.get("_metadata", {}).get("source_files", []):
         problems.append("R7 locale/%s source_files lost the scene" % d)
     st = cat.get("settings", {})
@@ -17970,7 +17971,7 @@ if problems:
     sys.exit(1)
 print("  R1 laws module | R2 transport legs | R3 task wiring + cache law |")
 print("  R4 Settings entry + index 3 | R5 scene ops + current guard |")
-print("  R6 XML surface | R7 seven catalogs (v1.46.0) | R8 docs pair")
+print("  R6 XML surface | R7 seven catalogs (v1.47.0) | R8 docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
@@ -18848,6 +18849,332 @@ print("           gate keeps the handshake bytes out of the frame path, and the"
 print("           MN-14 one-pass-one-write law ships through its named flush")
 print("           sinks on every death path - a burst-over-4096 partial-frame")
 print("           stall is now shape-impossible; era-plant self-probe green")
+PYEOF
+) || PYRET=$?
+echo "$PYOUT"
+[[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
+
+echo "=== Check 121: an unauthenticated deep link never hijacks playback or the owner's session without the viewer's consent (finding phlix-roku-037 / S-roku-033) ==="
+# NUMBERING: 121 is the next-FREE leg (120 taken by S-roku-022, measured on
+# this lane at a7fad10; 'Check 121'/'CHECK121'/'CHECK-121' answered rc=1 across
+# scripts/, tests/, docs/, README.md and CHANGELOG.md before this insert).
+#
+# WHY THE LEG EXISTS (review finding phlix-roku-037, Medium):
+# both deep-link lanes reachable from OUTSIDE the authenticated session used
+# to act on the owner's TV with no human in the loop. The warm ECP lane
+# (HandleWarmDeepLink) found the live PlayerScene and tore it down -
+# StopPlayback + ClosePlayer - before routing whatever id the LAN sent; the
+# cold lane (StashPendingDeepLink -> ConsumePendingDeepLink) parked a link
+# across the auth boundary and auto-routed it under the credentials of
+# whoever signed in next, with no expiry. ECP is the repo's documented
+# same-trust zone, which is exactly why a shared-TV guest can press the
+# buttons; the M-ROKU-13 shape gate never claimed to decide WHO plays.
+#
+# WHAT IT PINS (fail-loud on unreadable inputs; the same two-button
+# ShowErrorDialog consent idiom CHECK-48 R3 speaks for the cleartext gate):
+#   R1 warm lane - HandleWarmDeepLink's active-player arm parks the link
+#      (m.pendingWarmDeepLink = deepLinkParams) and prompts BEFORE any
+#      teardown, and carries NO StopPlayback/ClosePlayer call at all (the
+#      extinction arm: the unasked hijack is shape-impossible); the RT-045
+#      one-in-flight refusal still sits ahead of the park. The teardown
+#      lives only in OnWarmDeepLinkConsentChoice, which clears the park
+#      first, declines on any index <> 0, re-proves the in-flight guard
+#      before stomping m.deepLinkParams, and only then stops the player.
+#   R2 cold lane - every stash write stamps stashedAt from the epoch clock
+#      (fail-closed refusal when the clock is unavailable); TakePendingDeepLink
+#      decides the TTL at take through DeepLinkStashExpired, whose arms are
+#      default-deny (no clock / no stamp / non-positive / future / older than
+#      the 600 s window all expire); ConsumePendingDeepLink PARKS and never
+#      routes (extinction arm: no ProcessDeepLink call in its body), and all
+#      four resume surfaces (OnAuthResponse, OnHubAuthResponse, OnLoginSuccess,
+#      OnServerPicked) raise PromptStashedDeepLinkConsent instead; the verdict
+#      sub declines to Home on any non-zero index and routes on Play.
+#   R3 speakability - the four minted dialog keys are present and non-empty in
+#      all seven shipped catalogs (CHECK-48 R3's own shape), so no locale ever
+#      renders a raw key on a consent prompt.
+#   R4 the consent family never exits the channel: no m.top.exitChannel write
+#      in any of the five new/rewritten subs (a refused link lands on Home or
+#      keeps playing - it never strands the viewer by quitting the channel).
+#   R5 ledger self-pin - docs/static-checks.md row 121 exists naming S-roku-033
+#      (CHECK-79 R4 / CHECK-119 R4 / CHECK-120 R3 precedent).
+# Teeth ride an IN-LEG era-plant self-probe (CHECK-120 / CHECK-119 precedent):
+# the pre-cure HandleWarmDeepLink body - teardown before any prompt - is
+# planted through the SAME detector and must convict.
+PYRET=0
+PYOUT=$(
+	python3 - <<'PYEOF'
+import json, os, re, sys
+
+repo = os.environ.get("PHLIX_ROKU_REPO") or os.environ.get("REPO") or "."
+os.chdir(repo)
+
+problems = []
+LOCALES = ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR")
+
+try:
+    with open("components/PhlixApp.brs", encoding="utf-8") as f:
+        PA_RAW = f.read()
+except OSError as err:
+    print("  components/PhlixApp.brs - CHECK121: unreadable: %s" % err)
+    sys.exit(1)
+
+
+def mask_brs_comments(text):
+    # The repo's established masker (CHECK-20 / CHECK-58 contract): each
+    # comment run becomes spaces of identical length, so every code offset
+    # and line attribution downstream stays exact.
+    masked_lines = []
+    for line in text.split("\n"):
+        in_string = False
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if ch == '"':
+                in_string = not in_string
+            elif ch == "'" and not in_string:
+                cut = i
+                break
+        masked_lines.append(line[:cut].ljust(len(line)))
+    return "\n".join(masked_lines)
+
+
+PA = mask_brs_comments(PA_RAW)
+
+
+def sub_body(name):
+    m = re.search(r"^(?:sub|function)\s+" + name + r"\b[^\n]*\n(.*?)^end (?:sub|function)",
+                  PA, re.MULTILINE | re.DOTALL)
+    return m.group(1) if m else None
+
+
+# CHECK121's detectors speak about CALLS, so the scanned text is the
+# comment-masked source (the repo's established mask_brs_comments contract,
+# CHECK-20/CHECK-58 precedent: comment runs become spaces of identical
+# length so line attribution stays exact). Without the mask the cure's own
+# disclosure comments — the R1b leg names StopPlayback/ClosePlayer in prose
+# while explaining they moved behind the verdict — convict the shipped
+# shape, and a check that fires on the text it exists to bless is worthless.
+# The mask is applied to the whole PA read above; every sub_body() call and
+# every needle below is code-only by construction.
+
+
+def warm_convictions(body):
+    """R1 detector: the warm lane must park + prompt, never tear down unasked."""
+    out = []
+    if body is None:
+        return ["sub HandleWarmDeepLink vanished - the warm ECP lane lost its subject"]
+    for banned in ("StopPlayback", "ClosePlayer"):
+        if banned in body:
+            out.append("the warm handler still calls %s - teardown must live ONLY "
+                       "behind the consent verdict (finding phlix-roku-037)" % banned)
+    if "m.pendingWarmDeepLink = deepLinkParams" not in body:
+        out.append("the active-player arm no longer parks the link in "
+                   "m.pendingWarmDeepLink before prompting")
+    if 'PhlixAppCopyText("app_deeplink_confirm_title")' not in body:
+        out.append("the warm-hijack consent dialog lost its cataloged title "
+                   "(app_deeplink_confirm_title)")
+    if "OnWarmDeepLinkConsentChoice)" not in body:
+        out.append("the consent dialog no longer names OnWarmDeepLinkConsentChoice "
+                   "as its verdict")
+    guard = body.find("if m.deepLinkFetchTask <> invalid then")
+    park = body.find("m.pendingWarmDeepLink = deepLinkParams")
+    if guard < 0 or park < 0 or guard > park:
+        out.append("the RT-045 one-in-flight refusal no longer sits AHEAD of the "
+                   "park - a second link may not overwrite an awaiting one")
+    return out
+
+
+missing1 = warm_convictions(sub_body("HandleWarmDeepLink"))
+if missing1:
+    problems.append("  components/PhlixApp.brs - CHECK121 R1: " + "; ".join(missing1))
+
+choice = sub_body("OnWarmDeepLinkConsentChoice")
+missing1b = []
+if choice is None:
+    missing1b.append("the warm consent verdict sub vanished")
+else:
+    if "m.pendingWarmDeepLink = invalid" not in choice:
+        missing1b.append("the verdict leaves the park slot set - a stale dialog "
+                         "answer could re-fire the teardown")
+    clear = choice.find("m.pendingWarmDeepLink = invalid")
+    decline = choice.find("if index <> 0 then")
+    if decline < 0:
+        missing1b.append("the verdict lost its default-deny leg (index <> 0 refuses)")
+    elif clear > decline:
+        missing1b.append("the verdict branches on the button BEFORE clearing the "
+                         "park slot")
+    if "if m.deepLinkFetchTask <> invalid then" not in choice:
+        missing1b.append("the verdict no longer re-proves the RT-045 in-flight "
+                         "guard before adopting the parked link")
+    if "m.deepLinkParams = parked" not in choice:
+        missing1b.append("the verdict never adopts the parked payload - the grant "
+                         "would route a stale live link")
+    for needed in ("playerScene.StopPlayback()", "playerScene.ClosePlayer()"):
+        if needed not in choice:
+            missing1b.append("the granted teardown leg lost %s - R4.4 clean stop "
+                             "is owed once (and only once) the viewer agrees" % needed)
+if missing1b:
+    problems.append("  components/PhlixApp.brs - CHECK121 R1b: " + "; ".join(missing1b))
+
+# ---- R2 cold-stash lane ----------------------------------------------------------
+missing2 = []
+stash = sub_body("StashPendingDeepLink")
+if stash is None:
+    missing2.append("StashPendingDeepLink vanished")
+else:
+    if 'stamped.addReplace("stashedAt", Str(nowSec).trim())' not in stash:
+        missing2.append("the stash write no longer stamps stashedAt on the wire - "
+                        "a TTL cannot be decided without a park time")
+    if "if nowSec = invalid then" not in stash:
+        missing2.append("the stash write lost its fail-closed clock guard - an "
+                        "unstamped row only pretends to park")
+ttl = sub_body("DeepLinkStashExpired")
+if ttl is None:
+    missing2.append("the TTL leaf DeepLinkStashExpired vanished")
+else:
+    for needle, why in (
+        ("if parsed = invalid or nowSec = invalid then return true",
+         "no-clock / no-input expiry"),
+        ("if stamp = invalid then return true",
+         "missing-stamp expiry (a pre-TTL row forfeits the resume)"),
+        ("if stampSec <= 0 then return true",
+         "non-positive-stamp expiry"),
+        ("if age < 0 then return true",
+         "future-stamp expiry (a clock the two ends disagree with)"),
+        ("ttlSec = 600", "the 600 s window literal"),
+        ("return age > ttlSec", "the window verdict"),
+    ):
+        if needle not in ttl:
+            missing2.append("the TTL leaf lost %s - %s" % (needle, why))
+take = sub_body("TakePendingDeepLink")
+if take is None:
+    missing2.append("TakePendingDeepLink vanished")
+elif "DeepLinkStashExpired(parsed, DeepLinkNowSeconds())" not in take:
+    missing2.append("the take side no longer decides the TTL - a stash could sit "
+                    "in the registry across sessions")
+consume = sub_body("ConsumePendingDeepLink")
+if consume is None:
+    missing2.append("ConsumePendingDeepLink vanished")
+else:
+    if "m.pendingStashedDeepLink = parsed" not in consume:
+        missing2.append("the resume helper no longer parks the recovered link")
+    if "ProcessDeepLink" in consume:
+        missing2.append("the resume helper routes by itself again - the link that "
+                        "crossed the auth boundary unsigned must wait for the "
+                        "viewer's verdict (finding phlix-roku-037)")
+prompt = sub_body("PromptStashedDeepLinkConsent")
+if prompt is None:
+    missing2.append("the stash-consent prompt sub vanished")
+else:
+    if 'PhlixAppCopyText("app_deeplink_stashed_title")' not in prompt:
+        missing2.append("the stash dialog lost its cataloged title "
+                        "(app_deeplink_stashed_title)")
+    if "if m.pendingStashedDeepLink = invalid then return" not in prompt:
+        missing2.append("the prompt lost its no-park no-op guard")
+for name in ("OnAuthResponse", "OnHubAuthResponse"):
+    body = sub_body(name)
+    if body is None:
+        missing2.append("%s vanished" % name)
+        continue
+    if "if m.pendingStashedDeepLink <> invalid then" not in body:
+        missing2.append("%s no longer branches on the stash park - a resumed link "
+                        "routes under the fresh session unasked" % name)
+    if "PromptStashedDeepLinkConsent()" not in body:
+        missing2.append("%s never raises the stash-consent dialog" % name)
+for name in ("OnLoginSuccess", "OnServerPicked"):
+    body = sub_body(name)
+    if body is None:
+        missing2.append("%s vanished" % name)
+        continue
+    if "ConsumePendingDeepLink(GetStorage())" not in body:
+        missing2.append("%s lost the post-auth resume leg" % name)
+    if "PromptStashedDeepLinkConsent()" not in body:
+        missing2.append("%s consumes the stash without prompting for consent" % name)
+verdict = sub_body("OnStashedDeepLinkConsentChoice")
+if verdict is None:
+    missing2.append("the stash-consent verdict sub vanished")
+else:
+    for needle, why in (("if index <> 0 then", "the default-deny decline leg"),
+                        ("ShowHome()", "the decline fallback to Home"),
+                        ("ProcessDeepLink()", "the grant arm into the M-ROKU-13 choke")):
+        if needle not in verdict:
+            missing2.append("the stash verdict lost %s" % why)
+init_body = sub_body("Init")
+if init_body is None or "m.pendingStashedDeepLink = pendingParsed" not in init_body:
+    missing2.append("Init's resume block no longer parks a stash recovered at boot")
+if missing2:
+    problems.append("  components/PhlixApp.brs - CHECK121 R2: " + "; ".join(missing2))
+
+# ---- R3 speakability -------------------------------------------------------------
+missing3 = []
+DIALOG_KEYS = ("deeplink_confirm_title", "deeplink_confirm_message",
+               "deeplink_stashed_title", "deeplink_stashed_message")
+for loc in LOCALES:
+    path = "locale/%s/strings.json" % loc
+    try:
+        with open(path, encoding="utf-8") as f:
+            cat = json.load(f)
+    except (OSError, ValueError) as err:
+        missing3.append("%s unreadable: %s" % (path, err))
+        continue
+    for key in DIALOG_KEYS:
+        if cat.get("app", {}).get(key, "") == "":
+            missing3.append("%s: app.%s missing or empty - the consent dialog "
+                            "must be SPEAKABLE in every shipped locale" % (path, key))
+if missing3:
+    problems.append("  locale catalogs - CHECK121 R3: " + "; ".join(missing3))
+
+# ---- R4 the consent family never exits the channel -------------------------------
+missing4 = []
+for name in ("HandleWarmDeepLink", "OnWarmDeepLinkConsentChoice",
+            "PromptStashedDeepLinkConsent", "OnStashedDeepLinkConsentChoice",
+            "ConsumePendingDeepLink"):
+    body = sub_body(name)
+    if body is not None and "exitChannel" in body:
+        missing4.append("%s writes m.top.exitChannel - a refused deep link keeps "
+                        "playing or lands on Home, it never quits the channel" % name)
+if missing4:
+    problems.append("  components/PhlixApp.brs - CHECK121 R4: " + "; ".join(missing4))
+
+# ---- R5 ledger self-pin ----------------------------------------------------------
+try:
+    with open("docs/static-checks.md", encoding="utf-8") as f:
+        LEDGER = f.read()
+except OSError as err:
+    LEDGER = None
+    problems.append("  docs/static-checks.md - CHECK121 R5: unreadable: %s" % err)
+if LEDGER is not None and not re.search(r"(?m)^\|\s*121\s*\|.*S-roku-033", LEDGER):
+    problems.append("  docs/static-checks.md - CHECK121 R5: the checks ledger lost the "
+                    "row 121 S-roku-033 carrier (the docs pair)")
+
+# ---- self-probe: the era shape MUST convict --------------------------------------
+era = ("    m.deepLinkParams = deepLinkParams\n"
+       "    print \"HandleWarmDeepLink: action=\" deepLinkParams.action\n"
+       "    playerScene = FindActivePlayerScene()\n"
+       "    if playerScene <> invalid then\n"
+       "        playerScene.StopPlayback()\n"
+       "        playerScene.ClosePlayer()\n"
+       "    else\n"
+       "        ProcessDeepLink()\n"
+       "    end if\n")
+planted = warm_convictions(era)
+if not planted:
+    problems.append("  CHECK121 self-probe: the planted era body (teardown before any "
+                    "prompt - the exact phlix-roku-037 shape) sailed through; the "
+                    "detector cannot re-convict the hijack it exists to catch")
+
+if problems:
+    for prob in problems:
+        print(prob)
+    print("  CHECK121: %d deep-link consent pin(s) broken" % len(problems))
+    sys.exit(1)
+
+print("  CHECK121: an unauthenticated deep link asks before it acts - the warm ECP")
+print("           lane parks + prompts ahead of any player teardown (the teardown")
+print("           lives only behind the verdict), the cold stash stamps stashedAt,")
+print("           expires at take through the default-deny TTL leaf, and parks for")
+print("           consent on all four resume surfaces; the four dialog keys speak in")
+print("           every shipped locale, no consent arm exits the channel, and the")
+print("           era-plant self-probe convicts the pre-cure hijack")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"

@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.46.0",
+    "version": "1.47.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -483,8 +483,12 @@
     "boot_unable": "Verbindung nach mehreren Versuchen fehlgeschlagen",
     "content_unavailable_message": "Dieser Inhalt ist auf Ihrem Server nicht verfügbar. Bitte versuchen Sie es später erneut.",
     "content_unavailable_title": "Inhalt nicht verfügbar",
+    "deeplink_confirm_message": "Diese Anfrage ist eingetroffen, während etwas anderes abgespielt wurde. Beim Abspielen wird die aktuelle Sitzung beendet.",
+    "deeplink_confirm_title": "Verknüpfte Inhalte abspielen?",
     "deeplink_error_message": "Der angeforderte Inhalt konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
     "deeplink_error_title": "Inhalt konnte nicht geladen werden",
+    "deeplink_stashed_message": "Ein bei einem früheren Besuch gespeicherter Link kann in der aktuellen Sitzung abgespielt werden.",
+    "deeplink_stashed_title": "Verknüpfte Inhalte fortsetzen?",
     "server_problem_message": "Der Server hatte ein Problem beim Prüfen der Anmeldung. Bitte erneut anmelden."
   },
   "favorites": {

@@ -237,7 +237,16 @@ sub TestPhlixAppStashPendingDeepLinkWritesRoundTrippableJson()
     SetupStashFakeStorage()
     g.deepLinkParams = { contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", mediaType: "play", action: "play" }
     StashPendingDeepLink(g.stashStorage, "post-login resume")
-    assertEqual(g.stashRows.pending_deep_link, FormatJson(g.deepLinkParams))
+    ' [S-roku-033 phlix-roku-037] The wire is now the params PLUS the
+    ' stashedAt stamp, so byte-equality against FormatJson(params) is the
+    ' wrong pin: parse the row and prove (a) identity survives the JSON
+    ' leg, (b) the stamp is present, (c) the live params object was NOT
+    ' polluted (the stamp rides a copy).
+    row = ParseJson(g.stashRows.pending_deep_link)
+    assertEqual(row.contentId, "3f2504e0-4f89-11d3-9a0c-0305e4b66334")
+    assertEqual(row.action, "play")
+    assertTrue(row.stashedAt <> invalid)
+    assertEqual(g.deepLinkParams.stashedAt, invalid)
     assertEqual(g.stashFlushes, 1)
     print "TestPhlixAppStashPendingDeepLinkWritesRoundTrippableJson passed"
 end sub
@@ -257,6 +266,9 @@ sub TestPhlixAppTakePendingDeepLinkClearsOncePerRun()
     g = GetGlobalAA()
     SetupStashFakeStorage()
     params = { contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", mediaType: "season", action: "season" }
+    ' [S-roku-033] a FRESH stamp so the TTL leaf passes the row through —
+    ' the once-per-run law is what this leg pins, not the window.
+    params.addReplace("stashedAt", Str(DeepLinkNowSeconds()).trim())
     g.stashRows["pending_deep_link"] = FormatJson(params)
     taken = TakePendingDeepLink(g.stashStorage)
     assertEqual(taken.contentId, params.contentId)
@@ -267,22 +279,68 @@ sub TestPhlixAppTakePendingDeepLinkClearsOncePerRun()
     print "TestPhlixAppTakePendingDeepLinkClearsOncePerRun passed"
 end sub
 
-sub TestPhlixAppConsumePendingDeepLinkRoutesOnce()
+sub TestPhlixAppTakePendingDeepLinkExpiresStaleRow()
+    ' [S-roku-033 phlix-roku-037] TTL at take: a row older than the 600 s
+    ' window is cleared by the once-per-run leg AND discarded — the shared-
+    ' TV guest link must not sit in the registry waiting for the owner's
+    ' next sign-in.
+    g = GetGlobalAA()
+    SetupStashFakeStorage()
+    stale = { contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" }
+    stale.addReplace("stashedAt", Str(DeepLinkNowSeconds() - 700).trim())
+    g.stashRows["pending_deep_link"] = FormatJson(stale)
+    taken = TakePendingDeepLink(g.stashStorage)
+    assertEqual(taken, invalid)
+    assertEqual(g.stashRows.pending_deep_link, "")
+    print "TestPhlixAppTakePendingDeepLinkExpiresStaleRow passed"
+end sub
+
+sub TestPhlixAppDeepLinkStashExpiredTruthTable()
+    ' [S-roku-033 phlix-roku-037] The TTL leaf is pure (nowSec rides as a
+    ' parameter — no clock read inside), so the whole default-deny table
+    ' runs headless against the real interpreter.
+    now = 1766500000
+    fresh = { contentId: "x", stashedAt: Str(now - 60).trim() }
+    assertEqual(DeepLinkStashExpired(fresh, now), false)
+    ' The window is inclusive at the boundary: age > ttlSec expires.
+    edge = { contentId: "x", stashedAt: Str(now - 600).trim() }
+    assertEqual(DeepLinkStashExpired(edge, now), false)
+    over = { contentId: "x", stashedAt: Str(now - 601).trim() }
+    assertEqual(DeepLinkStashExpired(over, now), true)
+    ' Missing stamp (a pre-TTL row): forfeits the resume.
+    assertEqual(DeepLinkStashExpired({ contentId: "x" }, now), true)
+    ' Junk / non-positive / future stamps all expire (default-deny).
+    assertEqual(DeepLinkStashExpired({ contentId: "x", stashedAt: "abc" }, now), true)
+    assertEqual(DeepLinkStashExpired({ contentId: "x", stashedAt: "0" }, now), true)
+    assertEqual(DeepLinkStashExpired({ contentId: "x", stashedAt: Str(now + 5).trim() }, now), true)
+    ' No clock at all: expired, fail-closed.
+    assertEqual(DeepLinkStashExpired(fresh, invalid), true)
+    ' A boxed-Integer stamp (hand-rolled shape) reads through the belt.
+    assertEqual(DeepLinkStashExpired({ contentId: "x", stashedAt: now - 60 }, now), false)
+    print "TestPhlixAppDeepLinkStashExpiredTruthTable passed"
+end sub
+
+sub TestPhlixAppConsumePendingDeepLinkParksForConsent()
     g = GetGlobalAA()
     SetupStashFakeStorage()
     params = { contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", mediaType: "play", action: "play" }
+    params.addReplace("stashedAt", Str(DeepLinkNowSeconds()).trim())
     g.stashRows["pending_deep_link"] = FormatJson(params)
-    ' Choke marker keeps ProcessDeepLink headless-safe (RT-045 refusal
-    ' after the live params are set — routing law is OnServerPicked's).
-    g.deepLinkFetchTask = { marker: "in-flight-task" }
+    ' [S-roku-033 phlix-roku-037] Consume PARKS, it no longer routes: the
+    ' recovered link lands in BOTH the live slot and the consent park, the
+    ' row clears, and a second consume is false (once-per-run). The old
+    ' in-flight choke marker is gone — consume never reaches
+    ' ProcessDeepLink at all, so nothing device-only runs on this lane.
+    g.pendingStashedDeepLink = invalid
     g.deepLinkParams = invalid
-    routed = ConsumePendingDeepLink(g.stashStorage)
-    assertEqual(routed, true)
+    parked = ConsumePendingDeepLink(g.stashStorage)
+    assertEqual(parked, true)
     assertEqual(g.deepLinkParams.contentId, params.contentId)
+    assertEqual(g.pendingStashedDeepLink.contentId, params.contentId)
     assertEqual(g.stashRows.pending_deep_link, "")
     again = ConsumePendingDeepLink(g.stashStorage)
     assertEqual(again, false)
-    print "TestPhlixAppConsumePendingDeepLinkRoutesOnce passed"
+    print "TestPhlixAppConsumePendingDeepLinkParksForConsent passed"
 end sub
 
 sub TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel()
@@ -290,7 +348,8 @@ sub TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel()
     SetupStashFakeStorage()
     ' Seam pin: main.brs ExtractDeepLinkParams output is exactly what the
     ' stash wire preserves — warm params -> stash -> take, identity via
-    ' contentId/action survives the JSON leg.
+    ' contentId/action survives the JSON leg. [S-roku-033] the wire now
+    ' carries the stashedAt stamp too; identity is still what is asserted.
     params = ExtractDeepLinkParams({ contentid: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", mediatype: "movie" })
     assertEqual(params.contentId, "3f2504e0-4f89-11d3-9a0c-0305e4b66334")
     assertEqual(params.action, "play")
@@ -300,6 +359,155 @@ sub TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel()
     assertEqual(taken.contentId, params.contentId)
     assertEqual(taken.action, "play")
     print "TestPhlixAppDeepLinkParamsStashRoundTripThroughChannel passed"
+end sub
+
+' ===========================================
+' [S-roku-033 phlix-roku-037] The warm-hijack consent lane. An
+' unauthenticated ECP link that lands mid-playback no longer tears the
+' player down: HandleWarmDeepLink parks it and prompts (the shipped
+' two-button ShowErrorDialog idiom), and the teardown lives only behind
+' OnWarmDeepLinkConsentChoice's Play verdict. The dialog RENDER is device-
+' only under the brs CreateObject("roSGNode","Dialog") gap (measured, the
+' battery's own header), so the legs drive the park/decline/grant law with
+' m.top invalid (ShowErrorDialog's own scene=invalid guard, the S-roku-018
+' posture) and the catalog copy rides the PhlixAppCopyText override seam
+' (the PlayerCopyText/SettingsCopyText precedent). The peeked player must
+' pass FindActivePlayerScene's type()="roSGNode" gate, so the fake is a
+' REAL brs-mocked node (the SetupBootAdoptFakeTree ContentNode + custom-
+' field idiom, probe-measured brs 0.45) — an AA fake is silently rejected
+' by the gate and the leg would vacuously take the no-player path. With no
+' method fakes on the node, any StopPlayback/ClosePlayer attempt on this
+' lane CRASHES the leg: the crash is the conviction, no counter needed.
+' The grant/no-player legs reach ProcessDeepLink, whose named-component
+' create answers invalid under brs (measured, the :1308 ApiTask probe) and
+' whose new disclosed no-op guard (the ShowHome S-roku-22 precedent) turns
+' that into a print + return — the adoption into m.deepLinkParams BEFORE
+' the guard is what these legs convict. The with-player grant teardown arm
+' (StopPlayback/ClosePlayer + the one-shot Timer) is pinned statically by
+' CHECK121 R1b instead — the Timer's CreateObject is the same unmocked-
+' sgtype family the toast-Timer leg already discloses.
+' ===========================================
+
+sub SetupWarmConsentFakes()
+    g = GetGlobalAA()
+    ' Copy seam: answers the four consent keys + the two button labels
+    ' without LoadLocaleStrings' function-object state (the documented brs
+    ' crash family). Values are the shipped en_US catalog lines.
+    g.phlixAppCopy = {
+        app_deeplink_confirm_title: "Play Linked Content?"
+        app_deeplink_confirm_message: "This request arrived while something else was playing. Playing it will stop the current session."
+        app_deeplink_stashed_title: "Resume Linked Content?"
+        app_deeplink_stashed_message: "A link saved during an earlier visit is ready to play under your current session."
+        common_play: "Play"
+        common_cancel: "Cancel"
+    }
+    ' Scene root: invalid at the ShowErrorDialog guard is the posture; the
+    ' field-write legs (dialog) never run past it.
+    g.top = invalid
+    g.deepLinkFetchTask = invalid
+    g.deepLinkParams = invalid
+    g.pendingWarmDeepLink = invalid
+    g.pendingStashedDeepLink = invalid
+    ' ShowHome's refuse arm is guarded before touching m.top, but a stale
+    ' homeScene ref from an earlier leg would route through it: pin invalid.
+    g.homeScene = invalid
+    ' A live PlayerScene at the top of the stack: FindActivePlayerScene
+    ' type-gates the peeked node as "roSGNode" and then reads
+    ' videoPlayer.state off it — the ContentNode + custom-field idiom of
+    ' SetupBootAdoptFakeTree is the battery's proven shape for that.
+    g.screenStack = CreateObject("roArray", 4, true)
+    player = CreateObject("roSGNode", "ContentNode")
+    player.videoPlayer = { state: "playing" }
+    g.screenStack.Push(player)
+end sub
+
+sub TestPhlixAppWarmLinkMidPlaybackParksWithoutTeardown()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    HandleWarmDeepLink({ contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" })
+    ' THE CURE: the park is set, the live slot is UNTOUCHED (the RT-045
+    ' invariant holds while the dialog is open), and the player was not so
+    ' much as stopped — pre-cure this exact call destroyed the session.
+    ' A teardown attempt on the method-less node fake would crash the leg,
+    ' so reaching these asserts IS the no-teardown conviction.
+    assertEqual(g.pendingWarmDeepLink.contentId, "3f2504e0-4f89-11d3-9a0c-0305e4b66334")
+    assertEqual(g.deepLinkParams, invalid)
+    print "TestPhlixAppWarmLinkMidPlaybackParksWithoutTeardown passed"
+end sub
+
+sub TestPhlixAppWarmConsentDeclineKeepsPlayback()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    HandleWarmDeepLink({ contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" })
+    ' index 1 = Cancel (and anything but 0 is a refusal; Back fires no
+    ' callback at all). The park clears, nothing is adopted, the player
+    ' keeps running (a teardown attempt would crash on the method-less
+    ' node fake before any assert ran).
+    OnWarmDeepLinkConsentChoice(1)
+    assertEqual(g.pendingWarmDeepLink, invalid)
+    assertEqual(g.deepLinkParams, invalid)
+    print "TestPhlixAppWarmConsentDeclineKeepsPlayback passed"
+end sub
+
+sub TestPhlixAppWarmConsentGrantReprovesInFlightGuard()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    HandleWarmDeepLink({ contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" })
+    ' A fetch started from another lane while the dialog was open: the
+    ' grant must DROP the parked link, never stomp the in-flight globals.
+    g.deepLinkFetchTask = { marker: "other-lane" }
+    OnWarmDeepLinkConsentChoice(0)
+    assertEqual(g.pendingWarmDeepLink, invalid)
+    assertEqual(g.deepLinkParams, invalid)
+    print "TestPhlixAppWarmConsentGrantReprovesInFlightGuard passed"
+end sub
+
+sub TestPhlixAppWarmConsentGrantAdoptsParkedLink()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    HandleWarmDeepLink({ contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" })
+    ' Grant with the player having closed itself meanwhile (empty stack):
+    ' nothing to tear, the parked payload becomes the live link and rides
+    ' ProcessDeepLink's own lanes — the shape gate passes the UUID, and the
+    ' fetch dies at the disclosed no-op create guard (headless-only arm,
+    ' the ShowHome precedent), so the ADOPTION into m.deepLinkParams is
+    ' what this leg proves and nothing past the guard runs.
+    g.screenStack = CreateObject("roArray", 4, true)
+    OnWarmDeepLinkConsentChoice(0)
+    assertEqual(g.pendingWarmDeepLink, invalid)
+    assertEqual(g.deepLinkParams.contentId, "3f2504e0-4f89-11d3-9a0c-0305e4b66334")
+    print "TestPhlixAppWarmConsentGrantAdoptsParkedLink passed"
+end sub
+
+sub TestPhlixAppWarmLinkWithoutPlayerStillRoutesDirectly()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    ' No session to destroy: the link rides the live lane immediately (the
+    ' pre-existing posture, unchanged) — adoption into m.deepLinkParams
+    ' happens with NO prompt and ProcessDeepLink is reached (it dies at
+    ' the disclosed no-op create guard, the headless-only arm; the stomp
+    ' and the no-park are the convictions).
+    g.screenStack = CreateObject("roArray", 4, true)
+    HandleWarmDeepLink({ contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" })
+    assertEqual(g.deepLinkParams.contentId, "3f2504e0-4f89-11d3-9a0c-0305e4b66334")
+    assertEqual(g.pendingWarmDeepLink, invalid)
+    print "TestPhlixAppWarmLinkWithoutPlayerStillRoutesDirectly passed"
+end sub
+
+sub TestPhlixAppStashVerdictDeclineClearsLiveLink()
+    g = GetGlobalAA()
+    SetupWarmConsentFakes()
+    ' The stash verdict's decline arm: the parked link clears BOTH the park
+    ' and (when it is the live link) the live slot, and ShowHome owns the
+    ' surface. ShowHome's CreateObject("roSGNode","HomeScene") is invalid
+    ' under brs and its honest-refusal guard returns silently — the same
+    ' measured posture the WipeRuntimeChildren block discloses.
+    g.pendingStashedDeepLink = { contentId: "3f2504e0-4f89-11d3-9a0c-0305e4b66334", action: "play" }
+    g.deepLinkParams = g.pendingStashedDeepLink
+    OnStashedDeepLinkConsentChoice(1)
+    assertEqual(g.pendingStashedDeepLink, invalid)
+    assertEqual(g.deepLinkParams, invalid)
+    print "TestPhlixAppStashVerdictDeclineClearsLiveLink passed"
 end sub
 
 ' ===========================================
