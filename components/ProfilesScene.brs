@@ -412,6 +412,14 @@ end sub
 ' round-trip and, importantly, no wasted limiter tick on the server's side.
 sub OnVerifyPin(event as Object)
     if m.verifyingId = "" then return
+    ' [S-roku-031 fix1] The pendingOp mutex is now symmetric: SET presses
+    ' already refuse while an op is in flight; VERIFY must too, or a Verify
+    ' press landing mid-SET dispatches on the same single ApiTask and the
+    ' verified/no-pin verdict's FireSwitch() overwrites m.pendingOp, silently
+    ' dropping the set response in OnPinSetResponse's belt. The write itself
+    ' is idempotent server-side, but a lost verdict strands the ceremony on
+    ' common_working copy.
+    if m.pendingOp <> "" then return
 
     pin = ""
     if m.pinInput <> invalid and m.pinInput.text <> invalid then pin = m.pinInput.text
