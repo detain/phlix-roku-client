@@ -2993,6 +2993,38 @@ echo "=== Check 30: README/package.json endpoint + URL truth (C33) ==="
 #   R4  manual recipe: the hand-run zip line ships ALL FIVE required trees
 #       (manifest source components images locale — same set `make package`
 #       zips and scripts/verify-package.sh asserts per tree)
+#   R5  THE REVERSE LEG (finding phlix-roku-050 / S-roku-044, 2026-12-24):
+#       R1-R4 only ever asked "is every documented route real?", so a table
+#       that silently DROPS a shipped route answered green — that is exactly
+#       how the sessions / profiles / themes / markers / subtitles / quick-
+#       connect / Live TV-write families left the README (28 rows against a
+#       client that can put 110 on the wire). The expected set is therefore
+#       derived from the CLIENT, never from the table — a check derived from
+#       its own subject self-adjusts, which is the law tests/scripts/
+#       verify-route-manifest.mjs recites for the server side:
+#         R5a coverage — every (verb, path) site source/lib/ApiClient.brs can
+#             issue through its /api/v1 helpers (request / sendRaw /
+#             sendRawWithDeviceId / resolveLocation, plus the deliberate
+#             bare-origin probeHealth exception) is matched by a row: that
+#             row's Method cell carries the verb and its Endpoint cell resolves
+#             to the site SEGMENT-EXACTLY (a `{param}` covers exactly one
+#             segment, literals must be equal — the route gate's no-substring
+#             rule, so `/media/{id}` can never absorb `/media/facets`).
+#         R5b op census — every ApiClient op that can issue a URL names itself
+#             in that row's 'ApiClient op' cell, AND every name the cell
+#             carries is a real ApiClient member (the reverse direction: the
+#             table may not invent client ops). Transport internals that issue
+#             no URL of their own (setToken, request, sendRaw, …) are not
+#             endpoints and are not asked for.
+#         R5c teeth — measured floors (a derivation that saw nothing is
+#             vacuous) plus two IN-MEMORY plants run through the same
+#             machinery: delete the themes row (must convict its route and its
+#             op) and blank that row's op cell (must convict the op alone). A
+#             matcher blind to its own plant says so and reddens the leg.
+#       Hub-relay and WebSocket dials stay the route gate's DECLARED
+#       partitions (HUB_SITES / WS_SITES in tests/scripts/
+#       verify-route-manifest.mjs) — they are not /api/v1 concat sites and are
+#       not derived here; the relay row rides the table on its own terms.
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -3107,6 +3139,315 @@ for ln in recipe:
             % (sorted(words), sorted(REQUIRED_TREES))
         )
 
+# R5: the reverse leg (finding phlix-roku-050 / S-roku-044). R1-R4 all asked
+# "is every documented route real?", so a table that silently drops a shipped
+# route stayed green. The expected set is derived from the CLIENT source and
+# matched segment-exactly against the table; every URL-issuing ApiClient op
+# must also name itself in the row's 'ApiClient op' cell, and every name that
+# cell carries must be a real member. Two in-memory plants prove the matcher
+# can go red. See the leg header for the full law.
+API_FILE = "source/lib/ApiClient.brs"
+with open(os.path.join(repo, API_FILE), encoding="utf-8") as fh:
+    api_src = fh.read()
+api_lines = api_src.splitlines()
+
+HELPER_RE = re.compile(
+    r"\.(request|sendRaw|sendRawWithDeviceId)\("
+    r'\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*(.+)$'
+)
+# resolveLocation() takes no verb — its contract IS the GET (docblock: "Issue a
+# GET and return the 3xx Location header WITHOUT following the redirect"), so
+# the verb is pinned here rather than read off the call.
+LOCATE_RE = re.compile(r"\.resolveLocation\(\s*(.+)$")
+MEMBER_RE = re.compile(r"^ {8}([A-Za-z_][A-Za-z0-9_]*)\s*:\s*function")
+api_members = {m.group(1) for ln in api_lines if (m := MEMBER_RE.match(ln))}
+
+
+def cut_body(expr):
+    """Drop the trailing ', body)' / ', invalid)' so only the path expr rides,
+    then shed the CALL's own unbalanced closing paren(s) (a verbless
+    resolveLocation("...") hands its ')' to the path side)."""
+    trimmed = expr.strip()
+    depth = 0
+    in_str = False
+    for i, ch in enumerate(trimmed):
+        if in_str:
+            if ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "{(":
+            depth += 1
+        elif ch in "})":
+            if depth == 0:  # the CALL's own ')' — nothing of the path rides past it
+                return trimmed[:i].strip()
+            depth -= 1
+        elif ch == "," and depth == 0:
+            return trimmed[:i].strip()
+    return trimmed
+
+
+def resolve_chain(idx, var):
+    """Walk a `path = "/x"` + `path = path + "?y"` assignment chain backwards
+    inside the enclosing member (the same shape the route gate resolves)."""
+    init_re = re.compile(r"^%s\s*=\s*(.+)$" % re.escape(var))
+    app_re = re.compile(
+        r"^%s\s*=\s*%s\s*\+\s*(.+)$" % (re.escape(var), re.escape(var))
+    )
+    steps = []
+    j = idx - 1
+    while j >= 0 and j > idx - 60:
+        ln = api_lines[j].strip()
+        if re.match(r"^(function|sub|end function|end sub)\b", ln):
+            break
+        appended = app_re.match(ln)
+        direct = None if appended else init_re.match(ln)
+        if appended:
+            steps.insert(0, ("append", appended[1]))
+        elif direct:
+            steps.insert(0, ("init", direct[1]))
+            break
+        j -= 1
+    if not steps or steps[0][0] != "init":
+        return None
+    expr = steps[0][1]
+    for kind, e in steps[1:]:
+        if kind != "append":
+            return None
+        expr += " + " + e
+    return expr
+
+
+def site_path(expr):
+    """A BrightScript concat expression -> the /api/v1 template it can put on
+    the wire: literals joined, every non-literal part is exactly ONE segment."""
+    tmpl = ""
+    for raw in cut_body(expr).split("+"):
+        part = raw.strip()
+        if part == "":
+            continue
+        literal = re.match(r'^"([^"]*)"$', part)
+        if literal:
+            tmpl += literal.group(1)
+        elif re.search(r"\?|&", part) or re.match(r"^query", part, re.I):
+            continue  # a query-string fragment carries no path segment
+        else:
+            tmpl += "{P}" if tmpl.endswith("/") else "/{P}"
+    tmpl = tmpl.split("?")[0]
+    if len(tmpl) > 1:
+        tmpl = re.sub(r"/+$", "", tmpl)
+    if not tmpl.startswith("/") or tmpl.startswith("/{P}"):
+        return None
+    return "/api/v1" + tmpl
+
+
+client_sites = []
+for i, raw in enumerate(api_lines):
+    ln = raw.strip()
+    if ln.startswith("'"):
+        continue  # BrightScript comment line
+    m = HELPER_RE.search(ln)
+    if m:
+        verb, expr = m.group(2), m.group(3)
+    else:
+        lm = LOCATE_RE.search(ln)
+        if not lm:
+            continue
+        verb, expr = "GET", lm.group(1)
+    op = "?"
+    for j in range(i, -1, -1):
+        mm = MEMBER_RE.match(api_lines[j])
+        if mm:
+            op = mm.group(1)
+            break
+    expr = cut_body(expr.strip())
+    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", expr):
+        expr = resolve_chain(i, expr)
+        if expr is None:
+            problems.append(
+                "%s:%d - CHECK30 R5: a client call site passes a path variable "
+                "with no resolvable assignment — the derivation is blind here, "
+                "and a blind leg reads as coverage" % (API_FILE, i + 1)
+            )
+            continue
+        expr = cut_body(expr)
+    path = site_path(expr)
+    if path is None:
+        problems.append(
+            "%s:%d - CHECK30 R5: unparseable client path expression %r — the "
+            "census cannot see this site" % (API_FILE, i + 1, expr)
+        )
+        continue
+    client_sites.append((op, verb, path))
+
+# probeHealth() is the ONE deliberate exception to the /api/v1 concat rule
+# (CLAUDE.md: it hits the bare origin so Connect can verify a candidate URL
+# before any credential exists). Pinned by shape, then censused like a site.
+if re.search(r'probeHealth\s*:\s*function.*?m\.baseUrl\s*\+\s*"/health"', api_src, re.S) is None:
+    problems.append(
+        "%s: CHECK30 R5: probeHealth()'s bare-origin '/health' build vanished "
+        "or moved off the exception shape — re-point this arm deliberately" % API_FILE
+    )
+else:
+    client_sites.append(("probeHealth", "GET", "/health"))
+
+# The table as the reverse leg reads it: verbs, endpoint, and the op names the
+# row claims.
+def parse_table(ls):
+    try:
+        s = next(i for i, x in enumerate(ls) if x.strip() == "## API Endpoints")
+    except StopIteration:
+        return []
+    e = next((i for i in range(s + 1, len(ls)) if ls[i].startswith("## ")), len(ls))
+    out_rows = []
+    for i in range(s, e):
+        ln = ls[i]
+        if not ln.lstrip().startswith("|"):
+            continue
+        # Split on UNESCAPED pipes only: the table's own prose carries escaped
+        # `\|` inside cells (e.g. `Integer\|null`) and a naive split would
+        # shift every cell behind the first one.
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", ln.strip())]
+        # Drop ONLY the outer empties the leading/trailing pipes create —
+        # positional integrity matters, cells[3] must stay the op column.
+        if cells and cells[0] == "":
+            cells = cells[1:]
+        if cells and cells[-1] == "":
+            cells = cells[:-1]
+        if len(cells) < 4 or cells[0] == "Method" or set(cells[0]) <= {"-"}:
+            continue
+        paths = re.findall(r"`(/[^`]*)`", cells[1])
+        if not paths:
+            continue
+        verbs = {v.strip().upper() for v in re.split(r",\s*", cells[0]) if v.strip()}
+        ops = set(re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)\(\)`", cells[3]))
+        out_rows.append((i + 1, verbs, paths[0], ops))
+    return out_rows
+
+
+def is_param(seg):
+    return bool(re.match(r"^\{[^{}]*\}$", seg))
+
+
+def seg_match(client, doc):
+    """Segment-EXACT, never substring (the route gate's law): a documented
+    `{param}` covers exactly one segment of any kind, a client `{P}` is never
+    covered by a literal — so /media/{id} cannot absorb /media/facets."""
+    cs, ds = client.split("/"), doc.split("/")
+    if len(cs) != len(ds):
+        return False
+    for a, b in zip(cs, ds):
+        if is_param(b):
+            continue
+        if is_param(a) or a != b:
+            return False
+    return True
+
+
+def reverse_problems(sites, trows):
+    probs = []
+    named = set()
+    for _, _, _, ops in trows:
+        named |= ops
+    for op, verb, path in sites:
+        if not any(verb in r[1] and seg_match(path, r[2]) for r in trows):
+            probs.append(
+                (
+                    "route",
+                    "%s - CHECK30 R5: the client can issue %s %s (op %s) and "
+                    "no '## API Endpoints' row documents it — the table is a "
+                    "contract claim, and a route that left it silently is the "
+                    "defect this leg exists to catch" % (API_FILE, verb, path, op),
+                )
+            )
+    for op in sorted({o for o, _, _ in sites} - named):
+        probs.append(
+            (
+                "op-missing",
+                "%s - CHECK30 R5: ApiClient op `%s()` issues a URL but names "
+                "itself in no row's 'ApiClient op' cell" % (API_FILE, op),
+            )
+        )
+    for op in sorted(named - api_members):
+        probs.append(
+            (
+                "op-invented",
+                "README.md - CHECK30 R5: an 'ApiClient op' cell names "
+                "`%s()` and ApiClient has no such member — the table invented "
+                "a client op" % op,
+            )
+        )
+    return probs
+
+
+table_rows = parse_table(lines)
+
+# Measured floors: a derivation that saw nothing is a vacuous green, and a
+# table that shrank to a stub cannot satisfy them either (CHECK-65's
+# anti-vacuity-floor precedent).
+FLOOR_SITES = 100
+FLOOR_OPS = 90
+FLOOR_ROWS = 100
+if len(client_sites) < FLOOR_SITES:
+    problems.append(
+        "%s: CHECK30 R5: the derivation found %d client call sites, floor is "
+        "%d — the leg went near-blind; fix the parser or the code, never let "
+        "an empty census read as covered" % (API_FILE, len(client_sites), FLOOR_SITES)
+    )
+if len({o for o, _, _ in client_sites}) < FLOOR_OPS:
+    problems.append(
+        "%s: CHECK30 R5: the derivation found %d URL-issuing ops, floor is %d"
+        % (API_FILE, len({o for o, _, _ in client_sites}), FLOOR_OPS)
+    )
+if len(table_rows) < FLOOR_ROWS:
+    problems.append(
+        "README.md: CHECK30 R5: the '## API Endpoints' table parses %d rows, "
+        "floor is %d — a stripped table cannot be censused (and the section "
+        "itself is R2's own vanished-subject guard)" % (len(table_rows), FLOOR_ROWS)
+    )
+
+for _kind, text in reverse_problems(client_sites, table_rows):
+    problems.append(text)
+
+# R5c teeth: both plants run the SAME matcher in memory — a route deletion and
+# an op-cell blanking — and each must convict exactly what it is supposed to.
+THEMES = "/api/v1/themes"
+theme_sites = [s for s in client_sites if s[2] == THEMES]
+theme_rows = [r for r in table_rows if r[2] == THEMES]
+if not theme_sites or not theme_rows:
+    problems.append(
+        "README.md: CHECK30 R5: the plant's subject (%s) is absent from the "
+        "census — the teeth arm cannot certify a matcher over a set it cannot "
+        "see" % THEMES
+    )
+else:
+    plant_a = reverse_problems(
+        client_sites, [r for r in table_rows if r[2] != THEMES]
+    )
+    a_route = [p for k, p in plant_a if k == "route" and THEMES in p]
+    a_ops = [p for k, p in plant_a if k == "op-missing" and "getThemes" in p]
+    if not a_route or not a_ops:
+        problems.append(
+            "README.md: CHECK30 R5: plant A (themes row deleted) convicted "
+            "%d route problem(s) and %d op problem(s) — expected at least one "
+            "of each; the matcher is blind to the exact drift this leg exists "
+            "to catch" % (len(a_route), len(a_ops))
+        )
+    blanked = [
+        (n, v, p, set()) if p == THEMES else (n, v, p, o)
+        for (n, v, p, o) in table_rows
+    ]
+    plant_b = reverse_problems(client_sites, blanked)
+    b_route = [p for k, p in plant_b if k == "route" and THEMES in p]
+    b_ops = [p for k, p in plant_b if k == "op-missing" and "getThemes" in p]
+    if not b_ops or b_route:
+        problems.append(
+            "README.md: CHECK30 R5: plant B (themes op cell blanked) convicted "
+            "%d op problem(s) and %d route problem(s) — expected the op alone; "
+            "the two arms are not independent" % (len(b_ops), len(b_route))
+        )
+
 if problems:
     for p in problems:
         print("  " + p)
@@ -3116,7 +3457,15 @@ if problems:
 print(
     "  CHECK30: every API-table route resolves in the server manifest or the "
     "hub-mode pair, zero Emby-era fictions, one live repo home in README + "
-    "package.json, manual recipe ships all five trees"
+    "package.json, manual recipe ships all five trees, and the reverse leg "
+    "holds — every %d client call sites / %d URL-issuing ApiClient ops "
+    "(%d distinct routes) are documented and named, with both plant arms "
+    "measured green"
+    % (
+        len(client_sites),
+        len({o for o, _, _ in client_sites}),
+        len({(v, p) for _, v, p in client_sites}),
+    )
 )
 PYEOF
 ) || PYRET=$?
