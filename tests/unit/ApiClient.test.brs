@@ -734,3 +734,163 @@ sub TestRefreshSuccessResetsLadder()
     client.setRefreshToken("")
     print "TestRefreshSuccessResetsLadder passed"
 end sub
+
+' ===========================================
+' [S-roku-062 / roku-071] TRANSPORT THROTTLE LAW (429 / Retry-After)
+' ===========================================
+
+' The pure judgement leaf: what a Retry-After directive is worth in ms.
+' Arms pinned in both directions - the delta form honors the server's
+' number (capped), the unreadable forms fall to the bounded default, and
+' the ABSENT form answers 0 so the downloads quota special case (no
+' directive, structured body) can never arm a window.
+sub TestRetryAfterWindowMs()
+    ' Absent / empty: no directive, no wait.
+    assertEqual(RetryAfterWindowMs(invalid), 0, "missing header arms nothing")
+    assertEqual(RetryAfterWindowMs(""), 0, "empty arms nothing")
+    assertEqual(RetryAfterWindowMs("   "), 0, "whitespace-only arms nothing")
+    assertEqual(RetryAfterWindowMs("0"), 0, "Retry-After: 0 means retry now")
+
+    ' Delta-seconds strings: honored, capped at the 60000ms ceiling.
+    assertEqual(RetryAfterWindowMs("1"), 1000, "1s")
+    assertEqual(RetryAfterWindowMs("30"), 30000, "30s")
+    assertEqual(RetryAfterWindowMs("60"), 60000, "rung ceiling")
+    assertEqual(RetryAfterWindowMs("99999"), 60000, "hostile ceiling: a big number buys 60s, never a frozen TV")
+    assertEqual(RetryAfterWindowMs(" 45 "), 45000, "padded directive trims first")
+
+    ' Integer scalars (the harness spelling of a parsed number).
+    assertEqual(RetryAfterWindowMs(0), 0, "integer zero arms nothing")
+    assertEqual(RetryAfterWindowMs(45), 45000, "integer delta honored")
+    assertEqual(RetryAfterWindowMs(99999), 60000, "integer delta rides the same ceiling")
+    assertEqual(RetryAfterWindowMs(-5), 5000, "a negative number is not a delta the client can vouch for")
+
+    ' Boxed roString (the device's JSON-parsed spelling, RT-092 pair law).
+    boxed = CreateObject("roString")
+    boxed.SetString("10")
+    assertEqual(RetryAfterWindowMs(boxed), 10000, "the boxed roString spelling is admitted")
+
+    ' Unreadable-but-present forms: the bounded 5000ms default. The
+    ' HTTP-date leg is the RFC's second legal form - Val() would read
+    ' "Wed, 21 Oct..." as 0 (instant-unthrottle lie), so the all-digit
+    ' scan sends it to the default instead.
+    assertEqual(RetryAfterWindowMs("Wed, 21 Oct 2015 07:28:00 GMT"), 5000, "HTTP-date: directive present, delta unreadable - bounded default")
+    assertEqual(RetryAfterWindowMs("30s"), 5000, "partial-parse junk gets the bounded default, never Val's truncation")
+    assertEqual(RetryAfterWindowMs("1e3"), 5000, "exponent notation is not all-digits")
+    assertEqual(RetryAfterWindowMs({}), 5000, "an AA value is not a delta")
+    assertEqual(RetryAfterWindowMs(12.5), 5000, "a float is not an integer delta")
+    print "TestRetryAfterWindowMs passed"
+end sub
+
+' Door helper: an ApiClient whose sendRaw is stubbed at the member slot
+' (the HdrRefreshClient precedent) with a dial counter, so "no wire touch
+' inside the window" is observable.
+function HdrThrottleClient(stubRaw as Object) as Object
+    client = ApiClient("http://localhost:8096")
+    client.dials = 0
+    client.sendRaw = function(method as String, path as String, body as Object) as Object
+        m.dials = m.dials + 1
+        return m.stubRaw
+    end function
+    client.stubRaw = stubRaw
+    return client
+end function
+
+sub TestThrottleScheduleThenDrop()
+    ' The generic !ok path: a 429 carrying Retry-After arms a per-path
+    ' hold window; attempts inside the window are answered from the held
+    ' envelope WITHOUT dialing (schedule-then-drop). The held envelope is
+    ' the server's own answer verbatim, so every structural branch a live
+    ' 429 drove still drives it (data.code = "rate_limited" for the
+    ' QuickConnect/pin verifiers, the http_ bucket otherwise).
+    client = HdrThrottleClient({ code: 429, json: { error: "Too Many Requests", code: "rate_limited" }, started: true, retryAfter: "30" })
+
+    env = client.request("GET", "/media", invalid)
+    assertEqual(env.status, 429, "the 429 surfaces honestly")
+    assertFalse(env.ok)
+    assertEqual(env.data.code, "rate_limited", "the structural token rides")
+    assertEqual(client.dials, 1, "the throttled answer itself dialed once")
+    assertTrue(client.throttle.DoesExist("/media"), "the path window is armed")
+
+    ' Storm pin: even though the wire would now answer 200, the second
+    ' attempt inside the window must NOT dial and must replay the server's
+    ' 429 answer (the wait is the server's directive, not the client's
+    ' optimism).
+    client.stubRaw = { code: 200, json: { items: [] }, started: true }
+    held = client.request("GET", "/media", invalid)
+    assertEqual(client.dials, 1, "no dial inside the window - the retry storm is pinned")
+    assertEqual(held.status, 429, "the held envelope is replayed verbatim")
+    assertEqual(held.data.code, "rate_limited", "structural branches still drive off the replay")
+
+    ' Per-path custody: an unthrottled path is not held hostage by another
+    ' path's limiter episode.
+    other = client.request("GET", "/auth/me", invalid)
+    assertEqual(client.dials, 2, "a different path dials freely")
+    assertEqual(other.status, 200)
+
+    ' Expiry: once the window lapses the next attempt dials, and the
+    ' stale entry evicts on touch.
+    slot = client.throttle["/media"]
+    slot.until = 0
+    after = client.request("GET", "/media", invalid)
+    assertEqual(client.dials, 3, "an expired window lets the next dial through")
+    assertEqual(after.status, 200, "the fresh answer is the wire's, not the held one")
+    assertFalse(client.throttle.DoesExist("/media"), "the expired entry evicted on touch")
+
+    client.setToken("")
+    client.setRefreshToken("")
+    print "TestThrottleScheduleThenDrop passed"
+end sub
+
+sub TestThrottleDirectivelessUnaffected()
+    ' The downloads quota special case (the acceptance pin): 429 with the
+    ' structured {error,downloadsRemaining,resetTimeUtc} body and NO
+    ' Retry-After directive must behave exactly as before this lane -
+    ' envelope returned whole, nothing armed, every later attempt dials.
+    client = HdrThrottleClient({ code: 429, json: { error: "Subtitle provider download quota exceeded", downloadsRemaining: 0, resetTimeUtc: "2026-12-24T12:00:00Z" }, started: true })
+
+    env = client.request("POST", "/media/m-1/subtitles/download", { provider: "p" })
+    assertEqual(env.status, 429)
+    assertFalse(env.ok)
+    assertEqual(env.data.downloadsRemaining, 0, "the structured quota body rides to the scene")
+    assertEqual(env.error, "Subtitle provider download quota exceeded", "the error lift is untouched")
+    assertFalse(client.throttle.DoesExist("/media/m-1/subtitles/download"), "no directive, no window")
+
+    ' Dial-for-dial: the quota read must stay reachable on the next try
+    ' (the scene renders downloadsRemaining/resetTimeUtc per attempt).
+    client.request("POST", "/media/m-1/subtitles/download", { provider: "p" })
+    assertEqual(client.dials, 2, "a directiveless 429 never holds the lane")
+    print "TestThrottleDirectivelessUnaffected passed"
+end sub
+
+sub TestThrottleHttpDateArmsBoundedDefault()
+    ' A present-but-unreadable directive (HTTP-date form) still counts as
+    ' a wait instruction: the bounded 5000ms default arms, and the drop
+    ' shape (no body) keeps the http_429 bucket honest on replay.
+    client = HdrThrottleClient({ code: 429, json: invalid, started: true, retryAfter: "Wed, 21 Oct 2015 07:28:00 GMT" })
+
+    env = client.request("GET", "/library", invalid)
+    assertEqual(env.status, 429)
+    assertEqual(env.error, "http_429", "bodyless 429 keeps the bucket error")
+    assertTrue(client.throttle.DoesExist("/library"), "the bounded default armed the window")
+    waitMs = client.throttle["/library"].until - RefreshClockMs()
+    assertTrue(waitMs > 0, "the window is live")
+    assertTrue(waitMs <= 6000, "the default is the 5000ms bound, not the ceiling")
+
+    client.stubRaw = { code: 200, json: { libraries: [] }, started: true }
+    held = client.request("GET", "/library", invalid)
+    assertEqual(client.dials, 1, "inside the default window the lane is held")
+    assertEqual(held.status, 429, "the server's answer replays")
+    print "TestThrottleHttpDateArmsBoundedDefault passed"
+end sub
+
+sub TestThrottleCeilingOnHostileDirective()
+    ' Retry-After: 99999 must buy the 60000ms ceiling, never a frozen TV
+    ' (the estate cap precedent this leaf inherits from RefreshBackoffMs).
+    client = HdrThrottleClient({ code: 429, json: invalid, started: true, retryAfter: "99999" })
+    client.request("GET", "/library", invalid)
+    assertTrue(client.throttle.DoesExist("/library"))
+    waitMs = client.throttle["/library"].until - RefreshClockMs()
+    assertTrue(waitMs > 55000, "the ceiling window is ~60s")
+    assertTrue(waitMs <= 60000, "the ceiling is a ceiling")
+    print "TestThrottleCeilingOnHostileDirective passed"
+end sub

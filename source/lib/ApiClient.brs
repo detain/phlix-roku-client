@@ -167,6 +167,76 @@ function RefreshClockMs() as LongInteger
 end function
 
 ' ===========================================
+' [S-roku-062 / roku-071] TRANSPORT THROTTLE LAW (429 / Retry-After)
+' ===========================================
+
+' The window an answered 429's Retry-After directive arms, in ms. The
+' finding (roku-071): server throttling arrived as a plain !ok envelope
+' with no header read anywhere in the transport, so every scene on a
+' !ok-retry path hammered the limiter (blind retry storms worsen the
+' episode). Three arms, PURE and headless-pinnable:
+'   - absent/empty directive -> 0: the server said nothing about
+'     waiting, behavior stays byte-identical to today. This is the
+'     downloads quota case (structured {error,downloadsRemaining,
+'     resetTimeUtc} body, no directive) - the special case the plan
+'     pins as UNAFFECTED.
+'   - delta-seconds (all-digit string, or a non-negative integer as
+'     the headless harness hands it) -> seconds * 1000 capped at the
+'     60000ms ceiling: a hostile Retry-After: 99999 buys 60s, never a
+'     frozen TV (RefreshBackoffMs's ceiling law, estate cap precedent).
+'     0 means "retry now" and arms nothing.
+'   - any other non-empty value (the RFC's HTTP-date form, a negative
+'     number, a non-scalar) -> the 5000ms default: the server DID
+'     issue a wait directive the client cannot read precisely; a
+'     bounded conservative wait honors its intent without trusting the
+'     value, and the bound keeps junk from freezing the client.
+' @param value Object - raw header member (invalid when never sent;
+'        typed Object because a firmware header value is not vouched)
+' @return Integer - 0 (no directive) or 1..60000 ms to hold the lane
+function RetryAfterWindowMs(value as Object) as Integer
+    if value = invalid then return 0
+    t = type(value)
+    ' The full integer-spelling pair set (Utilities.brs IsNumericFamily
+    ' precedent): device answers "roInt"/"roInteger", the brs harness
+    ' answers "Integer".
+    if t = "Integer" or t = "roInt" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" or t = "LongInt" or t = "roLongInt" then
+        ' Int() unboxes (Utilities.brs:1800 precedent): a primitive lifted
+        ' through an `as Object` parameter compares non-primitive directly
+        ' in brs (measured: 'Attempting to compare non-primitive values'),
+        ' while Int of the same value answers a real Integer.
+        secs = Int(value)
+        if secs < 0 then return 5000
+        if secs > 60 then secs = 60
+        return secs * 1000
+    end if
+    text = ""
+    if t = "roString" or t = "String" then
+        text = value.Trim()
+    else
+        ' AA / list / boolean / float: not a delta-seconds spelling the
+        ' client can vouch for - the bounded default arm.
+        return 5000
+    end if
+    if text = "" then return 0
+    ' The delta arm is ALL digits. Val() stops at the first non-digit,
+    ' so a partial parse would read "30s" as 30 and, worse, an
+    ' HTTP-date "Wed, 21 Oct ..." as 0 - an instant-unthrottle reading
+    ' of a directive that says wait. Scan before trusting.
+    allDigits = true
+    for i = 1 to Len(text)
+        c = Asc(Mid(text, i, 1))
+        if c < 48 or c > 57 then
+            allDigits = false
+            exit for
+        end if
+    end for
+    if not allDigits then return 5000
+    secs = Val(text)
+    if secs > 60 then secs = 60
+    return secs * 1000
+end function
+
+' ===========================================
 ' [S-roku-003 / phlix-roku-003] RUNG MINI-MASTER DERIVATION (old-server arm)
 ' ===========================================
 
@@ -242,6 +312,14 @@ function ApiClient(baseUrl as String) as Object
         lastRefreshCode: 0
         transientRefreshFailures: 0
         refreshBackoffUntilMs: 0
+
+        ' [S-roku-062 / roku-071] transport throttle law state: per-path
+        ' Retry-After hold windows, path -> { until: LongInteger ms
+        ' deadline, env: the held 429 envelope replayed while the window
+        ' is open }. Per-client, not persisted - the same custody class
+        ' as the refresh ladder above (a new client starts unthrottled;
+        ' the server re-pronounces on the next dial if it still says no).
+        throttle: {}
 
         ' Set authentication (access) token
         setToken: function(token as String) as Void
@@ -504,6 +582,24 @@ function ApiClient(baseUrl as String) as Object
                         reason = event.GetFailureReason()
                         if reason <> invalid then result.fail = reason
                     end if
+                    ' [S-roku-062 / roku-071] TRANSPORT THROTTLE LAW, header
+                    ' half: an answered 429 lifts its Retry-After directive
+                    ' onto the raw result so request()'s generic !ok path can
+                    ' honor it. Case-tolerant like the Location read above;
+                    ' hyphenated keys ride index syntax (a dot member cannot
+                    ' name a hyphen). The value stays RAW here - the
+                    ' delta-seconds/HTTP-date judgement belongs to the pure
+                    ' RetryAfterWindowMs leaf, not to this wire layer.
+                    if code = 429 then
+                        throttleHeaders = event.GetResponseHeaders()
+                        if throttleHeaders <> invalid then
+                            if throttleHeaders.DoesExist("Retry-After") then
+                                result.retryAfter = throttleHeaders["Retry-After"]
+                            else if throttleHeaders.DoesExist("retry-after") then
+                                result.retryAfter = throttleHeaders["retry-after"]
+                            end if
+                        end if
+                    end if
                     ' RT-034 (review roku__exploiter #8): body-size gate ahead of
                     ' ParseJSON - the Content-Length arm can refuse before the
                     ' string copy; the Len() arm catches chunked/lying headers
@@ -599,7 +695,28 @@ function ApiClient(baseUrl as String) as Object
         ' ENVELOPE LAW (top of this file + docs/api-envelope.md): the server
         ' payload is at .data - unwrap with UnwrapApiEnvelope() and check .ok;
         ' NEVER read server keys (libraries/item/servers/...) off this result.
+        ' [S-roku-062 / roku-071] TRANSPORT THROTTLE LAW (see
+        ' RetryAfterWindowMs): an answered 429 carrying a Retry-After
+        ' directive arms a per-path hold window; dial attempts inside the
+        ' window are answered from the held envelope WITHOUT touching the
+        ' wire (schedule-then-drop), pinning the blind retry storm the
+        ' finding names. A 429 without the directive arms nothing.
         request: function(method as String, path as String, body as Object) as Object
+            ' [S-roku-062 / roku-071] throttle door: inside an armed
+            ' Retry-After window for THIS path, do not dial at all - hand
+            ' back the server's own last 429 answer, held verbatim, so
+            ' every structural branch a live 429 could drive still drives
+            ' it (QuickConnectPollDecision's rate_limited "retry", the
+            ' quota arms reading data.code, the http_429 bucket). The storm
+            ' this kills is the !ok-retry scene hammering the limiter
+            ' mid-episode; the wait length is the server's directive,
+            ' capped by RetryAfterWindowMs. Expired entries evict on touch.
+            held = m.throttle[path]
+            if held <> invalid then
+                if RefreshClockMs() < held.until then return held.env
+                m.throttle.Delete(path)
+            end if
+
             raw = m.sendRaw(method, path, body)
 
             ' Refresh-on-401-once: do not retry the refresh endpoint itself.
@@ -647,12 +764,28 @@ function ApiClient(baseUrl as String) as Object
                 end if
             end if
 
-            return {
+            env = {
                 status: status,
                 ok: ok,
                 data: data,
                 error: error
             }
+
+            ' [S-roku-062 / roku-071] throttle arm: a 429 that carries a
+            ' Retry-After directive schedules the per-path hold window with
+            ' THIS envelope (the server's own answer, replayed by the door
+            ' while the window is open). A 429 WITHOUT the directive - the
+            ' downloads quota case, structured {error,downloadsRemaining,
+            ' resetTimeUtc} body and no header - arms nothing: that special
+            ' case stays byte-identical, dial-for-dial, by design.
+            if status = 429 then
+                windowMs = RetryAfterWindowMs(raw.retryAfter)
+                if windowMs > 0 then
+                    m.throttle[path] = { until: RefreshClockMs() + windowMs, env: env }
+                end if
+            end if
+
+            return env
         end function
 
         ' ---------------------------------------------------------------------
