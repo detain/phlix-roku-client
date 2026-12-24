@@ -167,7 +167,7 @@ and this client flipped to it in `07eef68` via `BearerSubprotocolOffer` at
   full `<script>` closure (Storage, Utilities, SyncPlayProtocol, own `.brs`; AppContext/ApiClient are deliberately excluded per `SyncPlayTask.xml`).
 - `components/PlayerScene.{xml,brs}` — the **only** place playback control lives, so SyncPlay is an
   additive "Watch Together" overlay there (LabelList of groups + Create/Leave + status). It is opened
-  by the `*`/Options key and **lazily** creates the `SyncPlayTask` + group-list `ApiTask` on first
+  by the Options (`*`) key and **lazily** creates the `SyncPlayTask` + group-list `ApiTask` on first
   open, so the default playback path is byte-unchanged when the overlay is never opened. Inbound host
   play/pause/seek are applied to the local `Video` node drift-corrected (ms→s) and echo-suppressed by
   `your_id`; when this device is the host, local play/pause/seek (at the user-input layer only — not

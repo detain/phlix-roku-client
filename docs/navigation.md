@@ -146,9 +146,9 @@ truth (R3).
 
 ## Architectural Note: Nested Scenes
 
-The channel's screens `extends="Scene"` — 38 of the 47 XML components in `components/` (the
+The channel's screens `extends="Scene"` — 39 of the 48 XML components in `components/` (the
 other nine: six `Task`, plus one each of `Dialog`, `Group` and `Rectangle`). Re-measured
-2026-12-04 at tip `02bfc7f1`; supersedes the 48/10-era count. The child scenes are added
+2026-12-24 at tip `5553f12`; supersedes the 38/47-era count. The child scenes are added
 as children of other Scene nodes via `CreateObject("roSGNode", "XScene")` +
 `m.top.Append(scene)` — some by direct call, some dynamically (the `AdminScene` menu table
 carries the six admin screens as `scene:` names instantiated through `CreateObject`).
@@ -171,13 +171,15 @@ HomeScene — Back was a no-op on every screen opened from Home, and the
 contract. The round-1 claim that the fix closed Back for every Home-opened
 screen was wrong: RecommendationsScene ("For You") swallowed Back without
 ever firing `requestClose`, so no parent machinery could close it — for that
-one screen it genuinely WAS a wiring gap, fixed in C03-r2. All 24 parent
+one screen it genuinely WAS a wiring gap, fixed in C03-r2. All 26 parent
 handlers now remove the requesting child locally, and LibraryScene's self-fired
 `Teardown()` no longer unobserves `requestClose` mid-dispatch (that unobserve
-could prune the parent's pending removal). The 24 were measured at tip
-`02bfc7f1` (`grep -l "sub OnChildRequestClose" components/*.brs`), superseding
-the 23-handler C03-era count of "the 22 C03 files plus PlayerScene's
-pre-existing R7.2 handler". `scripts/verify-runtime.sh`
+could prune the parent's pending removal). The 26 were re-measured 2026-12-24
+at tip `5553f12` (`grep -l "sub OnChildRequestClose" components/*.brs` returns
+27 files; CHECK-27 excludes PhlixApp.brs, whose handler pops the screen stack),
+superseding the 24 measured at tip `02bfc7f1` and the 23-handler C03-era count
+before it ("the 22 C03 files plus PlayerScene's pre-existing R7.2 handler").
+`scripts/verify-runtime.sh`
 CHECK-27 pins both halves of the contract: R1-R3 police the handler bodies
 (local removal, no bubble), R4 requires every `requestClose` observer to name
 a handler the observing component defines, R5 requires every observed child
