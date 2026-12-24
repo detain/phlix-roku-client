@@ -9469,7 +9469,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 echo ""
-echo "=== Check 65: forbidden string-member family extinct; headless unit gate wired (M-ROKU-15/17) ==="
+echo "=== Check 65: forbidden string-member family extinct; headless unit gate wired; CI step-survival census (M-ROKU-15/17, roku-074) ==="
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -9587,6 +9587,106 @@ with open("package.json", encoding="utf-8") as f:
 if '"brs"' not in pkg:
     problems.append("  CHECK65 R5: package.json lost the brs devDependency the headless gate runs on")
 
+# R6 step-survival census (finding roku-074): R5 pins ONE step (the headless
+# runner) against workflow edits — every other required leg floats free, so a
+# silently deleted "bslint", "verify-runtime", route-gate, zip-verify or
+# release step would never redden anything (the roku-009 class proves the
+# fear; one belt leg != a census). This arm asserts EVERY required step name
+# exists in its workflow YAML — all three files, package/pre-flight legs
+# included. Deleting a named step reddens the census naming the file and the
+# step. The unnamed checkout step is pinned by its action substring.
+STEP_NAME = re.compile(r"^[ \t]*-[ \t]+name:[ \t]*(\S.*?)[ \t]*$", re.M)
+
+# The three workflows the census owns; a required file vanishing is itself a
+# conviction (a renamed file must rotate this map in the same commit).
+CENSUS = {
+    ".github/workflows/lint.yml": {
+        "names": [
+            "Setup Node",
+            "Install dependencies",
+            "npm audit gate (RT-088)",
+            "brighterscript (zero-error gate)",
+            "bslint (hard gate - fails on any issue)",
+            "Validate XML files",
+            "Checkout phlix-server (Check 14 ENUM reference)",
+            "verify-runtime (hard gate - fails on any issue)",
+        ],
+        "needles": ["actions/checkout@"],
+    },
+    ".github/workflows/test.yml": {
+        "names": [
+            "Setup Node",
+            "Install dependencies",
+            "Headless BrightScript unit gate (brs)",
+            "npm audit gate (RT-088)",
+            "Run lint",
+            "Route manifest gate (S280)",
+            "Route gate registration self-test (M-ROKU-41)",
+            "Validate manifest",
+            "Check prerequisites",
+            "CHECK register self-census (finding roku-040)",
+        ],
+        "needles": ["actions/checkout@"],
+    },
+    ".github/workflows/package.yml": {
+        "names": [
+            "brighterscript (zero-error gate)",
+            "Validate XML files",
+            "Validate manifest",
+            "verify-runtime checks",
+            "Headless BrightScript unit gate (brs)",
+            "npm audit gate (RT-088)",
+            "Run unit tests",
+            "Checkout code",
+            "Build sideload zip (manifest + source + images)",
+            "Verify sideload zip layout + size ceiling (C08 \u2014 root manifest or Roku rejects it)",
+            "Record sideload digest (M-ROKU-20)",
+            "Upload sideload package",
+            "Download sideload package",
+            'Reset "latest" release + tag',
+            'Publish "latest" prerelease',
+        ],
+        "needles": ["actions/checkout@"],
+    },
+}
+
+
+def census_missing(text, required):
+    return [n for n in required if n not in set(STEP_NAME.findall(text))]
+
+
+# R6 self-probe (CHECK65 R4 precedent, in-memory, no file writes): the
+# extractor must actually pull step names out of the YAML shape — a blinded
+# regex would otherwise turn the whole census vacuous — and the missing-arm
+# must convict a dropped name.
+_probe_text = "steps:\n  - name: Alpha Gate\n  - name: Beta\n"
+_probe_parsed = set(STEP_NAME.findall(_probe_text))
+if _probe_parsed != {"Alpha Gate", "Beta"}:
+    problems.append("  CHECK65 R6: census self-probe failed — the step-name extractor does not parse the YAML shape")
+if census_missing(_probe_text, ["Alpha Gate", "Beta", "Gamma"]) != ["Gamma"]:
+    problems.append("  CHECK65 R6: census self-probe failed — a dropped step name was not convicted by the missing-arm")
+
+_total_required = 0
+for wf, spec in sorted(CENSUS.items()):
+    try:
+        with open(wf, encoding="utf-8") as f:
+            wtext = f.read()
+    except OSError as err:
+        problems.append(f"  CHECK65 R6: {wf} unreadable ({err}) — a required workflow vanished or was renamed; rotate the census map in the same commit")
+        continue
+    _total_required += len(spec["names"])
+    for gone in census_missing(wtext, spec["names"]):
+        problems.append(f"  CHECK65 R6: {wf} lost required step '{gone}' — a silently deleted CI leg is the roku-009 class; restore the step or rotate this census in the same commit")
+    for needle in spec["needles"]:
+        if needle not in wtext:
+            problems.append(f"  CHECK65 R6: {wf} no longer contains '{needle}' — the unnamed checkout step left the workflow")
+
+# Anti-vacuity floor: the census is the 30 required step names it ships with;
+# an emptied map turns the leg toothless the same way the single-belt leg was
+# toothless for everything else (finding roku-074).
+if _total_required < 28:
+    problems.append(f"  CHECK65 R6: the census pins only {_total_required} step names across the three workflows — the floor is 28; a census that shrinks is a census going blind")
+
 if problems:
     for prob in problems:
         print(prob)
@@ -9596,7 +9696,9 @@ if problems:
 print("  CHECK65: no forbidden string member (.Lower/.Upper/.UCase/.Left/.Mid/.Right/")
 print("           .padz/.Repl) survives in source/, components/ or tests/, no 3-arg")
 print("           SortBy, the detector self-probes convict, LCase presence keeps the")
-print("           sweep honest, and the headless brs gate is wired into CI + Makefile")
+print("           sweep honest, the headless brs gate is wired into CI + Makefile,")
+print("           and the step-survival census finds every required leg named in")
+print("           lint.yml, test.yml and package.yml")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
