@@ -121,7 +121,9 @@ sub OnPhotoAlbumResponse(resp as Object)
 end sub
 
 ' [S-roku-013] Grid nodes built per append (page size). Mirrors
-' COLLECTION_PAGE_SIZE: two-up of the 6x3 visible cell budget.
+' COLLECTION_PAGE_SIZE: three-up of the 6x3 visible cell budget — the grid
+' is numColumns=6 x numRows=3 = 18 cells and 54 = 3 x 18. (The template it
+' mirrors is four-up: COLLECTION_PAGE_SIZE 60 over a 5x3 = 15-cell budget.)
 function PHOTO_PAGE_SIZE() as Integer
     return 54
 end function

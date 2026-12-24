@@ -910,7 +910,13 @@ sub ExecRequest()
         else if req.op = "getPhotoAlbums" then
             ApplyEnvelope(result, api.getPhotoAlbums(req.libraryId))
         else if req.op = "getPhotoAlbum" then
-            ApplyEnvelope(result, api.getPhotoAlbum(req.albumId, req.libraryId))
+            ' [S-roku-013 cure] Forward the scene's bound onto the wire - the
+            ' dispatch AA carries limit (PhotoAlbumScene.brs) and without this
+            ' leg req.limit is unread, making PHOTO_REQUEST_LIMIT() decorative.
+            ' Same DoesExist/invalid belt as the getAdminActivity family above.
+            limit = 100 ' ApiClient.getPhotoAlbum's own default
+            if req.DoesExist("limit") and req.limit <> invalid then limit = req.limit
+            ApplyEnvelope(result, api.getPhotoAlbum(req.albumId, req.libraryId, limit))
         else if req.op = "getCollections" then
             ApplyEnvelope(result, api.getCollections())
         else if req.op = "getCollection" then

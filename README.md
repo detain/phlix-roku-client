@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **64 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **65 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 64 rooibos suites, one *.test.brs per module
+├── unit/                                   # 65 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── ApiClient.test.brs
 │   ├── ApiEnvelope.test.brs
@@ -558,6 +558,7 @@ tests/
 │   ├── LiveTvLaws.test.brs  # live-tv DVR laws: playback target, delete-id gate, schedule bodies, task write-guard, deletable table (S-roku-39)
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
+│   ├── PhotoAlbumSceneRoutines.test.brs  # photo-album windowed build (S-roku-013): page-append sequence + cursor/tail clamp, lazy-poster-not-eager-url law, focus-lookahead pulls next page, getPhotoAlbum dispatch carries a limit, row-shape normalize (H roku-013)
 │   ├── PlayerSceneFinalizeOrder.test.brs  # final progress before completion; error dialog owns the exit (S-roku-07)
 │   ├── PlayerSceneUpNext.test.brs         # busy chain legs queue-or-retry; T-10 countdown; handoff-shell retire (S-roku-06)
 │   ├── PlayerSceneProgressBaseline.test.brs
