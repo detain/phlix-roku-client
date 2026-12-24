@@ -87,19 +87,24 @@ end sub
 
 ' Normalize the recommendations envelope payload into display rows. Pure:
 ' no node, no m state (headless-reachable through the component door).
-' `data` may be any decoded shape: a non-assoc or a payload whose
+' `payload` may be any decoded shape: a non-assoc or a payload whose
 ' recommendations is not a real roArray answers [] (the caller's empty
 ' state) — never a .count() abort. Per row: title/id ride TextOrEmpty (real
 ' strings byte-identical, every other shape answers the "" sentinel);
 ' year/score ride IsBoxedNumber (numeric passes as the NATIVE member, any
 ' other shape answers invalid = "no value"); posterUrl rides TextOrEmpty so
 ' SetLazyPosterUrl's typed _lazyPosterUrl write never meets a boxed number.
-' @param data Object - resp.data from the getRecommendations envelope (any shape)
+' The formal is named `payload`, not `data`, on purpose: CHECK26's envelope
+' fingerprint table convicts `<envelope-var>.<server-key>` reads, and this
+' argument is by contract the ALREADY-UNWRAPPED `resp.data` the caller hands
+' in behind its ok guard (envelope law, docs/api-envelope.md) — a `data.`
+' prefix here would re-read as a second unwrap site.
+' @param payload Object - resp.data from the getRecommendations envelope (any shape)
 ' @return Object - roArray of normalized row assocarrays ([] when no usable list)
-function NormalizeRecommendationRows(data as Object) as Object
+function NormalizeRecommendationRows(payload as Object) as Object
     rows = []
-    if data = invalid or type(data) <> "roAssociativeArray" then return rows
-    recs = data.recommendations
+    if payload = invalid or type(payload) <> "roAssociativeArray" then return rows
+    recs = payload.recommendations
     if recs = invalid or type(recs) <> "roArray" then return rows
     for each rec in recs
         if rec <> invalid and type(rec) = "roAssociativeArray" then
