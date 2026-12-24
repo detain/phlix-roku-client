@@ -28,6 +28,16 @@
         </Rectangle>
 
         <!-- Photo thumbnail grid -->
+        <!-- [S-roku-013] DECODE SCOPING, and why no load* hint is pasted here:
+             loadWidth/loadHeight/loadDisplayMode are POSTER fields (the Roku
+             type table documents loadWidth on `poster` alone; PosterGrid
+             descends from ArrayGrid and has no such field — a device-side
+             unknown-field error NO host gate catches). Same law as
+             HomeScene.xml's S-roku-070 note. The scoping this finding wants
+             ships twice over: basePosterSize [180,180] with useAtlas at its
+             documented default, and the ROK-S3 windowed family in the paired
+             .brs — page-built nodes + SetLazyPosterUrl/ActivateVisibleRange,
+             which never assigns a URL outside the visible band at all. -->
         <PosterGrid height="540" width="1280" translation="[0,100]"
                     numColumns="6" numRows="3"
                     itemSpacing="[16, 16]"

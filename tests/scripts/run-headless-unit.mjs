@@ -83,6 +83,11 @@ const ALLOWED = [
     // duplicate declarations in one program.
     "AdminScanRoutines", "LibrarySceneRoutines", "SearchSceneRoutines", "HomeSceneRoutines",
     "FavoritesSceneRoutines", "CollectionSceneRoutines",
+    // S-roku-013: the photo-album windowing laws (page-append cursor, lazy
+    // poster at build time, focus lookahead, bounded request shape) are
+    // component scope; driven through the PhotoAlbumScene door with a fake
+    // content recorder (brs has no roSGNode AddChild - the HomeScene gap).
+    "PhotoAlbumSceneRoutines",
     // S-roku-27: the progress-report baseline reset law lives in component
     // scope (SeekRelative/OnPositionUpdate); same one-component-per-suite door.
     "PlayerSceneProgressBaseline",
@@ -465,6 +470,9 @@ const EXTRA_SOURCES = {
     // W15L9-R2 RT-094: one scene behind each new door (same law).
     FavoritesSceneRoutines: ["components/FavoritesScene.brs"],
     CollectionSceneRoutines: ["components/CollectionScene.brs"],
+    // S-roku-013: the album windowing legs drive components/PhotoAlbumScene.brs
+    // (AppendPhotoPage/OnPhotoFocused/LoadAlbum/NormalizePhotoRow), same door law.
+    PhotoAlbumSceneRoutines: ["components/PhotoAlbumScene.brs"],
     // W16L5 RT-093: the transport choke lives in components/ApiTask.brs —
     // OpCarriesContentId/ContentIdRequestRefused are pure, same door law.
     ContentIdGuard: ["components/ApiTask.brs"],

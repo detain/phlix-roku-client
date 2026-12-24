@@ -1684,10 +1684,17 @@ function ApiClient(baseUrl as String) as Object
             return m.request("GET", "/photo/albums?library_id=" + UrlEncode(libraryId), invalid)
         end function
 
-        ' GET /photo/albums/{id}?library_id -> {album:{...}} ; id = md5(date);
+        ' GET /photo/albums/{id}?library_id&limit -> {album:{...}} ; id = md5(date);
         ' library_id REQUIRED. The returned album.photos carry signed urls.
-        getPhotoAlbum: function(albumId as String, libraryId as String) as Object
-            return m.request("GET", "/photo/albums/" + UrlEncode(albumId) + "?library_id=" + UrlEncode(libraryId), invalid)
+        ' [S-roku-013] The photos op is bounded: the request carries a limit so
+        ' a date album is never fetched as an unbounded list. The server's
+        ' getAlbum ignores the key TODAY (it answers the whole grouped array);
+        ' carrying it states the bound in the wire shape and is ready for the
+        ' server-side window without a second client change. The memory law on
+        ' this lane is the scene-side windowed build (PhotoAlbumScene.brs, the
+        ' ROK-S3 CollectionScene mirror).
+        getPhotoAlbum: function(albumId as String, libraryId as String, limit = 100 as Integer) as Object
+            return m.request("GET", "/photo/albums/" + UrlEncode(albumId) + "?library_id=" + UrlEncode(libraryId) + "&limit=" + str(limit).trim(), invalid)
         end function
 
         ' ---------------------------------------------------------------------
