@@ -143,7 +143,11 @@ sub TestHandleArmTrailersBuildsStop()
     assertEqual(m.trailerRows.Count(), 2, "two labeled rows")
     assertEqual(m.trailerRows[0], "Official Trailer · 1:01 · 1080p", "row label rides the pure formatter")
     assertEqual(m.trailerRows[1], "Teaser", "unknown duration/quality drop segments")
-    assertTrue(m.trailersButton.visible, "non-empty landing opens the stop")
+    ' [S-roku-011 phlix-roku-011] The rows still land (the parser law is
+    ' unchanged) but the stop stays HIDDEN: a section earns a strip stop only
+    ' with rows AND a real row action, and trailer rows carry none. Pre-law
+    ' this leg asserted the visible opposite — the bait the finding convicted.
+    assertFalse(m.trailersButton.visible, "rows land but the no-action stop stays hidden")
     print "TestHandleArmTrailersBuildsStop passed"
 end sub
 
@@ -156,7 +160,9 @@ sub TestHandleArmExtrasTwinAndFailure()
     consumed = HandleEnrichmentArm("getItemExtras", true, { extras: [{id: "e1", title: "Set Tour", type: "featurette", duration: 245, quality: 720}], count: 1 })
     assertTrue(consumed, "extras leg consumed")
     assertEqual(m.extrasRows[0], "Set Tour · 4:05 · 720p", "extras label formats identically (type stays unprefixed prose)")
-    assertTrue(m.extrasButton.visible, "extras stop opens")
+    ' [S-roku-011 phlix-roku-011] Extras twin of the trailers hide law: the
+    ' rows land, the stop stays hidden (no playable carrier on the wire).
+    assertFalse(m.extrasButton.visible, "extras rows land but the no-action stop stays hidden")
 
     ' A failed leg lands nothing and keeps the stop hidden — the chain
     ' still advances (the caller owns the advance), but never lies.
@@ -303,4 +309,41 @@ sub TestCastPanelRebuildsOnReopen()
     assertEqual(third.GetChildCount(), 1, "re-open rebuilt: shrank 2 -> 1, no stale leftover")
     assertEqual(third.GetChild(0).Title, "Cara · Writer", "current label only")
     print "TestCastPanelRebuildsOnReopen passed"
+end sub
+
+' ---------------------------------------------------------------- leg 13
+' [S-roku-011 phlix-roku-011] The honest-hide law, both halves. A section
+' earns a strip stop only when it has rows AND its rows carry a real action
+' (SectionHasRows + SectionHasRowAction). Trailer/extra rows are TMDB links
+' and server-local file paths with media_extras UUID ids — no playable
+' carrier exists on the Roku, so the panels are hidden rather than left as a
+' focusable list whose OK does nothing (the dead-end bait the finding
+' convicted). The two-gate law is asserted where the old single gate was:
+' rows land (the parsers are untouched) yet the stop stays invisible, and the
+' panel refuses at its own door so no caller can re-grow the bait behind the
+' hidden button.
+sub TestTrailersExtrasHonestHide()
+    NewChainSceneState()
+
+    ' Gate 1 at the stop: rows present, but no action => no visible stop.
+    m.trailerRows = ["Official Trailer"]
+    m.extrasRows = ["Set Tour"]
+    ApplyDetailSectionStops()
+    assertFalse(m.trailersButton.visible, "trailers stop stays hidden with rows loaded")
+    assertFalse(m.extrasButton.visible, "extras stop stays hidden with rows loaded")
+
+    ' Gate 2 at the panel door: even a direct call cannot open it.
+    m.trailersPanel = { visible: false }
+    m.trailersPanelTitle = invalid
+    m.trailersList = {
+        content: invalid
+        SetFocus: sub(on as Boolean)
+        end sub
+    }
+    ShowDetailSectionPanel("trailers")
+    assertFalse(m.trailersPanel.visible, "trailers panel refuses to open")
+    assertEqual(m.detailPanelOpen, "", "no open stamp on a refused panel")
+    assertEqual(m.actionFocus, "none", "mode unchanged by a refused panel")
+    assertTrue(m.trailersList.content = invalid, "no ContentNode tree built behind the gate")
+    print "TestTrailersExtrasHonestHide passed"
 end sub

@@ -14,6 +14,10 @@
 ' {trailers:[row],count}, /extras answers {extras:[row],count}, and the
 ' cast/crew pairs ride GET /media/{id} via shapeDetail. An indexed
 ' source/lib module (the MarkerLaws door-less precedent).
+'
+' [S-roku-011 phlix-roku-011] plus the honest-hide law: SectionHasRowAction,
+' the second gate a strip stop must clear (rows are necessary, not
+' sufficient — a focusable list whose rows carry no action is a dead end).
 ' ===========================================
 
 ' ---------------------------------------------------------------- leg 1
@@ -148,4 +152,24 @@ sub TestSectionHasRowsTruthTable()
     assertFalse(SectionHasRows({a: 1}), "AA is not a row set")
     assertTrue(SectionHasRows(["a"]), "one row is a stop")
     print "TestSectionHasRowsTruthTable passed"
+end sub
+
+' ---------------------------------------------------------------- leg 10
+' [S-roku-011 phlix-roku-011] The second gate a strip stop must clear: the
+' section's rows must carry a real action. The gate is an allow-list that
+' fails closed — only a section named interactive earns a stop, so the next
+' listing added to the detail screen cannot re-grow the dead-end bait (focus
+' + OK, no error, no navigation) by omission. Trailer/extra rows are TMDB
+' links and server-local file paths under media_extras UUID ids: no playable
+' carrier exists on the Roku, so they are refused. Cast is credits prose the
+' finding does not convict, so it stays allowed (and the panel-open law in
+' DetailScene.brs gives it a visible stop — the positive control).
+sub TestSectionHasRowActionTruthTable()
+    assertTrue(SectionHasRowAction("cast"), "cast rows are an allowed surface")
+    assertFalse(SectionHasRowAction("trailers"), "trailer rows carry no Roku action")
+    assertFalse(SectionHasRowAction("extras"), "extra rows carry no Roku action")
+    assertFalse(SectionHasRowAction("similar"), "not a detail-section panel")
+    assertFalse(SectionHasRowAction("markers"), "not a detail-section panel")
+    assertFalse(SectionHasRowAction(""), "empty name fails closed")
+    print "TestSectionHasRowActionTruthTable passed"
 end sub

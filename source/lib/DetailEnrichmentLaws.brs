@@ -176,3 +176,43 @@ function SectionHasRows(rows as Dynamic) as Boolean
     if type(rows) <> "roArray" then return false
     return rows.Count() > 0
 end function
+
+' [S-roku-011 phlix-roku-011] THE HONEST-HIDE LAW, as a predicate: does a row
+' in this section carry an action the Roku can actually take? Every focused
+' list on the detail screen answers its rows — the similar grid opens the
+' picked item, the markers list deletes the picked marker, the collection
+' picker adds to the picked collection. A list whose rows answer NOTHING is
+' the dead row action CR-1 convicts, and the review (roku-011) re-convicted
+' it here: focus + OK, no error, no navigation, on a screen a viewer reads as
+' "videos I can start". Rows are necessary (SectionHasRows above) but no
+' longer sufficient; this is the second gate.
+'
+' Trailer and extra rows cannot carry an action on this platform, and the WIRE
+' is the reason (part 1 f08175fe read it against phlix-server; vendored
+' manifest @413765b6 — the shapes this module already mirrors):
+'   * `id` is a media_extras row UUID (ExtrasRepository::generateUuid), NOT a
+'     media_items id, so the standard launch law's first hop getItem(row.id)
+'     404s by construction. The row's `media_item_id` names the PARENT item,
+'     so playing that answers "Official Trailer" with the feature — the wrong
+'     item wearing the user's press.
+'   * `url` is 'https://www.youtube.com/watch?v=<key>' for source "tmdb"
+'     (TmdbProvider) and 'file://<server-side path>' for source "local"
+'     (TrailerResolver::scanLocalTrailers). Neither is a Roku Video source:
+'     this build ships no YouTube playback, and the file path is on the
+'     server's disk, not at a URL the device can fetch.
+'   * there is no /extras/{id}/playback-info route to build a third way.
+'
+' So no launch law these two panels could honour exists client-side: the
+' section is hidden rather than left as bait, which is the same degradation
+' idiom as the empty-means-no-stop law it sits beside. Cast/crew rows are
+' credits prose (name · role), not media, and roku-011 does not convict them:
+' they keep their surface. The gate is an ALLOW-LIST that fails closed — a
+' section earns a stop only by being named interactive here, so the next
+' listing added to the detail screen cannot re-grow the bait by omission.
+' Flipping these two arms back is the WHOLE re-arm if the server grows a
+' playable-extra contract — the XML chrome, the chain legs and the row
+' parsers all stayed in place for exactly that.
+function SectionHasRowAction(which as String) as Boolean
+    if which = "cast" then return true
+    return false
+end function

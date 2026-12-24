@@ -105,17 +105,26 @@ sub Init()
 
     ' [S-roku-43c phlix-roku-044] Trailers / extras / cast listing surface
     ' (the display half of S-roku-43; part 1 f08175fe landed the ApiClient
-    ' legs). The three strip buttons start INVISIBLE and only earn a focus
-    ' stop once their section has rows (the OpenSimilarPanel empty-means-no-
-    ' stop law); the panels are informational LabelLists — the similarPanel/
-    ' markersPanel shape minus any selection handler: trailer/extra urls are
-    ' TMDB links and local file paths, nothing here is playable on this
-    ' platform, and inventing a dead row action is what CR-1 convicted.
-    ' Cast/crew are built from the detail payload itself (shapeDetail riders
-    ' cast/crew — there is NO /cast route), so the cast section costs zero
-    ' requests. Headings ride Translate at open (detail_row_trailers /
-    ' detail_row_extras / detail_row_cast — existing catalog keys, zero
-    ' additions): no static XML chrome, the S-roku-37 picker precedent.
+    ' legs). [S-roku-011 phlix-roku-011] A section earns a strip stop only
+    ' when it has rows AND its rows carry a real action — the two-gate law
+    ' SectionHasRows + SectionHasRowAction (source/lib/
+    ' DetailEnrichmentLaws.brs). Trailer/extra rows are TMDB links and
+    ' server-local file paths: nothing a Roku Video can play, and the row
+    ' ids are media_extras UUIDs, not media_items ids, so the standard
+    ' getItem->getItemPlaybackInfo->PlayerScene.Show launch law has no
+    ' honest carrier. Surfacing a focusable list whose OK does nothing is
+    ' the dead-end bait the finding convicted, so those two panels are now
+    ' HIDDEN per the repo's honest-degradation idiom: the stops never
+    ' become visible and ShowDetailSectionPanel refuses them at the door.
+    ' The legs still run and the chrome still exists (CHECK-113 pins) —
+    ' the re-arm when the server grows a playable-extra contract is one
+    ' allow-list line. Cast/crew are built from the detail payload itself
+    ' (shapeDetail riders cast/crew — there is NO /cast route), and cast
+    ' rows are credits prose, not a play affordance, so the cast section
+    ' keeps its surface and costs zero requests. Headings ride Translate at
+    ' open (detail_row_trailers / detail_row_extras / detail_row_cast —
+    ' existing catalog keys, zero additions): no static XML chrome, the
+    ' S-roku-37 picker precedent.
     m.trailersButton = m.top.FindNode("trailersButton")
     m.extrasButton = m.top.FindNode("extrasButton")
     m.castButton = m.top.FindNode("castButton")
@@ -2079,15 +2088,18 @@ function HandleEnrichmentArm(op as String, ok as Boolean, payload as Object) as 
     return true
 end function
 
-' Gate the three section stops on rows actually present (built on the
-' similarPanel no-phantom-stop law). Cast rows rebuild from the current
-' detail payload on every pass; trailers/extras reflect the stored chain
-' results, so a re-render can neither invent a stop nor keep a stale one.
+' Gate the three section stops on rows actually present AND on the section
+' carrying a real row action (built on the similarPanel no-phantom-stop law;
+' the action gate is [S-roku-011 phlix-roku-011] — a focusable list whose OK
+' does nothing is the dead-end bait that law convicts, so trailers/extras
+' never become visible at all). Cast rows rebuild from the current detail
+' payload on every pass; trailers/extras reflect the stored chain results, so
+' a re-render can neither invent a stop nor keep a stale one.
 sub ApplyDetailSectionStops()
     m.castRows = CastRowsFromItem(m.item)
-    if m.castButton <> invalid then m.castButton.visible = SectionHasRows(m.castRows)
-    if m.trailersButton <> invalid then m.trailersButton.visible = SectionHasRows(m.trailerRows)
-    if m.extrasButton <> invalid then m.extrasButton.visible = SectionHasRows(m.extrasRows)
+    if m.castButton <> invalid then m.castButton.visible = SectionHasRows(m.castRows) and SectionHasRowAction("cast")
+    if m.trailersButton <> invalid then m.trailersButton.visible = SectionHasRows(m.trailerRows) and SectionHasRowAction("trailers")
+    if m.extrasButton <> invalid then m.extrasButton.visible = SectionHasRows(m.extrasRows) and SectionHasRowAction("extras")
 end sub
 
 ' Section buttons open their cached panel — NO fetch on press (the legs ran
@@ -2158,6 +2170,13 @@ sub ShowDetailSectionPanel(which as String)
     end if
     if panel = invalid or list = invalid then return
     if not SectionHasRows(rows) then return
+    ' [S-roku-011 phlix-roku-011] Second gate at the door, mirroring
+    ' ApplyDetailSectionStops: a section whose rows carry no action is never
+    ' opened, even if a caller reaches here with rows loaded and the stop
+    ' hidden. The strip buttons are the only live callers today, so this
+    ' cannot strand a focus state — it is the belt the honest-hide law needs
+    ' so no future caller can re-grow the dead-end panel behind it.
+    if not SectionHasRowAction(which) then return
 
     content = CreateObject("roSGNode", "ContentNode")
     for each line in rows
