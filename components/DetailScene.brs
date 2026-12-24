@@ -2118,6 +2118,19 @@ end sub
 ' Translate AT OPEN (no static XML chrome), focus goes to the list and the
 ' scene enters the "detailPanel" mode one stamp owns (m.detailPanelOpen
 ' names which panel — focus return resolves through it).
+'
+' [S-roku-057 phlix-roku-066] REBUILD-ON-OPEN law: the ContentNode tree is
+' created fresh from the CURRENT m.*Rows on every call, so a re-open can
+' never show a stale node — the panel is always current with the scene's
+' cached rows. The one staleness vector that remains, pinned: those rows
+' are the scene-load snapshot (cast rebuilt from m.item on every
+' ApplyDetailSectionStops pass; trailers/extras are the stored chain
+' results, no fetch on press per the law above), so a server-side change
+' while the page stays open surfaces on the NEXT scene entry, not
+' mid-visit. That is the finding's own accepted posture — the markers-panel
+' response-observer refresh has nothing to observe here, because these legs
+' complete before the surface can be opened. Headless conviction:
+' DetailSceneExtrasChain::TestCastPanelRebuildsOnReopen.
 sub ShowDetailSectionPanel(which as String)
     panel = invalid
     title = invalid

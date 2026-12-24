@@ -239,3 +239,68 @@ sub TestPanelHandlersRefuseEmptyAndReentrant()
     assertEqual(m.detailPanelOpen, "extras", "re-entrant press while open is refused")
     print "TestPanelHandlersRefuseEmptyAndReentrant passed"
 end sub
+
+' ---------------------------------------------------------------- leg 12
+' [S-roku-057 phlix-roku-066] The cast panel rebuilds its ContentNode tree
+' from the CURRENT m.castRows on every open, so a re-open cannot show a
+' stale node. The pre-law shape (rows built once at load and cached on the
+' panel) would answer leg 1 with the ORIGINAL count/titles after the rows
+' changed — both directions are convicted here: grow (1 -> 2) and shrink
+' (2 -> 1, the no-leftover arm a cached tree can never pass). The residual
+' staleness vector is pinned in the ShowDetailSectionPanel docblock (the
+' rows are the scene-load snapshot; a server change surfaces on the next
+' scene entry), so this leg pins the surface half: open == current rows.
+' Panel/list/title ride hand-built fakes (the house idiom) while the
+' content tree is a REAL brs node — the w12L3-R3 door supports
+' CreateChild/GetChild/GetChildCount/property get+set headless. The title
+' fake stays invalid: Translate's LoadLocaleStrings._loaded function-object
+' state is the documented brs gap (EXCLUDED_TESTS family), and the product
+' guards `if title <> invalid` — the heading half is CHECK113's static leg,
+' the rebuild law lives entirely in the content tree.
+sub TestCastPanelRebuildsOnReopen()
+    NewChainSceneState()
+    m.castPanel = { visible: false }
+    m.castPanelTitle = invalid
+    m.castList = {
+        content: invalid
+        SetFocus: sub(on as Boolean)
+        end sub
+    }
+    ' CloseDetailSectionPanel's focus-return falls through to m.top when the
+    ' strip button is hidden (the state factory's castButton.visible=false);
+    ' the top fake keeps that branch headless-runnable.
+    m.top = {
+        SetFocus: sub(on as Boolean)
+        end sub
+    }
+
+    ' First open: one row.
+    m.castRows = ["Alice · Director"]
+    ShowDetailSectionPanel("cast")
+    assertTrue(m.castPanel.visible, "panel opens")
+    assertEqual(m.detailPanelOpen, "cast", "the open stamp names the panel")
+    first = m.castList.content
+    assertTrue(first <> invalid, "content tree built on open")
+    assertEqual(first.GetChildCount(), 1, "one row, one node")
+    assertEqual(first.GetChild(0).Title, "Alice · Director", "row label rides the node")
+    assertEqual(first.GetChild(0).accessibleLabel, "Alice · Director", "accessibleLabel too (chrome law)")
+
+    ' Close, rows change (the next ApplyDetailSectionStops pass over a
+    ' fresher payload), re-open: the tree must show the NEW rows.
+    CloseDetailSectionPanel()
+    assertFalse(m.castPanel.visible, "close hides the panel")
+    m.castRows = ["Alice · Director", "Bob · Actor"]
+    ShowDetailSectionPanel("cast")
+    second = m.castList.content
+    assertEqual(second.GetChildCount(), 2, "re-open rebuilt: grew 1 -> 2")
+    assertEqual(second.GetChild(1).Title, "Bob · Actor", "the new row is present")
+
+    ' Shrink arm: a cached tree would keep the second node alive.
+    CloseDetailSectionPanel()
+    m.castRows = ["Cara · Writer"]
+    ShowDetailSectionPanel("cast")
+    third = m.castList.content
+    assertEqual(third.GetChildCount(), 1, "re-open rebuilt: shrank 2 -> 1, no stale leftover")
+    assertEqual(third.GetChild(0).Title, "Cara · Writer", "current label only")
+    print "TestCastPanelRebuildsOnReopen passed"
+end sub
