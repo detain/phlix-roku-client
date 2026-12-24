@@ -70,7 +70,7 @@ its `extraHeaders` upgrade map unconditionally), valued by the
 AppContext-free leaf `ProtocolChannelVersion()` (roAppInfo, `unknown`
 degradation) in `SyncPlayProtocol.brs`, because task-thread scopes cannot see
 `AppContext`. `probeHealth` stays header-free deliberately: it probes
-arbitrary candidate origins before the user has chosen one. CHECK 44 pins the
+arbitrary candidate origins before the user has chosen one. CHECK-44 pins the
 dial sites, the leaf's roAppInfo source and AppContext-free shape, and the
 `WireErrorText` type guard on every wire error lift (a hostile non-String
 `error` body degrades to the caller's typed fallback instead of raising at a
@@ -88,7 +88,7 @@ that log belongs to the operator's infrastructure, not to Phlix. No support
 flow, doc, or ticket may claim the build number is "reported" or "recorded"
 server-side — that is phantom telemetry. Wiring a real server-side reader is
 filed on the owner reel as a cross-repo item, not something this client can
-promise or fake. CHECK 42 pins that all three send sites keep the header and
+promise or fake. CHECK-42 pins that all three send sites keep the header and
 that its value never comes from a literal.
 
 The same reservation-only law covers the server's client-telemetry store
@@ -190,7 +190,7 @@ calls above using the `ROKU_IP` / `ROKU_DEV` / `ROKU_PASSWORD` variables.
 
 **Cause:** `Storage` is a factory function. `Storage.get("x")` throws `&hEC`; use `GetStorage().get("x")`.
 
-**Guarded by:** CHECK 1 in `scripts/verify-runtime.sh`
+**Guarded by:** CHECK-1 in `scripts/verify-runtime.sh`
 
 ---
 
@@ -202,7 +202,7 @@ calls above using the `ROKU_IP` / `ROKU_DEV` / `ROKU_PASSWORD` variables.
 
 **Cause:** `m.top.Close()` on Scene nodes — `Close()` belongs to `roSGScreen`, not `Scene`. Use the `requestClose` field instead (R0.4).
 
-**Guarded by:** CHECK 2 in `scripts/verify-runtime.sh`
+**Guarded by:** CHECK-2 in `scripts/verify-runtime.sh`
 
 **Also reachable by scope, not just by type:** a function defined in one
 component's script list is not visible from another. `IIF` in this project is a
@@ -229,7 +229,7 @@ if m.videoPlayer.subtitleTrack <> "1" then
 end if
 ```
 
-**Guarded by:** CHECK 8 in `scripts/verify-runtime.sh` (invalid Video fields)
+**Guarded by:** CHECK-8 in `scripts/verify-runtime.sh` (invalid Video fields)
 
 ---
 
@@ -243,7 +243,7 @@ end if
 
 **How to detect:** The field changes but nothing happens.
 
-**Guarded by:** CHECK 6 in `scripts/verify-runtime.sh` (ObserveField callback missing)
+**Guarded by:** CHECK-6 in `scripts/verify-runtime.sh` (ObserveField callback missing)
 
 ---
 
@@ -257,7 +257,7 @@ end if
 
 **How to detect:** The UI freezes; pressing any key does nothing.
 
-**Guarded by:** CHECK 10 in `scripts/verify-runtime.sh` (render-thread network)
+**Guarded by:** CHECK-10 in `scripts/verify-runtime.sh` (render-thread network)
 — and it is why the diagnostics ring is fed only at render-thread sites.
 
 ---
@@ -270,14 +270,14 @@ description, and the red-proof each one carries) lives in
 
 | Error Class | Static Check | File |
 |-------------|-------------|------|
-| Storage misuse (`&hEC`) | CHECK 1 | `scripts/verify-runtime.sh` |
-| `m.top.Close()` (`&hF4`) | CHECK 2 | `scripts/verify-runtime.sh` |
-| Invalid PosterGrid fields | CHECK 4 | `scripts/verify-runtime.sh` |
-| Invalid `halign=` attribute | CHECK 5 | `scripts/verify-runtime.sh` |
-| Missing ObserveField callback | CHECK 6 | `scripts/verify-runtime.sh` |
-| Missing FindNode target | CHECK 7 | `scripts/verify-runtime.sh` |
-| Invalid Video fields | CHECK 8 | `scripts/verify-runtime.sh` |
-| Invalid Roku key names | CHECK 9 | `scripts/verify-runtime.sh` |
-| Render-thread network | CHECK 10 | `scripts/verify-runtime.sh` |
-| Unguarded Task control=run | CHECK 11 | `scripts/verify-runtime.sh` |
-| Version header / diagnostics surface drift | CHECK 42 | `scripts/verify-runtime.sh` |
+| Storage misuse (`&hEC`) | CHECK-1 | `scripts/verify-runtime.sh` |
+| `m.top.Close()` (`&hF4`) | CHECK-2 | `scripts/verify-runtime.sh` |
+| Invalid PosterGrid fields | CHECK-4 | `scripts/verify-runtime.sh` |
+| Invalid `halign=` attribute | CHECK-5 | `scripts/verify-runtime.sh` |
+| Missing ObserveField callback | CHECK-6 | `scripts/verify-runtime.sh` |
+| Missing FindNode target | CHECK-7 | `scripts/verify-runtime.sh` |
+| Invalid Video fields | CHECK-8 | `scripts/verify-runtime.sh` |
+| Invalid Roku key names | CHECK-9 | `scripts/verify-runtime.sh` |
+| Render-thread network | CHECK-10 | `scripts/verify-runtime.sh` |
+| Unguarded Task control=run | CHECK-11 | `scripts/verify-runtime.sh` |
+| Version header / diagnostics surface drift | CHECK-42 | `scripts/verify-runtime.sh` |

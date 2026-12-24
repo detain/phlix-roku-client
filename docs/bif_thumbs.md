@@ -242,7 +242,7 @@ convert-on-ingest) are history; what actually shipped is the pre-generate-and-ca
    instance showing a second item never scrubs against the previous item's strip — then
    `RequestTrickplay()` fires `{ op: "getTrickplay", itemId: m.itemId }` **before**
    `control = "play"`, so the URL is usually in place by the first scrub. Skip-if-busy per the
-   CHECK 11 doctrine: scenes never call the `ApiClient` transport directly (task-threading law
+   CHECK-11 doctrine: scenes never call the `ApiClient` transport directly (task-threading law
    M-ROKU-55); the op goes through the task thread.
 2. **Transport** — `ApiClient.getTrickplay(itemId)` → `GET /media/{id}/trickplay` (the
    transport prepends `/api/v1`; `ApiTask` applies the envelope — `ApplyEnvelope`).
@@ -371,6 +371,6 @@ that note got wrong:
   (grid columns, BIF interval/width/cap as owner-pinned constants; the config self-disagreement
   resolved by S275's key deletion), the proposed-but-never-shipped `/api/v1/media/{id}/trickplay.bif`
   retired with an explicit "never existed" note, and a device-verification section recording the
-  one leg this repo cannot prove. CHECK 69's canonical citations
+  one leg this repo cannot prove. CHECK-69's canonical citations
   (`media-playback-nodes`, `mjpeg-bif`) are untouched. Earlier revision entries stay verbatim —
   dated history, per the house rule.

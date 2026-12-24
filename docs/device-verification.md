@@ -72,7 +72,7 @@ the first frame of `PhlixApp.Init`.
 
 **Status:** Fixed in R0.2. Every storage call site now goes through `GetStorage()`
 (`source/lib/Storage.brs`), and the misuse is statically gated: `make verify-runtime`
-CHECK1 fails on any direct `Storage.factory`-style use. `docs/BLOCKED_R0.1.md` records
+CHECK-1 fails on any direct `Storage.factory`-style use. `docs/BLOCKED_R0.1.md` records
 the grep verification.
 
 **How to confirm it's cleared:** The channel renders the home screen without this error appearing in the telnet console.
@@ -91,7 +91,7 @@ the grep verification.
 
 **How to confirm it's cleared:** Navigate into any pushed screen (Library, Detail, etc.) and press Back. The channel navigates back cleanly with no `&hF4` error in the telnet console.
 
-**Historical caveat:** Earlier revisions of this doc warned that "~13 parent scenes are not wired" — that caveat described the dead bubble-up contract (every parent handler re-raised `requestClose` and the chain died at HomeScene), which was cured 2026-10-28/29 (C03 + C03-r2): all parent handlers now remove the requesting child locally, and `scripts/verify-runtime.sh` CHECK27 pins both halves of the contract. The authoritative description is the "Back/Close contract" note under Known Limitations in `docs/navigation.md` — if Back is ever silently ignored on some branch again, that is a regression of that contract, not the `&hF4` error.
+**Historical caveat:** Earlier revisions of this doc warned that "~13 parent scenes are not wired" — that caveat described the dead bubble-up contract (every parent handler re-raised `requestClose` and the chain died at HomeScene), which was cured 2026-10-28/29 (C03 + C03-r2): all parent handlers now remove the requesting child locally, and `scripts/verify-runtime.sh` CHECK-27 pins both halves of the contract. The authoritative description is the "Back/Close contract" note under Known Limitations in `docs/navigation.md` — if Back is ever silently ignored on some branch again, that is a regression of that contract, not the `&hF4` error.
 
 ---
 
@@ -99,7 +99,7 @@ the grep verification.
 
 **What it means:** The back-handler in `PhlixApp.OnKeyEvent` always returned `true` (handled) even when the screen stack was empty, preventing the Roku OS from handling the back press and exiting the channel. Users were stuck on the home screen.
 
-**Status (code cure implemented, device test NOT REACHED):** `PhlixApp.OnKeyEvent` now pairs `handled = PopScreen()` with a `not handled` guard that raises `m.top.exitChannel` and consumes the key; `source/main.brs` observes `exitChannel` on the screen message port, its wait loop returns, and the channel exits (there is no `roApp.Exit()` in SceneGraph — exit-by-main-return is the platform primitive). `make verify-runtime` CHECK31 pins the arm. On-device confirmation still stands blocked (no hardware — `docs/BLOCKED_R0.1.md`).
+**Status (code cure implemented, device test NOT REACHED):** `PhlixApp.OnKeyEvent` now pairs `handled = PopScreen()` with a `not handled` guard that raises `m.top.exitChannel` and consumes the key; `source/main.brs` observes `exitChannel` on the screen message port, its wait loop returns, and the channel exits (there is no `roApp.Exit()` in SceneGraph — exit-by-main-return is the platform primitive). `make verify-runtime` CHECK-31 pins the arm. On-device confirmation still stands blocked (no hardware — `docs/BLOCKED_R0.1.md`).
 
 **When to expect it:** Press Back from the home screen (or any root screen). The channel must exit and return to the Roku home screen.
 
@@ -192,7 +192,7 @@ writes and explicit flush calls at sync points. Auth tokens (`auth_token`,
 | Splash Screen FHD | `splash_screen_fhd` | **1,920 × 1,080 px** | 1080p TVs |
 | Splash Screen SD | `splash_screen_sd` | **720 × 480 px** | Legacy SD TVs |
 
-Source: Roku Channel Store channel art requirements (290×218 HD focus icon, 540×405 FHD focus icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD). The 246×140 SD focus icon is **retired** — the manifest declares no `*_sd` icon, and `mm_icon_focus_sd` is a CHECK87-banned legacy key (MN-21). The audit-era list below counted it as a required slot, wrongly displacing the genuinely required `mm_icon_focus_fhd`.
+Source: Roku Channel Store channel art requirements (290×218 HD focus icon, 540×405 FHD focus icon, 176×110 side icon; splash screens at 1280×720 HD, 1920×1080 FHD, 720×480 SD). The 246×140 SD focus icon is **retired** — the manifest declares no `*_sd` icon, and `mm_icon_focus_sd` is a CHECK-87-banned legacy key (MN-21). The audit-era list below counted it as a required slot, wrongly displacing the genuinely required `mm_icon_focus_fhd`.
 
 ### Asset State (measured at this commit — the original R6.2 audit table is superseded)
 
@@ -220,14 +220,14 @@ dimensions as 8-bit RGB PNGs:
 
 **Still open:** the shipped art is machine-generated, not designer-commissioned brand
 work. It satisfies every structural contract (dimensions, bit depth, size floors,
-manifest wiring) and passes `make verify-runtime` CHECK16, but no static check can
+manifest wiring) and passes `make verify-runtime` CHECK-16, but no static check can
 judge Roku store art review on brand quality, and on-device visual confirmation
 remains BLOCKED (no hardware — `docs/BLOCKED_R0.1.md`). Treat store art review as a
 certification risk until a device pass and the store submission say otherwise.
 
 ### Static Verification
 
-`make verify-runtime` CHECK16 validates that every PNG in `images/` is large enough to plausibly contain real art at its pixel dimensions (bytes ≥ width × height × 0.5). This is what caught the original placeholders; the landed generated art satisfies it.
+`make verify-runtime` CHECK-16 validates that every PNG in `images/` is large enough to plausibly contain real art at its pixel dimensions (bytes ≥ width × height × 0.5). This is what caught the original placeholders; the landed generated art satisfies it.
 
 ### Remaining Art Work (the six required assets now exist — see measured table above; the count itself was corrected by S-roku-11)
 
@@ -242,14 +242,14 @@ Phlix brand art and have it survive Roku store review. The six spec slots:
 5. **Splash Screen FHD (1,920×1,080)** — same design at 1080p
 6. **Splash Screen SD (720×480)** — same design at 480p
 
-**Important:** CHECK16 is a size floor, not a design judge — an asset can pass it and
+**Important:** CHECK-16 is a size floor, not a design judge — an asset can pass it and
 still fail Roku's art review on brand quality. Re-generating ("it looks better") is not
 a substitute for real design work before store submission.
 
 ### Post-Commissioning Checklist
 
 - [x] All 6 PNG files exist in `images/` with correct dimensions (measured, this commit)
-- [x] All files pass `make verify-runtime` CHECK16 (size validation)
+- [x] All files pass `make verify-runtime` CHECK-16 (size validation)
 - [x] `make validate-manifest` confirms all declared assets are present
 - [x] `npx bsc --project bsconfig.json` is clean
 - [ ] Channel is sideloaded and visually verified on a real Roku device (BLOCKED — no hardware)
@@ -368,10 +368,10 @@ Source: [Roku Closed Caption Documentation](https://developer.roku.com/dev/docs/
 
 | Defect | Status | Notes |
 |--------|--------|-------|
-| §5.1 `Storage` factory (`&hEC`) | STATIC CLEARED | `make verify-runtime` CHECK1 confirms no direct Storage.factory calls; device test BLOCKED (R0.1 — no hardware) |
-| §5.2 `m.top.Close()` (`&hF4`) | STATIC CLEARED | `make verify-runtime` CHECK2 confirms no m.top.Close() calls; 34 call sites migrated to m.top.requestClose; device smoke test BLOCKED (R0.1 — no hardware) |
-| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK1, CHECK2, CHECK6) confirm code fixes in place; docs already existed from prior session |
-| §5.3 Back at root (cert item 6) | CURE PINED, DEVICE NOT REACHED | exitChannel arm implemented; `make verify-runtime` CHECK31 pins it; device test BLOCKED (R0.1 — no hardware) — see note 1 below |
+| §5.1 `Storage` factory (`&hEC`) | STATIC CLEARED | `make verify-runtime` CHECK-1 confirms no direct Storage.factory calls; device test BLOCKED (R0.1 — no hardware) |
+| §5.2 `m.top.Close()` (`&hF4`) | STATIC CLEARED | `make verify-runtime` CHECK-2 confirms no m.top.Close() calls; 34 call sites migrated to m.top.requestClose; device smoke test BLOCKED (R0.1 — no hardware) |
+| R0.1 Device verification | BLOCKED | Physical hardware required; static checks (CHECK-1, CHECK-2, CHECK-6) confirm code fixes in place; docs already existed from prior session |
+| §5.3 Back at root (cert item 6) | CURE PINED, DEVICE NOT REACHED | exitChannel arm implemented; `make verify-runtime` CHECK-31 pins it; device test BLOCKED (R0.1 — no hardware) — see note 1 below |
 | R1.1 Boot auth async | NOT REACHED | No device available for testing |
 | R1.2 Login async | NOT REACHED | No device available for testing |
 | R1.6 Storage caching | NOT REACHED | No device available for testing |

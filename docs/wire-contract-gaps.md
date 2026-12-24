@@ -174,7 +174,7 @@ yet. The client renders only what the wire carries; it never fabricates state.
      progress write-back). Library access for books-on-TV is satisfied
      through it; a page-form reader would compete with it for no user gain.
   3. *OPDS is outside the envelope law.* Every fetch in this client rides the
-     JSON `{status, ok, data, error}` envelope (CHECK 26,
+     JSON `{status, ok, data, error}` envelope (CHECK-26,
      `docs/api-envelope.md`). OPDS catalogs are Atom XML and acquisitions are
      EPUB containers, so adoption means a second, parallel XML+ZIP transport
      plus an on-device EPUB renderer — a reader app inside a video channel on

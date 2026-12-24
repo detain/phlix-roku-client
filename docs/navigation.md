@@ -101,7 +101,7 @@ Scenes opened from **HomeScene** (and every nested parent) are not on that stack
 they are appended by their parent scene, which observes the child's `requestClose`
 and removes it locally (`event.GetNode()` + `RemoveChild` + `SetFocus`), the
 parent-side mirror of `PopScreen`. The signal is never re-bubbled upward —
-`scripts/verify-runtime.sh` CHECK27 fails loud on a bubble-style handler.
+`scripts/verify-runtime.sh` CHECK-27 fails loud on a bubble-style handler.
 Scenes that also self-observe their own `requestClose` treat a self-fired event
 as "our parent is removing us": they run their local `Teardown()` and return.
 
@@ -124,7 +124,7 @@ handles the back press and exits the channel" — that was fiction: with nested 
 scenes (this channel's bootstrap screens are appended children of the root, not the
 root itself), RSG's native back handling closes only the FOCUSED scene. The user saw
 the root's black boot chrome as a dead screen and needed a second Back to actually
-exit (review roku__casualgamer M2). The shipped law (M-ROKU-01, CHECK31):
+exit (review roku__casualgamer M2). The shipped law (M-ROKU-01, CHECK-31):
 `OnKeyEvent` consumes the key at stack-bottom and raises the root's
 `exitChannel` field; `main.brs` observes it on the screen message port and ends
 `main()`, which is the SceneGraph-correct channel exit (the official Roku component
@@ -138,7 +138,7 @@ false for exactly the screens a signed-out user meets first (review roku__gameux
 certification requires Back to be never-disabled). The cure (M-ROKU-16): a bootstrap
 scene's `OnKeyEvent` never consumes Back — it returns false so the press bubbles to
 `PhlixApp.OnKeyEvent` and the stack-bottom exit arm fires. `scripts/verify-runtime.sh`
-CHECK47 pins this (R1: no `OnKeyEvent` body of Connect/Login/ServerPicker/Home mentions
+CHECK-47 pins this (R1: no `OnKeyEvent` body of Connect/Login/ServerPicker/Home mentions
 `"back"` at all) alongside the boot-retry focus law (R2: `ShowBootError` SetFocus'es
 the retry button — visible-but-unpressable controls are the same dead-end class — and
 the `buttonSelected` observer is wired exactly once in `Init`), and the docs-scope
@@ -178,7 +178,7 @@ pre-existing R7.2 handler") now
 remove the requesting child locally, and LibraryScene's self-fired
 `Teardown()` no longer unobserves `requestClose` mid-dispatch (that unobserve
 could prune the parent's pending removal). `scripts/verify-runtime.sh`
-CHECK27 pins both halves of the contract: R1-R3 police the handler bodies
+CHECK-27 pins both halves of the contract: R1-R3 police the handler bodies
 (local removal, no bubble), R4 requires every `requestClose` observer to name
 a handler the observing component defines, R5 requires every observed child
 scene to fire `requestClose = true` itself, and R6 forbids unobserving

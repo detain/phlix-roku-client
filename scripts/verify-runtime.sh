@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$SCRIPT_DIR")"
 cd "$REPO"
-# Check 14 compares the client ENUM documentation against the PINNED submitted-build
+# CHECK-14 compares the client ENUM documentation against the PINNED submitted-build
 # server schema (CHECK14_SERVER_PIN inside the check) — never against whatever HEAD
 # happens to sit in the sibling checkout (phlix-roku-071). The phlix-server checkout
 # (CI clones it as ../phlix-server, same layout as the dev sandbox; override with
@@ -91,14 +91,14 @@ for brs in $(git ls-files -- '*.brs'); do
 	base="${brs%.brs}"
 	xml="${base}.xml"
 	if [[ ! -f "$xml" ]]; then continue; fi
-	# CHECK7 robustness (w15L9 round-3): read the <children> window ONCE per
+	# CHECK-7 robustness (w15L9 round-3): read the <children> window ONCE per
 	# (brs,xml) pair, not once per FindNode id. The per-id awk fork could
 	# transiently fail under host load, and the old '2>/dev/null || true'
 	# turned a fork failure into EMPTY children_content — a FALSE 'no id='
 	# conviction on a random id that exists (the flake class that killed six
 	# real full-twin runs: diag3 GREEN68 + diag4 GREEN76 'chapterLabel',
 	# diag5b GREEN53 'skipButton' — every id verified present in the
-	# committed xml). An unreadable carrier now convicts LOUD (CHECK75 R1
+	# committed xml). An unreadable carrier now convicts LOUD (CHECK-75 R1
 	# precedent) instead of silently poisoning the verdict.
 	if ! children_content=$(awk '/^[[:space:]]*<\/children>/{found=0} found{print} /^[[:space:]]*<children>/{found=1; next} END{if(found)print}' "$xml" 2>&1); then
 		echo "  $xml — CHECK7: the <children> extraction failed (carrier unreadable)"
@@ -125,9 +125,9 @@ echo "=== Check 8: m.videoPlayer invalid fields (maps to §5.6) ==="
 # Allow-list of real Video node fields (Roku SceneGraph SDK)
 # https://developer.roku.com/dev/docs/video
 # M-ROKU-08 aggregation law: VIOLATIONS is the single end-to-end sink — legs
-# may NEVER re-zero it. Checks 1-10 used to reset it at each header, so every
-# violation before Check 11 printed but could not gate the exit. The PASS
-# display now rides the same FOUND local checks 1-7 use.
+# may NEVER re-zero it. CHECK-1-10 used to reset it at each header, so every
+# violation before CHECK-11 printed but could not gate the exit. The PASS
+# display now rides the same FOUND local CHECK-1-7 use.
 ALLOW_LIST="command content control currentTime duration endpoint errorMsg focusRing isFullscreen isPhoto loggingUrl manifestHDRType maxHeight maxWidth position rate retargetHeight retargetWidth secureChainingUrl securityKey stream streamFormat streamInfo subtitleStream textTrackTrack track transferType videoLocation videoNode wasPlaying wideAsync EnableCookies SetCertificatesFile ObserveField UnObserveField SetFocus globalCaptionMode seek audioTrack availableAudioTracks subtitleTracks currentSubtitleTrack errorCode width height translation volume isUnderlyingStreamPlaying notificationPeriod positionAsOfNow bifDisplay"
 FOUND=0
 while IFS=: read -r file line; do
@@ -312,7 +312,7 @@ PYOUT=$(
 import re, os, sys
 
 # ── 0. The submitted-build pin (phlix-roku-071) ────────────────────────────────
-# Check 14's authority is the server schema THIS build was cut against — not
+# CHECK-14's authority is the server schema THIS build was cut against — not
 # whatever master HEAD says the day the check runs. Reading live HEAD made the
 # gate non-hermetic: identical client bytes could pass or fail depending on
 # when CI cloned phlix-server. The pin below is the build of record:
@@ -332,7 +332,7 @@ PIN_MEMBERS = sorted(CHECK14_SERVER_PIN["members"])
 PIN_SET = set(PIN_MEMBERS)
 
 # ── 1. Witness leg: the sibling checkout must still agree with the pin ─────────
-# Prerequisite signposting (phlix-roku-089): Check 14 needs a phlix-server
+# Prerequisite signposting (phlix-roku-089): CHECK-14 needs a phlix-server
 # checkout for the witness comparison. CI clones it shallow to ../phlix-server
 # (see .github/workflows/lint.yml); locally, place a clone beside this repo or
 # export PHLIX_SERVER_DIR. An absent checkout is a loud failure, never a
@@ -629,9 +629,9 @@ PYOUT=$(
 import re, sys, os
 
 script_path = os.path.join(os.environ['REPO'], 'scripts/verify-runtime.sh')
-# Exclude only the meta-check block itself (check 17) to avoid self-referential
-# false positives: the audit range is [Check 17 marker, Check 18 marker), so
-# checks 18-19 and the final exit block are included in the audit.
+# Exclude only the meta-check block itself (CHECK-17) to avoid self-referential
+# false positives: the audit range is [CHECK-17 marker, CHECK-18 marker), so
+# CHECK-18-19 and the final exit block are included in the audit.
 exclude_start = "=== Check 17:"
 exclude_end = "=== Check 18:"
 
@@ -642,7 +642,7 @@ except Exception as e:
     print(f"  CHECK17: failed to read script: {e}")
     sys.exit(1)
 
-# Extract lines to audit (everything before the check 17 block)
+# Extract lines to audit (everything before the CHECK-17 block)
 lines_to_audit = []
 in_meta_check = False
 for line in raw_lines:
@@ -768,7 +768,7 @@ TARGETS = [
     # on TranslateWithParams("player_sleep_countdown"), the rating guard on
     # Translate("common_not_available"), and the skip labels on catalog copy
     # at the single live component. Honest ledger: the r0 join claimed a zero-
-    # conviction measurement it had NOT run - Check 19 convicted the SleepTimer
+    # conviction measurement it had NOT run - CHECK-19 convicted the SleepTimer
     # cancel row ("Cancel Timer", buildPresetContent); r1 routed it onto
     # Translate("player_sleep_timer") and re-ran the check - the trio is now
     # MEASURED green (2026-12-03), not asserted.
@@ -838,7 +838,7 @@ def code_view(line):
     # Statement-view of a BrightScript line for the EXEMPT_STATEMENT tests:
     # cut the trailing comment (a ' outside a double-quoted string comments
     # to end-of-line; BrightScript strings are double-quoted only, same
-    # masking contract as Checks 20/23/24), then blank every string's CONTENT
+    # masking contract as CHECK-20/23/24), then blank every string's CONTENT
     # so only code shape — never literal prose — can satisfy an exemption.
     kept = []
     in_string = False
@@ -939,14 +939,14 @@ EXEMPT_STATEMENT = [
     re.compile(r'ByteToHex\s*\('),       # hex utility
     re.compile(r'GenerateRandomId\s*\('), # ID generator
     re.compile(r'Translate\s*\('),       # i18n translation function (R7.12)
-    re.compile(r'TranslateWithParams\s*\('),  # i18n token-substitution fn (CHECK 24 law)
+    re.compile(r'TranslateWithParams\s*\('),  # i18n token-substitution fn (CHECK-24 law)
     # S-roku-018 (r1 critical): the component-local catalog route minted by
     # S-roku-57. Its device path IS Translate(key) (components/PlayerScene.brs,
-    # PlayerCopyText) and Check 20 already existence-pins every literal
+    # PlayerCopyText) and CHECK-20 already existence-pins every literal
     # PlayerCopyText("key") call exactly like Translate's, so a key passed
     # through it is the catalog route, never a hardcoded string. Admitted with
     # the red-parent measurement the anchoring law demands: before this entry
-    # Check 19 convicted PlayHls's refusal dialog 4x (common_error /
+    # CHECK-19 convicted PlayHls's refusal dialog 4x (common_error /
     # player_err_transcode_no_stream / common_retry / common_cancel); after it
     # the leg is green AND a planted raw literal in a sibling argument position
     # of the same ShowErrorDialog call still convicts — the RT-095 arm keeps
@@ -1155,7 +1155,7 @@ for tpath in TARGETS:
         # Error dialog strings are governed by the RT-095 pre-exemption
         # argument law above; the era's >=3-sibling arm is retired - it
         # could never see a line whose siblings carried a masked call, the
-        # shelter that let the survivor pair ship (CHECK19 twin plant).
+        # shelter that let the survivor pair ship (CHECK-19 twin plant).
 
         if is_ui_context:
             # Skip short all-caps (standard button labels)
@@ -1189,7 +1189,7 @@ os.chdir(repo)
 
 CATALOG = 'locale/en_US/strings.json'
 
-# Fail fast on a broken catalog with a one-line CHECK20 message (printed to
+# Fail fast on a broken catalog with a one-line CHECK-20 message (printed to
 # stdout so it survives the PYOUT capture) instead of a raw traceback.
 try:
     with open(CATALOG) as f:
@@ -1263,7 +1263,7 @@ for path in brs_files:
         line_start = masked.rfind('\n', 0, mo.start()) + 1
         prefix = masked[line_start:mo.start()]
         # Lines that open with a double-quoted literal are doc-style noise,
-        # never live calls (mirrors Check 19's own skip rule). Whole-line and
+        # never live calls (mirrors CHECK-19's own skip rule). Whole-line and
         # inline ' comments were already blanked by the masker.
         if prefix.lstrip().startswith('"'):
             continue
@@ -1335,7 +1335,7 @@ echo "=== Check 21: every shipped locale catalog mirrors en_US ==="
 #   (c) newline-escape parity per shared key (the '\n\n' dialog bodies)
 #   (d) non-string leaves rejected in ALL catalogs, and the runtime fallback in
 #       Utilities.brs must still name pkg:/locale/en_US/strings.json verbatim
-# en_US stays the sole Translate-literal source of truth — Check 20 above is
+# en_US stays the sole Translate-literal source of truth — CHECK-20 above is
 # intentionally untouched and keeps comparing against locale/en_US only.
 PYRET=0
 PYOUT=$(
@@ -1532,7 +1532,7 @@ echo "=== Check 22: syncplay wire census is content-pinned and resolves in en_US
 #   (f) DECLARED RESERVED: SyncPlayReservedErrorCodes() exists, names exactly
 #       the RESERVED set, every member is in the census, and no reserved
 #       member is SCREAMING or "local." shape
-# Cross-locale parity of the errors section is covered by Check 21, which
+# Cross-locale parity of the errors section is covered by CHECK-21, which
 # compares ALL sections of every locale folder against en_US.
 PYRET=0
 PYOUT=$(
@@ -1717,7 +1717,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 echo "=== Check 23: client local.* error family stays separate from the wire census ==="
-# The W5 wire census (Check 22) must remain an honest list of codes the SERVER
+# The W5 wire census (CHECK-22) must remain an honest list of codes the SERVER
 # can put on the wire. This build also MINTS local error codes - "local.*"
 # strings produced on-device by SyncPlayTask setup failures (and, until the
 # S-roku-52 removal, the dead SyncPlayScene's REST-path failures), which never ride
@@ -1726,12 +1726,12 @@ echo "=== Check 23: client local.* error family stays separate from the wire cen
 # section) but keep a SEPARATE census. Law (mirrored from the CLIENT-GENERATED
 # ERROR FAMILY docblock in Utilities.brs):
 #   (a) SyncPlayLocalErrorCodes() exists; every entry matches local.<snake>
-#   (b) each local code flattens (via the Check 22 normalizer) to an existing
+#   (b) each local code flattens (via the CHECK-22 normalizer) to an existing
 #       en_US errors_local_* entry, collision-free within the family
 #   (c) WIRE-CENSUS HONESTY: SyncPlayKnownErrorCodes() still lists exactly 20
 #       wire codes (20 emitted-verified — 19 since the flip + queue_limit_
 #       exceeded promoted W-min92 on server 7baa398a evidence — + 0
-#       declared-reserved post-flip per Check 22's
+#       declared-reserved post-flip per CHECK-22's
 #       content pin), none starts with "local.", and no wire code
 #       normalizes onto a local key (the families cannot impersonate each other)
 #   (d) SECTION PURITY: every key in the en_US errors section belongs to
@@ -1762,12 +1762,12 @@ def read(path):
 
 
 def norm(code):
-    # Mirror of SyncPlayErrorCodeToKey's normalizer (Check 22 pins its shape).
+    # Mirror of SyncPlayErrorCodeToKey's normalizer (CHECK-22 pins its shape).
     return "errors_" + code.strip().lower().replace(".", "_").replace("-", "_")
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20's masker: comment runs become spaces of
+    # Same contract as CHECK-20's masker: comment runs become spaces of
     # identical length, so line attribution of the remaining code stays exact
     # and doc-style examples like LocalizeSyncPlayLocalError("local.*") in a
     # header comment can never be scanned as call sites.
@@ -1813,7 +1813,7 @@ if util:
         problems.append(f"  {UTILITIES} - CHECK23: SyncPlayKnownErrorCodes() not found")
     else:
         wire_codes = re.findall(r'"([^"]+)"', mw.group(0))
-    # (c) wire-census honesty (content authority is Check 22's pin (e); the
+    # (c) wire-census honesty (content authority is CHECK-22's pin (e); the
     # count here re-derives it independently so the two gates stay redundant)
     if len(wire_codes) != 20:
         problems.append(
@@ -1868,7 +1868,7 @@ if isinstance(doc, dict):
     accounted = set(wire_keys) | {"errors_fallback"} | set(local_keys)
     for bare in sorted(es):
         if not isinstance(es[bare], str):
-            continue  # non-string leaves are CHECK20/21 territory
+            continue  # non-string leaves are CHECK-20/21 territory
         if "errors_" + bare not in accounted:
             problems.append(
                 f"  {BASE} - CHECK23: errors entry '{bare}' belongs to no "
@@ -1946,7 +1946,7 @@ echo "=== Check 24: token-bearing catalog values flow through TranslateWithParam
 # sentence; the double-colon shape additionally doubled the catalog's own
 # label colon. Legs:
 #   (a) token-bearing key set = union over ALL shipped locale catalogs (en_US
-#       is SSOT; Check 21 pins parity - the union refuses to trust it blindly)
+#       is SSOT; CHECK-21 pins parity - the union refuses to trust it blindly)
 #   (b) every quoted reference to such a key in the runtime scan set must be
 #       anchored in a TranslateWithParams( call; a bare Translate("key") or
 #       any other occurrence is a violation with file:line
@@ -1962,14 +1962,14 @@ echo "=== Check 24: token-bearing catalog values flow through TranslateWithParam
 #       is accepted, documented limitation.
 #   (f) RESOLUTION MIRROR: every literal TranslateWithParams("key") must name a
 #       flattened (section_key) entry in locale/en_US/strings.json - the
-#       token-law conversion moved such keys out of Check 20's Translate()
+#       token-law conversion moved such keys out of CHECK-20's Translate()
 #       regex field of view, so this leg keeps the anti-typo / raw-key-echo
 #       guarantee TOTAL across both consumption functions.
 # WHITELIST HONESTY: the scan set is source/ + components/ *.brs ONLY.
 # docs/*.md quote catalog values verbatim and tests/unit/*.test.brs assert the
 # law's raw-token inputs on purpose - they are excluded BY DESIGN, not by
 # oversight; a token sample there must never be scanned as a consumption site.
-# Comment runs are masked with the Check 20/23 masker, so doc-style examples
+# Comment runs are masked with the CHECK-20/23 masker, so doc-style examples
 # inside .brs headers cannot register as call sites either.
 PYRET=0
 PYOUT=$(
@@ -1996,7 +1996,7 @@ def read(path):
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20/23: comment runs become spaces of identical
+    # Same contract as CHECK-20/23: comment runs become spaces of identical
     # length so line attribution of the remaining code stays exact.
     masked_lines = []
     for line in text.split("\n"):
@@ -2031,7 +2031,7 @@ for path in locale_files:
             continue
         for bare, leaf in data.items():
             if not isinstance(leaf, str):
-                continue  # string-only leaves are CHECK20/21 territory
+                continue  # string-only leaves are CHECK-20/21 territory
             found = TOKEN_RE.findall(leaf)
             if found:
                 flat = f"{section}_{bare}"
@@ -2095,7 +2095,7 @@ elif 'Replace("{" + token + "}"' not in util:
 
 # (f) resolution mirror - TranslateWithParams literal keys must exist in the
 # en_US flattened table: the conversion moved 12 catalog-bound keys out of
-# CHECK 20's Translate("...") regex field of view, so this leg keeps the
+# CHECK-20's Translate("...") regex field of view, so this leg keeps the
 # anti-typo guarantee total across BOTH consumption functions.
 en_flat = set()
 try:
@@ -2156,7 +2156,7 @@ echo ""
 echo "=== Check 25: components/*.xml chrome literals are inside the translate net ==="
 # XML chrome gap law (i18n lane, 2026-09-25): user-facing strings shipped as
 # SceneGraph markup (title=/text= attrs on visible nodes) were INVISIBLE to
-# CHECKs 19-24, which only read .brs source. That invisibility was the last
+# CHECK-19-24, which only read .brs source. That invisibility was the last
 # documented i18n gap (docs/i18n.md "XML chrome"). The estate pattern is
 # pkg:/ catalog reads via Utilities.Translate() - locale:// mounting was
 # deliberately avoided - so markup keeps English defaults and gets localized
@@ -2937,7 +2937,7 @@ else:
             continue  # search is the default fallback arm of the restore chain
         # The hidden-by-default entries may additionally require their own
         # .visible (the post-demotion restore guard; the family is {admin, tv}
-        # since MN-3 - CHECK32 R1 pins admin's gate exists, CHECK93 R2 pins
+        # since MN-3 - CHECK-32 R1 pins admin's gate exists, CHECK-93 R2 pins
         # tv's does. A future hidden entry joins the family in the same commit
         # that adds its restore arm.)
         guard = (r'( and m\.' + col + r'Button\.visible)?'
@@ -3295,7 +3295,7 @@ echo "=== Check 32: home rail geometry, demotion-safe restore, and header-doc tr
 #       OnContinueWatchingResponse retracts upNext before claiming the slot
 #   R4  the vertical chain enters the upnext rail from search (down) and from
 #       library (up) and leaves it (down->library, up->header) - reachability
-#       both directions, mirroring the CHECK29 header-walk law
+#       both directions, mirroring the CHECK-29 header-walk law
 #   R5  README "Home Header Navigation" matches the XML header row: the
 #       button count word and the x-order chain line are derived from the
 #       Button titles the scene actually declares (the manual still described
@@ -3673,11 +3673,11 @@ echo "=== Check 34: transport-failure buckets keep the honest-taxonomy triangle 
 #       must arrive WITH its message, in the same commit)
 #   R2  TranslateTransportReason is the single ladder; every bucket has a
 #       literal Translate("connect_err_<bucket>") arm (no dynamic key
-#       building - CHECK20's anti-typo guarantee stays total)
+#       building - CHECK-20's anti-typo guarantee stays total)
 #   R3  IsTransportReason recognizes every bucket (the boot router's guard)
 #   R4  locale/en_US/strings.json carries a non-empty connect.err_<bucket>
-#       value for every bucket (CHECK21 mirrors it into every shipped
-#       locale; CHECK24's token legs are untouched - none of these carry {})
+#       value for every bucket (CHECK-21 mirrors it into every shipped
+#       locale; CHECK-24's token legs are untouched - none of these carry {})
 #   R5  no dead taxonomy copy: every connect.err_* catalog key is referenced
 #       by a literal Translate somewhere in the connect-path file set
 #       (ConnectScene/PhlixApp/LoginScene/Utilities)
@@ -3691,7 +3691,7 @@ os.chdir(repo)
 
 problems = []
 # M-ROKU-15 arrived WITH its triangle: classifier arm + literal ladder arm +
-# catalog message (CHECK48 re-pins the same joint law at its own level).
+# catalog message (CHECK-48 re-pins the same joint law at its own level).
 EXPECTED = {"bad_url", "dns", "refused", "tls", "timeout", "unreachable", "redirect_refused"}
 
 UTIL = "source/lib/Utilities.brs"
@@ -4066,7 +4066,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 echo ""
 echo "=== Check 36: day-1 honesty triangle wired end-to-end (M-ROKU-04 closeout) ==="
-# CONSUMER-SIDE LAW (M-ROKU-04, review roku__casualgamer M5): Check 34 pins the
+# CONSUMER-SIDE LAW (M-ROKU-04, review roku__casualgamer M5): CHECK-34 pins the
 # taxonomy PRODUCERS (classifier, ladder, catalog) but says nothing about the
 # boot CONSUMERS - without this leg, PhlixApp could silently regress to the
 # pre-fix "guess the cause" dialog (which misdiagnosed never-logged-in users as
@@ -4505,7 +4505,7 @@ echo "=== Check 39: manifest rsg_version legal value space + cert posture (M-ROK
 #       goalpost, from a measured red, never pre-emptively
 #   R4  the contiguous ' comment block directly above the key carries the
 #       words "cert" and "observer" (case-insensitive) — the rationale stays
-#       visible where the next editor decides (CHECK38 R3 idiom)
+#       visible where the next editor decides (CHECK-38 R3 idiom)
 #   R5  Eval() is extinct in shipped .brs (case-insensitively — BrightScript
 #       ids ignore case) — Roku's docs state Eval() "cannot
 #       be used with rsg_version=1.2", so the declaration and the code may
@@ -4561,7 +4561,7 @@ if idx is not None:
                         "editor sees it (M-ROKU-07)")
 
 # R5: Eval() extinction keeps the >=1.2 declaration honest. Line-comment
-# masking cuts at the first ' outside a double-quoted string (Check 19's
+# masking cuts at the first ' outside a double-quoted string (CHECK-19's
 # code_view idiom, scoped to this leg). BrightScript identifiers are
 # case-INsensitive (M-ROKU-07 review m1), so the scan is too — a future
 # eval(/EVAL( must not slip past a case-sensitive leg while contradicting
@@ -4827,12 +4827,12 @@ echo "=== Check 41: signing wrapper claims only what it enforces; CI has no un-p
 #      (whitespace-joined, wrap-tolerant) stay extinct in script, Makefile,
 #      publishing doc and README; R5b the honest framing survives deletion —
 #      "signing-chain smoke" and the `make install` device route are present
-#      in doc AND script (positive-survive-delete, CHECK56 R2 idiom); R5c
+#      in doc AND script (positive-survive-delete, CHECK-56 R2 idiom); R5c
 #      the package-validation section states the REAL archive contract (root
 #      manifest + source/ components/ images/ locale/) and the Makefile
 #      still zips exactly that recipe — claim pinned to behavior.
 # Static pins only: package-signed.sh executes `make package` and touches
-# external CLIs/certs, so unlike CHECK40's pure derive-version.sh this leg
+# external CLIs/certs, so unlike CHECK-40's pure derive-version.sh this leg
 # never runs the wrapper — its guards are grepped, and the behavioral red
 # proof rides the portable harness plant legs.
 PYRET=0
@@ -5357,7 +5357,7 @@ echo "=== Check 43: wire error text is type-guarded before it meets string ops (
 # bricks the task. The cure SSOTs are SafeErrorMessage() + StripWireControl-
 #Chars() + WireErrorMessageMax() (source/lib/Utilities.brs) and the task-
 # thread choke DeriveResponseError()/WireErrorPresent() (components/
-# ApiTask.brs). CHECK42 stays reserved to the M-ROKU-11 telemetry lane.
+# ApiTask.brs). CHECK-42 stays reserved to the M-ROKU-11 telemetry lane.
 #   R1  five arms over the code-masked line (strings -> "", comments dropped):
 #       a `.error`/`.message` wire member may NOT (a) be compared to a string
 #       literal, (b) meet a string op (lcase/ucase/instr/left/right/len/
@@ -5405,7 +5405,7 @@ echo "=== Check 43: wire error text is type-guarded before it meets string ops (
 #   typed at 587f85b (WireErrorText guards every wire lift in both files),
 #   and a path hole over the two wire-choke files is exactly where this class
 #   silently re-accumulated once (M-ROKU-11's own SettingsScene:214 raw
-#   concat slipped CHECK43 while they were exempted). The whole tree is one
+#   concat slipped CHECK-43 while they were exempted). The whole tree is one
 #   law.
 PYRET=0
 PYOUT=$(
@@ -5586,7 +5586,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 echo "=== Check 44: the version header and its guards complete to the WebSocket/relay dials (M-ROKU-11 completion) ==="
-# CHECK42 (M-ROKU-11) wired the three ApiClient REST send sites. Two dial
+# CHECK-42 (M-ROKU-11) wired the three ApiClient REST send sites. Two dial
 # families were still version-blind: the SyncPlay :8097 WebSocket handshake
 # (SyncPlayTask) and the hub relay (HubCommandTask's token-mint POST plus its
 # handshake map). Task-thread components do not see AppContext (RSG component
@@ -5807,8 +5807,8 @@ echo "=== Check 45: untrusted mediaId is shape-gated before play (M-ROKU-13) ===
 # Utilities.brs), applied at EVERY entry (source/main.brs
 # ValidateDeepLinkContentId delegates; OnPendingHubCommand ignores hostile
 # frames) and at the single play choke (ProcessDeepLink fails visible BEFORE
-# any request is built). CHECK44 (M-ROKU-11 completion) took the previous
-# number; CHECK45 keeps this wiring load-bearing in both directions:
+# any request is built). CHECK-44 (M-ROKU-11 completion) took the previous
+# number; CHECK-45 keeps this wiring load-bearing in both directions:
 #   R1  the guard family is live: IsSafeContentId(contentId as Dynamic) as
 #       Boolean over the [A-Za-z0-9_-] allowlist (range + '-'/'_' code
 #       literals — re-fattening to a printable-only sweep reddens), and
@@ -5977,9 +5977,9 @@ echo "=== Check 46: the SyncPlay dial refuses TLS origins and proves the handsha
 #       emitted only under that gate, never as a bare fallback. The era's
 #       "accept the 101 unverified" claims are extinct in code AND prose.
 #   R3  census + catalogs: local.ws_accept_invalid is a SyncPlayLocalErrorCodes()
-#       member (Check 23 then enforces call-site/normalization law), and ALL
+#       member (CHECK-23 then enforces call-site/normalization law), and ALL
 #       seven catalogs carry errors.local_ws_accept_invalid + syncplay.
-#       status_tls_refused (Check 21 keeps the sides parity-pinned).
+#       status_tls_refused (CHECK-21 keeps the sides parity-pinned).
 #   R4  harness teeth: tests/unit/SyncPlayWsTls.test.brs pins the truth table,
 #       the header parser (incl. the body-spoof guard), the hex-shape gate,
 #       the fail-closed arms, and the RFC6455 §1.3 vector on-device — the
@@ -6185,7 +6185,7 @@ echo "=== Check 47: bootstrap scenes never consume Back; the boot-retry button i
 # allow backing out"). A signed-out user — whose FIRST screen is one of these
 # three — could not leave the channel except via Home or power: certification
 # requires Back to be never-disabled, and docs/navigation.md's own root-back
-# law (M-ROKU-01/CHECK31) already promises "One Back from Home — or from any
+# law (M-ROKU-01/CHECK-31) already promises "One Back from Home — or from any
 # other bootstrap screen — exits cleanly". The traps made that claim false.
 # Cure: the three scenes no longer consume anything (their OnKeyEvent bodies
 # carry NO "back" branch; the press bubbles to PhlixApp.OnKeyEvent, whose
@@ -6203,7 +6203,7 @@ echo "=== Check 47: bootstrap scenes never consume Back; the boot-retry button i
 #       performs no ObserveField (the re-observe era is extinct); Init owns
 #       the single buttonSelected wiring.
 #   R3  docs truth: navigation.md names the bootstrap no-consume law by
-#       CHECK47, and certification.md's 3.3 row carries M-ROKU-16 (the
+#       CHECK-47, and certification.md's 3.3 row carries M-ROKU-16 (the
 #       shipped scope now covers the bootstrap screens, not just the root).
 PYRET=0
 PYOUT=$(
@@ -6299,7 +6299,7 @@ if app is not None:
 # ---- R3 docs truth ------------------------------------------------------
 nav = read(NAV)
 if nav is not None:
-    if "CHECK47" not in nav:
+    if "CHECK-47" not in nav:
         problems.append(f"  {NAV} - CHECK47 R3: navigation.md does not name the bootstrap no-consume law (CHECK47)")
 cert = read(CERT)
 if cert is not None:
@@ -6367,7 +6367,7 @@ echo "=== Check 48: connect/pair credential custody - redirect law + cleartext c
 #       ladder line and catalog message x7; catalogs bump as a set (1.16.0 —
 #       rotated by the review CR-2/Check74 batch: ten form-chrome keys entered
 #       the set — the ParentalControls label/hint keys x9 plus the group-name
-#       hint x7 — Check 74 R2's translate net cannot be satisfied without
+#       hint x7 — CHECK-74 R2's translate net cannot be satisfied without
 #       them; previously 1.15.0, rotated by R-ROKU-10 (riders W10): one
 #       generic-notice catalog key entered the set — the hub-mode dialog title
 #       plus the chapter-picker pair now ride common_notice x7; disclosed per
@@ -6679,7 +6679,7 @@ echo "=== Check 49: the toast pipeline displays via the built-in Dialog (M-ROKU-
 # honesty: delivery rests on documented render-thread field-observer
 # semantics the shipped requestClose arms exercise live, but no ROKU_HOST
 # venue ran ToastManager end-to-end on-device this lane (statically pinned
-# only, per the CHECK47/48/49 family precedent — disclosed). The r2 plants
+# only, per the CHECK-47/48/49 family precedent — disclosed). The r2 plants
 # live in the portable harness RED49B family.
 PYRET=0
 PYOUT=$(
@@ -6711,7 +6711,7 @@ def read(path):
 def mask_brs(text):
     # BrightScript line comments (' to end of line) stripped — the pins match
     # CODE, never era prose that legitimately names the dead defect (the
-    # CHECK47 masking precedent).
+    # CHECK-47 masking precedent).
     return re.sub(r"'[^\n]*", "", text)
 
 
@@ -6930,7 +6930,7 @@ echo "=== Check 50: watch-party attribution banner - scene-level, panel-independ
 #   R1  markup: components/PlayerScene.xml carries a visible=false
 #       partyNotice Rectangle DIRECT under <children> (scene-level sibling,
 #       never re-nested in syncPanel) with a partyNoticeLabel child that has no
-#       design-time text (CHECK25 chrome law).
+#       design-time text (CHECK-25 chrome law).
 #   R2  mechanics: the five subs exist; ShowPartyNotice's body runs the R2.1
 #       timer trio (duration/ObserveField("fire")/Append/control="start") and
 #       flips visible; neither Show nor Hide may reference syncPanel (the
@@ -6941,9 +6941,9 @@ echo "=== Check 50: watch-party attribution banner - scene-level, panel-independ
 #   R4  event coverage: HandleSyncEvent banners open/info/host_elect(x2)/error/
 #       closed (the closed arm gated on m.syncUserStopped) and the suppression
 #       flag is wired at >=5 sites across the file.
-# M-ROKU-20 (Check 51) localized the party copy: the R3/R4 needles below anchor
+# M-ROKU-20 (CHECK-51) localized the party copy: the R3/R4 needles below anchor
 # the banner call at its Translate() call shape. The attribution semantics are
-# unchanged (one banner per arm, panel-independent); Check 51 owns the law that
+# unchanged (one banner per arm, panel-independent); CHECK-51 owns the law that
 # the strings themselves ride the catalog.
 PYRET=0
 PYOUT=$(
@@ -7095,7 +7095,7 @@ echo "=== Check 51: live playback & party copy rides the locale catalog (M-ROKU-
 # the three P5-S5 error-overlay messages, every SetSyncStatus panel label, the
 # whole ShowPartyNotice/NotifyPartyEvent banner family, the hub-mode notice, the
 # playback dialogs and the SyncPlayTask unknown-code fallback. The pin follows
-# the Check 25 zero-literals idiom: it CONVICTS reintroduced English file:line,
+# the CHECK-25 zero-literals idiom: it CONVICTS reintroduced English file:line,
 # never merely asserts key presence. Legs:
 #   R1  the three Show*Error subs write Translate("player_err_*") into
 #       m.errorMessageLabel.text.
@@ -7109,13 +7109,13 @@ echo "=== Check 51: live playback & party copy rides the locale catalog (M-ROKU-
 #   R3  SPEAKABLE: the 31 player_* keys (S-roku-57 minted the two progress-
 #       advisory keys) are non-empty strings in ALL SEVEN shipped catalogs
 #   R0  unreadable inputs fail loud — the pin cannot run vacuously.
-# CHECK50's R3/R4 needles rotated with this sweep (they anchor the banner call
+# CHECK-50's R3/R4 needles rotated with this sweep (they anchor the banner call
 # at its localized call shape; the M19 attribution semantics are unchanged).
 # CROSSING DISCLOSURE (r2): the sibling landing ab050d5 grew a narrower
-# Check 51 (overlay trio only) from an older brief WHILE this sweep was in
+# CHECK-51 (overlay trio only) from an older brief WHILE this sweep was in
 # flight; this block supersedes it — same number, same law family, strictly
 # stronger legs (the trio's ab050d5 catalog keys and call sites are kept
-# untouched; R1's needles are compatible). Their portable CHECK51 plant leg
+# untouched; R1's needles are compatible). Their portable CHECK-51 plant leg
 # stays armed against this block (assert strings retargeted to these prints).
 PYRET=0
 PYOUT=$(
@@ -7173,7 +7173,7 @@ SENTENCES = [
     '"Disconnected"',
     # S-roku-57 [phlix-roku-060]: the two progress-report advisories moved
     # from four raw call sites into player.mark_watched_failed +
-    # player.save_failed (the flat name dodges Check 93 R3's progress_ ban
+    # player.save_failed (the flat name dodges CHECK-93 R3's progress_ ban
     # without weakening it); reintroducing either English rendering in code
     # is convicted — the en catalog values ride the ban like the em-dash pair above.
     '"Progress not being saved — check connection"',
@@ -7210,7 +7210,7 @@ def read(path):
 
 
 def mask(text):
-    # Check 20/23/24/50 masker: code view with comment runs cut.
+    # CHECK-20/23/24/50 masker: code view with comment runs cut.
     out = []
     for line in text.split("\n"):
         in_string = False
@@ -7309,7 +7309,7 @@ echo "=== Check 52: a failed read never renders as emptiness (M-ROKU-21) ==="
 # or an unreachable server saw a confidently-empty app with no recovery path.
 # Cure: ExtractData yields invalid (never []) on failure; each scene keeps a
 # per-read failure flag, renders localized failure copy instead of "(none)",
-# and reveals a focusable Retry button (the M16 boot-retry idiom, Check 47).
+# and reveals a focusable Retry button (the M16 boot-retry idiom, CHECK-47).
 # Pinned statically:
 #   R1  DashboardScene: ExtractData's failure arms return invalid (the four
 #       exact lines — re-growing a collapsed `return []` branch breaks the
@@ -7328,15 +7328,15 @@ echo "=== Check 52: a failed read never renders as emptiness (M-ROKU-21) ==="
 #       a failure branch that sets its flag and calls ShowHomeRailFailure, the
 #       success paths call HideHomeRailFailureIfHealthy, the retry handler
 #       re-fires exactly the failed loads, and ApplyXmlChrome localizes both
-#       retryButton titles (CHECK25's override-path law);
+#       retryButton titles (CHECK-25's override-path law);
 #   R3  both XMLs carry id="retryButton" focusable="true" — the recovery path
-#       is a pressable control, not prose (Check 47's lesson);
+#       is a pressable control, not prose (CHECK-47's lesson);
 #   R4  the three cured English sentences appear as raw literals in NO .brs
 #       file under components/ or source/ (comment-masked whole-tree scan —
-#       CHECK51 R2's idiom);
+#       CHECK-51 R2's idiom);
 #   R5  the three keys (home.rail_failed, dashboard.failed_row,
 #       dashboard.failed_status) exist, non-empty and string-typed, in ALL
-#       SEVEN shipped catalogs (CHECK48 R3 keeps the set-bump honest).
+#       SEVEN shipped catalogs (CHECK-48 R3 keeps the set-bump honest).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -7351,9 +7351,9 @@ DASH_XML = "components/DashboardScene.xml"
 HOME_XML = "components/HomeScene.xml"
 LOCALES = ["de_DE", "en_US", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"]
 
-# (section, bare key) pairs the cure rides (CHECK51 R3's idiom)
+# (section, bare key) pairs the cure rides (CHECK-51 R3's idiom)
 CAT_KEYS = [("home", "rail_failed"), ("dashboard", "failed_row"), ("dashboard", "failed_status")]
-# fragments unique to each cured English sentence (CHECK51 R2's idiom)
+# fragments unique to each cured English sentence (CHECK-51 R2's idiom)
 FRAGMENTS = ["Couldn't load", "press OK to retry", "reads failed"]
 
 problems = []
@@ -7535,7 +7535,7 @@ echo "$PYOUT"
 echo ""
 echo "=== Check 53: the server_url persist choke wipes credentials on URL change (M-ROKU-24) ==="
 # CREDENTIAL-CUSTODY-AT-THE-CHOKE LAW (M-ROKU-24, review roku__secnet M3):
-# PersistAndGo — the single server_url write-site CHECK48 R2 censuses to
+# PersistAndGo — the single server_url write-site CHECK-48 R2 censuses to
 # exactly one — used to write the newly entered address over the old one with
 # the PREVIOUS host's auth_token/refresh_token/session_id still persisted.
 # OnConnected then rebuilt the client (GetApiClient restores those keys),
@@ -7547,7 +7547,7 @@ echo "=== Check 53: the server_url persist choke wipes credentials on URL change
 # url is written and before the connected signal, CONDITIONAL on the url
 # actually changing (same-URL reconnect keeps its session; first connect has
 # no prior url). Pinned statically (the logic needs registry + network nodes —
-# CHECK50/51/52 precedent: statement-presence legs, device honesty disclosed):
+# CHECK-50/51/52 precedent: statement-presence legs, device honesty disclosed):
 #   R1  ConnectScene.PersistAndGo owns the custody sequence: previousUrl
 #       capture, the exact conditional guard (a surviving unconditional wipe or
 #       a dropped equality arm breaks the prefill/retry law), the
@@ -7677,10 +7677,10 @@ echo "$PYOUT"
 echo ""
 echo "=== Check 54: SyncPlay dial composes through the refusal choke; transport prose stays true (M-ROKU-22) ==="
 # SYNCPLAY DIAL-COMPOSITION + TRUTH-PRESENCE LAW (M-ROKU-22, review roku__secnet M1):
-# The credential class this item guards is ALREADY closed upstream — by CHECK46
-# (origin-refusal + RFC6455 accept-proof, M-ROKU-14), CHECK48 R2 (the single
+# The credential class this item guards is ALREADY closed upstream — by CHECK-46
+# (origin-refusal + RFC6455 accept-proof, M-ROKU-14), CHECK-48 R2 (the single
 # server_url write-site and its cleartext consent dialog, M-ROKU-15) and
-# CHECK53 (custody wipe at the persist choke, M-ROKU-24). None of them,
+# CHECK-53 (custody wipe at the persist choke, M-ROKU-24). None of them,
 # however, pinned HOW the dial is COMPOSED: the review's exfil scenario needs
 # the bearer JWT to reach a non-LAN/off-origin host, and that stays impossible
 # only while (a) the SyncPlayTask node is instantiated from exactly one site,
@@ -7690,8 +7690,8 @@ echo "=== Check 54: SyncPlay dial composes through the refusal choke; transport 
 # never a wire-provided address) and refuses https origins in-code, and (d)
 # the panel entry chokes hub mode (no relay path, so the token can never ride
 # the unimplemented side). This leg pins that composition, so a future edit
-# cannot open a second, ungated dial site while still passing CHECK46/48/53.
-# The platform-misclaim conviction arms are CHECK46 R2's (the sibling M22
+# cannot open a second, ungated dial site while still passing CHECK-46/48/53.
+# The platform-misclaim conviction arms are CHECK-46 R2's (the sibling M22
 # prose lane edbbd8a shipped them first — disclosed double-lane landing);
 # THIS leg adds what that lane could not: the composition census above, the
 # truth-PRESENCE arms (the scoped ws://-only heading, the roSecureSocket
@@ -7860,7 +7860,7 @@ echo "=== Check 55: the hub relay refuses the plaintext :8804 dial behind https 
 # (the hub's TLS front-end already routes GET /syncplay/ to the worker —
 # phlix-hub docs/websockets.md), NOT declared platform-impossible (the
 # edbbd8a doctrine on the sibling leg). The dial needs registry + live hub
-# nodes, so these statement-presence legs are the gate (CHECK50-53
+# nodes, so these statement-presence legs are the gate (CHECK-50-53
 # precedent; device honesty disclosed in the fixlog). They also pin the
 # device-safety lesson this lane learned the hard way: the law predicate body
 # uses ONLY the 1-based global string surface — member .Mid (0-based on the
@@ -8039,7 +8039,7 @@ echo "=== Check 56: the dead SyncPlay room files stay truthfully dead — docs-c
 # SyncPlayScene.brs. The LIVE watch-together flow is PlayerScene's overlay driving
 # components/SyncPlayTask directly (PlayerScene.brs:1800). The writer review caught
 # docs describing this dead pair as live machinery; the i18n.md consumer row was
-# annotated @ab050d5, but the README tree, CHECK 23's prose, the api-envelope row,
+# annotated @ab050d5, but the README tree, CHECK-23's prose, the api-envelope row,
 # Utilities' local-family comments and the shipped files themselves still read live.
 # This leg pins BOTH directions of that contract:
 #   R1 (code truth): the room scene stays uninstantiated and the manager stays called
@@ -8050,12 +8050,12 @@ echo "=== Check 56: the dead SyncPlay room files stay truthfully dead — docs-c
 #      wire-vs-retire call (phlix-roku-072); re-growth of any removed file now
 #      convicts. The removal markers must stay: the README §6 removal note (whose
 #      line carries the "SyncPlay DEAD PATH — not wired into the shipped UI" text
-#      for the retired trio), the CHECK 23 / api-envelope annotations, the i18n.md
+#      for the retired trio), the CHECK-23 / api-envelope annotations, the i18n.md
 #      consumer rows — positive survive-delete on the `syncplay` row plus a
 #      dead-marker law over EVERY table row naming the scene (r2 cure of review
 #      M-ROKU-26 r1 MAJOR-1) — , the DEVELOPER/CLAUDE mirror lines, and the
 #      Utilities law note; a cure that can be silently deleted is the same
-#      misinformation as the old false claim (CHECK 54 R2's survival idiom).
+#      misinformation as the old false claim (CHECK-54 R2's survival idiom).
 #   R3 (provenance truth, INVERTED at S-roku-52): NO locale's _metadata.source_files
 #      may still list components/SyncPlayScene.brs — the field means "source files
 #      that OWN the strings" (docs/i18n.md) and the scene no longer ships, so a
@@ -8285,11 +8285,11 @@ echo "=== Check 57: the co-watch feature speaks with one name (M-ROKU-25) ==="
 # The README carried the whole drift in one sentence ("press Create Group to
 # start a new room") — cured here; docs/i18n.md's "Watch-party room UI" —
 # cured here. Carve-outs are ruling-anchored, not drift: CON-07 — catalog KEY
-# names are code identifiers (they mirror wire/client codes through Check 23)
+# names are code identifiers (they mirror wire/client codes through CHECK-23)
 # and never rename; the six syncplay.*_room chrome keys belonged to the
 # DEAD SyncPlayScene and were RETIRED with it in S-roku-52 (the owner
 # wire-vs-retire call executed — do not re-grow them; docs/i18n.md). Non-en_US locales are the
-# sibling i18n lane's domain (key parity is Check 19/20/24/25's law, all
+# sibling i18n lane's domain (key parity is CHECK-19/20/24/25's law, all
 # unchanged here); auth-context "session" (player.err_session_expired etc.)
 # is a different concept — the law kills the word as a co-watch NAME. The
 # review's own example 'Couldn't reach the watch session.' contradicted its
@@ -8457,8 +8457,8 @@ echo "=== Check 58: the Retry recovery path hands the strip back (M-ROKU-21f) ==
 # that sole-writer fact repo-wide, so the extended guard can never overwrite a
 # legitimate live loading state or an item caption the user focused meanwhile.
 # R1 keeps the healthy-gate early return pinned: a partial recovery must still
-# let the other rail's failure copy stand (Check 32 shared-slot law intact).
-# CHECK52 owns the failure-branch topology and is deliberately guard-agnostic;
+# let the other rail's failure copy stand (CHECK-32 shared-slot law intact).
+# CHECK-52 owns the failure-branch topology and is deliberately guard-agnostic;
 # this leg owns the recovery half of the same 4-state model.
 PYRET=0
 PYOUT=$(
@@ -8588,7 +8588,7 @@ echo "=== Check 59: the CHANGELOG describes the real release vehicle (M-ROKU-33)
 #   R3  ANTI-FABRICATION: every '## [token]' release header whose token is
 #       version-shaped must be backed by a real git tag or the package.json
 #       version — the phantom v1.x ladder class can never re-enter this file
-# CHECK40 R4 pins the same vehicle from the package.yml + publishing.md side; this
+# CHECK-40 R4 pins the same vehicle from the package.yml + publishing.md side; this
 # leg pins the CHANGELOG side, gate-independent of it.
 PYRET=0
 PYOUT=$(
@@ -8765,8 +8765,8 @@ echo "=== Check 61: the docs' locale-family inventories enumerate locale/ (M-ROK
 # claim while seven families ship, and the README Project Structure tree
 # under-enumerated the locale/ families (the tree's own exhaustive convention;
 # the M-ROKU-32 regen already lists all seven rows — the R3 arm pins them).
-# CHECK21 derives directories dynamically and never reads the docs; CHECK48
-# carries its own hardcoded seven-list; CHECK60 (M-ROKU-32) mirrors the .brs
+# CHECK-21 derives directories dynamically and never reads the docs; CHECK-48
+# carries its own hardcoded seven-list; CHECK-60 (M-ROKU-32) mirrors the .brs
 # landmarks. Nothing pinned docs locale claims to the directory until this leg
 # (numbering note: 60 was claimed by the M32 lane mid-flight — renumbered per
 # the collision law):
@@ -8781,8 +8781,8 @@ echo "=== Check 61: the docs' locale-family inventories enumerate locale/ (M-ROK
 #   R4  every folder's _metadata.locale equals the folder name — an inventory
 #       line cannot point at a catalog that identifies itself as another family
 # Fail-loud throughout: an unreadable locale/ or missing base convicts; the
-# arms cannot run vacuously on an empty tree. CHECK60's .brs-mirror and
-# CHECK21's content parity stay its gate-independent siblings.
+# arms cannot run vacuously on an empty tree. CHECK-60's .brs-mirror and
+# CHECK-21's content parity stay its gate-independent siblings.
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -8934,11 +8934,11 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
-# CHECK 62 (M-ROKU-31, review roku__writer M7): the README's test inventories and its
+# CHECK-62 (M-ROKU-31, review roku__writer M7): the README's test inventories and its
 # dependency truth mirror the SHIPPED tree, in both directions.
-# NUMBERING (disclosed, CHECK54/55 rebasing precedent): this leg was composed as "59"
+# NUMBERING (disclosed, CHECK-54/55 rebasing precedent): this leg was composed as "59"
 # against raw origin tip e1d04b8f (highest header Check 58); the collision probe then
-# the sibling fixlanes then LANDED Checks 59 (M-ROKU-33), 60 (M-ROKU-32) and 61
+# the sibling fixlanes then LANDED CHECK-59 (M-ROKU-33), 60 (M-ROKU-32) and 61
 # (M-ROKU-37) atop it, so the collision probe at f56793f8 (grep -n '=== Check',
 # highest header 61) renumbers this leg to 62 — the header census stays globally
 # unique however the lanes interleave.
@@ -8953,7 +8953,7 @@ echo "$PYOUT"
 # literals), so the section was deleted per the review's own "(or delete the
 # heading)" arm. Every inventory claim in the cured block is RE-DERIVED from the
 # tree; this leg keeps the cure from decaying back into fiction — the exact drift
-# class CHECK56 (docs-vs-instantiation) and CHECK57 (spelling census) pin, on the
+# class CHECK-56 (docs-vs-instantiation) and CHECK-57 (spelling census) pin, on the
 # tests/ axis.
 #   R1  every *.test.brs basename named in the "### Test Structure" fenced block
 #       exists somewhere under tests/ (phantom-landmark catcher);
@@ -8963,11 +8963,11 @@ echo "$PYOUT"
 #       N equals the tests/unit/ census (the prose count cannot rot);
 #   R4  the "### 3. Install Dependencies" section carries `npm ci` and names the
 #       devDependencies truth, and the convicted phrase "No external dependencies
-#       required" stays extinct (a lie returning is convicted, CHECK54 R2 idiom);
+#       required" stays extinct (a lie returning is convicted, CHECK-54 R2 idiom);
 #   R5  the empty-section lead-in "configurable constants (in source files)" stays
-#       extinct (survive-by-deletion arm, CHECK56 R2 precedent);
+#       extinct (survive-by-deletion arm, CHECK-56 R2 precedent);
 #   R0  unreadable inputs fail loud — the pin cannot run vacuously.
-# No unit suite: pure docs-vs-tree presence legs (CHECK50/52/56/57/58 precedent).
+# No unit suite: pure docs-vs-tree presence legs (CHECK-50/52/56/57/58 precedent).
 echo "=== Check 62: README test inventories + dependency truth mirror the shipped tree (M-ROKU-31) ==="
 PYRET=0
 PYOUT=$(
@@ -9061,9 +9061,9 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
-# CHECK 63 (W-min89: M-ROKU-03, -29, -34, -57): one leg owns four prose/legibility
+# CHECK-63 (W-min89: M-ROKU-03, -29, -34, -57): one leg owns four prose/legibility
 # convictions cured by this batch.
-# NUMBERING (disclosed, CHECK54/55/62 rebase-precedent): composed against tip
+# NUMBERING (disclosed, CHECK-54/55/62 rebase-precedent): composed against tip
 # b30b7f2, whose highest header is Check 62 (collision probe: grep -n '=== Check'
 # at own tip); this leg takes 63.
 #   R1 (M-ROKU-03) GetErrorMessage's convicted raw-wire echo "if len(safeError) > 0
@@ -9094,7 +9094,7 @@ echo "$PYOUT"
 #       Together)" home exists, and the fake Installation "### 6." step shape
 #       stays extinct (a section heading masquerading as a numbered step).
 #   R0  unreadable inputs fail loud — the pin cannot run vacuously.
-# No unit suite: pure presence legs over shipped files (CHECK50/52/56/57/62 precedent).
+# No unit suite: pure presence legs over shipped files (CHECK-50/52/56/57/62 precedent).
 echo "=== Check 63: spoken-error floor, tag-free toasts, legible player labels, alias-free README (W-min89) ==="
 PYRET=0
 PYOUT=$(
@@ -9123,7 +9123,7 @@ def read(path):
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20's masker: a single quote outside a double-quoted
+    # Same contract as CHECK-20's masker: a single quote outside a double-quoted
     # string opens a comment that runs to end of line; comment runs become spaces
     # of identical length. Prose that QUOTES a convicted shape can never convict.
     out = []
@@ -9186,7 +9186,7 @@ if xmltext is not None:
         "settingsStatusLabel", "trackListStatusLabel", "sleepTimerStatusLabel",
         "upNextCardCountdown",
         # MJ-2 (join-by-code panel): the two new word-bearing labels join the
-        # enumerated set in their minting commit - the CHECK63 R4 docblock and
+        # enumerated set in their minting commit - the CHECK-63 R4 docblock and
         # the static-checks row moved with them, disclosed.
         "syncCodeLabel", "syncCodePasswordLabel",
     )
@@ -9237,20 +9237,20 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
-# CHECK 64 (W-min90: M-ROKU-01/02/04/11/30/42/47/50 batch): catalog discipline,
+# CHECK-64 (W-min90: M-ROKU-01/02/04/11/30/42/47/50 batch): catalog discipline,
 # spoken-copy extinction, header containment and the account-label mechanism.
-# NUMBERING (disclosed, CHECK54/55/62 rebase-precedent): composed against tip
+# NUMBERING (disclosed, CHECK-54/55/62 rebase-precedent): composed against tip
 # e7d6b97, whose highest header is Check 63 (this campaign's own W-min89 leg);
 # collision probe re-run at write time, this leg takes 64.
 #   R1 (M-ROKU-04/-02) the swept hardcoded dialog/status sentences stay extinct as
 #       RAW STRING LITERALS in every components/ + source/ .brs (comment-masked
-#       view, CHECK51/52 idiom): "No servers", "No collections", "No collections
+#       view, CHECK-51/52 idiom): "No servers", "No collections", "No collections
 #       available.", "Collection has no ID", "No stream URL available", "Playback
 #       failed", "Content Not Available", "Unable to load servers" and the
 #       subscription-fiction message the ask convicted. They now ride catalog
 #       keys, so seven shipped locales finally speak these states.
 #   R2 (M-ROKU-02/-04/-11) SPEAKABLE roster: the eight keys this batch introduced
-#       or adopted exist non-empty string-typed in ALL SEVEN catalogs (CHECK21
+#       or adopted exist non-empty string-typed in ALL SEVEN catalogs (CHECK-21
 #       owns set-parity; this arm owns the named roster - a deleted member reddens
 #       here by name).
 #   R3 (M-ROKU-02) errors.unknown_message carries its next step: the old bare
@@ -9258,8 +9258,8 @@ echo "$PYOUT"
 #       convicted (the review's dead-end prose), and every locale's value stays
 #       non-empty.
 #   R4 (M-ROKU-30) header containment: every HomeScene.xml y=36 header Button
-#       (row rode y=20 until the MN-9 safe-area cure; rotation disclosed in Check 85 era)
-#       (CHECK29's own parse shape) satisfies x + width <= 1280 - the admin step
+#       (row rode y=20 until the MN-9 safe-area cure; rotation disclosed in CHECK-85 era)
+#       (CHECK-29's own parse shape) satisfies x + width <= 1280 - the admin step
 #       ran off the 1280 canvas before this batch; a row that re-grows past the
 #       edge reddens. Fail-loud: fewer than six parsed header buttons is itself
 #       red (the law may not run vacuously).
@@ -9275,7 +9275,7 @@ echo "$PYOUT"
 #       "check your subscription" fiction.
 #   R0  unreadable inputs and empty rosters fail loud - the pin cannot run
 #       vacuously.
-# No unit suite: pure presence legs over shipped statics (CHECK50/52/62/63 precedent).
+# No unit suite: pure presence legs over shipped statics (CHECK-50/52/62/63 precedent).
 echo "=== Check 64: catalog discipline, spoken-copy extinction, header containment, account label (W-min90) ==="
 PYRET=0
 PYOUT=$(
@@ -9295,7 +9295,7 @@ problems = []
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20's masker: a single quote outside a double-quoted
+    # Same contract as CHECK-20's masker: a single quote outside a double-quoted
     # string opens a comment that runs to end of line; comment runs become spaces.
     out = []
     for line in text.splitlines(keepends=True):
@@ -9484,7 +9484,7 @@ problems = []
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20/64's masker: a single quote outside a
+    # Same contract as CHECK-20/64's masker: a single quote outside a
     # double-quoted string opens a comment running to end of line.
     out = []
     for line in text.splitlines(keepends=True):
@@ -9606,7 +9606,7 @@ echo ""
 echo "=== Check 66: WS accumulator caps, destructive-op consent, en_US copy pair (minors W-min95) ==="
 # NUMBERING (disclosed, CHECK62 renumbering-precedent style): collision probe at
 # composition time — grep -c '^=== Check' over this script listed 65 legs, highest
-# header Check 65; the one-fixer law leaves no sibling rok FIXER mid-flight, so 66
+# header CHECK-65; the one-fixer law leaves no sibling rok FIXER mid-flight, so 66
 # is claimed clean.
 # WHAT THIS LEG PINS (three shapes the W-min95 minors review named, none of which
 # any earlier leg could see):
@@ -9627,10 +9627,10 @@ echo "=== Check 66: WS accumulator caps, destructive-op consent, en_US copy pair
 #       and the OLD ungated send shapes are convicted ABSENT (negative guards).
 #   R6  the en_US copy pair is sentence-case (M-ROKU-48/49): caption label
 #       matches its own wire casing, login button reads "Log In" in catalog and
-#       XML together (the CHECK25 pairing survives only because both moved).
+#       XML together (the CHECK-25 pairing survives only because both moved).
 #   R7  the consent key family is speakable in all seven locales and each
 #       named message carries exactly one {name} token.
-#   R8  the W-min94 batch shapes, completing that lane's rider (a) ("CHECK66
+#   R8  the W-min94 batch shapes, completing that lane's rider (a) ("CHECK-66
 #       pin-leg covers BOTH batches"): auth-check ATTACH+DETACH (both Start*
 #       sites RemoveChild the replaced task AND timer, and re-attach the boot
 #       Timer — the attach half of the W-min94 cure was the unpinned seam,
@@ -9833,9 +9833,9 @@ echo "=== Check 67: locale VALUES keep one canonical family form (R-ROKU-11) ===
 # The r4 reviewer re-planted the stripped copula into it_IT at the CURED anchor and
 # ran the whole battery: "no CI leg guards locale VALUES — my re-strip plant sailed
 # through 54 checks green". That was true, and it is the reason M-ROKU-20 needed
-# four review rounds to get five sentences right: Check 21 pins the key SET and
-# ORDER, Check 48 R3 pins _metadata.version, Check 51 R3 pins player-family
-# speakability, Checks 23/24/57 ask structural questions. Not one leg asks HOW a
+# four review rounds to get five sentences right: CHECK-21 pins the key SET and
+# ORDER, CHECK-48 R3 pins _metadata.version, CHECK-51 R3 pins player-family
+# speakability, CHECK-23/24/57 ask structural questions. Not one leg asks HOW a
 # value is spelled, so all three defect classes the ticket had to be reviewed into
 # existence (r3/r4 ask D1 the stripped copula, D2 the misplaced acute, D3 the
 # pre-reform glyphs) were invisible at authoring. The leg is the review's own
@@ -9844,9 +9844,9 @@ echo "=== Check 67: locale VALUES keep one canonical family form (R-ROKU-11) ===
 # canonical family forms)".
 #
 # WHAT IT PINS — locale VALUES only. It reads no keys, no version field, no code
-# surface, so it is gate-independent of Checks 21/22/23/48/51 and this commit
+# surface, so it is gate-independent of CHECK-21/22/23/48/51 and this commit
 # rotates none of them.
-#   R0  ANTI-VACUITY. Exactly the seven shipped catalogs (the family law Check 61
+#   R0  ANTI-VACUITY. Exactly the seven shipped catalogs (the family law CHECK-61
 #       enumerates), each parsable, each carrying MIN_VALUES string values. A value
 #       gate scanning a stub catalog proves nothing, so a thin catalog reddens here
 #       instead of passing quietly.
@@ -9877,8 +9877,8 @@ echo "=== Check 67: locale VALUES keep one canonical family form (R-ROKU-11) ===
 #   R4  TEETH. Every family row is pinned on BOTH sides — ban absent AND canonical
 #       present — so a row cannot rot into a vacuous ban the day its copy is reworded;
 #       rewording the family is legal work that rotates the table in the same commit
-#       (Check 48 R3 / Check 66 R6 rotation precedent). And the detectors self-probe
-#       in-script (CHECK65 R4 / CHECK66 precedent, no file writes): R1 must convict a
+#       (CHECK-48 R3 / CHECK-66 R6 rotation precedent). And the detectors self-probe
+#       in-script (CHECK-65 R4 / CHECK-66 precedent, no file writes): R1 must convict a
 #       planted è/e pair and must NOT convict identical copy; each family row must
 #       convict its own plant and must not trip on its own canonical form. A detector
 #       that has gone blind reddens the battery instead of guarding nothing.
@@ -9891,7 +9891,7 @@ echo "=== Check 67: locale VALUES keep one canonical family form (R-ROKU-11) ===
 # 継ける and 継けて bans plus three canonical-gone convictions where the parent file
 # carried the old forms in place of the family forms (時間帶, no 続ける, no 続けて).
 # The same plant through the FULL battery (scripts/verify-runtime.sh, scratch clone)
-# reddens Check 67 ALONE at 67 legs — Checks 21, 48 and 51 read these very files and
+# reddens CHECK-67 ALONE at 67 legs — CHECK-21, 48 and 51 read these very files and
 # stay green exactly as they did on the r4 reviewer's plant, which is the gate
 # independence this leg was missing from.
 PYRET=0
@@ -10129,13 +10129,13 @@ echo "=== Check 68: restoreSession keeps credentials on server_error; only verdi
 # beside. The only wipe-authorized arms are the two VERDICT arms: 401/403
 # ("session_invalid" — the server pronounced on THIS token) and the
 # empty-state "no_session" (partial leftovers, as always). Cross-host safety
-# is not this function's burden: CHECK53 pins PersistAndGo's write-site
+# is not this function's burden: CHECK-53 pins PersistAndGo's write-site
 # custody wipe, which clears the trio whenever the user points the client at a
 # different server, so kept credentials can never ride to an unauthenticated
 # host. The behavior's device tests are authored in tests/unit/ApiClient.test.brs
 # (the suite is function-object-state EXCLUDED under brs and hardware-gated in
 # CI — M-ROKU-04 Discovery.test.brs precedent), so THIS leg is the gate today
-# (CHECK50-53 precedent: statement-presence legs, device honesty disclosed).
+# (CHECK-50-53 precedent: statement-presence legs, device honesty disclosed).
 #
 # WHAT IT PINS — over the comment-stripped restoreSession body only:
 #   R1  ANTI-VACUITY + keep-shape: the function is found, exactly the TWO
@@ -10275,7 +10275,7 @@ echo "$PYOUT"
 
 echo ""
 echo "=== Check 69: Roku doc citations are canonical /dev/docs URLs; both legacy redirect families stay extinct (R-ROKU-26 + RT-030) ==="
-# NUMBERING (probed, CHECK62/CHECK66 precedent): at composition time the
+# NUMBERING (probed, CHECK-62/CHECK-66 precedent): at composition time the
 # highest header in this script is Check 68, and neither 'Check 69' nor
 # 'CHECK69' appears anywhere in scripts/, tests/, docs/, README.md or
 # CHANGELOG.md (grep rc=1, measured this lane) — 69 is next-FREE.
@@ -10345,7 +10345,7 @@ echo "=== Check 69: Roku doc citations are canonical /dev/docs URLs; both legacy
 #       amendment (prose ahead of disk — this wave's own quarry); R3 makes
 #       that decay shape convict in the gate, naming the drift either way.
 #       A missing row 69 or missing ledger convicts LOUD (the arm certifies
-#       what it reads). No new Check number; the twin's CHECK69 plants do
+#       what it reads). No new Check number; the twin's CHECK-69 plants do
 #       not touch the ledger, so its exactly-two-convictions assertion
 #       stands; R3's own falsification is measured red-first in the lane's
 #       scratch clone (register .reviews/2026-11-09/FIX-roku-w11L1-round2.md).
@@ -10522,7 +10522,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 echo "=== Check 70: the hub-relay dial proves Sec-WebSocket-Accept before any session traffic (R-ROKU-05) ==="
-# NUMBERING (probed, CHECK62/CHECK69 precedent): at composition time the
+# NUMBERING (probed, CHECK-62/CHECK-69 precedent): at composition time the
 # highest header in this script is Check 69, and neither 'Check 70' nor
 # 'CHECK70' appears anywhere in scripts/, tests/, docs/, README.md or
 # CHANGELOG.md (grep rc=1, measured this lane) — 70 is next-FREE.
@@ -10535,7 +10535,7 @@ echo "=== Check 70: the hub-relay dial proves Sec-WebSocket-Accept before any se
 # token on the socket it chose. The M-ROKU-14 cure shipped the fail-closed
 # RFC6455 accept-proof trio (SyncPlayProtocol.VerifyHandshakeAccept et al.)
 # and wired it at exactly ONE caller (SyncPlayTask.brs, the :8097 dial),
-# while CHECK46 R2 pinned the ordering law at THAT site only — the relay
+# while CHECK-46 R2 pinned the ordering law at THAT site only — the relay
 # sibling stayed a status-line-only acceptor by asymmetry, not by decision.
 # The cure: the ordered twin guard at the relay site (HubCommandTask
 # WaitForConnect), refusing into this file's own backoff-ladder idiom
@@ -10549,7 +10549,7 @@ echo "=== Check 70: the hub-relay dial proves Sec-WebSocket-Accept before any se
 # w08L3 fold: key read + 400 branch :509-514, digest computed :516, the 101
 # built :518-522 and sent :557) — proof never bricks a live relay.
 #
-# WHAT IT PINS (arms follow the CHECK46 R2 precedent: shape-identity needles,
+# WHAT IT PINS (arms follow the CHECK-46 R2 precedent: shape-identity needles,
 # fail-loud on unreadable inputs, mask() before any code-shape scan):
 #   R1  relay-site proof, ordered and bound: inside HubCommandTask
 #       WaitForConnect the offered key is captured (NewWebSocketKey →
@@ -10565,7 +10565,7 @@ echo "=== Check 70: the hub-relay dial proves Sec-WebSocket-Accept before any se
 #       the file's CODE (the :35 docblock's truthful wss-DEFERRED transport
 #       prose is untouched by this arm, comments are masked); the
 #       `local.ws_accept_invalid` census code stays SyncPlayTask-owned
-#       (Check 46 R3's emit gate — a second emitter here would repurpose a
+#       (CHECK-46 R3's emit gate — a second emitter here would repurpose a
 #       room-session code for the command channel without a law); and the
 #       era's status-line-only posture may not re-grow as prose
 #       ("do NOT verify ... Sec-WebSocket-Accept").
@@ -10720,13 +10720,13 @@ echo "=== Check 71: the boot-auth Timer rides the documented field idiom; the fa
 # start) and this leg made the ban one-way.
 #
 # WHAT IT PINS (fail-loud on unreadable inputs; comment-masked scans; the
-# two banned needles are assembled from adjacent literals — CHECK69
+# two banned needles are assembled from adjacent literals — CHECK-69
 # SELF-BURN law — so no contiguous banned byte exists in this script):
 #   R1  fabricated-method extinction over the shipped CODE surface: every
 #       .brs under components/ + source/ (true file:line named). Scope is
 #       the code view on purpose — the no-op class lives there; docs and
 #       CHANGELOG name the dead method verbatim as law/history (the
-#       verbatim-history precedent, CHECK59 row).
+#       verbatim-history precedent, CHECK-59 row).
 #   R2  start-site shape (two arms): StartAuthCheck and StartHubAuthCheck
 #       each carry EXACTLY ONE duration assignment on the seconds literal —
 #       unit-boundary checked, so the ms era cannot be laundered back under
@@ -10737,9 +10737,9 @@ echo "=== Check 71: the boot-auth Timer rides the documented field idiom; the fa
 #       OnAuthResponse and OnHubAuthResponse each cancel through exactly
 #       one control-field stop — the same file's replace-block idiom.
 #   R4  docs truth: the row-49 law sentence carries its cure-attached
-#       markers (R-ROKU-06 + Check 71), so "stays dead" cannot silently
+#       markers (R-ROKU-06 + CHECK-71), so "stays dead" cannot silently
 #       drift back to aspiration — docs may not under-claim shipped
-#       behavior (CHECK44 R5 precedent).
+#       behavior (CHECK-44 R5 precedent).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -10863,7 +10863,7 @@ if DOC is not None:
             "  docs/static-checks.md - CHECK71 R4: the row-49 Timer-model law sentence "
             "vanished — the repo-wide ban must stay written down (R-ROKU-06)")
     for l in rows:
-        for marker in ("R-ROKU-06", "Check 71"):
+        for marker in ("R-ROKU-06", "CHECK-71"):
             if marker not in l:
                 problems.append(
                     "  docs/static-checks.md - CHECK71 R4: the row-49 \"stays dead\" claim "
@@ -10914,7 +10914,7 @@ echo "=== Check 72: the direct-play gate probes the named canonical codec; the c
 # inline, and the phantom-conditional sentence cannot re-grow.
 #
 # WHAT IT PINS (fail-loud on unreadable inputs; comment-masked code walks;
-# banned comment fragments assembled from adjacent literals — CHECK69
+# banned comment fragments assembled from adjacent literals — CHECK-69
 # SELF-BURN law):
 #   R1  call-site law over every shipped .brs under components/ + source/:
 #       no DeviceCanDecodeVideo CALL may take a quoted-string first argument
@@ -10927,18 +10927,18 @@ echo "=== Check 72: the direct-play gate probes the named canonical codec; the c
 #       DirectPlayProbeCodec() definition, typed 'as String', whose body is
 #       exactly one return of the canonical "h264" literal (value drift is
 #       conviction, not re-derivation), whose rationale docblock sits
-#       directly above it and carries the cure markers R-ROKU-27 + Check 72
+#       directly above it and carries the cure markers R-ROKU-27 + CHECK-72
 #       plus the rationale phrases (canonical delivery codec / transcode /
 #       non-admin) — the bet may move only where it is named.
 #   R3  phantom-conditional extinction over the shipped code view's COMMENT
 #       surface: no single comment line may again join the fabricated
 #       "…ault codec to…" claim with its "if not spe…cified" escape hatch —
 #       the sentence that dressed a static guess as a defaulted lookup.
-#       Docs and CHANGELOG may narrate the era verbatim (CHECK71 R1
+#       Docs and CHANGELOG may narrate the era verbatim (CHECK-71 R1
 #       precedent: history lives outside the code view on purpose).
 #   R4  docs truth: docs/static-checks.md row 72 exists and carries its
-#       cure markers (R-ROKU-27 + Check 72) — the ledger cannot under-claim
-#       the shipped law (CHECK44 R5 / CHECK71 R4 precedent).
+#       cure markers (R-ROKU-27 + CHECK-72) — the ledger cannot under-claim
+#       the shipped law (CHECK-44 R5 / CHECK-71 R4 precedent).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -11110,7 +11110,7 @@ if DOC is not None:
             "  docs/static-checks.md - CHECK72 R4: row 72 vanished — the checks ledger "
             "must enumerate this shipped leg (CHECK66-era landing law) (R-ROKU-27)")
     for l in rows:
-        for marker in ("R-ROKU-27", "Check 72"):
+        for marker in ("R-ROKU-27", "CHECK-72"):
             if marker not in l:
                 problems.append(
                     "  docs/static-checks.md - CHECK72 R4: row 72 lost its cure marker "
@@ -11142,7 +11142,7 @@ echo "=== Check 73: the portable twin's PASS narration and the ledger sentence s
 #
 # WHY THE LEG EXISTS (R-ROKU-29, ask RIDERS_QUEUE.md R-ROKU-29; disclosed by
 # fixlog/M-ROKU-04__fix-r2.md as "pre-existing prose staleness predating
-# checks 35-37 ... candidate for a future checks-doc pass"). The twin's final
+# CHECK-35-37 ... candidate for a future checks-doc pass"). The twin's final
 # PASS echo narrated the CI-layout positive run with an era range of header
 # pins while the run's own assert inventory had long grown past it — every
 # leg added since silently escaped the summary a human reads to learn what
@@ -11154,7 +11154,7 @@ echo "=== Check 73: the portable twin's PASS narration and the ledger sentence s
 # no longer lag the pins, in either direction, on either surface.
 #
 # WHAT IT PINS (fail-loud on unreadable inputs and on ambiguous anchors;
-# the claim needle is assembled from adjacent literals — CHECK69 SELF-BURN
+# the claim needle is assembled from adjacent literals — CHECK-69 SELF-BURN
 # law — so this script's bytes never carry the phrase the twin is parsed on):
 #   R1  twin PASS-echo equality — the phrase the single PASS echo carries
 #       between its last 'Check ' lead-in and the header-pin claim needle
@@ -11169,8 +11169,8 @@ echo "=== Check 73: the portable twin's PASS narration and the ledger sentence s
 #       leg: the two prose surfaces cannot rotate independently of the
 #       harness they describe).
 #   R3  docs truth — docs/static-checks.md row 73 exists and carries its
-#       cure markers (R-ROKU-29 + Check 73) — the ledger cannot under-claim
-#       the shipped law (CHECK44 R5 / CHECK71 R4 / CHECK72 R4 precedent).
+#       cure markers (R-ROKU-29 + CHECK-73) — the ledger cannot under-claim
+#       the shipped law (CHECK-44 R5 / CHECK-71 R4 / CHECK-72 R4 precedent).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -11288,7 +11288,7 @@ if DOC is not None:
             "  docs/static-checks.md - CHECK73 R3: row 73 vanished — the checks ledger must "
             "enumerate this shipped leg (CHECK66-era landing law) (R-ROKU-29)")
     for l in rows:
-        for marker in ("R-ROKU-29", "Check 73"):
+        for marker in ("R-ROKU-29", "CHECK-73"):
             if marker not in l:
                 problems.append(
                     "  docs/static-checks.md - CHECK73 R3: row 73 lost its cure marker "
@@ -11309,7 +11309,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 # ============================================================================
-# CHECK74 — form-input attribute truth + node-type existence (review
+# CHECK-74 — form-input attribute truth + node-type existence (review
 #           roku__gameux CR-2 / M-ROKU-14 / M-ROKU-15, R-ROKU-30 class).
 # NUMBERING (CHECK62/66/69/70/71/72/73 collision-probe precedent): at
 #           composition time the highest header in this script is Check 73,
@@ -11325,9 +11325,9 @@ echo "$PYOUT"
 # into on device. Separately, `hint=` and `secure=` are not TextEditBox
 # fields either (the real fields are hintText/secureMode), so the login
 # placeholders and the password masking were markup fiction — and invisible
-# to Check 25, which scans title=/text= only. This leg closes the whole
+# to CHECK-25, which scans title=/text= only. This leg closes the whole
 # class from three directions: dead attributes are extinct (R1), hintText is
-# pulled INTO the Check 25 translate net with the same teeth (R2), the scan
+# pulled INTO the CHECK-25 translate net with the same teeth (R2), the scan
 # itself is pinned non-vacuous (R3), and no XML tag may exist outside
 # curated built-ins ∪ project-defined names (R4 — phantom instantiation
 # itself goes extinct, not just these three).
@@ -11370,7 +11370,7 @@ for path in XMLS:
                 "line — TextEditBox speaks hintText= / secureMode=; the bare "
                 "hint=/secure= names silently never render [CR-2/M-ROKU-14/15]")
 
-# ---- R2: every hintText= literal rides the Check 25 translate net ---------
+# ---- R2: every hintText= literal rides the CHECK-25 translate net ---------
 en = json.loads(read("locale/en_US/strings.json"))
 en_values = {}
 for section, data in en.items():
@@ -11382,7 +11382,7 @@ for section, data in en.items():
 
 # Per-file exemptions for hintText literals that are never localized
 # (example URLs are brand-shaped content, not prose). Stale exemptions are
-# themselves violations, mirroring Check 25's no-rot law.
+# themselves violations, mirroring CHECK-25's no-rot law.
 HINT_EXEMPT = {
     "components/ConnectScene.xml": {
         "https://my.phlix.server": "example URL placeholder — identical in "
@@ -11566,8 +11566,8 @@ echo "=== Check 75: the shipped doc surface stays free of the era install/toolch
 # construction over the surfaces that ship to humans, and R2 ensures the gate
 # can never be satisfied by deleting the working recipe it protects.
 # NUMBERING: 75 collision-probed at 53b478b (grep 'Check 75' scripts tests
-# Makefile docs -> rc=1; highest prior header = Check 74).
-# SELF-BURN (CHECK69/71 law): the banned strings are assembled from adjacent
+# Makefile docs -> rc=1; highest prior header = CHECK-74).
+# SELF-BURN (CHECK-69/71 law): the banned strings are assembled from adjacent
 # fragments so neither this script nor the twin carries a contiguous needle;
 # the verbatim forms live only in docs/static-checks.md row 75, which R1
 # deliberately excludes (the ledger is the quote-carrier). CHANGELOG.md is
@@ -11725,7 +11725,7 @@ else:
 # LibraryManager and TaskManager for a client that never had them (the real
 # surface is AuthManager/ToastManager/SyncPlayManager + Storage, with
 # AppContext owning the connection). One-time prose surgery cannot stop a
-# paste-back — CHECK75 R1 DNA — so any DEVELOPER.md line naming a fictional
+# paste-back — CHECK-75 R1 DNA — so any DEVELOPER.md line naming a fictional
 # manager must carry its dead marker (the R7.5 cull sentence). Blanket naming
 # is impossible repo-wide on purpose: CLAUDE.md and PhlixApp.brs mention the
 # trio HONESTLY in dead tense; this arm is scoped to the guide alone.
@@ -11768,7 +11768,7 @@ echo "=== Check 76: the detail screen threads its resume position to the player 
 # one-line delete away from silently becoming the old fiction again, and the
 # PlayerScene consumer side is what makes the first two more than decoration.
 # NUMBERING: 76 collision-probed at 4ff1ea3 (grep 'Check 76' scripts tests
-# Makefile docs -> rc=1; highest prior header = Check 75).
+# Makefile docs -> rc=1; highest prior header = CHECK-75).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -11838,7 +11838,7 @@ echo "=== Check 77: the hub-supplied serverId is path-law-gated at pick, at read
 # socket exists. This leg pins all three gates plus the ledger row: a
 # one-line delete at any gate silently re-opens the whole class.
 # NUMBERING: 77 collision-probed at the MJ-1 tree (grep 'Check 77' scripts
-# tests Makefile docs -> empty; highest prior header = Check 76).
+# tests Makefile docs -> empty; highest prior header = CHECK-76).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -11890,7 +11890,7 @@ if hc is not None:
         elif "closed" not in entry[g.end():g.end() + 200]:
             problems.append("  components/HubCommandTask.brs - CHECK77 R3: the dial gate no longer refuses with SetState(\"closed\") — a rejected relay must be an honest terminal state, not a swallowed return")
 
-# R4 ledger truth (CHECK71/72/73/75/76 R4 precedent).
+# R4 ledger truth (CHECK-71/72/73/75/76 R4 precedent).
 led = read("docs/static-checks.md")
 if led is not None:
     row = re.search(r'^\|\s*77\s*\|.*$', led, re.MULTILINE)
@@ -11925,7 +11925,7 @@ echo "=== Check 78: the Settings menu builder keeps riding its catalog — the M
 # (runtime-built content rows) is legitimate.
 # NUMBERING: 78 collision-probed at 4c7ae09 (grep 'Check 78'/'CHECK78' over
 # scripts tests Makefile docs -> rc=1; the only mentions are this era's own
-# forward refs in the MJ-20 commit's docs). Highest prior header = Check 77.
+# forward refs in the MJ-20 commit's docs). Highest prior header = CHECK-77.
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -11967,7 +11967,7 @@ if doc is not None:
     if not re.search(r"\(MJ-20[^\n]*SettingsScene", doc):
         problems.append("  docs/i18n.md - CHECK78 R3: the MJ-20 SettingsScene catalog-cure bullet is gone — the sentence that makes this repo's i18n truth for the Settings menu live is this leg's premise (and Check 78's own doc ref lives in it)")
 
-# R4 ledger truth (CHECK71/72/73/75/76/77 R4 precedent).
+# R4 ledger truth (CHECK-71/72/73/75/76/77 R4 precedent).
 led = read("docs/static-checks.md")
 if led is not None:
     row = re.search(r'^\|\s*78\s*\|.*$', led, re.MULTILINE)
@@ -12117,14 +12117,14 @@ if sc is not None:
             " (the leave/close write must reach the wire before the thread dies: closed-event stop, bounded guarded fallback, single sink - MJ-7)")
 
 # R3 docs cure marker: certification 7.4 only became TRUE with the deferred
-# stop — the row must keep naming the cure it now describes (CHECK78 R3 idiom).
+# stop — the row must keep naming the cure it now describes (CHECK-78 R3 idiom).
 cert = read("docs/certification.md")
 if cert is not None:
     row74 = re.search(r'^\|\s*7\.4\s*\|.*$', cert, re.MULTILINE)
     if row74 is None or "MJ-7" not in row74.group(0) or "StopSyncTaskNow" not in row74.group(0):
         problems.append("  docs/certification.md - CHECK79 R3: the 7.4 lifecycle row no longer names its MJ-7 custody cure (cure ref + sole-sink name) - the PASS claim is only honest while stop custody sits in StopSyncTaskNow behind the leave/close flush")
 
-# R4 ledger truth (CHECK71/72/73/75/76/77/78 R4 precedent).
+# R4 ledger truth (CHECK-71/72/73/75/76/77/78 R4 precedent).
 led = read("docs/static-checks.md")
 if led is not None:
     row = re.search(r'^\|\s*79\s*\|.*$', led, re.MULTILINE)
@@ -12232,7 +12232,7 @@ if sc is not None:
             " (unboxed wire reads, undropped negatives, unclamped positions, buffering/stopped frames applied as verdicts, or a seek onto a title the group left behind are each a live defect class - the clamp follows the positionOrDrop law; MJ-9)")
 
 # R3 docs cure marker: certification only gained row 7.5 because the scene now
-# adopts the anchor - the row must keep naming its cure (CHECK78 R3/CHECK79 R3
+# adopts the anchor - the row must keep naming its cure (CHECK-78 R3/CHECK-79 R3
 # idiom).
 cert = read("docs/certification.md")
 if cert is not None:
@@ -12240,7 +12240,7 @@ if cert is not None:
     if row75 is None or "MJ-9" not in row75.group(0) or "playback_position" not in row75.group(0):
         problems.append("  docs/certification.md - CHECK80 R3: the 7.5 join-anchor row is missing or no longer names its MJ-9 cure ref and the playback_position field - the PASS claim is only honest while the adoption block stands")
 
-# R4 ledger truth (CHECK71/.../78/79 R4 precedent).
+# R4 ledger truth (CHECK-71/.../78/79 R4 precedent).
 led = read("docs/static-checks.md")
 if led is not None:
     row = re.search(r'^\|\s*80\s*\|.*$', led, re.MULTILINE)
@@ -12333,14 +12333,14 @@ if proto is not None:
             problems.append("  source/lib/SyncPlayProtocol.brs - CHECK81 R2: the 16-byte key draw loop (ba.Push(m.RandomByte())) lost its single call site")
 
 # R3 docs cure marker: certification gained row 7.6 because the stream is now
-# seeded per dial - the row must keep naming its cure (CHECK79/80 R3 idiom).
+# seeded per dial - the row must keep naming its cure (CHECK-79/80 R3 idiom).
 cert = read("docs/certification.md")
 if cert is not None:
     row76 = re.search(r'^\|\s*7\.6\s*\|.*$', cert, re.MULTILINE)
     if row76 is None or "MJ-17" not in row76.group(0) or "Rnd(-" not in row76.group(0):
         problems.append("  docs/certification.md - CHECK81 R3: the 7.6 entropy-custody row is missing or no longer names its MJ-17 cure ref and the Rnd(- seeding verb - the PASS claim is only honest while the per-dial seed stands")
 
-# R4 ledger truth (CHECK78/79/80 R4 precedent).
+# R4 ledger truth (CHECK-78/79/80 R4 precedent).
 led = read("docs/static-checks.md")
 if led is not None:
     row = re.search(r'^\|\s*81\s*\|.*$', led, re.MULTILINE)
@@ -12377,7 +12377,7 @@ echo "=== Check 82: the media lane never rides a signed URL DOWN across the TLS 
 # origin (OriginOfUrl refuses file://, data://, userinfo games, malformed
 # hosts), and an https origin refuses an http:// target; an http origin keeps
 # http media because the REST lane is already cleartext there - no NEW class.
-# The predicate self-guards non-String wire shapes (CHECK43 law) and every
+# The predicate self-guards non-String wire shapes (CHECK-43 law) and every
 # refusal degrades into the site's EXISTING no-stream chrome - refusal-reason
 # copy is owner-gated, no locale keys are minted by this era.
 # NUMBERING: 82 collision-probed at the Batch-10 tip (grep 'Check 82'/'CHECK82'
@@ -12438,7 +12438,7 @@ for path, marker in (
         # commit: the single HLS choke PlayHlsUrlRefused re-uses the era's
         # unified refusal print, so the file legitimately carries the marker
         # TWICE now (direct lane + shared gate). Presence is the law; the
-        # gate itself is pinned by CHECK95 R4. The other two files stayed
+        # gate itself is pinned by CHECK-95 R4. The other two files stayed
         # single-site lanes and keep the exact-count law.
         if t.count(marker) < 1:
             site_laws.append(path + ": refusal marker lost")
@@ -12492,7 +12492,7 @@ echo "=== Check 83: logs keep wire content out, relative Locations absolutize, t
 # (review roku__srphp): the dead SyncPlayManager path carries blocking
 # wait(35000) REST calls a revival would inherit - the header must state the
 # revival law. MN-25/MN-29: README claimed 6 settings sections (7 ship) and
-# i18n.md claimed Check 19 scans three files (four since R-ROKU-08).
+# i18n.md claimed CHECK-19 scans three files (four since R-ROKU-08).
 #   R1: log custody - IsErrorCodeToken stands and the SyncPlayTask echo is gated
 #       by it; GetErrorMessage's diagnostic carries a COUNT, never content (the
 #       old echo shape is convicted by name, plant-safe).
@@ -12580,7 +12580,7 @@ if laws:
         "playback node - refuse at the boundary, never silence - MN-24)")
 
 # --- R3: revival law (MN-16) — S-roku-52 removed the file, so absence IS the
-# lawful state (CHECK56 R2 convicts re-growth); the arms below guard a re-grown
+# lawful state (CHECK-56 R2 convicts re-growth); the arms below guard a re-grown
 # manager and would convict it if it revived without the background-task law.
 mgr = read("source/lib/SyncPlayManager.brs")
 if mgr is None:
@@ -12634,7 +12634,7 @@ echo "=== Check 84: the locale probe walks every section, the en_US copy law hol
 # walked SIX hardcoded section names while the catalog ships 32 — a bare-key
 # caller into any other section silently returned the raw key. Cure: enumerate
 # the PARSED catalog's own keys (raw.Keys(), "_metadata" skipped) — the probe
-# can no longer lag the catalog; CHECK 22's (c) arm rotated to the same shape
+# can no longer lag the catalog; CHECK-22's (c) arm rotated to the same shape
 # (the legacy six-name list was the convicted shape there too — disclosed
 # rotation, intent 'errors family resolvable' preserved and strengthened).
 # MN-27 (review roku__writer): en_US 'Select Track' violated the uniform
@@ -12986,7 +12986,7 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
-# --- Check 86: MJ-13 accessibleLabel custody (the browse path is speakable) ---
+# --- CHECK-86: MJ-13 accessibleLabel custody (the browse path is speakable) ---
 echo "=== Check 86: spoken-label custody on the grid family and the home rails (MJ-13 era) ==="
 # WHY: the gameux review found accessibleLabel appearing ZERO times channel-wide —
 # no accessible browse -> detail -> play path. The cure mirrors the readable name
@@ -12994,7 +12994,7 @@ echo "=== Check 86: spoken-label custody on the grid family and the home rails (
 # screen-reader field accessibleLabel, and labels the three HomeScene rails with
 # the SAME catalog keys their heading Labels render. Attribute-only by law: the
 # values are data expressions or Translate() calls — a design-time English literal
-# in an accessibleLabel (XML or .brs assignment) is a CHECK25-mirror breach the
+# in an accessibleLabel (XML or .brs assignment) is a CHECK-25-mirror breach the
 # runtime never needs. This leg pins the builder family, the rail trio, and the
 # no-literal law.
 # NUMBERING: 86 collision-probed at d87d253, highest prior 85.
@@ -13082,7 +13082,7 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       common.error) is REMOVED from all seven catalogs - the live
 #       `detail_error_favorite_save_message` consumer path is pinned present -
 #       and the set has ridden every bump since - v1.19.0 at this commit
-#       (CHECK48 R3's literal rotated with it, per the M-ROKU-20/R-ROKU-10
+#       (CHECK-48 R3's literal rotated with it, per the M-ROKU-20/R-ROKU-10
 #       set-bump precedent: removal, no mint), v1.20.0 with the MJ-2
 #       join-code mint (deferred lane, 2026-11-03), then v1.21.0 with the
 #       RT-032 concurrent-stream singular mint (w11L1, 2026-11-09), then
@@ -13122,7 +13122,7 @@ echo "=== Check 87: catalog, manifest and input-field hygiene - retired keys sta
 #       search Keyboard 128 - layout distance).
 #   R4  this era's rows: docs/static-checks.md row 87 and the CHANGELOG entry.
 # NUMBERING: 87 collision-probed at d87d253 (highest prior 86); twin plant
-# letters BB/CC/DD continue the static-checks.md series (Z/AA = Check 86).
+# letters BB/CC/DD continue the static-checks.md series (Z/AA = CHECK-86).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -13493,7 +13493,7 @@ echo "=== Check 90: the frame stream reassembles and the sync clock is monotonic
 #     cure assembles fragments across calls (m.fragOpcode/m.fragBytes on the
 #     protocol object), refuses fragment floods at MaxFrameBytes, drops orphans,
 #     and the task resets the state PER DIAL (a fresh handshake cannot inherit
-#     a half-frame - Check 88's DialAndConsume owns that reset).
+#     a half-frame - CHECK-88's DialAndConsume owns that reset).
 #   - MN-13: MAX_RTT 1000 ms starved the offset estimator on congested links
 #     (every sample > 1 s dropped, IsStable never true). Widened to 5000 ms;
 #     the two headless pins rotated WITH the law (measured red first).
@@ -13614,16 +13614,16 @@ echo "=== Check 91: the hub relay ships one envelope per recv pass and the party
 #     {kind:"batch", items:[...]} when many (the SyncPlayTask idiom) - before
 #     EVERY loop exit including the MN-11 mid-pass death; PhlixApp unwraps the
 #     envelope and dispatches each item through the unchanged M-ROKU-13 guard
-#     path (Check 45 R2 follows the unwrap - disclosed rotation, law intact).
+#     path (CHECK-45 R2 follows the unwrap - disclosed rotation, law intact).
 #   - MN-20: the scene learned connection liveness ONLY from task events;
-#     Check 88's "reconnecting" ladder state had no scene observer. The cure
+#     CHECK-88's "reconnecting" ladder state had no scene observer. The cure
 #     pairs ObserveField("connectionState") with the event observer, banners
 #     the ONE transition the event channel cannot announce (reusing the
 #     player_sync_status_connecting copy - zero new strings), and un-observes
 #     BOTH on the stop path (F13 pairing law).
 #   - MN-1: the Detail Play button was a silent no-op for its whole network
 #     round-trip; the pending swap to the shipped loading copy (and its
-#     retraction on the response) makes the wait visible. CHECK58's
+#     retraction on the response) makes the wait visible. CHECK-58's
 #     sole-writer law covers the DESCRIPTION strip only - untouched.
 # NUMBERING: 91 collision-probed at ad2c5e5, highest prior 90.
 PYRET=0
@@ -13742,7 +13742,7 @@ echo "=== Check 92: the empty hand gets a nudge and the pre-consent origin meets
 #     the SAME ServerUrlUsesCleartextToRemoteHost predicate the connect form
 #     enforces, routing a cleartext-remote origin back to ConnectScene. The
 #     ConnectScene docblock that called this a permanent residual is rewritten
-#     to truth (its 'pinned by CHECK48' self-claim was stale prose - CHECK48
+#     to truth (its 'pinned by CHECK-48' self-claim was stale prose - CHECK-48
 #     pins the gate and the speakable keys, not the sentence).
 # NUMBERING: 92 collision-probed at 6dadd81, highest prior 91.
 PYRET=0
@@ -13879,7 +13879,7 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 #      admin with every edge INTO a hidden-by-default entry gated on m.isAdmin
 #      (both sides - a mid-session demotion cannot strand focus by walking it
 #      onto a hidden node); FocusHeaderZone restores tv through its .visible
-#      gate (the CHECK29 R5 guard family is {admin, tv} since this commit);
+#      gate (the CHECK-29 R5 guard family is {admin, tv} since this commit);
 #      ApplyXmlChrome speaks the shipped key; README walks the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
@@ -14099,7 +14099,7 @@ echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
 # =============================================================================
-# CHECK 94 (MJ-2, deferred lane): JOIN-BY-CODE CUSTODY - digest-only gate on
+# CHECK-94 (MJ-2, deferred lane): JOIN-BY-CODE CUSTODY - digest-only gate on
 # the WebSocket, a panel-owned code form, and the seven-key set move.
 #
 # Review roku__casualgamer deferred MJ-2 because the Live Watch Together panel
@@ -14132,19 +14132,19 @@ echo "$PYOUT"
 #      truth table ships in tests/unit/SyncPlayJoinCode.test.brs.
 #   R3 panel ownership - the code form is a VISIBILITY SWAP inside syncPanel
 #      (no new overlay, no focus stack): all eight nodes ship; both inputs
-#      ride maxLength (CHECK87 R3's census); the password arm carries the
+#      ride maxLength (CHECK-87 R3's census); the password arm carries the
 #      REAL secureMode="true" field (MJ-14 truth - secure= convicts); the
 #      trio's buttonSelected observers are Init-paired with the teardown
 #      unobserve; ToggleSyncPanel and CloseSyncPanel both fold to list mode
 #      (the form is per-open state); ShowSyncListMode wipes both fields
 #      (typed custody); the panel key branch unwinds code mode BEFORE
 #      closing the whole panel; and ApplyXmlChrome speaks every literal
-#      (CHECK25's net).
+#      (CHECK-25's net).
 #   R4 the seven-key set move - syncplay's code_hint/code_label/code_missing/
 #      join/join_with_code/password_label/status_hash_unavailable are present
 #      and non-empty in all seven ships and the en copy is pinned verbatim;
-#      the set rode v1.20.0 when this leg minted it - CHECK48 R3, CHECK87 R1
-#      and CHECK93 R3's literals rotated to it in this SAME commit (a bump
+#      the set rode v1.20.0 when this leg minted it - CHECK-48 R3, CHECK-87 R1
+#      and CHECK-93 R3's literals rotated to it in this SAME commit (a bump
 #      that skips a pin site is not a bump, it is a drift) and the 391-leaf
 #      census moved with them (387 batch-21, 384 MN-26, 391 MJ-2 - the OBS-1
 #      recital-drift the audit named died in that rotation, disclosed). The
@@ -14168,8 +14168,8 @@ echo "$PYOUT"
 #      RT-095 thirteen dialog/error-copy mint rode v1.23.0)
 #      (w15L9 R-C, 2026-11-10, 409 leaves; v1.22.0 rode the RT-094
 #      browse-failure mint, w15L9 R-B; v1.21.0 rode the RT-032 singular mint,
-#      w11L1 2026-11-09); all four current-ride legs - CHECK48
-#      R3, CHECK87 R1, CHECK93 R3 and this R4 - rotate together on every set
+#      w11L1 2026-11-09); all four current-ride legs - CHECK-48
+#      R3, CHECK-87 R1, CHECK-93 R3 and this R4 - rotate together on every set
 #      move, which is exactly what this leg's own law demands.
 #   R5 docs pair + README truth - row 94 exists naming MJ-2; the CHANGELOG
 #      names MJ-2, the digest function and the button; the README's SyncPlay
@@ -14215,7 +14215,7 @@ def read(path):
 
 
 def mask_brs_comments(text):
-    # Same contract as Check 20/63's masker: a single quote outside a double-
+    # Same contract as CHECK-20/63's masker: a single quote outside a double-
     # quoted string opens a comment that runs to end of line; comment runs
     # become spaces of identical length. Prose that QUOTES a convicted shape
     # can never convict.
@@ -14502,7 +14502,7 @@ echo "=== Check 95: end-of-playback truth - real-end completion, the up-next wra
 #   R7 docs pair - static-checks row 95 names the era; the CHANGELOG entry
 #      names RT-089 and RT-090 and the two new gate functions.
 # Zero new catalog keys: every user-visible copy here rides keys the ship
-# already has (the CHECK93 R3 census stays untouched BY CONSTRUCTION).
+# already has (the CHECK-93 R3 census stays untouched BY CONSTRUCTION).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -14640,7 +14640,7 @@ if r4:
 # retired: it carried a second copy of this law (the m.isNumericMarker dict
 # probe) and drifted - the unit suite now drives the ONE live implementation
 # through the runner's EXTRA_SOURCES door, so this leg convicts the live
-# boundary directly. The orphan's deletion does not move the Check 107
+# boundary directly. The orphan's deletion does not move the CHECK-107
 # CreateObject census: it declared zero timers.
 r5 = []
 CSB = read("components/SkipButton.brs")
@@ -14715,7 +14715,7 @@ if 'text = "N/A"' in rbl:
     r5b.append("the raw not-available literal regrew into the rating badge")
 # Translate is a source-scope global: a component that calls it must ship the
 # Utilities.brs include (the SkipButton.xml RT-095 precedent), or the badge
-# renders &hF4-red on device and the CHECK95 conviction is theater.
+# renders &hF4-red on device and the CHECK-95 conviction is theater.
 rbx = read("components/RatingBadge.xml")
 if rbx is None:
     problems.append("  components/RatingBadge.xml - CHECK95: unreadable")
@@ -14818,12 +14818,12 @@ echo "=== Check 96: search debounce self-heal, dead-seam extinction, numeric ver
 #   R4 make clean removes phlix.zip, its .sha256 sibling AND build/.
 #   R5 .gitignore names no phantom target - and keeps naming the real one.
 #   R6 package.yml probes the 'latest' release before deleting it, the
-#      delete carries no '|| true', and the CHECK40 R4 vehicle literal
+#      delete carries no '|| true', and the CHECK-40 R4 vehicle literal
 #      ('gh release delete latest --yes --cleanup-tag') stays intact.
 #   R7 docs pair - static-checks row 96 names RT-005; the CHANGELOG era
 #      entry names all six items.
 # Zero new catalog keys: nothing user-visible changes in this era (the
-# CHECK93 R3 census stays untouched BY CONSTRUCTION).
+# CHECK-93 R3 census stays untouched BY CONSTRUCTION).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -15007,9 +15007,9 @@ echo "=== Check 97: Makefile recipe-comment dollar-escape law, .PHONY completene
 #      the eight the review named are CI-gate invocations (make bslint,
 #      validate-xml, verify-runtime, check) — the fail-open class this repo
 #      already legislated against in validate-xml.sh (zero-file guard) and
-#      CHECK40. No such root names exist today; the pin keeps that latent
+#      CHECK-40. No such root names exist today; the pin keeps that latent
 #      state from rotting into an active one.
-#  The era additionally repairs the CHECK70 docblock's hub-vendor line cites
+#  The era additionally repairs the CHECK-70 docblock's hub-vendor line cites
 #  (:511-523/:558 era values drifted; re-verified at hub master 81be1692:
 #  101 built :518-522, sent :557) — prose truth only, no pin (cross-repo
 #  line numbers move with every hub edit; pinning them would import hub
@@ -15031,7 +15031,7 @@ echo "=== Check 97: Makefile recipe-comment dollar-escape law, .PHONY completene
 #      $$(shell) guard block and the PKG_VERSION-collapses block) still exist
 #      with their escapes, so R1 can never be satisfied by deleting them.
 #   R4 docs pair — this row (97) exists naming RT-011 and the w07L5-r2
-#      lineage, and the CHANGELOG era entry names RT-011..RT-016 + Check 97.
+#      lineage, and the CHANGELOG era entry names RT-011..RT-016 + CHECK-97.
 # Zero new catalog keys, zero wire codes: nothing user-visible changes.
 PYRET=0
 PYOUT=$(
@@ -15159,7 +15159,7 @@ echo "=== Check 98: w12L3 era - guarded final-position read, canonical host pars
 #  (c) RT-037 (review roku__secnet #1, Minor) — the two syncplay/hub dial
 #      legs carried hand-rolled scheme/path/colon splits that were broken
 #      on IPv6 literals and accepted userinfo authorities. Cure: both parse
-#      through the canonical HostOfUrl (the delegation law CHECK48 R3
+#      through the canonical HostOfUrl (the delegation law CHECK-48 R3
 #      already pins for the connect-class predicates). The pin requires
 #      HostOfUrl( on both bodies and forbids the retired split shapes from
 #      returning.
@@ -15168,13 +15168,13 @@ echo "=== Check 98: w12L3 era - guarded final-position read, canonical host pars
 #      CSPRNG on the platform and the re-roll is predictable-by-design
 #      hygiene over non-secret draws. RT-040 (review roku__secnet #4, Info)
 #      — the probeHealth docblock filed its redirect-following as a loose
-#      "Info"; truth: it is a deliberate CHECK48-pinned exemption. R4 pins
+#      "Info"; truth: it is a deliberate CHECK-48-pinned exemption. R4 pins
 #      the exact truth phrases so neither claim can quietly rot back.
 #  (e) RT-039 (review roku__secnet #3, Info) — plaintext device-registry
 #      token storage was undocumented. R4 pins the publishing.md section +
 #      the README pointer.
 #  (f) R5 docs pair — this table row + the CHANGELOG era entry, the same
-#      closure law CHECK97 R4 carries.
+#      closure law CHECK-97 R4 carries.
 # Zero new catalog keys, zero wire codes, zero user-visible strings.
 PYRET=0
 PYOUT=$(
@@ -15385,7 +15385,7 @@ echo "=== Check 99: w14L1 era - the vendored contracts registry is byte-pinned, 
 #      cycle steps through NextSortStep, and the dead " *" construction stays
 #      extinct in ShowSortOptions).
 #  (e) R5 docs pair - this row + the CHANGELOG era entry naming every id and
-#      Check 99 + scripts/audit-gate.mjs (RT-088), the CHECK97/98 closure law.
+#      CHECK-99 + scripts/audit-gate.mjs (RT-088), the CHECK-97/98 closure law.
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -15690,7 +15690,7 @@ echo "=== Check 100: the RT-092 boxed-lift cohort and the RT-105 routing arm kee
 # census (a limb that vanishes OR multiplies without rotating this dict
 # reddens), the routing window pinned as one indivisible shape, and the docs
 # pair that keeps the era named where it was adjudicated. Every arm has a
-# red-leg plant in the portable twin (strip -> CHECK100 convicts BY NAME ->
+# red-leg plant in the portable twin (strip -> CHECK-100 convicts BY NAME ->
 # restore), so no pin here can rot into a vacuous count.
 PYRET=0
 PYOUT=$(
@@ -15838,7 +15838,7 @@ echo "=== Check 101: the RT-094 browse-failure routing keeps every shipped limb 
 # the choke call, the failure write, the sole-writer empty copy, the
 # observer pairing and the XML retry chrome - are device-side lines no
 # headless battery can reach, so this static census is their honest home
-# (the CHECK100 precedent). Exact-equality arms: a limb stripped, doubled
+# (the CHECK-100 precedent). Exact-equality arms: a limb stripped, doubled
 # or collapsed back to the empty era reddens by arm name; every arm has a
 # red-leg plant in the portable twin.
 PYRET=0
@@ -15961,11 +15961,11 @@ echo "$PYOUT"
 echo "=== Check 102: the RT-093 server-id shape custody keeps every shipped limb (w16L5) ==="
 # NUMBERING: next-FREE probe at this lane's tree - 101 is the highest header
 # (w15L9 era) and grep found zero 102 mentions anywhere in scripts/ docs/
-# tests/ Makefile, so 102 is free. CHECK73's derivation self-pins this era:
+# tests/ Makefile, so 102 is free. CHECK-73's derivation self-pins this era:
 # every plant below is scratch-local (asserts ride GREEN102/RED102 vars, not
 # $POSITIVE_OUT), so the header-pin set does NOT rotate - the rotation this
 # commit carries instead is the twin PASS-echo + ledger-row era narration
-# (the CHECK73 R-ROKU-29 precedent, w15L9 CHECK100/101 form) and the docs
+# (the CHECK-73 R-ROKU-29 precedent, w15L9 CHECK-100/101 form) and the docs
 # pair (R2 arms below).
 # WHY (review roku__exploiter #2, card w16 L5): server-RETURNED ids - the
 # values a federated box chooses - were the one id family the launch-arg and
@@ -15979,7 +15979,7 @@ echo "=== Check 102: the RT-093 server-id shape custody keeps every shipped limb
 # the numeric class crashes the task thread BEFORE m.top.response lands,
 # latching caller-side mutation/play guards forever). The cure is layered:
 # producer gates at every named routing/arming site (component scope - no
-# headless battery can reach them: the CHECK100/101 static-census doctrine
+# headless battery can reach them: the CHECK-100/101 static-census doctrine
 # is their honest home), a transport choke in components/ApiTask.brs (its
 # pure legs ARE executed by tests/unit/ContentIdGuard.test.brs through the
 # EXTRA_SOURCES door - that suite is this leg's dynamic twin), and UrlEncode
@@ -16227,9 +16227,9 @@ echo "$PYOUT"
 echo "=== Check 103: the chapter-label fade keeps one Timer child, stop/start re-arm, change-only showing and hide-once firing (ROK-5) ==="
 # NUMBERING: next-FREE probe at this lane's tree - 102 is the highest header
 # (w16L5 era) and `git grep -i 'check 103\|CHECK103'` returned rc=1 over the
-# whole tree at b65c591, so 103 is free. CHECK73's derivation self-pins this
+# whole tree at b65c591, so 103 is free. CHECK-73's derivation self-pins this
 # era: every plant below is scratch-local (asserts ride GREEN103/RED103 vars,
-# not $POSITIVE_OUT), so the header-pin set does NOT rotate (the CHECK102
+# not $POSITIVE_OUT), so the header-pin set does NOT rotate (the CHECK-102
 # form).
 # WHY (ROK-5, round-2026-11-11 roku plan step ROK-S5): UpdateChapterLabel ran
 # on EVERY Video position tick (~2/s) and, inside a chapter, called
@@ -16251,7 +16251,7 @@ echo "=== Check 103: the chapter-label fade keeps one Timer child, stop/start re
 #                   restarts, re-shows, releases or re-mints, so each chapter
 #                   entry yields exactly one 2s window and one fade.
 # These are device-side Timer/render writes - brs mocks unknown roSGNode
-# types as Invalid, so no headless battery reaches them (the CHECK100/101
+# types as Invalid, so no headless battery reaches them (the CHECK-100/101
 # static-census doctrine is their honest home). Exact-equality arms over
 # comment-masked bodies: a limb stripped, doubled or reverted reddens BY ARM
 # NAME without rotating this census in the same commit.
@@ -16402,7 +16402,7 @@ echo "$PYOUT"
 
 echo "=== Check 104: image-lane URLs route through the admissibility leaf and degrade to the placeholder (ROK-14 / ROK-36) ==="
 # NUMBERING: next-free after 103. Scratch-local, no header-pin rotation (the
-# CHECK103 form). WHY: server-supplied poster/thumbnail/photo urls were
+# CHECK-103 form). WHY: server-supplied poster/thumbnail/photo urls were
 # assigned to Poster/Image uri raw, so an http:// image off an https origin
 # (or a file/data/userinfo shape) loaded unchecked. The cure is the pure
 # IsImageUrlAdmissible leaf + SafeImageUrl degrade arm; this census holds
@@ -16701,12 +16701,12 @@ echo "=== Check 107: every created ApiTask/Timer keeps its owning append, and th
 # stop()/startTicker limbs - review mutation probes (dropping both cancel
 # arms, dropping one append line) left every gate green. R1 owns the
 # census with exact per-file per-variable create/append equality plus a
-# total pin; R2 statically pins the limbs (the CHECK99 R3/R4 precedent:
+# total pin; R2 statically pins the limbs (the CHECK-99 R3/R4 precedent:
 # headless cannot execute these arms, so pin them statically). The carrier
 # deliberately ships NO CHANGELOG self-pin leg: AGENT-RULES section 4
 # routes step CHANGELOG entries through
 # reviews/exec/changelog-bank/phlix-roku-client/ (folded by F-roku), and a
-# "Check 107" pin on the not-yet-folded in-tree CHANGELOG would fabricate
+# "CHECK-107" pin on the not-yet-folded in-tree CHANGELOG would fabricate
 # reds on every lane running this script until the fold lands.
 PYRET=0
 PYOUT=$(
@@ -16732,7 +16732,7 @@ def mask(text):
 
 
 CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode"\s*,\s*"(?:ApiTask|Timer)"')
-# [S-roku-40] rotation 58 -> 64: the clean-base measured 63 (CHECK107 standing
+# [S-roku-40] rotation 58 -> 64: the clean-base measured 63 (CHECK-107 standing
 # red at origin 0f3ee55: five S-roku-36-era create sites left un-rotated by
 # their lanes) plus this scene's one ApiTask creation site; the pin cures the
 # leg forward from measured truth in this same commit.
@@ -16874,10 +16874,10 @@ echo "=== Check 108: the Quick Connect collapse reads wire code through the boxe
 # routes its structural read through IsQuickConnectString exactly once -
 # strip the call and R2 alone reddens, the r0 defect shape re-planted is
 # convicted by name); R3 docs pair: this row. The carrier deliberately
-# ships NO CHANGELOG self-pin leg (the Check 107 precedent: AGENT-RULES
+# ships NO CHANGELOG self-pin leg (the CHECK-107 precedent: AGENT-RULES
 # section 4 routes step CHANGELOG entries through
 # reviews/exec/changelog-bank/phlix-roku-client/, folded by F-roku, and a
-# "Check 108" pin on the not-yet-folded in-tree CHANGELOG would fabricate
+# "CHECK-108" pin on the not-yet-folded in-tree CHANGELOG would fabricate
 # reds on every lane running this script).
 PYRET=0
 PYOUT=$(
@@ -16990,10 +16990,10 @@ echo "=== Check 109: the bottom status strip family sits safe-area-flush at y=63
 #      and [0,650] (Library) are NOT this check's turf: other rosters own
 #      them, and this law convicts only the 680 shape and the 21-file family.
 #   R3 docs pair: this row - the carrier deliberately ships NO CHANGELOG
-#      self-pin leg (the Check 107/108 precedent: AGENT-RULES section 4
+#      self-pin leg (the CHECK-107/108 precedent: AGENT-RULES section 4
 #      routes step CHANGELOG entries through
 #      reviews/exec/changelog-bank/phlix-roku-client/, folded by F-roku, and
-#      a "Check 109" pin on the not-yet-folded in-tree CHANGELOG would
+#      a "CHECK-109" pin on the not-yet-folded in-tree CHANGELOG would
 #      fabricate reds on every lane running this script).
 PYRET=0
 PYOUT=$(
@@ -17116,7 +17116,7 @@ echo "=== Check 110: the Settings menu carries its user-facing profile entry, th
 #
 # WHAT IT PINS:
 #   R0 the profiles row - inside the m.settingsItems builder region (the
-#      CHECK78 R0 delimiter) exactly one entry carries BOTH literal
+#      CHECK-78 R0 delimiter) exactly one entry carries BOTH literal
 #      Translate("settings_item_profiles") and Translate("settings_desc_
 #      profiles") with type "action", and it sits at index 2 (third entry,
 #      right under the Account email row). A moved or half-localised row
@@ -17140,7 +17140,7 @@ echo "=== Check 110: the Settings menu carries its user-facing profile entry, th
 #      user-facing profile route" is extinct in README.md.
 #   R3 docs pair: this row names S-roku-10b, and the i18n mint bullet recites
 #      the two settings keys (carrier deliberately ships no CHANGELOG
-#      self-pin leg - the Check 107/108/109 precedent; the fold is F-roku's).
+#      self-pin leg - the CHECK-107/108/109 precedent; the fold is F-roku's).
 PYRET=0
 PYOUT=$(
 	python3 - <<'PYEOF'
@@ -17306,7 +17306,7 @@ echo "=== Check 111: the logout/switch-server wipe re-attaches the boot chrome a
 #      chrome must NOT re-wire the observer, or duplicate OnBootRetryButton
 #      handlers return by the new door.
 #   R3 docs pair: row 111 in the checks table names S-roku-08. (No CHANGELOG
-#      self-pin leg - the Check 107/108/109/110 carrier precedent; the fold is
+#      self-pin leg - the CHECK-107/108/109/110 carrier precedent; the fold is
 #      F-roku's.)
 PYRET=0
 PYOUT=$(
@@ -17407,10 +17407,10 @@ echo "=== Check 112: back during the post-wipe reconnect window surfaces the boo
 # components/ of the anchor tree c9e272a carried zero).
 #
 # WHY THE LEG EXISTS (finding phlix-roku-007, the second half of the DD split).
-# Part 1 (S-roku-08/Check 111) re-attached the boot chrome after the wipe; this
+# Part 1 (S-roku-08/CHECK-111) re-attached the boot chrome after the wipe; this
 # leg closes the behavior the finding's last clause named: during the reconnect
 # window the screen stack is EMPTY (the bootstrap scenes Connect/Login/
-# ServerPicker/Home are appended, never pushed) and the CHECK31 arm in
+# ServerPicker/Home are appended, never pushed) and the CHECK-31 arm in
 # OnKeyEvent read 'nothing to pop' as 'exit the channel' - so Back while an
 # auth check was in flight (or while the retry surface was showing) killed the
 # app onto the credentials the user had just wiped, with no visible path back.
@@ -17425,7 +17425,7 @@ echo "=== Check 112: back during the post-wipe reconnect window surfaces the boo
 # the task-identity gate, so a detach-only ghost answer silently sabotages
 # the user's own Retry (burns the flag, kills the fresh watchdog) and wedges
 # boot on the spinner - the r1 MAJOR. Home (no task in flight, chrome hidden)
-# still exits - the CHECK31 law for the real Home surface is untouched.
+# still exits - the CHECK-31 law for the real Home surface is untouched.
 #
 # WHAT IT PINS:
 #   R0 the back arm: OnKeyEvent keeps `handled = PopScreen()`, and inside the
@@ -17574,7 +17574,7 @@ echo "=== Check 113: trailers/extras/cast display surface keeps its serialized c
 # the three-leg chain must stay door-serialized (a re-inlined back-to-back
 # control="run" burst is the exact CR-1 defect class), the forwarding arms
 # must keep riding ApiClient (op arms are not request sites - CHECK_COUNTS
-# 106/98/8 and CHECK102's encoded-path census stay UNMOVED), the stop
+# 106/98/8 and CHECK-102's encoded-path census stay UNMOVED), the stop
 # chrome must keep its i18n pairing, and the pure laws must stay in the
 # indexed module (the S-roku-37 r4 silent-bind law).
 # WHAT IT PINS: R1 ApiTask op arms forward through the part-1 legs.
@@ -17686,7 +17686,7 @@ echo "=== Check 114: the device-session surface keeps its wiring (phlix-roku-075
 # task-thread wiring (ApiTask: cache-skip pair + shape-refusal law + two
 # dispatch arms), the pure caption/refusal laws (DeviceSessionsLaws), the
 # list/revoke scene, and the Settings entry at builder index 3 (which shifted
-# the SettingsMenuActionForIndex table - CHECK110 rotated in the same commit).
+# the SettingsMenuActionForIndex table - CHECK-110 rotated in the same commit).
 # A revert of ANY link silently re-blinds the feature: the cached list would
 # keep showing a revoked row, the Integer-id concat would crash, the current
 # row could sign THIS TV out with one mis-press. This carrier pins every link
@@ -17752,7 +17752,7 @@ else:
 
 # R4: the Settings entry - builder row at the ratified index 3 (profiles
 # stays 2), dispatch arm, opener, handle init + clear (the strip-enumerate
-# idiom CHECK110 R0 owns: comment lines never build a row).
+# idiom CHECK-110 R0 owns: comment lines never build a row).
 ss = read("components/SettingsScene.brs")
 if ss is None:
     problems.append("R4 components/SettingsScene.brs unreadable")
@@ -17798,7 +17798,7 @@ else:
             problems.append("R5 DeviceSessionsScene.brs lost: %s" % token)
 
 # R6: the component XML keeps its contract surface and both chrome literals
-# (CHECK25 requires the .brs ApplyXmlChrome override - pinned in R5's file).
+# (CHECK-25 requires the .brs ApplyXmlChrome override - pinned in R5's file).
 xml = read("components/DeviceSessionsScene.xml")
 if xml is None:
     problems.append("R6 components/DeviceSessionsScene.xml missing")
@@ -17811,7 +17811,7 @@ else:
             problems.append("R6 DeviceSessionsScene.xml lost: %s" % token)
 
 # R7: all seven catalogs carry the thirteen-key mint, the version ride, and
-# the new scene registered in source_files (CHECK21 byte-equality order).
+# the new scene registered in source_files (CHECK-21 byte-equality order).
 import json
 for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
     raw = read(os.path.join("locale", d, "strings.json"))
@@ -17836,7 +17836,7 @@ for d in ("en_US", "de_DE", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"):
 
 # R8: the docs pair - this row exists with its attribution and the i18n mint
 # bullet recites the devicesessions family (carrier ships no CHANGELOG
-# self-pin leg - the Check 107/108/109/110/111/112/113 precedent).
+# self-pin leg - the CHECK-107/108/109/110/111/112/113 precedent).
 docs = read("docs/static-checks.md")
 if docs is None:
     problems.append("R8 docs/static-checks.md unreadable")
@@ -17868,10 +17868,10 @@ echo "$PYOUT"
 echo "=== Check 115: the home Playlists entry keeps its whole chain (phlix-roku-037 / S-roku-40c) ==="
 # NUMBERING: 115 was the next-free check at mint time (highest existing 114; the
 # grep census for 'Check 115'/'CHECK115' was zero before this insert). Rebase
-# collisions rotate the number per the CHECK54/55/62/107 precedent. No
-# CHANGELOG self-pin leg: checks 107-114 set the carrier precedent (README +
-# docs/static-checks.md), pinned by R7 below. CHECK29 derives the row order from
-# the XML and walks it; this check belt-pins the ENTRY chain itself - the CHECK93
+# collisions rotate the number per the CHECK-54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: CHECK-107-114 set the carrier precedent (README +
+# docs/static-checks.md), pinned by R7 below. CHECK-29 derives the row order from
+# the XML and walks it; this check belt-pins the ENTRY chain itself - the CHECK-93
 # R2 posture for the tv entry - so the S-roku-40c home route cannot half-land.
 PYRET=0
 PYOUT=$(
@@ -17910,7 +17910,7 @@ else:
 if 'm.playlistsButton.ObserveField("buttonSelected", "OnPlaylistsPressed")' not in code:
     problems.append("CHECK115 R2: Init no longer observes playlistsButton.buttonSelected -> OnPlaylistsPressed")
 
-# R3 - the launch chain, needle by needle (CHECK93 R2's OnTvPressed posture).
+# R3 - the launch chain, needle by needle (CHECK-93 R2's OnTvPressed posture).
 body = sub_body("OnPlaylistsPressed")
 if body is None:
     problems.append("CHECK115 R3: OnPlaylistsPressed unreadable/vanished from HomeScene.brs")
@@ -17923,7 +17923,7 @@ else:
             problems.append("CHECK115 R3: OnPlaylistsPressed lost the launch needle " + needle)
 
 # R4 - walk edges through the new seat: right joins collections->playlists->settings,
-# left is the exact inverse. Same EDGE shape CHECK29/CHECK93 pin (the guard suffix
+# left is the exact inverse. Same EDGE shape CHECK-29/CHECK-93 pin (the guard suffix
 # 'and m.<dst>Button <> invalid then' rides the [^\n]* tolerance).
 def walk(which, stop):
     m = re.search(r'if key = "' + which + r'" and m\.currentRail = "search" then(.*?)else if key = "' + stop + '"',
@@ -17949,7 +17949,7 @@ edge_ok(left, "settings", "playlists")
 edge_ok(left, "playlists", "collections")
 
 # R5 - FocusHeaderZone restores the seat, and it carries NO .visible gate: the
-# hidden-entry guard family stays {admin, tv} (CHECK29 R5's carve-out).
+# hidden-entry guard family stays {admin, tv} (CHECK-29 R5's carve-out).
 fz = sub_body("FocusHeaderZone")
 if fz is None:
     problems.append("CHECK115 R5: FocusHeaderZone unreadable/vanished from HomeScene.brs")
@@ -17967,7 +17967,7 @@ for loc in ["de_DE", "en_US", "es_ES", "fr_FR", "it_IT", "ja_JP", "pt_BR"]:
     if not isinstance(v, str) or not v.strip():
         problems.append("CHECK115 R6: " + loc + " common.playlists is missing/empty (home button label)")
 
-# R7 - the docs pair names the law (carrier precedent of checks 107-114).
+# R7 - the docs pair names the law (carrier precedent of CHECK-107-114).
 doc = read("docs/static-checks.md")
 if not re.search(r'^\|\s*115\s*\|.*S-roku-40c', doc, re.M):
     problems.append("CHECK115 R7: docs/static-checks.md lost the row 115 S-roku-40c carrier")
@@ -17990,8 +17990,8 @@ echo "$PYOUT"
 echo "=== Check 116: the trickplay certification rows stay honest to the shipped BIF chain (S-roku-12 docs-class cure) ==="
 # NUMBERING: 116 is the next-free check at mint time (highest existing 115; the
 # grep census for 'Check 116'/'CHECK116' was zero before this insert). Rebase
-# collisions rotate the number per the CHECK54/55/62/107 precedent. No
-# CHANGELOG self-pin leg: checks 107-115 carrier precedent — the
+# collisions rotate the number per the CHECK-54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: CHECK-107-115 carrier precedent — the
 # reviews/exec/changelog-bank/phlix-roku-client/ fold owns step entries.
 # WHY: docs/certification.md rows 3.5/8.2 kept a FAIL grade long after the
 # BIF chain shipped end-to-end (carriers 7bf50e5 + r1 6c163504 on the client,
@@ -17999,7 +17999,7 @@ echo "=== Check 116: the trickplay certification rows stay honest to the shipped
 # server — docs/bif_thumbs.md records both halves). The step body of
 # S-roku-12 scoped "cert rows 3.5/8.2 move from FAIL-grade toward honest
 # PASS or documented-blocked"; this check is what keeps a promoted PASS
-# HONEST — the same R3/R4 docs-truth posture CHECK47/79/80/81/82/83/88/92
+# HONEST — the same R3/R4 docs-truth posture CHECK-47/79/80/81/82/83/88/92
 # carry for every other promoted row: if the shipped chain (or the rows
 # naming it) regresses, the certification surface reddens at the gate
 # instead of silently re-aging.
@@ -18131,18 +18131,18 @@ echo "$PYOUT"
 echo "=== Check 117: the player bottom-bar button trio stays inside the 1280x720 plane (phlix-roku-057 / S-roku-050) ==="
 # NUMBERING: 117 is the next-free check at mint time (highest existing 116; the
 # grep census for 'Check 117'/'CHECK117' was zero before this insert). Rebase
-# collisions rotate the number per the CHECK54/55/62/107 precedent. No
-# CHANGELOG self-pin leg: checks 107-116 carrier precedent — the
+# collisions rotate the number per the CHECK-54/55/62/107 precedent. No
+# CHANGELOG self-pin leg: CHECK-107-116 carrier precedent — the
 # reviews/exec/changelog-bank/phlix-roku-client/ fold owns step entries.
 # WHY (finding roku-057, M-ROKU-30): the Sleep button shipped at translation
 # [1200,15] width 100 — a right edge at 1300, twenty pixels past the fixed
 # 1280x720 design plane (the OS upscales, it does not widen the canvas). A
 # third of the focused hit box rendered off-frame on every device. The exact
-# class CHECK64 R4 convicted on the HomeScene header row (adminButton at
-# 1240..1420), but CHECK64 R4 parses only y=36 HomeScene buttons, so the
+# class CHECK-64 R4 convicted on the HomeScene header row (adminButton at
+# 1240..1420), but CHECK-64 R4 parses only y=36 HomeScene buttons, so the
 # player bar could re-grow off-plane with every prior gate green — the seat
 # asked for a CHECK-style XML-bounds leg (x+width<=1280, y+height<=720)
-# gating the class; this is it, mirrored on CHECK64 R4's parse shape (tag
+# gating the class; this is it, mirrored on CHECK-64 R4's parse shape (tag
 # regex over a comment-masked XML, fail-loud census, no vacuous green).
 PYRET=0
 PYOUT=$(
@@ -18155,7 +18155,7 @@ def read(path):
 problems = []
 
 xml = read("components/PlayerScene.xml")
-# Same comment-mask + tag-parse shape CHECK64 R4 and CHECK115 R1 use: HTML
+# Same comment-mask + tag-parse shape CHECK-64 R4 and CHECK-115 R1 use: HTML
 # comments stripped first, then multi-line Button tags matched by [^>] (which
 # spans newlines) and re-opened by id for width/height.
 xclean = re.sub(r"<!--.*?-->", " ", xml, flags=re.S)
@@ -18189,7 +18189,7 @@ for x, w, h, nid in row:
         problems.append("CHECK117 R1: " + nid + " spans y=595.." + str(595 + h) +
                         " (bar top 580 + local 15) - past the 720 design plane")
 
-# R2 - the M-ROKU-30 rhythm mirrored from CHECK64 R4's repack law: x-ORDER
+# R2 - the M-ROKU-30 rhythm mirrored from CHECK-64 R4's repack law: x-ORDER
 # untouched (PiP, Chapters, Sleep - the original left-to-right geometry, so
 # spatial focus never moves), uniform 10px gaps (the HomeScene header row's
 # rhythm), the rightmost edge at 1270 with the >=15px-per-title-char floor
@@ -18214,7 +18214,7 @@ if order == ["pipButton", "chapterButton", "sleepButton"]:
                         " - it must land at 1270 (10px clear of the 1280 plane, the repack's seat)")
 
 # R3 - the docs pair: this row exists with its attribution (carrier precedent
-# of checks 107-116).
+# of CHECK-107-116).
 docs = read("docs/static-checks.md")
 if not re.search(r"(?m)^\|\s*117\s*\|.*S-roku-050", docs):
     problems.append("CHECK117 R3: docs/static-checks.md lost the row 117 S-roku-050 carrier (the docs pair)")

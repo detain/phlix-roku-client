@@ -13,7 +13,7 @@
 # prose; the probe below stays as the script's honest, deliberately
 # unsatisfiable signing precondition.) The claim deletion stands, and every
 # precondition listed below is actually enforced here.
-# verify-runtime Check 41 pins claim<->behavior so the false assurance
+# verify-runtime CHECK-41 pins claim<->behavior so the false assurance
 # cannot return.
 #
 # Prerequisites (enforced in the steps below or by the invoked CLI):

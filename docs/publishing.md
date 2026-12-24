@@ -34,7 +34,7 @@ scripts/last-submitted.json (the accepted-submission ledger: triple + asset)
 
 - `make package` rewrites the version fields in the **build** copy of the
   manifest from `package.json` every run; the checked-in root `manifest`
-  carries the same triple for human readers and verify-runtime **Check 18**
+  carries the same triple for human readers and verify-runtime **CHECK-18**
   reddens CI when the two drift. Editing `major_version`/`minor_version`/
   `build_version` in the root manifest directly changes nothing that ships.
 - **Roku store law:** every submission must carry a strictly greater
@@ -66,13 +66,13 @@ scripts/last-submitted.json (the accepted-submission ledger: triple + asset)
   (`CI_BUILD_NUMBER`/`GITHUB_RUN_NUMBER`-derived builds) was dead code and was
   **deleted under M-ROKU-09**. No shipped path derives `build_version` from
   git or CI. If CI-derived versions are ever wanted, they must land together
-  with their consumer and this section's rewrite (see CHECK40).
+  with their consumer and this section's rewrite (see CHECK-40).
 
 ---
 
 ## Release Vehicles and Rollback
 
-What exists **today** (pinned against drift by verify-runtime Check 40):
+What exists **today** (pinned against drift by verify-runtime CHECK-40):
 
 - **Sideload/QA channel — a single rolling `latest`.** The `Package` workflow
   publishes a GitHub **prerelease** named `latest` on every `master` push.
@@ -93,7 +93,7 @@ What exists **today** (pinned against drift by verify-runtime Check 40):
   `phlix.zip.sha256` companion. The `Package` workflow verifies the digest
   (`sha256sum -c`), uploads the pair beside the release and prints the
   digest into the rolling `latest` body. The recipe's line shape is pinned
-  by verify-runtime Check 41 R5 — rotate the doc, `scripts/verify-package.sh`
+  by verify-runtime CHECK-41 R5 — rotate the doc, `scripts/verify-package.sh`
   and that leg together.
 - **Store-side version management lives at the Roku Developer Portal**, not
   in this repo — which approved build is live is portal state. Nothing here
@@ -102,7 +102,7 @@ What exists **today** (pinned against drift by verify-runtime Check 40):
   GitHub Releases (with or without keeping the rolling `latest`) and a
   written rollback procedure were proposed in the 2026-10 estate review
   (M-ROKU-09) and are **not yet shipped**. Do not "fix" the workflow toward
-  them without the owner decision; changing the vehicle reddens CHECK40 on
+  them without the owner decision; changing the vehicle reddens CHECK-40 on
   purpose — rotate the workflow, this document, and the pin together.
 
 ---
@@ -137,7 +137,7 @@ the trust model must say so out loud:
   expiry promises.
 
 Recorded from the 2026-11-04 estate review (`roku__secnet` #3); README.md
-points here from its security paragraph. Check 98 R4 pins this section's
+points here from its security paragraph. CHECK-98 R4 pins this section's
 existence so the truth cannot quietly leave the docs.
 
 ---
@@ -167,7 +167,7 @@ existence so the truth cannot quietly leave the docs.
    chain reads one. (An earlier revision of this document claimed the
    signing script required such a variable; no component ever read it.
    The false claim was deleted under M-ROKU-10, and verify-runtime
-   Check 41 R1 keeps claim and behavior consistent.)
+   CHECK-41 R1 keeps claim and behavior consistent.)
 
 4. **Roku Device in Developer Mode** — only for *sideload testing*, which
    never involves a `.pkg`: enable developer mode on your Roku
@@ -274,7 +274,7 @@ set" — no component ever read that secret, and a workflow job that cannot
 install a signer is worse than no job: it lies green while skipped and
 blocks everything downstream the day its gate secret is armed. That stub
 job was deleted under M-ROKU-10. If CI signing is ever wanted, it must land
-with real signer provisioning in the same job: Check 41 R4 requires `npm ci`
+with real signer provisioning in the same job: CHECK-41 R4 requires `npm ci`
 plus the literal token `rokudev` in that job's provisioning — a pin from the
 era when the CLI was believed installable (today no public package provides
 one, Prerequisites item 2). Re-arming therefore needs either a real signer

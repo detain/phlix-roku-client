@@ -1,7 +1,7 @@
 # The API Envelope Law
 
 Status: binding for every reader of `ApiClient` responses.
-Machine-enforced by **CHECK 26** (`make verify-runtime`) and
+Machine-enforced by **CHECK-26** (`make verify-runtime`) and
 `tests/unit/ApiEnvelope.test.brs`; the law block also ships in-channel as a
 docblock in `source/lib/ApiClient.brs` (this directory is not part of the
 zip).
@@ -66,7 +66,7 @@ quietly. That bug class — *silent empty render* — is what this law forbids.
    end sub
    ```
 
-4. **Named conventions (CHECK 26 keys off these).** A variable holding a
+4. **Named conventions (CHECK-26 keys off these).** A variable holding a
    transport envelope is named `env` (or `cachedResp` in the ApiTask cache
    paths); a variable holding an unwrapped server payload is named `payload`.
    Server payload keys are **never** read off `env.` / `resp.` / `result.` /
@@ -83,7 +83,7 @@ quietly. That bug class — *silent empty render* — is what this law forbids.
    `-1` can never breach a positive cap, so an uninformed arm can only
    decline to convict, never convict falsely (fail-safe). The cap is
    `ResponseBodyByteCap()` = 32 MiB, pinned by
-   `tests/unit/RedirectCustody.test.brs`; CHECK48 R1/R3 pin the leaves at
+   `tests/unit/RedirectCustody.test.brs`; CHECK-48 R1/R3 pin the leaves at
    all three parse sites (`sendRaw`, `sendRawWithDeviceId`, `probeHealth`).
    Honest scope: the cap bounds OUR materialization (the BrightString copy
    and the ParseJSON tree), not the network — the firmware has buffered the
@@ -101,7 +101,7 @@ quietly. That bug class — *silent empty render* — is what this law forbids.
 | Convenience getters | `ApiClient.getLibraries/getItem/getAudiobook/getMe/...` | already-unwrapped payload (`invalid`/`[]` on failure), via `UnwrapApiEnvelope` behind `env.ok` |
 | Login | `ApiClient.login()` | envelope like `request()` — note: **no `success` key exists** on the server or hub login body; the verdict is `ok` (server login returns `{access_token, refresh_token, token_type, expires_in, user}`) |
 | Task boundary | `ApiTask` `ApplyEnvelope()` | task `response.data` = server payload, `response.ok` = HTTP verdict |
-| Direct-call tasks | `ListTask`, `EpisodeListTask` (dead path: the `SyncPlayManager` pair left this row in S-roku-52 — the never-instantiated room manager and its scene were removed from the package; the live watch flow is `SyncPlayTask` under PlayerScene: the README "SyncPlay (Watch Together)" removal note, Check 56) | unwrap with `UnwrapApiEnvelope` + `env.ok` guard locally (they skip the ApiTask hop) |
+| Direct-call tasks | `ListTask`, `EpisodeListTask` (dead path: the `SyncPlayManager` pair left this row in S-roku-52 — the never-instantiated room manager and its scene were removed from the package; the live watch flow is `SyncPlayTask` under PlayerScene: the README "SyncPlay (Watch Together)" removal note, CHECK-56) | unwrap with `UnwrapApiEnvelope` + `env.ok` guard locally (they skip the ApiTask hop) |
 | Scenes | read `resp.ok` + `resp.data.<serverKey>` only | — |
 
 ### Documented exceptions
@@ -154,7 +154,7 @@ end if
 
 ## Enforcement
 
-- **CHECK 26** (`scripts/verify-runtime.sh`, run by `make verify-runtime`):
+- **CHECK-26** (`scripts/verify-runtime.sh`, run by `make verify-runtime`):
   greps shipped `source/` + `components/` code (comments and string literals
   excluded) for the R1 fingerprint regex above, requires every
   `result.data =` assignment in `ApiTask.brs` to come from an unwrap or a

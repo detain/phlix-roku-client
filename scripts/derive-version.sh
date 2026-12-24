@@ -18,7 +18,7 @@
 # Unknown flags fail loud (exit 2): the pre-fix `*)` arm silently answered ANY
 # flag with the pkg version, so a caller reaching for the CI-build machinery
 # deleted under M-ROKU-09 (below) would have baked a WRONG build_version with
-# no error. verify-runtime.sh CHECK40 pins this usage block, the dispatch arms
+# no error. verify-runtime.sh CHECK-40 pins this usage block, the dispatch arms
 # and the fail-loud behavior against drift.
 #
 # M-ROKU-09 (review roku__devops M2): this script once carried a designed but
@@ -94,7 +94,7 @@ PYEOF
 
 main() {
 	# "${1:-}" (not "$1"): the pre-fix bare "$1" died under `set -u` when the
-	# documented no-arg usage was run (CHECK40 R3 probes exactly this).
+	# documented no-arg usage was run (CHECK-40 R3 probes exactly this).
 	case "${1:-}" in
 	--major)
 		get_major_version

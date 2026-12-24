@@ -133,7 +133,7 @@ if [ "$root_manifest" -eq 1 ]; then
 			note "shipped root manifest lacks required key 'title=' (R8.8 derivation must ride the artifact)."
 		fi
 		# (7) [W-min93 M-ROKU-14, review roku__crossfe m6] the rsg_version
-		# callback-model pin must ride the ARTIFACT (CHECK39 pins the source
+		# callback-model pin must ride the ARTIFACT (CHECK-39 pins the source
 		# manifest; this closes it at the shipped-bytes surface), and every
 		# images/ path the shipped manifest references must EXIST as a member
 		# — a package whose declared icon/splash is missing installs into a

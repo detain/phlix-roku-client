@@ -93,12 +93,12 @@ device leg itself** — sideload acceptance and on-device execution stay the
 
 ## What is pinned where
 
-* The suite inventory (Test Structure) in README.md is pinned by Check 62
+* The suite inventory (Test Structure) in README.md is pinned by CHECK-62
   (`scripts/verify-runtime.sh`) as set-equality of the `*.test.brs` basenames
-  plus the stated suite-count prose — Check 62 does not inspect the fixtures
+  plus the stated suite-count prose — CHECK-62 does not inspect the fixtures
   rows. The vendored fixtures rows have their own pins:
   `tests/fixtures/error-codes.json` (contracts registry snapshot, read
-  on-device by the SyncPlayErrors suite) by Check 99's byte-pin, and
+  on-device by the SyncPlayErrors suite) by CHECK-99's byte-pin, and
   `tests/fixtures/server-route-manifest.json` by the route gate
   (`tests/scripts/verify-route-manifest.mjs`).
 * The live annotation plan (suite/case counts) is the ledger

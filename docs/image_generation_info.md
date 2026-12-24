@@ -11,7 +11,7 @@
 The manifest-declared images in this guide (`icon-focus-hd`, `icon-focus-fhd`, `icon-side-hd`, `splash-sd/hd/fhd`) are **required for Roku Store certification**; `icon-focus-sd.png` is retired and `placeholder.png` is a runtime fallback, not a store requirement. Incorrect dimensions are a **submission blocker** — the Roku Developer Relations team will reject the channel package if any art asset is off by even 1 pixel.
 
 > **MN-21 correction (per the shipped `manifest` note):** the `*_sd` icon family is **retired** —
-> `mm_icon_focus_sd` is a CHECK87-banned legacy key and the manifest declares no `*_sd` icon
+> `mm_icon_focus_sd` is a CHECK-87-banned legacy key and the manifest declares no `*_sd` icon
 > (focus_sd was retired rather than side_sd minted, so the declared icon family stays symmetric
 > under the hd-only design plane). `icon-focus-sd.png` therefore appears below as a **legacy**
 > asset, not a certification requirement (the file still ships inside `images/` as dead weight
@@ -191,7 +191,7 @@ two mutually exclusive claims about the same artifacts; git history adjudicates 
 
 - **The live MN block is MN-21, and its retirement law stands.** MN-21 (review roku__crossfe,
   annotated into this doc at `1623850` on 2026-11-09, shipped in the `manifest` comment block)
-  retired the `*_sd` icon family: `mm_icon_focus_sd` is a CHECK87-banned key (`BANNED` tuple in
+  retired the `*_sd` icon family: `mm_icon_focus_sd` is a CHECK-87-banned key (`BANNED` tuple in
   `scripts/verify-runtime.sh`) and re-shipping it reddens the gate. The contradiction was not the
   retirement — it was this block's stale scope clause "the manifest declares **only**
   `mm_icon_focus_hd` and `mm_icon_side_hd`", true at annotation and falsified by S-roku-11
@@ -211,5 +211,5 @@ two mutually exclusive claims about the same artifacts; git history adjudicates 
   light/dark theme parity) survives verbatim inside it.
 - **Not touched:** the shipped `images/icon-focus-sd.png` (32,586 B, still on disk as MN-21's
   "dead weight until pruned" — pruning it is a separate owner call, not a doc cure), the
-  CHECK87 manifest law, and `tools/gen_channel_art.py` (still mints the legacy SD asset, which
+  CHECK-87 manifest law, and `tools/gen_channel_art.py` (still mints the legacy SD asset, which
   is consistent with the file shipping as reference-only).

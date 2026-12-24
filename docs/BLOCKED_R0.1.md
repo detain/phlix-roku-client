@@ -4,7 +4,7 @@
 reached this project since the note was created (docs/device-verification.md
 records the same queue). Kept in place, not archived: README's project-structure
 map and four device-verification.md pointers reference this exact path
-(CHECK60 self-pins the map). Historical record below stays verbatim except
+(CHECK-60 self-pins the map). Historical record below stays verbatim except
 one cured factual slip flagged [2026-10-30].
 
 **Blocked by:** No Roku device available (ROKU_HOST not set, no physical device on network)
@@ -28,6 +28,6 @@ No device was available in this remediation session. The plan documents that thi
 - R0.4 (`m.top.Close()`): Verified by grep — no `m.top.Close()` calls exist in the codebase
 - R0.6 (`halign=`): Verified by grep — no `halign=` XML attributes exist
 
-**Static verification only:** The `scripts/verify-runtime.sh` checks (CHECK 1, 2, 5) provide the only automated quality bar without a device.
+**Static verification only:** The `scripts/verify-runtime.sh` checks (CHECK-1, 2, 5) provide the only automated quality bar without a device.
 
 **Created:** 2026-08-06
