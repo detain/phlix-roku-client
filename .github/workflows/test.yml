@@ -71,3 +71,37 @@ jobs:
       - name: Check prerequisites
         run: |
           make check-strict
+
+      - name: CHECK register self-census (finding roku-040)
+        # S-roku-035: the 1:1 mapping between the gate legs' section headers
+        # `=== Check N:` in scripts/verify-runtime.sh and the ledger rows in
+        # docs/static-checks.md was maintained by hand — a deleted or
+        # duplicated CHECK header printed nothing anyone asserted, and a
+        # second `VIOLATIONS=0` init would silently reset the accumulator
+        # (the vacuous-green family M-ROKU-08 closed). This headless leg
+        # asserts: header count == doc row count == contiguous 1..N on BOTH
+        # sides (each number exactly once), and `VIOLATIONS=0` occurs
+        # exactly once in the script. Text grep only — it never executes
+        # the battery, so it holds while individual legs are under repair.
+        # Teeth measured on disposable copies at landing: planted duplicate
+        # header, deleted header, duplicate header paired with a duplicate
+        # doc row (contiguity branch), renumbered doc row (doc-side
+        # contiguity branch) and a second VIOLATIONS=0 (init pin) each
+        # reddened this step naming the drift; the real tree answers green.
+        run: |
+          set -eu
+          SCRIPT=scripts/verify-runtime.sh
+          DOC=docs/static-checks.md
+          H=$(grep -E '^[[:space:]]*echo "=== Check [0-9]+:' "$SCRIPT" | sed -E 's/.*=== Check ([0-9]+):.*/\1/' | sort -n)
+          D=$(grep -E '^\|[[:space:]]*[0-9]+[[:space:]]*\|' "$DOC" | sed -E 's/^\|[[:space:]]*([0-9]+)[[:space:]]*\|.*$/\1/' | sort -n)
+          [ -n "$H" ] || { echo "FAIL: zero '=== Check N:' headers in $SCRIPT - census would be vacuous"; exit 1; }
+          [ -n "$D" ] || { echo "FAIL: zero ledger rows in $DOC - census would be vacuous"; exit 1; }
+          HC=$(printf '%s\n' "$H" | wc -l)
+          DC=$(printf '%s\n' "$D" | wc -l)
+          [ "$HC" = "$DC" ] || { echo "FAIL: $HC script CHECK headers vs $DC doc ledger rows - the 1:1 mapping drifted"; exit 1; }
+          EXP=$(seq 1 "$HC")
+          [ "$H" = "$EXP" ] || { echo "FAIL: script headers not contiguous 1..$HC (duplicate or gap)"; exit 1; }
+          [ "$D" = "$EXP" ] || { echo "FAIL: doc rows not contiguous 1..$DC (duplicate or gap)"; exit 1; }
+          V=$(grep -Ec '^[[:space:]]*VIOLATIONS=0$' "$SCRIPT" || true)
+          [ "$V" = 1 ] || { echo "FAIL: VIOLATIONS=0 init count is $V, must be exactly 1 (M-ROKU-08 single-sink law)"; exit 1; }
+          echo "CHECK-CENSUS OK: $HC headers == $DC doc rows, contiguous 1..$HC, VIOLATIONS init x1"
