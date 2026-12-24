@@ -362,7 +362,7 @@ sub Init()
     ' for a direct-play or legacy single-variant stream, where the picker   '
     ' shows Auto only and no-ops gracefully.                                '
     ' ============================================================= '
-    m.variants = []                 ' parsed A7 ladder ({id,label,url}); empty until a transcode
+    m.variants = []                 ' parsed A7 ladder ({id,label,url,playlist_url}); empty until a transcode
     m.masterUrl = ""                ' the multi-variant master url (Auto / native ABR)
     m.qualityPanelOpen = false      ' true while the picker overlay is visible
     m.sleepTimerPanelOpen = false   ' true while the sleep-timer panel is visible
@@ -4437,7 +4437,8 @@ end sub
 ' ===================================================================== '
 
 ' Capture the ladder + master url from a ready transcode start/status response.
-' parseVariants (ApiClient) yields a compact {id,label,url} list, highest-first.
+' parseVariants (ApiClient) yields a compact {id,label,url,playlist_url} list,
+' highest-first.
 sub CaptureVariants(data as Object)
     m.masterUrl = ""
     if data <> invalid and data.DoesExist("master_url") and (type(data.master_url) = "roString" or type(data.master_url) = "String") then
@@ -4465,10 +4466,20 @@ sub PlayPreferredOrMaster()
     PlayHls(url)
 end sub
 
-' Return the media-playlist url of the rung with this id, or "" when absent.
+' Return the playlist url of the rung with this id, or "" when absent.
+' [S-roku-003 / phlix-roku-003] THE MINI-MASTER LAW: a pinned rung plays from
+' its `playlist_url` (the mini-master index carrying the EXT-X-MEDIA audio
+' group), NOT the bare `url` — multi-audio rungs are encoded `-an`, so the
+' bare rung plays silent. parseVariants prefers the server's advertised value
+' VERBATIM and names the index path-scoped for a server that predates the
+' field, so a non-empty `playlist_url` here is the loadable one; the bare
+' `url` stays the documented last resort when neither is available.
 function FindVariantUrl(id as String) as String
     for each v in m.variants
-        if v <> invalid and v.id = id then return v.url
+        if v <> invalid and v.id = id then
+            if v.playlist_url <> invalid and v.playlist_url <> "" then return v.playlist_url
+            return v.url
+        end if
     end for
     return ""
 end function

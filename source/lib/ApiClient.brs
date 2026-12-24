@@ -166,6 +166,54 @@ function RefreshClockMs() as LongInteger
     return (dt.AsSeconds() * 1000&) + dt.GetMilliseconds()
 end function
 
+' ===========================================
+' [S-roku-003 / phlix-roku-003] RUNG MINI-MASTER DERIVATION (old-server arm)
+' ===========================================
+
+' Name the mini-master index that sits BESIDE a variant's bare rung playlist,
+' PATH-SCOPED. Server law (phlix-server TranscodeManager::getJobVariants):
+' every playable rung carries `url` (its bare media playlist
+' "/hls/{job}/media_v{id}.m3u8") and `playlist_url` (its mini-master index
+' "/hls/{job}/media_v{id}_master.m3u8"), and multi-audio rungs are encoded
+' `-an` — video-only — so audio is announced ONLY by the index's
+' EXT-X-MEDIA group. Loading the bare rung at a pinned quality therefore
+' plays silent. A server that advertises the index must be obeyed VERBATIM
+' (parseVariants does); this helper exists only for a server predating the
+' advertisement, where the writer still emits the file
+' (writeVodPlaylists "always emits" it, and a missing playlist self-heals on
+' a client's first request via HlsController -> ensurePlaylistRegenerated).
+'
+' PATH-SCOPED is the whole law and the reason the 2026-11-06 incident cannot
+' recur: the surgery happens LEFT of the first "?", and the signed query
+' rides byte-identical. The 2026-11-06 failure appended "_master.m3u8" AFTER
+' "?sig=" and 404'd every pinned-quality pick; the signature is minted per
+' "/hls/{job}" prefix (TranscodeController::signVariantUrls), so a sibling
+' file in the same directory validates with the same signature.
+'
+' PURE, and it derives nothing it cannot vouch for: an empty url, a path
+' that does not end ".m3u8", or one that already names an index answers ""
+' and the caller keeps the bare url.
+' @param url String - the variant's (signed) bare rung playlist url
+' @return String - the mini-master index url, or "" when not derivable
+function DeriveRungMiniMasterUrl(url as String) as String
+    if url = "" then return ""
+    ' Split at the FIRST "?": the query from there on is carried verbatim and
+    ' is never edited — that edit is exactly the 2026-11-06 incident.
+    q = InStr(1, url, "?")
+    path = url
+    query = ""
+    if q > 0 then
+        path = Left(url, q - 1)
+        query = Mid(url, q)
+    end if
+    ' ".m3u8" is 5 chars; a shorter path cannot end with it.
+    if Len(path) < 5 then return ""
+    if Right(LCase(path), 5) <> ".m3u8" then return ""
+    ' Already an index (a drifted/advertising server): never double-derive.
+    if Right(LCase(path), 12) = "_master.m3u8" then return ""
+    return Left(path, Len(path) - 5) + "_master.m3u8" + query
+end function
+
 function ApiClient(baseUrl as String) as Object
     obj = {
         baseUrl: baseUrl
@@ -1168,18 +1216,36 @@ function ApiClient(baseUrl as String) as Object
         ' Quality ladder (G4). The transcode start (POST /media/{id}/transcode)
         ' and status (GET /transcode/{jobId}/status) responses carry a signed
         ' `variants` array (server A7 / plan D6): each entry is
-        ' { id, label, width, height, bitrate, codecs, url, is_original, is_copy }
+        ' { id, label, width, height, bitrate, codecs, url, playlist_url,
+        '   is_original, is_copy }
         ' ordered highest-first, where `url` is that variant's own signed HLS
-        ' media playlist ("/hls/{job}/media_v{id}.m3u8"). Auto (native ABR) is the
-        ' `master_url`, not a variant. A legacy single-variant job sends
-        ' `variants: null` (or omits the key) -> [].
+        ' media playlist ("/hls/{job}/media_v{id}.m3u8") and `playlist_url` is
+        ' the signed MINI-MASTER index beside it ("/hls/{job}/media_v{id}_master.m3u8").
+        ' Auto (native ABR) is the `master_url`, not a variant. A legacy
+        ' single-variant job sends `variants: null` (or omits the key) -> [].
         '
-        ' parseVariants returns a compact array of { id, label, url } assocarrays
-        ' (the only fields the PlayerScene picker needs), preserving the server's
-        ' highest-first order. It is PURE (no state, no I/O) and NEVER crashes on a
-        ' missing/malformed field - a rung without a usable id+url is dropped.
+        ' [S-roku-003 / phlix-roku-003] THE MINI-MASTER LAW: a pinned rung must
+        ' be loaded from `playlist_url`, not the bare `url`. Multi-audio rungs
+        ' are encoded `-an` (video-only) and the audio renditions live ONLY in
+        ' the index's EXT-X-MEDIA group, so the bare rung plays silent — the
+        ' audio-drop class the ui cured at v0.99.20 era, re-opened here because
+        ' this client mapped `v.url` and nothing else. The advertised value is
+        ' used VERBATIM (the server signs it per "/hls/{job}" prefix, so any
+        ' client-side re-derivation of a signed URL is forbidden law — the
+        ' 2026-11-06 incident). For a server predating the advertisement the
+        ' index is named PATH-SCOPED off `url` by DeriveRungMiniMasterUrl (the
+        ' writer has always emitted the file and self-heals a missing one);
+        ' when even that is not derivable the bare `url` stands as last resort.
+        '
+        ' parseVariants returns a compact array of { id, label, url,
+        ' playlist_url } assocarrays (the fields the PlayerScene picker needs;
+        ' the load site prefers playlist_url and falls back to url), preserving
+        ' the server's highest-first order. It is PURE (no state, no I/O) and
+        ' NEVER crashes on a missing/malformed field - a rung without a usable
+        ' id+url is dropped.
         ' @param resp Object - a transcode start/status response (whole json)
-        ' @return Object - array of { id:String, label:String, url:String }
+        ' @return Object - array of { id:String, label:String, url:String,
+        '                            playlist_url:String }
         parseVariants: function(resp as Object) as Object
             out = []
             if resp = invalid then return out
@@ -1199,10 +1265,16 @@ function ApiClient(baseUrl as String) as Object
                     if v.DoesExist("id") and (type(v.id) = "roString" or type(v.id) = "String") then id = v.id
                     url = ""
                     if v.DoesExist("url") and (type(v.url) = "roString" or type(v.url) = "String") then url = v.url
+                    ' The mini-master index, pair-accepted under the same RT-092
+                    ' law. Non-string / absent / empty all land on "" and the
+                    ' old-server derivation below answers for them.
+                    playlistUrl = ""
+                    if v.DoesExist("playlist_url") and (type(v.playlist_url) = "roString" or type(v.playlist_url) = "String") then playlistUrl = v.playlist_url
                     if id <> "" and url <> "" then
+                        if playlistUrl = "" then playlistUrl = DeriveRungMiniMasterUrl(url)
                         label = id
                         if v.DoesExist("label") and (type(v.label) = "roString" or type(v.label) = "String") and v.label <> "" then label = v.label
-                        out.Push({ id: id, label: label, url: url })
+                        out.Push({ id: id, label: label, url: url, playlist_url: playlistUrl })
                     end if
                 end if
             end for

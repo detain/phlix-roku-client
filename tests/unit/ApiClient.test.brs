@@ -104,6 +104,58 @@ sub TestApiClientParseVariantsLegacy()
     print "TestApiClientParseVariantsLegacy passed"
 end sub
 
+sub TestApiClientParseVariantsMiniMaster()
+    ' [S-roku-003 / phlix-roku-003] The mini-master law at the parse
+    ' boundary: an advertised playlist_url is stored VERBATIM (the
+    ' server signs it per /hls/{job} prefix - the client never
+    ' re-signs), a server predating the advertisement gets the
+    ' PATH-SCOPED derivation (the signed query rides byte-identical -
+    ' the 2026-11-06 incident appended "_master.m3u8" AFTER "?sig="
+    ' and 404'd every pinned pick), and a rung whose index is neither
+    ' advertised nor derivable keeps its bare url as the documented
+    ' last resort. RED AT BASE: parseVariants mapped v.url only.
+    client = ApiClient("http://localhost:8096")
+
+    ' Advertised: verbatim custody, signature untouched.
+    out = client.parseVariants({ variants: [
+        { id: "1080p", url: "/hls/j8/media_v1080p.m3u8?sig=a", playlist_url: "/hls/j8/media_v1080p_master.m3u8?sig=b" }
+    ] })
+    assertEqual(out.Count(), 1)
+    assertEqual(out[0].playlist_url, "/hls/j8/media_v1080p_master.m3u8?sig=b", "the advertised index is stored verbatim")
+    assertEqual(out[0].url, "/hls/j8/media_v1080p.m3u8?sig=a", "the bare url is still carried (fallback custody)")
+
+    ' Old server (no playlist_url): path-scoped derivation, query
+    ' carried from the first "?" onward, unedited.
+    out = client.parseVariants({ variants: [
+        { id: "720p", url: "/hls/j8/media_v720p.m3u8?sig=c" }
+    ] })
+    assertEqual(out[0].playlist_url, "/hls/j8/media_v720p_master.m3u8?sig=c", "the index is named left of the query, the signature byte-identical")
+
+    ' A boxed playlist_url (the device's JSON-parsed spelling) is
+    ' pair-accepted (RT-092).
+    boxed = CreateObject("roString")
+    boxed.SetString("/hls/j8/media_v480p_master.m3u8?sig=e")
+    out = client.parseVariants({ variants: [
+        { id: "480p", url: "/hls/j8/media_v480p.m3u8?sig=d", playlist_url: boxed }
+    ] })
+    assertEqual(out[0].playlist_url, "/hls/j8/media_v480p_master.m3u8?sig=e", "the boxed roString spelling is admitted by the same pair law")
+
+    ' A non-string playlist_url (wire junk) is ignored and the
+    ' derivation answers instead - the rung never loses its index.
+    out = client.parseVariants({ variants: [
+        { id: "240p", url: "/hls/j8/media_v240p.m3u8?sig=f", playlist_url: 42 }
+    ] })
+    assertEqual(out[0].playlist_url, "/hls/j8/media_v240p_master.m3u8?sig=f", "a junk playlist_url falls to the path-scoped derivation")
+
+    ' A non-.m3u8 url has no index shape to name: playlist_url stays
+    ' "" and the bare url is the selection (never a phantom file).
+    out = client.parseVariants({ variants: [
+        { id: "orig", url: "/media/stream.mp4" }
+    ] })
+    assertEqual(out[0].playlist_url, "", "no derivation is invented off a non-playlist url")
+    print "TestApiClientParseVariantsMiniMaster passed"
+end sub
+
 ' R-ROKU-24 — the keep-on-server_error law (folds in the candidate follow-up
 ' named by the M-ROKU-04 r2 disclosure). Every restoreSession failure arm that
 ' carries NO verdict on this token preserves the stored credentials; only the

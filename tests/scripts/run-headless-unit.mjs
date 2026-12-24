@@ -218,6 +218,13 @@ const ALLOWED = [
     // PlayHls/CaptureVariants/PlayPreferredOrMaster/OnTranscodeNoStreamRetry);
     // fourteenth PlayerScene door entry, per-test runs.
     "PlayerSceneBoxedMasterUrl",
+    // S-roku-003: the mini-master law (finding roku-003 — a pinned rung must
+    // load its playlist_url index, the only document announcing the audio
+    // renditions of an -an-encoded rung; the bare url plays silent) is
+    // component scope (CaptureVariants/FindVariantUrl/PlayPreferredOrMaster
+    // over the ApiClient parse boundary); fifteenth PlayerScene door entry,
+    // per-test runs.
+    "PlayerSceneRungMiniMaster",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -516,6 +523,14 @@ const EXTRA_SOURCES = {
     // component per suite (brs refuses duplicate global fns across
     // components).
     PlayerSceneBoxedMasterUrl: ["components/PlayerScene.brs"],
+    // S-roku-003 door: the mini-master law is component scope at the
+    // selection point (CaptureVariants/FindVariantUrl/
+    // PlayPreferredOrMaster); the parse boundary it drives
+    // (ApiClient.parseVariants + DeriveRungMiniMasterUrl) rides the
+    // source/ index the walker already chases. Fifteenth PlayerScene
+    // entry, one component per suite (brs refuses duplicate global fns
+    // across components).
+    PlayerSceneRungMiniMaster: ["components/PlayerScene.brs"],
     // S-roku-55 r1: symbol index covers source/ only; the pure alias map in
     // components/RemoteKeys.brs rides the DetailSceneYear/PhlixApp door.
     RemoteKeys: ["components/RemoteKeys.brs"],
