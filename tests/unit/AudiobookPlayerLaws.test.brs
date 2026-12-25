@@ -286,7 +286,7 @@ end sub
 
 sub TestAudiobookBackKeyRequestsClose()
     ' "back" routes through the scene's own OnBackPressed choke (the
-    ' requestClose contract, never m.top.Close()).
+    ' requestClose contract, never the top's Close method).
     g = GetGlobalAA()
     seedAudiobookPlayer(g)
     handled = OnKeyEvent("back", true)
