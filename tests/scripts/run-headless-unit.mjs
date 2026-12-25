@@ -311,6 +311,14 @@ const ALLOWED = [
     // component plus the pure alias map its OnKeyEvent consumes (brs's
     // symbol index covers source/ only — the RemoteKeys suite precedent).
     "AudiobookPlayerLaws",
+    // S-roku-030: the client-side music queue laws (finding roku-034 — the
+    // album never played through, a track tap could never join a live run,
+    // and nothing could be shuffled) are pure functions in
+    // source/lib/MusicQueue.brs — an indexed module, no component door
+    // (the MarkerLaws/AdminSummaryLaws precedent). The shuffle law is
+    // convicted through the injected picker; GenRandomInt rides only the
+    // device default arm, which no headless leg touches.
+    "MusicQueueLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).

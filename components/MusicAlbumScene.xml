@@ -16,6 +16,8 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <!-- [S-roku-030 phlix-roku-034] The queue factory + pure law functions. -->
+    <script type="text/brightscript" uri="pkg:/source/lib/MusicQueue.brs" />
     <script type="text/brightscript" uri="pkg:/components/MusicAlbumScene.brs" />
     <children>
         <!-- Header -->

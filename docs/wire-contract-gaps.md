@@ -192,3 +192,42 @@ yet. The client renders only what the wire carries; it never fabricates state.
 - **Question:** the server registers `DELETE /api/v1/me/recommendations/{mediaItemId}` (vendored route manifest entry `"DELETE", "/api/v1/me/recommendations/{mediaItemId}"`) so a member can drop a single personalized recommendation for that item. This client carries only the GET leg (`ApiClient.getRecommendations` -> `/me/recommendations?limit=`, ApiTask op `getRecommendations`, rendered by `RecommendationsScene`); no TV surface calls the DELETE. The finding asks whether that is a TV parity divergence.
 - **Decision for this wave:** deliberate no-build, recorded here so the parity ledger ends TRUE. First, a disk-verified correction to the finding's premise: the DELETE is not estate-orphaned — the console client (`phlix-console-client`) ships a dismiss (`RecommendationsScreen` -> `ApiClient::dismissRecommendation`), so the wire surface has a live consumer. The Roku omission is then a TV-ergonomics call, not a gap: a TV row is a single-action LabelList item (it opens the detail; there is no per-row side affordance to hang a removal on), and an accidental, user-visible-irreversible delete entered from the 10-foot remote is the worst possible failure mode for a personalized list the viewer cannot re-summon at will. Curation belongs on the typed/rich surfaces that already have it.
 - **Not a ticket:** there is no missing server field, route or capability here — both legs exist and the GET is fully consumed. If the owner ever reverses the call, the arm to wire is a per-item action menu on `RecommendationsScene` rows plus one ApiTask op mirroring the GET-leg shape; no server or contracts change. Until then, phlix-roku-076(b) is bookkeeping: the TV's non-adoption is chosen, documented, and the ledger is honest.
+
+## Design note DN-4 (phlix-roku-034): the music queue ships; background audio does not — DIVERGENCE, Roku focus law, no ticket
+
+- **Question:** finding roku-034 asked for album play-through, append and
+  shuffle — and noted that "playback stops the screen's audio when left",
+  which the estate's other clients (ui/console queues, mobile background
+  audio) do not suffer. The queue half is now shipped client-side
+  (`source/lib/MusicQueue.brs` + the MusicScene/MusicAlbumScene wiring,
+  S-roku-030): the tapped album seeds the sequence, the natural end
+  ("finished" on the child player's `videoPlayer`) advances it, a MusicScene
+  track tap appends into a live sequence, and Options (*) shuffles the
+  not-yet-played tail. The audio-through half is NOT shipped and cannot be.
+- **The platform law:** RokuOS tears down media focus with the scene — a
+  `Video`/`Audio` node's output stops when its scene is removed or the
+  channel loses foreground (home button, another app, the screensaver).
+  Continuous background playback is reserved for the platform's audio-app
+  posture (the `roAudioPlayer` + media-player surface), which this channel
+  is not: Phlix is one SceneGraph video channel whose whole UI is scenes on
+  the render thread, and `manifest` declares no audio-app posture (nor does
+  the certification intent, docs/certification.md, contemplate one). There
+  is no client-side trick that keeps a removed scene's `Video` node audible;
+  the finding's own NOTE says so — audio-through is device-inherent.
+- **What the queue does at the seam (the honest shape):** BACK on the
+  player is a PAUSE, not a stop of the sequence — the queue (thread
+  singleton, render thread only) survives the child scene's removal, and
+  the next tap on a row the sequence carries resumes the tail from that
+  row; a tap from outside it (or a spent sequence) seeds fresh. Leaving the
+  channel kills the audio with it and the queue survives only as long as
+  the thread — no persistence is claimed. The divergence users feel vs the
+  estate is exactly this: the sequence is durable across scenes but not
+  across focus loss, so "keep listening while browsing" works inside the
+  music screens and nowhere else.
+- **Not a ticket:** no server field, route or capability is missing —
+  playback rides the existing item-playback law (`getItem` ->
+  `getItemPlaybackInfo` -> PlayerScene) per row. Closing the gap for real
+  would be a product-shape change (an audio-channel build or a companion
+  audio surface), not a wire change; if the owner ever wants it, that build
+  is the card, and this row is where the ledger says why the TV queue stops
+  when the screen does.

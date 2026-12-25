@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **73 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **74 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 73 rooibos suites, one *.test.brs per module
+├── unit/                                   # 74 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── AdminSummaryLaws.test.brs  # admin-summary wire-enum laws (finding phlix-roku-016): frozen user-status/scan-status/scan-type enums, String-only membership gates, label-KEY maps with "" outside the enum, yes/no verdict rows (S-roku-015)
 │   ├── ApiClient.test.brs
@@ -583,6 +583,7 @@ tests/
 │   ├── ProfileSwitchLaws.test.brs  # self-service profile switch laws: raw PIN shape mirror, verify verdict table, task guard, adoption gate (S-roku-10)
 │   ├── DeviceSessionsLaws.test.brs  # device-session laws: id-text gate, current truthiness table, caption composition, task guard, renderer latch (S-roku-45b)
 │   ├── MarkerLaws.test.brs         # marker create/list/delete laws: enum gate, id admission, time format, fan-out merge/sort, request builders (S-roku-47)
+│   ├── MusicQueueLaws.test.brs    # client-side music queue laws (finding roku-034, S-roku-030): the sequence cursor (reset/append/AppendNext join, linear no-wrap advance on the natural end only — the stopped/playing/paused refusal gate), the album-tap rebuild-vs-resume table, the single-track lane table, the boxed row-id belt over both row shapes, the picker-injected shuffle (cursor row never moves, multiset survives, malformed picks fall back total) and the thread-singleton sharing (S-roku-030)
 │   ├── QuickConnectPairing.test.brs  # pair-by-code laws: code/secret shape mirror, poll decision table, backoff, payload gates (S-roku-09)
 │   ├── RecommendationsRowsBelt.test.brs  # recommendations render boxed belt (finding roku-005, S-roku-005): NormalizeRecommendationRows refuses a non-array list (the .count() render abort), conforms hostile row members via TextOrEmpty/IsBoxedNumber, keeps native rows byte-identical (S-roku-005)
 │   ├── RedirectCustody.test.brs
@@ -967,6 +968,7 @@ phlix-roku-client/
 │   │   ├── MarkerLaws.brs           # Marker create/list/delete pure laws (POST/DELETE /media/{id}/markers + GET /media/{id}/markers/search wire mirror: server MarkerType enum gate, id-text admission, ms time format, listing fan-out/merge/sort; [S-roku-47])
 │   │   ├── LiveTvLaws.brs           # Live-tv DVR pure laws (POST/DELETE /admin/livetv/recordings + /admin/livetv/series-rules wire mirror: write-shape task guard, recording_id delete gate, playback-target read, deletable table, schedule-body builders; [S-roku-39])
 │   │   ├── AdminSummaryLaws.brs     # Admin-summary pure laws (server wire enums — user status pending/active/disabled, scan-job status queued/running/completed/failed, the nine ScanJobRepository ALLOWED_TYPES — gated String-only and mapped to catalog label KEYS with "" outside the enum, yes/no verdict rows; [S-roku-015])
+│   │   ├── MusicQueue.brs           # Client-side music queue (finding phlix-roku-034): the play-album-continuously sequence factory + per-thread singleton (Reset/Append/AppendNext join, linear no-wrap advance on the natural end, picker-injected shuffle over the not-yet-played tail) and its pure judgement laws; [S-roku-030])
 │   │   ├── Storage.brs           # Persistent storage (registry)
 │   │   ├── SyncPlayProtocol.brs  # SyncPlay: pure RFC6455 WS framing + flat syncplay_* codec + NTP TimeSync (no I/O / no UI)
 │   │   ├── ToastManager.brs      # Toast/notification singleton for background errors (GetToastManager())

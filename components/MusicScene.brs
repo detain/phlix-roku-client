@@ -65,6 +65,11 @@ sub Init()
     m.albums = invalid
     m.tracks = invalid
     m.pendingPlay = invalid
+    ' [S-roku-030 phlix-roku-034] Queue custody (the append lane): the ONE
+    ' live child player and the videoPlayer node its completion is observed
+    ' on. The sequence itself is the shared thread singleton.
+    m.queuePlayer = invalid
+    m.queuePlayerVideo = invalid
 
     ' Focus the default mode button (modes zone), then load the default mode.
     if m.albumsButton <> invalid then m.albumsButton.SetFocus(true)
@@ -240,7 +245,7 @@ sub OnRowSelected(event as Object)
     else if m.mode = "tracks" then
         id = ""
         if row.DoesExist("id") and row.id <> invalid then id = row.id
-        if id <> "" then PlayTrack(id)
+        if id <> "" then PlayTrackRow(id, row)
     else
         ' albums -> open the album's track listing.
         name = ""
@@ -278,6 +283,25 @@ sub PlayTrack(trackId as String)
     m.apiTask.control = "run"
 end sub
 
+' [S-roku-030 phlix-roku-034] The tracks-list tap lane. With NO live queue
+' this is byte-for-byte the shipped single-track play (the acceptance's
+' unchanged path). With a live (paused) sequence — an album run the user
+' left by pressing BACK on the player — the tap JOINS that sequence at the
+' AppendNext point (plays now, the unplayed tail continues behind it) and
+' the chain launches it. The lane table is pure (MusicQueueTrackLane,
+' pinned headless).
+sub PlayTrackRow(trackId as String, row as Object)
+    ' The busy-door refusal is judged BEFORE the sequence moves (the album
+    ' scene's twin): a tap the chain drops must never join the queue.
+    if m.pendingPlay <> invalid then return
+
+    q = GetMusicQueue()
+    if MusicQueueTrackLane(q.Active()) = "append" then
+        q.AppendNext(row)
+    end if
+    PlayTrack(trackId)
+end sub
+
 sub OnPlayItemResponse(resp as Object)
     if m.pendingPlay = invalid then return
 
@@ -300,12 +324,71 @@ sub OnPlayPlaybackInfoResponse(resp as Object)
     scene = CreateObject("roSGNode", "PlayerScene")
     m.top.Append(scene)
     scene.ObserveField("requestClose", "OnChildRequestClose")
+
+    ' [S-roku-030 phlix-roku-034] Only an APPEND-lane launch (a live
+    ' sequence) attaches completion custody; a plain single-track play
+    ' never observes the child's videoPlayer — the shipped path, unchanged.
+    ' The node is read as the child-id property (the album scene's twin and
+    ' the PhlixApp.GetTopSceneState precedent — CHECK7 pairs FindNode ids
+    ' with the caller's own XML, and this lookup crosses into PlayerScene).
+    ' One player owned at a time: older custody is released first so a
+    ' stale player's finish can never double-advance the shared sequence.
+    DetachQueuePlayer()
+    if GetMusicQueue().Active() then
+        video = scene.videoPlayer
+        if video <> invalid then
+            video.ObserveField("state", "OnQueuePlayerState")
+            m.queuePlayer = scene
+            m.queuePlayerVideo = video
+        end if
+    end if
+
     scene.Show(m.pendingPlay.id, {
         item: m.pendingPlay.item
         playbackInfo: playbackInfo
     })
 
     m.pendingPlay = invalid
+end sub
+
+' [S-roku-030 phlix-roku-034] The completion hook (the album scene's twin):
+' the pure gate lets ONLY "finished" through; the finished child is dead
+' music backdrop (no next-up to present), so it is retired inside this
+' dispatch and the sequence advances. See MusicAlbumScene's arm for the
+' full law.
+sub OnQueuePlayerState(event as Object)
+    if not MusicQueueAdvancesOnState(event.getData()) then return
+
+    q = GetMusicQueue()
+    player = m.queuePlayer
+    DetachQueuePlayer()
+    if player <> invalid and player.GetParent() = m.top then
+        m.top.RemoveChild(player)
+    end if
+    if not q.Active() then return
+
+    nxt = q.Next()
+    if nxt <> invalid then
+        rowId = MusicQueueRowId(nxt)
+        if rowId <> "" then
+            PlayTrack(rowId)
+            return
+        end if
+    end if
+
+    q.Clear()
+    m.top.SetFocus(true)
+end sub
+
+' Tear the completion observer + custody down. Idempotent; runs from the
+' advance arm, the child-close arm (BACK = pause: the queue survives) and
+' Teardown (the scene itself closing).
+sub DetachQueuePlayer()
+    if m.queuePlayerVideo <> invalid then
+        m.queuePlayerVideo.UnObserveField("state")
+        m.queuePlayerVideo = invalid
+    end if
+    m.queuePlayer = invalid
 end sub
 
 sub ShowAlbum(albumName as String)
@@ -338,6 +421,9 @@ sub Teardown()
         m.musicList.UnObserveField("itemFocused")
     end if
     if m.apiTask <> invalid then m.apiTask.UnObserveField("response")
+    ' [S-roku-030] The child-player completion observer rides the same
+    ' pairing law; the queue content survives (pause, not stop).
+    DetachQueuePlayer()
 end sub
 
 ' requestClose contract (docs/navigation.md): the OBSERVING parent removes the
@@ -355,6 +441,9 @@ end sub
 sub OnChildRequestClose(event as Object)
     child = event.GetNode()
     if child = invalid or child.GetParent() <> m.top then return
+    ' [S-roku-030 phlix-roku-034] A closing child player releases the
+    ' completion custody; the sequence survives (BACK = pause, DN-4).
+    if child = m.queuePlayer then DetachQueuePlayer()
     m.top.RemoveChild(child)
     m.top.SetFocus(true)
 end sub

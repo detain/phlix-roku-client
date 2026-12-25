@@ -53,7 +53,7 @@ These commands are run in CI and must pass before merging:
 ```
 source/main.brs            → boots an roSGScreen, instantiates the PhlixApp scene, runs the message loop
 components/*.{brs,xml}      → SceneGraph scenes + Task nodes (PhlixApp, Connect, Login, ServerPicker, Home, Library, Detail, Player, Recommendations, ApiTask, SyncPlayTask, HubCommandTask, ToastScene, …)
-source/lib/*.brs           → pure BrightScript modules, all using the factory-object pattern (14 live files, incl. SyncPlayProtocol, ToastManager; removals live in the historical notes below, not in this inventory)
+source/lib/*.brs           → pure BrightScript modules, all using the factory-object pattern (15 live files, incl. SyncPlayProtocol, ToastManager, MusicQueue; removals live in the historical notes below, not in this inventory)
 locale/en_US/strings.json  → base-locale user-facing strings (see docs/i18n.md)
 ```
 
