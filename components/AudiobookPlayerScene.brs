@@ -61,6 +61,16 @@ sub Init()
     m.savedPositionMs = 0
     m.savedChapterIndex = 0
 
+    ' [S-roku-020 phlix-roku-021] Resume-law state (the S-roku-27 law,
+    ' mirrored from PlayerScene): the resume seek parks here and rides the
+    ' FIRST "playing" transition instead of racing the content load.
+    m.resumeSeconds = 0
+    m.resumeApplied = false
+
+    ' Throttled-report baseline (the periodic progress POST law). invalid is
+    ' the "report the next tick" sentinel every accepted seek stamps.
+    m.lastReportedPosition = 0
+
     ' Progress failure tracking
     m.progressConsecutiveFailures = 0
     m.progressFailuresBeforeWarning = 3
@@ -110,6 +120,13 @@ sub LoadAudiobook(audiobook as Object)
     m.progressLoaded = false
     m.chapters = []
     m.currentChapterIndex = 0
+
+    ' [S-roku-020 phlix-roku-021] A fresh load re-arms the resume law: the
+    ' saved position parks again for the first "playing" transition and the
+    ' throttled-report baseline restarts from zero.
+    m.resumeSeconds = 0
+    m.resumeApplied = false
+    m.lastReportedPosition = 0
 
     ' Fire API tasks to get chapters and progress
     m.apiTask = CreateObject("roSGNode", "ApiTask")
@@ -219,10 +236,17 @@ sub StartPlaybackWithUrl(streamUrl as String)
         m.playPauseButton.text = Translate("common_pause")
     end if
 
-    ' Restore saved position if available
+    ' Restore saved position - PARKED, not written. S-roku-27 [phlix-roku-027]
+    ' law mirrored from PlayerScene (the finding roku-021: this scene wrote
+    ' control="play" and seek in the SAME call, and the seek raced the content
+    ' load - the node discards a seek issued before its first "playing"
+    ' transition, so the resume point was silently lost and the book restarted
+    ' from zero). The seek now rides the FIRST "playing" transition in
+    ' OnPlayerStateChange, where the content is loaded and the write lands.
+    m.resumeApplied = false
+    m.resumeSeconds = 0
     if m.savedPositionMs > 0 then
-        savedSeconds = m.savedPositionMs / 1000
-        m.audioPlayer.seek = savedSeconds
+        m.resumeSeconds = m.savedPositionMs / 1000
     end if
 
     ' Set initial chapter if saved
@@ -240,6 +264,19 @@ sub OnPlayerStateChange(event as Object)
         m.isPlaying = true
         if m.playPauseButton <> invalid then
             m.playPauseButton.text = Translate("common_pause")
+        end if
+
+        ' [S-roku-020 phlix-roku-021] The S-roku-27 resume law: the parked
+        ' seek lands on the FIRST "playing" transition only (reliable Roku
+        ' resume pattern - content is loaded), one-shot behind the
+        ' resumeApplied guard exactly like PlayerScene's. The seek is a seek,
+        ' so it invalidates the throttled-report baseline (the S-roku-27
+        ' sentinel law): the first genuine tick after the resume re-reports
+        ' the true playhead instead of waiting out the stale baseline.
+        if m.resumeSeconds > 0 and not m.resumeApplied then
+            m.audioPlayer.seek = m.resumeSeconds
+            m.resumeApplied = true
+            m.lastReportedPosition = invalid
         end if
     else if state = "paused" then
         m.isPlaying = false
@@ -296,6 +333,26 @@ sub OnPositionUpdate(event as Object)
                 end if
             end for
         end if
+
+        ' [S-roku-020 phlix-roku-021] Periodic progress POST (the finding:
+        ' progress reached the server ONLY from ClosePlayer, so a crash or a
+        ' power pull lost the resume point). Mirror the PlayerScene throttle
+        ' law: report at most once every 10 seconds, tracked in POSITION
+        ' seconds (no 32-bit tick math). invalid is the "report the next
+        ' tick" sentinel every accepted seek stamps; BrightScript `or` is NOT
+        ' short-circuit, so the sentinel test branches - the throttle arm
+        ' would evaluate position minus invalid and Type Mismatch on device.
+        ' The leg lives inside the duration > 0 guard on purpose: a tick
+        ' before the length is known is the S-roku-019 clobber window, and a
+        ' POST there could overwrite the stored resume point with a
+        ' pre-manifest near-zero position.
+        if m.lastReportedPosition = invalid then
+            SaveProgress()
+            m.lastReportedPosition = position
+        else if position - m.lastReportedPosition > 10 then
+            SaveProgress()
+            m.lastReportedPosition = position
+        end if
     end if
 end sub
 
@@ -316,8 +373,7 @@ sub OnRewindPressed()
 end sub
 
 sub OnRewind()
-    currentPos = m.audioPlayer.position
-    m.audioPlayer.seek = currentPos - 30
+    SeekRelative(-30!)
 end sub
 
 sub OnForwardPressed()
@@ -325,8 +381,42 @@ sub OnForwardPressed()
 end sub
 
 sub OnForward()
-    currentPos = m.audioPlayer.position
-    m.audioPlayer.seek = currentPos + 30
+    SeekRelative(30!)
+end sub
+
+' [S-roku-020 phlix-roku-021] The single seek choke, mirroring PlayerScene's
+' SeekRelative law (the finding roku-021: the old OnRewind/OnForward wrote
+' position ± 30 with no clamp - a rewind at the head of the book seeked to a
+' negative position and a forward jump past the tail seeked past the end).
+' Two arms mirror the sibling:
+'   - the S-roku-019 [phlix-roku-020] pre-manifest guard: an Audio node
+'     reports duration 0 until its stream metadata lands, and the clamp below
+'     takes that 0 as the ceiling - every jump would land the playhead at
+'     exactly 0 and the first tick behind a now-known length would POST
+'     position 0 over the stored resume point. The jump is ignored while the
+'     length is unknown.
+'   - the S-roku-27 [phlix-roku-027] baseline law: an accepted seek stamps
+'     the "report the next tick" sentinel so the server learns the seeked
+'     position immediately instead of waiting for the stale baseline plus ten
+'     seconds.
+' The advisory route (PlayerScene's SetProgressWarning toast) is deliberately
+' not mirrored: this scene has no status label/toast lane and the finding's
+' cure is the clamp itself (device confirmation of the silent refusal is the
+' seat's NOTE gate).
+sub SeekRelative(seconds as Float)
+    if m.audioPlayer = invalid then return
+
+    position = m.audioPlayer.position
+    duration = m.audioPlayer.duration
+
+    if duration <= 0 then return
+
+    newPosition = position + seconds
+    if newPosition < 0 then newPosition = 0
+    if newPosition > duration then newPosition = duration
+
+    m.audioPlayer.seek = newPosition
+    m.lastReportedPosition = invalid
 end sub
 
 sub OnPrevChapterPressed()
@@ -364,10 +454,75 @@ sub SeekToChapterStart()
         ' Audio node's typed Float `seek` field; a boxed String raises the write.
         ' Gate the shape, then seek on the NATIVE member.
         if ch <> invalid and IsBoxedNumber(ch.start_seconds) then
-            m.audioPlayer.seek = ch.start_seconds
+            ' [S-roku-020 phlix-roku-021] "seeks clamped against known
+            ' duration": the chapter target comes from the row, not the
+            ' length, so it is clamped only when the duration IS known (a
+            ' server row whose start runs past a short stream must not seek
+            ' past the end). With the length still unknown the raw start is
+            ' the honest target - this is the S-roku-019 distinction (the
+            ' collapse-to-zero class lives in the relative-jump clamp, not
+            ' here). The jump is a seek, so it stamps the S-roku-27 report
+            ' sentinel like every other accepted seek.
+            target = ch.start_seconds
+            duration = m.audioPlayer.duration
+            if duration > 0 and target > duration then target = duration
+            m.audioPlayer.seek = target
+            m.lastReportedPosition = invalid
         end if
     end if
 end sub
+
+' [S-roku-020 phlix-roku-021] Remote transport keys. The finding (roku-021,
+' merged TV-002): grep OnKeyEvent in this file was zero - play/pause, rewind/
+' fastforward and the ±10 s directional jumps were dead on this surface and
+' only the on-screen buttons moved audio. The arm set copies PlayerScene's
+' shipped transport map (the "VideoDIALOG" key map): transport keys jump 30 s,
+' directional keys 10 s, replay rewinds 10 s (R6.9 magnitudes), pause is a
+' dedicated arm, back routes through the scene's own OnBackPressed choke (the
+' requestClose contract - a Scene owns no Close member; calling one raises
+' &hF4). S-roku-55 [phlix-roku-057]
+' boundary law: legacy/ECP alias spellings (rev/fwd/instantreplay/playpause)
+' are normalized ONCE through the shared RemoteKeys.brs map before the arms,
+' so an alias-delivering remote or ECP client drives the same code (its XML
+' script include rides this component's XML). info/options arms are NOT
+' minted: this scene has no detail overlay or SyncPlay panel to open, and
+' inventing semantics the handlers never chose is the S-roku-55 refusal law.
+function OnKeyEvent(key as String, press as Boolean) as Boolean
+    handled = false
+    key = NormalizeTransportKeyAlias(key)
+
+    if press then
+        if key = "back" then
+            OnBackPressed()
+            handled = true
+        else if key = "play" then
+            OnPlayPause()
+            handled = true
+        else if key = "pause" then
+            if m.isPlaying then
+                m.audioPlayer.control = "pause"
+            end if
+            handled = true
+        else if key = "rewind" then
+            SeekRelative(-30!)
+            handled = true
+        else if key = "fastforward" then
+            SeekRelative(30!)
+            handled = true
+        else if key = "left" then
+            SeekRelative(-10!)
+            handled = true
+        else if key = "right" then
+            SeekRelative(10!)
+            handled = true
+        else if key = "replay" then
+            SeekRelative(-10!)
+            handled = true
+        end if
+    end if
+
+    return handled
+end function
 
 sub OnBackPressed()
     m.top.requestClose = true

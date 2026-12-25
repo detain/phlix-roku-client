@@ -18,6 +18,11 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <!-- [S-roku-020 phlix-roku-021] the shared transport-key alias map: this
+         scene's new OnKeyEvent normalizes legacy/ECP spellings through
+         NormalizeTransportKeyAlias before its arms (the PlayerScene.xml
+         include precedent - component scope does not auto-include siblings). -->
+    <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/AudiobookPlayerScene.brs" />
     <children>
         <!-- Background -->

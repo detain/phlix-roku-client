@@ -300,6 +300,17 @@ const ALLOWED = [
     // one door per component (brs refuses duplicate global fns across
     // components — ListTask and EpisodeListTask both own an Init).
     "ListTaskCaptionBelt", "EpisodeListTaskSeasonBelt", "RecommendationsRowsBelt",
+    // S-roku-020: the audiobook player mirrors the PlayerScene fix-laws
+    // (finding roku-021 — play-then-seek-on-playing per S-roku-27, seeks
+    // clamped against the known duration per S-roku-019, the periodic
+    // throttled progress POST instead of ClosePlayer-only, and the remote
+    // transport keys routed through the shared RemoteKeys.brs alias map)
+    // are component scope (StartPlaybackWithUrl/OnPlayerStateChange/
+    // SeekRelative/SeekToChapterStart/OnPositionUpdate/OnKeyEvent); first
+    // AudiobookPlayerScene door entry, per-test runs. The door carries the
+    // component plus the pure alias map its OnKeyEvent consumes (brs's
+    // symbol index covers source/ only — the RemoteKeys suite precedent).
+    "AudiobookPlayerLaws",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -696,6 +707,14 @@ const EXTRA_SOURCES = {
     ListTaskCaptionBelt: ["components/ListTask.brs"],
     EpisodeListTaskSeasonBelt: ["components/EpisodeListTask.brs"],
     RecommendationsRowsBelt: ["components/RecommendationsScene.brs"],
+    // S-roku-020 door: the audiobook fix-laws are component scope
+    // (StartPlaybackWithUrl/OnPlayerStateChange/SeekRelative/
+    // SeekToChapterStart/OnPositionUpdate/OnKeyEvent). The second entry is
+    // the PURE alias map OnKeyEvent consumes at the boundary: brs's symbol
+    // index covers source/ only, so components/RemoteKeys.brs must ride the
+    // door for NormalizeTransportKeyAlias to resolve (the RemoteKeys suite
+    // precedent). No name clash between the two files (measured green).
+    AudiobookPlayerLaws: ["components/AudiobookPlayerScene.brs", "components/RemoteKeys.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'
