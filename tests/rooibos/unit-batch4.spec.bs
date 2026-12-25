@@ -173,6 +173,30 @@ class PhlixRooibosTrackSelectionSuite extends rooibos.BaseTestSuite
     sub t_TestNodeSubtitleTrackNameUnmatchedIsNotApplied()
         TestNodeSubtitleTrackNameUnmatchedIsNotApplied()
     end sub
+    @it("TestSidecarSubtitleTrackListAdmissibleOnly")
+    sub t_TestSidecarSubtitleTrackListAdmissibleOnly()
+        TestSidecarSubtitleTrackListAdmissibleOnly()
+    end sub
+
+    @it("TestNodeSidecarTrackNameMatchesAttachedNames")
+    sub t_TestNodeSidecarTrackNameMatchesAttachedNames()
+        TestNodeSidecarTrackNameMatchesAttachedNames()
+    end sub
+
+    @it("TestSubtitleSearchRowIdSentinel")
+    sub t_TestSubtitleSearchRowIdSentinel()
+        TestSubtitleSearchRowIdSentinel()
+    end sub
+
+    @it("TestSubtitleSearchLanguagesFromLocale")
+    sub t_TestSubtitleSearchLanguagesFromLocale()
+        TestSubtitleSearchLanguagesFromLocale()
+    end sub
+
+    @it("TestSubtitleCandidateCaptionLadder")
+    sub t_TestSubtitleCandidateCaptionLadder()
+        TestSubtitleCandidateCaptionLadder()
+    end sub
 end class
 
 @suite
@@ -311,6 +335,45 @@ class PhlixRooibosPanelStackSuite extends rooibos.BaseTestSuite
     @it("TestPanelStackCloseFocusParentlessPanels")
     sub t_TestPanelStackCloseFocusParentlessPanels()
         TestPanelStackCloseFocusParentlessPanels()
+    end sub
+    @it("TestPanelStackTransportFallthroughMarker")
+    sub t_TestPanelStackTransportFallthroughMarker()
+        TestPanelStackTransportFallthroughMarker()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughSleep")
+    sub t_TestPanelStackTransportFallthroughSleep()
+        TestPanelStackTransportFallthroughSleep()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughPip")
+    sub t_TestPanelStackTransportFallthroughPip()
+        TestPanelStackTransportFallthroughPip()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughSync")
+    sub t_TestPanelStackTransportFallthroughSync()
+        TestPanelStackTransportFallthroughSync()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughQuality")
+    sub t_TestPanelStackTransportFallthroughQuality()
+        TestPanelStackTransportFallthroughQuality()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughSettings")
+    sub t_TestPanelStackTransportFallthroughSettings()
+        TestPanelStackTransportFallthroughSettings()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughTrackList")
+    sub t_TestPanelStackTransportFallthroughTrackList()
+        TestPanelStackTransportFallthroughTrackList()
+    end sub
+
+    @it("TestPanelStackTransportFallthroughRegistryGate")
+    sub t_TestPanelStackTransportFallthroughRegistryGate()
+        TestPanelStackTransportFallthroughRegistryGate()
     end sub
 end class
 

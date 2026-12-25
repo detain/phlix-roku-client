@@ -104,4 +104,23 @@ class PhlixRooibosProfileSwitchLawsSuite extends rooibos.BaseTestSuite
     sub t_TestProfileSwitchStringAdmissionLeaf()
         TestProfileSwitchStringAdmissionLeaf()
     end sub
+    @it("TestProfileSwitchRenderLatchTable")
+    sub t_TestProfileSwitchRenderLatchTable()
+        TestProfileSwitchRenderLatchTable()
+    end sub
+
+    @it("TestSettingsMenuActionTable")
+    sub t_TestSettingsMenuActionTable()
+        TestSettingsMenuActionTable()
+    end sub
+
+    @it("TestProfilePinSetRoundTripAdmitsTheCeremonyRequest")
+    sub t_TestProfilePinSetRoundTripAdmitsTheCeremonyRequest()
+        TestProfilePinSetRoundTripAdmitsTheCeremonyRequest()
+    end sub
+
+    @it("TestProfilePinSetOutcomeTable")
+    sub t_TestProfilePinSetOutcomeTable()
+        TestProfilePinSetOutcomeTable()
+    end sub
 end class

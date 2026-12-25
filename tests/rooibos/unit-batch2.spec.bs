@@ -540,6 +540,10 @@ class PhlixRooibosUtilities2Suite extends rooibos.BaseTestSuite
     sub t_TestFormatExifSummaryBoxedIsoArm()
         TestFormatExifSummaryBoxedIsoArm()
     end sub
+    @it("TestIsSafeContentIdRejectsNulByte")
+    sub t_TestIsSafeContentIdRejectsNulByte()
+        TestIsSafeContentIdRejectsNulByte()
+    end sub
 end class
 
 @suite

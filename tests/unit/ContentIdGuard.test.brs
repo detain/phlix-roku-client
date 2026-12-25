@@ -89,15 +89,20 @@ sub TestIsSafeContentIdRejectsEmptyAndControlAndHighBytes()
     print "TestIsSafeContentIdRejectsEmptyAndControlAndHighBytes passed"
 end sub
 
-sub TestIsSafeContentIdRejectsNulByte()
-    ' Split arm (M-ROKU-15): brs collapses Chr(0) to the EMPTY string
-    ' (measured Len(Chr(0))=0), so this input degrades to "ab" there and the
-    ' assertion can only hold on a device, where Chr(0) is a real NUL byte
-    ' the shape law rejects. Kept as its own test so the headless harness
-    ' can EXCLUDE exactly this brs gap, not the whole guard suite.
-    assertFalse(IsSafeContentId("a" + Chr(0) + "b"))
-    print "TestIsSafeContentIdRejectsNulByte passed"
-end sub
+' [S-roku-007 / finding roku-043] TestIsSafeContentIdRejectsNulByte MOVED to
+' tests/unit/Utilities2.test.brs. The leg is the guard's only headless
+' exclusion (brs collapses Chr(0) to the empty string — measured
+' Len(Chr(0))=0 — so the NUL the device embeds cannot be built here, while
+' the device twin runs green), and the device-twin conviction now requires
+' every such exclusion to ride the Rooibos plan. This file cannot be
+' remapped into bsconfig.rooibos.json: its RT-093 ApiTask legs drive
+' component-scope OpCarriesContentId/ContentIdRequestRefused through the
+' harness door, and a source-scope remap of those calls fails the device
+' build (BS1140 'Cannot find function', measured at this step). The leg's
+' subject — IsSafeContentId — is global (source/lib/Utilities.brs), so it
+' rides the plan from Utilities2.test.brs, which is already remapped and
+' already tests that file's helpers. The guard shape stays pinned by
+' EXCLUSION_CHECKS (ContentIdGuard::IsSafeContentIdCharWalk).
 
 sub TestIsSafeContentIdTrimsForJudgmentOnly()
     ' CONTRACT (documented at the guard): the trimmed form is what is judged.

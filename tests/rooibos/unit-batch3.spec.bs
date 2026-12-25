@@ -310,6 +310,95 @@ class PhlixRooibosApiClientSuite extends rooibos.BaseTestSuite
     sub t_TestRestoreSessionWipesOnVerdictsOnly()
         TestRestoreSessionWipesOnVerdictsOnly()
     end sub
+    @it("TestApiClientParseVariantsMiniMaster")
+    sub t_TestApiClientParseVariantsMiniMaster()
+        TestApiClientParseVariantsMiniMaster()
+    end sub
+
+    @it("TestApiClientMostWatchedPath")
+    sub t_TestApiClientMostWatchedPath()
+        TestApiClientMostWatchedPath()
+    end sub
+
+    @it("TestApiClientRecentlyAddedPath")
+    sub t_TestApiClientRecentlyAddedPath()
+        TestApiClientRecentlyAddedPath()
+    end sub
+
+    @it("TestApiClientItemTrailersPath")
+    sub t_TestApiClientItemTrailersPath()
+        TestApiClientItemTrailersPath()
+    end sub
+
+    @it("TestApiClientItemExtrasPath")
+    sub t_TestApiClientItemExtrasPath()
+        TestApiClientItemExtrasPath()
+    end sub
+
+    @it("TestPlaylistRequestShapes")
+    sub t_TestPlaylistRequestShapes()
+        TestPlaylistRequestShapes()
+    end sub
+
+    @it("TestSettingsThemeRequestShapes")
+    sub t_TestSettingsThemeRequestShapes()
+        TestSettingsThemeRequestShapes()
+    end sub
+
+    @it("TestSubtitleSearchRequestShapes")
+    sub t_TestSubtitleSearchRequestShapes()
+        TestSubtitleSearchRequestShapes()
+    end sub
+
+    @it("TestSubtitleDownloadRequestShapes")
+    sub t_TestSubtitleDownloadRequestShapes()
+        TestSubtitleDownloadRequestShapes()
+    end sub
+
+    @it("TestRefreshTriageLeaves")
+    sub t_TestRefreshTriageLeaves()
+        TestRefreshTriageLeaves()
+    end sub
+
+    @it("TestRefreshTransientKeepsCreds")
+    sub t_TestRefreshTransientKeepsCreds()
+        TestRefreshTransientKeepsCreds()
+    end sub
+
+    @it("TestRefreshRevocationClearsCreds")
+    sub t_TestRefreshRevocationClearsCreds()
+        TestRefreshRevocationClearsCreds()
+    end sub
+
+    @it("TestRefreshSuccessResetsLadder")
+    sub t_TestRefreshSuccessResetsLadder()
+        TestRefreshSuccessResetsLadder()
+    end sub
+
+    @it("TestRetryAfterWindowMs")
+    sub t_TestRetryAfterWindowMs()
+        TestRetryAfterWindowMs()
+    end sub
+
+    @it("TestThrottleScheduleThenDrop")
+    sub t_TestThrottleScheduleThenDrop()
+        TestThrottleScheduleThenDrop()
+    end sub
+
+    @it("TestThrottleDirectivelessUnaffected")
+    sub t_TestThrottleDirectivelessUnaffected()
+        TestThrottleDirectivelessUnaffected()
+    end sub
+
+    @it("TestThrottleHttpDateArmsBoundedDefault")
+    sub t_TestThrottleHttpDateArmsBoundedDefault()
+        TestThrottleHttpDateArmsBoundedDefault()
+    end sub
+
+    @it("TestThrottleCeilingOnHostileDirective")
+    sub t_TestThrottleCeilingOnHostileDirective()
+        TestThrottleCeilingOnHostileDirective()
+    end sub
 end class
 
 @suite

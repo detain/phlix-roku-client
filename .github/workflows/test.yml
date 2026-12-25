@@ -32,6 +32,36 @@ jobs:
         # device-only suites are excluded there with per-item reasons).
         run: node tests/scripts/run-headless-unit.mjs
 
+      - name: Rooibos device-plan preflight (S-roku-007 / finding roku-007)
+        # The device arm's plan was unverifiable in CI: scripts/rooibos-plan-
+        # preflight.mjs existed but no leg executed it, so a flat Test* sub
+        # with no @it adapter (56 of them at the finding) left `make
+        # device-test-arm` red at HEAD while every CI step stayed green — the
+        # device suite was silently unrunnable. This static leg fails fast on
+        # an empty plan, a dangling @it, a recursion-bait adapter name, a
+        # remapped flat sub with no @it twin, and the S-roku-03c spec-
+        # registration law. Device-free by design (pure grep); the sideload
+        # itself stays owner-side. The roster conviction inside the headless
+        # gate above proves every EXCLUDED_TESTS entry names one of these
+        # @it cases (or a measured door-only reason) — roku-043's two-hander.
+        run: node scripts/rooibos-plan-preflight.mjs
+
+      - name: Arm the device plan offline (S-roku-007)
+        # `make device-test-arm` was never executed anywhere in CI (finding
+        # roku-007: "No CI leg runs device-test-arm"). Its offline battery —
+        # the preflight, the bsc compile of bsconfig.rooibos.json, and the
+        # staged class-map / launch-hook / registration greps — is fully
+        # device-free and now reddens this job, so a plan that cannot
+        # compile or a suite class mapped without a staged definition is
+        # caught before anyone reaches for a Roku. Only the final sideload
+        # leg needs hardware and stays outside CI.
+        run: |
+          set -eu
+          make device-test-arm
+          # belt: the arm battery must leave a real compiled plan behind
+          test -f build/rooibos-staging/source/rooibos/RuntimeConfig.brs
+          grep -q '"PhlixRooibos' build/rooibos-staging/source/rooibos/RuntimeConfig.brs
+
       - name: npm audit gate (RT-088)
         # Documented allow-list (scripts/audit-gate.mjs): the eight allowed
         # advisories are all dev-chain entries — seven under brs@0.45.0 and

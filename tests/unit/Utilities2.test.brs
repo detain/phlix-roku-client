@@ -1131,3 +1131,25 @@ sub TestFormatExifSummaryBoxedIsoArm()
     assertEqual(FormatExifSummary({ iso: 200 }), Translate("utilities_iso_prefix") + "200", "an admitted boxed iso composes the localized ISO line")
     print "TestFormatExifSummaryBoxedIsoArm passed"
 end sub
+
+' [S-roku-007 / finding roku-043] MOVED from tests/unit/ContentIdGuard.test.brs.
+' The device-twin conviction (tests/scripts/run-headless-unit.mjs) demands every
+' EXCLUDED_TESTS entry name an @it sub that exists in the Rooibos device plan,
+' and ContentIdGuard.test.brs cannot ride that plan: its RT-093 legs drive the
+' component-scope OpCarriesContentId/ContentIdRequestRefused (components/
+' ApiTask.brs) through the harness door, and a source-scope remap of those
+' calls fails the device build (BS1140 'Cannot find function', measured at
+' this step). This leg's subject — IsSafeContentId — is global (source/lib/
+' Utilities.brs), so the leg rides the plan from this file, which is already
+' remapped and already tests the same module's helpers. The per-leg exclusion
+' moves with it (EXCLUDED_TESTS.Utilities2); the guard shape stays pinned by
+' EXCLUSION_CHECKS (ContentIdGuard::IsSafeContentIdCharWalk).
+sub TestIsSafeContentIdRejectsNulByte()
+    ' Split arm (M-ROKU-15): brs collapses Chr(0) to the EMPTY string
+    ' (measured Len(Chr(0))=0), so this input degrades to "ab" here and the
+    ' assertion can only hold on a device, where Chr(0) is a real NUL byte
+    ' the shape law rejects. Kept as its own test so the headless harness
+    ' can EXCLUDE exactly this brs gap, not the whole guard suite.
+    assertFalse(IsSafeContentId("a" + Chr(0) + "b"))
+    print "TestIsSafeContentIdRejectsNulByte passed"
+end sub

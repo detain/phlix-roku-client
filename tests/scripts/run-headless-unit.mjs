@@ -433,6 +433,16 @@ const EXCLUDED_TESTS = {
         // TestFormatExifSummaryLiftsMalformedShapes.
         TestPhotoAlbumCaptionBoxedDateDropsToUndated: "brs gap [S-roku-005 r1 measured]: the malformed-box arm answers the catalog \"Undated\" through Translate -> LoadLocaleStrings._loaded, which brs 0.45 cannot read (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050); device runs execute it — @it in tests/rooibos/unit-batch2.spec.bs; carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState)",
         TestFormatExifSummaryBoxedIsoArm: "brs gap [S-roku-005 r1 measured]: the admitted-iso arm composes the localized \"ISO \" prefix through Translate -> LoadLocaleStrings._loaded (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050); device runs execute it — @it in tests/rooibos/unit-batch2.spec.bs; carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState); the quoted-iso REFUSAL the belt convicts runs headless in TestFormatExifSummaryLiftsMalformedShapes",
+        // [S-roku-007 / finding roku-043] The guard's only headless exclusion
+        // RELOCATED here from ContentIdGuard.test.brs: the roster conviction
+        // below demands every entry name an @it sub in the device plan, and
+        // ContentIdGuard.test.brs cannot ride that plan — its RT-093 legs
+        // drive component-scope OpCarriesContentId/ContentIdRequestRefused
+        // (components/ApiTask.brs) through the harness door, and a source-
+        // scope remap of that file fails the device build (BS1140, measured
+        // at this step). This leg's subject — IsSafeContentId — is global
+        // (source/lib/Utilities.brs), so it rides the plan from this file.
+        TestIsSafeContentIdRejectsNulByte: "brs gap: Chr(0) collapses to the empty string in brs (measured Len(Chr(0))=0), so the NUL the device embeds cannot be built here; device runs execute it — relocated head from ContentIdGuard.test.brs at S-roku-007 so the leg rides the Rooibos plan — @it in tests/rooibos/unit-batch2.spec.bs; guard shape pinned by EXCLUSION_CHECKS (ContentIdGuard::IsSafeContentIdCharWalk)",
     },
     CaptionsMode: {
         TestCaptionsModeLabelsAreIndexParallel: "brs gap: CaptionsModeLabels -> Translate -> LoadLocaleStrings function-object state (Utilities.brs:1462); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole CaptionsMode file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
@@ -448,9 +458,13 @@ const EXCLUDED_TESTS = {
         TestLocalizeSyncPlayErrorKnownCodeNeverEmpty: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole SyncPlayErrors file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
         TestLocalizeSyncPlayLocalErrorNeverEmpty: "brs gap: same LoadLocaleStrings function-object state through Translate; device runs execute it — now PINNED: S-roku-03 batch 2 puts the whole SyncPlayErrors file in the Rooibos device plan (tests/rooibos/unit-batch2.spec.bs + bsconfig.rooibos.json remap)",
     },
-    ContentIdGuard: {
-        TestIsSafeContentIdRejectsNulByte: "brs gap: Chr(0) collapses to the empty string in brs (measured Len(Chr(0))=0), so the NUL the device embeds cannot be built here",
-    },
+    // [S-roku-007 / finding roku-043] The ContentIdGuard per-leg block is
+    // GONE: its sole member, TestIsSafeContentIdRejectsNulByte, moved to
+    // tests/unit/Utilities2.test.brs (block above) so it rides the Rooibos
+    // device plan — the guard itself is global (source/lib/Utilities.brs)
+    // while the ContentIdGuard file is door-only (its ApiTask legs cannot
+    // compile at source scope: BS1140, measured). The suite's remaining 21
+    // legs execute headless here unchanged.
     RedirectCustody: {
         TestResolveRedirectTargetShapes: "brs gap: Chr(0) collapses to \"\" in brs (measured Len(Chr(0))=0) — ResolveRedirectTarget's injection guard Instr(1,loc,Chr(0)) then fires on EVERY input here; the device sees a real NUL and the guard is inert on clean URLs (law unchanged); device runs execute it — now PINNED: S-roku-03 batch 3 puts the whole RedirectCustody file in the Rooibos device plan (tests/rooibos/unit-batch3.spec.bs + bsconfig.rooibos.json remap)",
     },
@@ -490,8 +504,8 @@ const EXCLUDED_TESTS = {
     // device runs both legs whole; the boxed-skip BEHAVIOUR carries static
     // custody in CHECK100's P23-ch-getter-gate arm meanwhile.
     PlayerSceneChapterBelt: {
-        TestChapterIndexSkipsBoxedStringRow: "brs gap [S-roku-023 measured]: the leg's row 0 is a quoted number, so the getter's ONLY route past it is the nextGetChapter: label and brs 0.45 throws 'Not implemented' executing any label line (measured; the first-row HIT legs, which return before the label, run green); device runs execute it (labels are core BrightScript) — label-route shape pinned by EXCLUSION_CHECKS",
-        TestChapterIndexSkipsInvalidAndMissingRows: "brs gap [S-roku-023 measured]: same nextGetChapter: label-route crash — the leg's conviction starts on malformed row 0, skippable only via the label; the absence arms themselves are unchanged by the cure; device runs execute it — label-route shape pinned by EXCLUSION_CHECKS",
+        TestChapterIndexSkipsBoxedStringRow: "brs gap [S-roku-023 measured]: the leg's row 0 is a quoted number, so the getter's ONLY route past it is the nextGetChapter: label and brs 0.45 throws 'Not implemented' executing any label line (measured; the first-row HIT legs, which return before the label, run green); label-route shape pinned by EXCLUSION_CHECKS. [S-roku-007 / roku-043 truth-rotation] DOOR-ONLY — NO device @it twin exists and none is mintable: the subject GetChapterIndexAtPosition is component-scope (components/PlayerScene.brs) and remapping this flat file into bsconfig.rooibos.json fails the device build (BS1140 'Cannot find function', measured at this step), so the leg runs NOWHERE until a device-side door lands; the boxed-skip BEHAVIOUR keeps static custody in CHECK100's P23-ch-getter-gate arm; exempted from the roster conviction by DOOR_ONLY_EXCLUSIONS",
+        TestChapterIndexSkipsInvalidAndMissingRows: "brs gap [S-roku-023 measured]: same nextGetChapter: label-route crash — the leg's conviction starts on malformed row 0, skippable only via the label; the absence arms themselves are unchanged by the cure; label-route shape pinned by EXCLUSION_CHECKS. [S-roku-007 / roku-043 truth-rotation] DOOR-ONLY — no device @it twin mintable (same component-scope wall as the leg above; exempted by DOOR_ONLY_EXCLUSIONS)",
     },
     // [S-roku-005] The season arm's admitted-number leg is the era's
     // largest documented brs family: SeasonRowCaption's boxed-number route
@@ -507,7 +521,7 @@ const EXCLUDED_TESTS = {
     // TestSeasonRowCaptionQuotedSeasonNumberSkipped; device runs execute
     // this leg whole.
     EpisodeListTaskSeasonBelt: {
-        TestSeasonRowCaptionBoxedNumberNameFallsToNumber: "brs gap [S-roku-005 measured]: the admitted-number arm routes through TranslateWithParams -> Translate -> LoadLocaleStrings._loaded, which brs 0.45 cannot read (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050; the documented Translate family wall); device runs execute it — carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState) and the belt's own gate by EpisodeListTaskSeasonBelt::SeasonCaptionBelt",
+        TestSeasonRowCaptionBoxedNumberNameFallsToNumber: "brs gap [S-roku-005 measured]: the admitted-number arm routes through TranslateWithParams -> Translate -> LoadLocaleStrings._loaded, which brs 0.45 cannot read (measured 'Attempting to retrieve property from non-iterable value' at Utilities.brs:2050; the documented Translate family wall); carrier shape pinned by EXCLUSION_CHECKS (Utilities::LoadLocaleStringsFunctionObjectState) and the belt's own gate by EpisodeListTaskSeasonBelt::SeasonCaptionBelt. [S-roku-007 / roku-043 truth-rotation] DOOR-ONLY — NO device @it twin mintable: SeasonRowCaption is component-scope (components/EpisodeListTask.brs) and the flat file cannot ride the Rooibos plan (BS1140 at source scope, measured); runs NOWHERE until a device-side door lands; exempted from the roster conviction by DOOR_ONLY_EXCLUSIONS",
     },
     // [S-roku-037 / roku-042] DISCOVERED BY INVERTING THE TRAILER DOOR TO
     // OPT-OUT. Five of the nine TrackSelection legs executed 'green' (HDR-OK)
@@ -521,16 +535,55 @@ const EXCLUDED_TESTS = {
         TestNodeAudioTrackKeyMatch: "brs gap [S-roku-037 measured]: NodeAudioTrackKey -> TrackStringifyId returns the boxed roString through the 'as String' declaration (Utilities.brs:2605) — brs aborts 'Attempting to return value of type Object, but function TrackStringifyId declares return value of type String' then 'return void value from function NodeAudioTrackKey with non-void return type' (measured: HDR-OK with NO trailer — post-abort convictions vacuous); the device coerces; device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; boxed-String-return shape pinned by EXCLUSION_CHECKS",
         TestNodeAudioTrackKeyUnmatchedIsNotApplied: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeAudioTrackKey (the String needle is stringified the same way the matched ids are; measured HDR-OK with NO trailer); device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; pinned by EXCLUSION_CHECKS",
         TestNodeSubtitleTrackNameMatch: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeSubtitleTrackName (measured 'return void value from function NodeSubtitleTrackName' after the :2605 abort; HDR-OK with NO trailer); device runs execute it — @it in tests/rooibos/unit-batch4.spec.bs; pinned by EXCLUSION_CHECKS",
-        TestSidecarSubtitleTrackListAdmissibleOnly: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through SidecarSubtitleTrackList (measured 'return void value from function SidecarSubtitleTrackList'; HDR-OK with NO trailer); DISCLOSED: the Rooibos device plan does not carry this leg (@it grep = 0 hits at this commit) — minting its device executor is follow-up work outside this step; abort shape pinned by EXCLUSION_CHECKS so a product cure forces re-admission headless",
-        TestNodeSidecarTrackNameMatchesAttachedNames: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeSidecarTrackName (measured 'return void value from function NodeSidecarTrackName'; HDR-OK with NO trailer); DISCLOSED: no @it device entry at this commit (same follow-up as the leg above); abort shape pinned by EXCLUSION_CHECKS",
+        TestSidecarSubtitleTrackListAdmissibleOnly: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through SidecarSubtitleTrackList (measured 'return void value from function SidecarSubtitleTrackList'; HDR-OK with NO trailer); device runs execute it — @it minted at S-roku-007 in tests/rooibos/unit-batch4.spec.bs (the leg's earlier DISCLOSED no-twin state is what finding roku-043 convicted); abort shape pinned by EXCLUSION_CHECKS so a product cure forces re-admission headless",
+        TestNodeSidecarTrackNameMatchesAttachedNames: "brs gap [S-roku-037 measured]: same TrackStringifyId :2605 boxed-String abort through NodeSidecarTrackName (measured 'return void value from function NodeSidecarTrackName'; HDR-OK with NO trailer); device runs execute it — @it minted at S-roku-007 in tests/rooibos/unit-batch4.spec.bs; abort shape pinned by EXCLUSION_CHECKS",
     },
     // [S-roku-037 / roku-042] Same inversion: the boot-theme verdict leg
     // aborts inside DiagnosticText, which returns the boxed roString through
     // its 'as String' declaration (AppContext.brs:423).
     PhlixApp: {
-        TestBootThemeAdoptVerdictTable: "brs gap [S-roku-037 measured]: BootThemeAdoptVerdict -> DiagnosticText returns the boxed roString through the 'as String' declaration (AppContext.brs:423) — brs aborts 'Attempting to return value of type Object, but function DiagnosticText declares return value of type String' then 'return void value from function BootThemeAdoptVerdict with non-void return type' (measured: HDR-OK with NO trailer — the verdict-table convictions after the first String-valued diagnostic were vacuous); the device coerces; DISCLOSED: the Rooibos device plan does not carry this leg (@it grep = 0 hits at this commit) — minting its device executor is follow-up work outside this step; boxed-String-return shape pinned by EXCLUSION_CHECKS",
+        TestBootThemeAdoptVerdictTable: "brs gap [S-roku-037 measured]: BootThemeAdoptVerdict -> DiagnosticText returns the boxed roString through the 'as String' declaration (AppContext.brs:423) — brs aborts 'Attempting to return value of type Object, but function DiagnosticText declares return value of type String' then 'return void value from function BootThemeAdoptVerdict with non-void return type' (measured: HDR-OK with NO trailer — the verdict-table convictions after the first String-valued diagnostic were vacuous); the device coerces; boxed-String-return shape pinned by EXCLUSION_CHECKS. [S-roku-007 / roku-043 truth-rotation] DOOR-ONLY — NO device @it twin mintable: BootThemeAdoptVerdict is component-scope (components/PhlixApp.brs) and the flat file cannot ride the Rooibos plan (BS1140 at source scope, measured); runs NOWHERE until a device-side door lands; exempted from the roster conviction by DOOR_ONLY_EXCLUSIONS",
     },
 };
+
+// [S-roku-007 / finding roku-043] The device-twin conviction register. The
+// exclusion law is a two-hander: every EXCLUDED_TESTS entry either names an
+// @it case in the Rooibos device plan (the leg runs on device) or stands in
+// this map with a MEASURED reason why no device twin is mintable — the
+// component-scope wall: the leg's subject lives in components/*.brs and the
+// flat file cannot be remapped into bsconfig.rooibos.json at source scope
+// (BS1140 'Cannot find function', measured at this step for
+// PlayerSceneChapterBelt, EpisodeListTaskSeasonBelt and PhlixApp alike).
+// The conviction leg in main() below reddens the run on an entry that is in
+// NEITHER; an entry that joins this map while a device twin exists, or a
+// stale map key whose exclusion has been re-admitted, reddens too — the
+// roster cannot rot silently in either direction. A cure that gives these
+// legs a device-side door deletes their line here and forces the @it mint.
+const DOOR_ONLY_EXCLUSIONS = {
+    "PlayerSceneChapterBelt::TestChapterIndexSkipsBoxedStringRow": "subject GetChapterIndexAtPosition is component-scope (components/PlayerScene.brs); flat file cannot ride the Rooibos plan (BS1140 measured); static custody: CHECK100 P23-ch-getter-gate + EXCLUSION_CHECKS PlayerSceneChapterBelt::LabelRoute",
+    "PlayerSceneChapterBelt::TestChapterIndexSkipsInvalidAndMissingRows": "same nextGetChapter: label-route wall and component scope as the boxed-string leg above; EXCLUSION_CHECKS PlayerSceneChapterBelt::LabelRoute",
+    "EpisodeListTaskSeasonBelt::TestSeasonRowCaptionBoxedNumberNameFallsToNumber": "subject SeasonRowCaption is component-scope (components/EpisodeListTask.brs); BS1140 wall as above; EXCLUSION_CHECKS EpisodeListTaskSeasonBelt::SeasonCaptionBelt + Utilities::LoadLocaleStringsFunctionObjectState",
+    "PhlixApp::TestBootThemeAdoptVerdictTable": "subject BootThemeAdoptVerdict is component-scope (components/PhlixApp.brs); BS1140 wall as above; EXCLUSION_CHECKS AppContext::DiagnosticTextBoxedStringReturn",
+};
+
+// Device-plan @it census: every case name the Rooibos plan actually lists
+// (the same pair regex family scripts/rooibos-plan-preflight.mjs reads).
+function devicePlanItNames() {
+    const dir = path.join(REPO, "tests", "rooibos");
+    const names = new Set();
+    const stack = [dir];
+    while (stack.length) {
+        const d = stack.pop();
+        if (!fs.existsSync(d)) continue;
+        for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, ent.name);
+            if (ent.isDirectory()) { stack.push(p); continue; }
+            if (!p.endsWith(".spec.bs")) continue;
+            for (const m of fs.readFileSync(p, "utf8").matchAll(/@it\("([^"]+)"\)/g)) names.add(m[1]);
+        }
+    }
+    return names;
+}
 
 // Per-suite program files OUTSIDE the source/ symbol index (added w12L3-R3
 // for the RT-036 render conviction): suites whose subject lives in component
@@ -1233,6 +1286,44 @@ async function main() {
         if (!ALLOWED.includes(u)) {
             console.error("TRAILER EXEMPTION STALE [" + u + "]: exempted suite is not in ALLOWED — drop the exemption or re-admit the suite");
             return 1;
+        }
+    }
+    // [S-roku-007 / finding roku-043] ROSTER CONVICTION: every EXCLUDED_TESTS
+    // leg must name an @it case that exists in the Rooibos device plan — the
+    // "device runs execute it" half of the exclusion promise is checked, not
+    // recited — or stand in DOOR_ONLY_EXCLUSIONS with a measured reason. A
+    // new exclusion without a device twin (or a door-only line without a
+    // reason) reddens here; so does a door-only exemption whose @it was
+    // later minted (the exemption must be deleted, not left to rot) or whose
+    // exclusion no longer exists. Static grep only — never executes a device.
+    {
+        const planIts = devicePlanItNames();
+        const liveEntries = new Set();
+        for (const [s, legs] of Object.entries(EXCLUDED_TESTS)) {
+            for (const t of Object.keys(legs)) {
+                const key = s + "::" + t;
+                liveEntries.add(key);
+                const inPlan = planIts.has(t);
+                const doorReason = DOOR_ONLY_EXCLUSIONS[key];
+                if (inPlan && doorReason !== undefined) {
+                    console.error("ROSTER CONVICTION: " + key + " is exempted as door-only but the device plan NOW lists an @it(\"" + t + "\") — delete the DOOR_ONLY_EXCLUSIONS line (the twin exists; the reason is stale)");
+                    return 1;
+                }
+                if (!inPlan && doorReason === undefined) {
+                    console.error("ROSTER CONVICTION: EXCLUDED_TESTS entry " + key + " names no @it case in the Rooibos device plan and carries no DOOR_ONLY_EXCLUSIONS reason — the leg runs NOWHERE (finding roku-043: an exclusion that promises a device twin must prove it)");
+                    return 1;
+                }
+                if (doorReason !== undefined && (typeof doorReason !== "string" || doorReason.trim() === "")) {
+                    console.error("ROSTER CONVICTION: DOOR_ONLY_EXCLUSIONS[" + key + "] carries no measured reason string");
+                    return 1;
+                }
+            }
+        }
+        for (const key of Object.keys(DOOR_ONLY_EXCLUSIONS)) {
+            if (!liveEntries.has(key)) {
+                console.error("ROSTER CONVICTION: DOOR_ONLY_EXCLUSIONS key " + key + " is stale — no matching EXCLUDED_TESTS entry exists (re-admitted or renamed leg; drop the exemption)");
+                return 1;
+            }
         }
     }
     const brs = loadBrs();

@@ -462,4 +462,148 @@ class PhlixRooibosSyncPlayProtocolSuite extends rooibos.BaseTestSuite
     sub t_TestSyncPlayProtocolRemainderBufferWithInvalid()
         TestSyncPlayProtocolRemainderBufferWithInvalid()
     end sub
+    @it("TestSyncPlayProtocolBuildHandshakeRequestCrlfRefused")
+    sub t_TestSyncPlayProtocolBuildHandshakeRequestCrlfRefused()
+        TestSyncPlayProtocolBuildHandshakeRequestCrlfRefused()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildHandshakeRequestHeaderCrlfRefused")
+    sub t_TestSyncPlayProtocolBuildHandshakeRequestHeaderCrlfRefused()
+        TestSyncPlayProtocolBuildHandshakeRequestHeaderCrlfRefused()
+    end sub
+
+    @it("TestSyncPlayProtocolBuildHandshakeRequestCleanAdmitted")
+    sub t_TestSyncPlayProtocolBuildHandshakeRequestCleanAdmitted()
+        TestSyncPlayProtocolBuildHandshakeRequestCleanAdmitted()
+    end sub
+
+    @it("TestSyncPlayProtocolHandshakeAcceptedRejectsMidStream101")
+    sub t_TestSyncPlayProtocolHandshakeAcceptedRejectsMidStream101()
+        TestSyncPlayProtocolHandshakeAcceptedRejectsMidStream101()
+    end sub
+
+    @it("TestSyncPlayProtocolDecodeEnvelopeTypeWins")
+    sub t_TestSyncPlayProtocolDecodeEnvelopeTypeWins()
+        TestSyncPlayProtocolDecodeEnvelopeTypeWins()
+    end sub
+
+    @it("TestSyncPlayProtocolBackoffLadderIsZeroBased")
+    sub t_TestSyncPlayProtocolBackoffLadderIsZeroBased()
+        TestSyncPlayProtocolBackoffLadderIsZeroBased()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesEmptyClose")
+    sub t_TestSyncPlayProtocolParseFramesEmptyClose()
+        TestSyncPlayProtocolParseFramesEmptyClose()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesEmptyAndInvalidBuffers")
+    sub t_TestSyncPlayProtocolParseFramesEmptyAndInvalidBuffers()
+        TestSyncPlayProtocolParseFramesEmptyAndInvalidBuffers()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesFragmentedControlRejected")
+    sub t_TestSyncPlayProtocolParseFramesFragmentedControlRejected()
+        TestSyncPlayProtocolParseFramesFragmentedControlRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesFragmentedPingPongRejected")
+    sub t_TestSyncPlayProtocolParseFramesFragmentedPingPongRejected()
+        TestSyncPlayProtocolParseFramesFragmentedPingPongRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesMultipleFrames")
+    sub t_TestSyncPlayProtocolParseFramesMultipleFrames()
+        TestSyncPlayProtocolParseFramesMultipleFrames()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesMidStreamRejectHalts")
+    sub t_TestSyncPlayProtocolParseFramesMidStreamRejectHalts()
+        TestSyncPlayProtocolParseFramesMidStreamRejectHalts()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFrames126NonMinimalRejected")
+    sub t_TestSyncPlayProtocolParseFrames126NonMinimalRejected()
+        TestSyncPlayProtocolParseFrames126NonMinimalRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFrames127RejectedForms")
+    sub t_TestSyncPlayProtocolParseFrames127RejectedForms()
+        TestSyncPlayProtocolParseFrames127RejectedForms()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFrames127ZeroLengthAccepted")
+    sub t_TestSyncPlayProtocolParseFrames127ZeroLengthAccepted()
+        TestSyncPlayProtocolParseFrames127ZeroLengthAccepted()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesControl126CeilingRejected")
+    sub t_TestSyncPlayProtocolParseFramesControl126CeilingRejected()
+        TestSyncPlayProtocolParseFramesControl126CeilingRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesControl127CeilingRejected")
+    sub t_TestSyncPlayProtocolParseFramesControl127CeilingRejected()
+        TestSyncPlayProtocolParseFramesControl127CeilingRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesControlCeilingMidStream")
+    sub t_TestSyncPlayProtocolParseFramesControlCeilingMidStream()
+        TestSyncPlayProtocolParseFramesControlCeilingMidStream()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesControlAtCeilingWaits")
+    sub t_TestSyncPlayProtocolParseFramesControlAtCeilingWaits()
+        TestSyncPlayProtocolParseFramesControlAtCeilingWaits()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesWaitsForMoreBytes")
+    sub t_TestSyncPlayProtocolParseFramesWaitsForMoreBytes()
+        TestSyncPlayProtocolParseFramesWaitsForMoreBytes()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesMaskedEmptyControl")
+    sub t_TestSyncPlayProtocolParseFramesMaskedEmptyControl()
+        TestSyncPlayProtocolParseFramesMaskedEmptyControl()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesMasked127Control")
+    sub t_TestSyncPlayProtocolParseFramesMasked127Control()
+        TestSyncPlayProtocolParseFramesMasked127Control()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesOrphanContinuations")
+    sub t_TestSyncPlayProtocolParseFramesOrphanContinuations()
+        TestSyncPlayProtocolParseFramesOrphanContinuations()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesFragmentCustody")
+    sub t_TestSyncPlayProtocolParseFramesFragmentCustody()
+        TestSyncPlayProtocolParseFramesFragmentCustody()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison")
+    sub t_TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison()
+        TestSyncPlayProtocolParseFramesReservedOpcodeNoSlotPoison()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesEmptyBinaryFrame")
+    sub t_TestSyncPlayProtocolParseFramesEmptyBinaryFrame()
+        TestSyncPlayProtocolParseFramesEmptyBinaryFrame()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFrames127NegativeBeltPinsLegalShapes")
+    sub t_TestSyncPlayProtocolParseFrames127NegativeBeltPinsLegalShapes()
+        TestSyncPlayProtocolParseFrames127NegativeBeltPinsLegalShapes()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesRsvBitsRejected")
+    sub t_TestSyncPlayProtocolParseFramesRsvBitsRejected()
+        TestSyncPlayProtocolParseFramesRsvBitsRejected()
+    end sub
+
+    @it("TestSyncPlayProtocolParseFramesReservedOpcodesRejected")
+    sub t_TestSyncPlayProtocolParseFramesReservedOpcodesRejected()
+        TestSyncPlayProtocolParseFramesReservedOpcodesRejected()
+    end sub
 end class
