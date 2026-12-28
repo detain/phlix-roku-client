@@ -171,6 +171,131 @@ them while the cited owner law or ruling stands.
 
 ---
 
+## 10. Store Listing & Reviewer Access (S-roku-027, finding roku-031)
+
+**Why this section exists.** Through S-roku-027 this document audited the channel PACKAGE and
+nothing the store REVIEW actually consumes: listing copy, screenshots, content-rating answers,
+and a working demo-server story for Roku's review team (grep reviewer|demo|screenshots|rating
+was one incidental mention). The finding's conviction: "Submission will improvise these for the
+first time at the window." The owner NOTE on the step marks the four input classes — listing copy,
+screenshots, content-rating answers, the demo-credential policy — as OWNER inputs; the owner's
+bulk `go` ruling (RULINGS.tsv 2026-12-28, build-out preference) says lay the section down now.
+The law this section implements: every field carries either (a) a value derived from disk and
+recorded here, (b) an `OWNER INPUT` blank with its answer shape stated, or (c) a `LIVE-PORTAL
+CHECK` marker — so at the submission window the work is filling blanks, never inventing answers.
+Off-device honesty law (the row-1.5 precedent): the build box has no web, so the portal's exact
+live field list, character limits and screenshot dimensions are NOT recited as fact here; §10.6
+carries the reconciliation step that closes that gap before submission, and nothing in this
+section claims a portal requirement it cannot name a source for.
+
+### 10.1 Listing copy (channel metadata)
+
+| Field | Recorded value / draft | Status |
+|---|---|---|
+| Channel name | `Phlix` — byte-matches the manifest `title=`; the listing name and the shipped title must not diverge (Roku shows `title` on-device) | DRAFT-FROM-DISK |
+| Version | `1.0.1` (the `package.json` triple; the root manifest mirrors it — CHECK-18) | FROM-DISK |
+| Short description | Draft (portal enforces a character cap — exact number is a LIVE-PORTAL CHECK): "Stream your own Phlix media library on Roku — movies, shows, music and Live TV, plus Watch Together sync-playback. The channel plays the server you connect; it ships no content of its own." | DRAFT — owner sign-off |
+| Long description | Draft, derived from the README feature list: connect to any Phlix Media Server (direct URL) or a Phlix Hub (server picker + relay routing); library browse with paging and favorites; HLS playback with quality picker, audio/subtitle track selection, captions, trickplay scrub; resume + progress sync across sessions; profiles with PIN + server-driven parental ratings; playlists, markers, sidecar subtitles; SyncPlay / Watch Together (direct mode, LAN-reachable `:8097`); Live TV guide + DVR recording. Frame the BY-DESIGN fact loudly in the first line: **the channel is a client for the viewer's own server; it provides no content, sells nothing, and shows no ads.** | DRAFT — owner sign-off |
+| Keywords | Draft set: `media server`, `personal library`, `movies`, `tv shows`, `music`, `live tv`, `dvr`, `streaming`, `self-hosted`, `phlix`. Portal count/length caps: LIVE-PORTAL CHECK. | DRAFT — owner sign-off |
+| Category | Propose `Entertainment` — the current portal category list cannot be enumerated off-device; owner picks the member of the LIVE list that fits (or records why a different one does). | OWNER INPUT (LIVE-PORTAL CHECK) |
+| Pricing model | **Free.** Measured: zero in-app-purchase / Roku Pay call sites in `source/` + `components/` + `manifest`, and zero ad-SDK sites (same grep surface). The channel transacts nothing; the server is the user's own. | PASS-FROM-DISK |
+| Support contact + privacy-policy URL | No support address or privacy URL exists anywhere on disk (measured: grep privacy/support across README.md + docs/ = zero hits) — the listing needs a public URL and a contact the reviewer can reach. | OWNER INPUT |
+| Content-rating questionnaire | Framing is derivable and IS the answer posture: the channel delivers **no content of its own** — every frame shown is the connected server's user media — so per-question answers describe the container, not content (record "user-supplied content — not applicable to the channel" wherever the form admits it). Mitigation story if the form asks about maturity controls: profile PINs + server-driven ratings are shipped (`AdminScene`/`ProfilesScene`, README "Profile Management"). The literal per-question answers are OWNER INPUT — the questionnaire text is live-portal and cannot be quoted off-device. | OWNER INPUT (posture FROM-DISK) |
+| Version notes (reviewer-facing) | Draft template: "Public release of the Phlix Media Server client. Reviewer access: demo server URL + read-only test account are provided in the certification-checklist notes (see §10.3); SyncPlay intentionally refuses to open against an https demo origin — that refusal is documented behavior, not a defect (§10.4)." | DRAFT — owner sign-off |
+
+### 10.2 Screenshots
+
+- **Status: BLOCKED — needs device.** No hardware on the build estate (the same plane that holds
+  rows 3.6/3.7 open); exact required dimensions/count are a LIVE-PORTAL CHECK.
+- **Roster (capture in ONE device session, real channel UI only — no mockups):** Home with the
+  Continue Watching rail; Library grid; a Detail page with poster + episode list; Player
+  mid-playback with the transport row visible; the Search keyboard; Settings. A reviewer who
+  follows the §10.3 path lands on exactly these screens, so the shots and the walkthrough must
+  be the same session.
+- **Mechanism:** capture from the TV's HDMI output (Roku exposes no channel-side screenshot API;
+  the telnet console at `:8080` is a log surface, not a grab surface — docs/debugging.md).
+  Owner/device-side task; the first certified device session can also feed the §1 UNVERIFIED rows.
+
+### 10.3 Reviewer access — the demo-server story
+
+The channel is inert without a Phlix server, and Roku's reviewer has none: the boot gate
+(`PhlixApp.Init` → `IsServerConnected()` → `ShowConnect()`) stops at the Connect keyboard.
+Without a handed-over server the reviewer sees a URL field and nothing else — that is an instant
+cert failure, and it is the submission-time improvisation this section exists to kill.
+
+1. **Demo box (OWNER INPUT — the public read-only account policy the finding names).** Requirements
+   derived from disk, so the owner provisions to a spec rather than to a vibe:
+   - A small seeded library: several titles with poster art, one series with episodes, one music
+     album (the S-roku-030 queue surface), optional Live TV (skip the tuner arm if none — the
+     guide must not ship empty).
+   - **A non-admin read-only account.** The demo login must NOT be an admin: the `Admin →` hop
+     exposes user management (README set-admin route table); a member account still reaches Live
+     TV per the S-roku-012 member-posture ruling, so nothing needed for the tour rides on the
+     admin flag.
+   - **https origin.** The media surface is https-only modern OS (manifest floor 9.3.0, row 1.8).
+     Known interaction to carry in the notes: `SyncPlayWsRefusedForOrigin` refuses the cleartext
+     `ws://` dial from an `https://` origin (M-ROKU-14, row 9.1) — the reviewer's Watch-Together
+     probe will show the refusal message, which is documented behavior, not a bug; §10.4 arms the
+     answer.
+   - **Direct mode is the recommended review posture** (hub mode is fully supported but adds the
+     server-picker hop to the reviewer's path; if a hub demo is preferred instead, record the
+     choice here when the box is stood up).
+2. **Credential custody:** the demo URL + username + password are typed into the portal's
+   certification-checklist / reviewer-notes field at submission and live in the owner's secure
+   notes. **They are never committed to this repository** — the package ships zero server URLs
+   (CLAUDE.md "Don't introduce hardcoded server URLs"; measured: no demo/seeded URL in
+   `manifest` + `source/` + `components/`), and this document deliberately records blanks, not
+   credentials.
+3. **Reviewer path on-device (write this into the submission notes verbatim):** launch → Connect
+   screen: enter the demo URL (the channel probes `GET {url}/health` before accepting it) →
+   Login screen: enter the demo username/password (or the **Quick Connect** button: the TV mints
+   a short code the reviewer types on their phone — the remote keyboard is the slow way and
+   Quick Connect ships exactly for it, S-roku-09) → Home.
+4. **OWNER INPUT blanks:** demo URL · username · password · retention window (the box must stay
+   up through the 3–5-business-day review cycle AND any re-review of a bounce) · who monitors it
+   · what happens if it goes down mid-review (a dead demo server reads as a dead channel).
+
+### 10.4 Anticipated reviewer security questions (custody lives in §9)
+
+| Reviewer sees / asks | The audited answer is row |
+|---|---|
+| Watch Together won't connect / "why is your websocket cleartext?" | §9.1 — `roStreamSocket` build limitation, M-ROKU-22, and the refusal law that stops a TLS-issued JWT from ever riding a cleartext dial |
+| A LAN peer can steer the channel (ECP) | §9.2 — documented platform behavior, params validated before any route |
+| "Where do you store tokens?" | §9.3 — owner ruling D6c registry posture, per-channel sandbox |
+| Remote/pairing consent over cleartext | §9.4 — OS-held surface, zero channel custody, the app-owned consent gates are loud and pinned |
+
+Answer shape: one line pointing at the register row — §9 is the audited text; do not ad-lib a
+fresh security narrative at the window.
+
+### 10.5 What the portal flow itself is (cross-reference, not a duplicate)
+
+The mechanics — account + fee, the signer-CLI reality (no public package satisfies the probe
+today), cert request, `make package-signed`, upload, the accept-then-rotate bookkeeping commit —
+live in `docs/publishing.md` (Prerequisites, Full Publishing Flow, Version Discipline). This
+section holds ONLY the listing/reviewer-access content those steps consume; the two documents
+must not grow two versions of one procedure.
+
+### 10.6 Submission-window sequence (the no-improvisation checklist)
+
+1. Owner fills every `OWNER INPUT` blank in 10.1–10.3 (copy sign-off, category, privacy URL +
+   support contact, rating answers, demo box + credentials + retention).
+2. Reconcile this field list against the LIVE portal form (the off-device gap this section
+   declares): any portal field not named here gets recorded INTO this section before submission,
+   never answered cold at the window.
+3. Device session: capture the 10.2 roster and walk the 10.3 reviewer path against the demo box
+   end-to-end (this session is also the first evidence for the §1 device rows — one trip, two
+   debts paid).
+4. Version bump per the publishing.md bump law (every submission triple strictly greater than
+   the ledger's), `make package-signed` with the Roku-issued cert, upload.
+5. Fill listing + certification checklist from the recorded answers; submit; review is typically
+   3–5 business days (publishing.md).
+6. On ACCEPT: rotate `scripts/last-submitted.json` + bump `package.json` in the single
+   bookkeeping commit (publishing.md). Then rotate THIS section: the blanks become the as-submitted
+   values (minus credentials — URL and account name may be recorded, the password may not), so the
+   document ends holding the truth of what was actually submitted.
+
+---
+
 ## FAIL Items Requiring Attention
 
 1. **Trickplay (3.5):** Server provides sprite sheet format; Roku requires BIF binary format. Server-side gap: getTrickplay endpoint does not expose a BIF URL.
