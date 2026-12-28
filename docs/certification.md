@@ -199,7 +199,7 @@ section claims a portal requirement it cannot name a source for.
 | Keywords | Draft set: `media server`, `personal library`, `movies`, `tv shows`, `music`, `live tv`, `dvr`, `streaming`, `self-hosted`, `phlix`. Portal count/length caps: LIVE-PORTAL CHECK. | DRAFT — owner sign-off |
 | Category | Propose `Entertainment` — the current portal category list cannot be enumerated off-device; owner picks the member of the LIVE list that fits (or records why a different one does). | OWNER INPUT (LIVE-PORTAL CHECK) |
 | Pricing model | **Free.** Measured: zero in-app-purchase / Roku Pay call sites in `source/` + `components/` + `manifest`, and zero ad-SDK sites (same grep surface). The channel transacts nothing; the server is the user's own. | PASS-FROM-DISK |
-| Support contact + privacy-policy URL | No support address or privacy URL exists anywhere on disk (measured: grep privacy/support across README.md + docs/ = zero hits) — the listing needs a public URL and a contact the reviewer can reach. | OWNER INPUT |
+| Support contact + privacy-policy URL | On-disk support surface: `README.md:1144` `## Support` (GitHub issue tracker + the docs/ pointer) — a repo tracker is not a portal-facing support-field answer, so the store-facing contact is still owed. No privacy-policy URL exists on disk (measured: `grep -rni privacy README.md docs/` = this section's own two lines only). Owner supplies the public privacy URL and the store-facing support contact. | OWNER INPUT |
 | Content-rating questionnaire | Framing is derivable and IS the answer posture: the channel delivers **no content of its own** — every frame shown is the connected server's user media — so per-question answers describe the container, not content (record "user-supplied content — not applicable to the channel" wherever the form admits it). Mitigation story if the form asks about maturity controls: profile PINs + server-driven ratings are shipped (`AdminScene`/`ProfilesScene`, README "Profile Management"). The literal per-question answers are OWNER INPUT — the questionnaire text is live-portal and cannot be quoted off-device. | OWNER INPUT (posture FROM-DISK) |
 | Version notes (reviewer-facing) | Draft template: "Public release of the Phlix Media Server client. Reviewer access: demo server URL + read-only test account are provided in the certification-checklist notes (see §10.3); SyncPlay intentionally refuses to open against an https demo origin — that refusal is documented behavior, not a defect (§10.4)." | DRAFT — owner sign-off |
 
@@ -212,7 +212,8 @@ section claims a portal requirement it cannot name a source for.
   mid-playback with the transport row visible; the Search keyboard; Settings. A reviewer who
   follows the §10.3 path lands on exactly these screens, so the shots and the walkthrough must
   be the same session.
-- **Mechanism:** capture from the TV's HDMI output (Roku exposes no channel-side screenshot API;
+- **Mechanism:** capture from the TV's HDMI output (no channel-side screenshot API is known to
+  exist — the claim is off-device, so confirm against the LIVE portal before relying on it;
   the telnet console at `:8080` is a log surface, not a grab surface — docs/debugging.md).
   Owner/device-side task; the first certified device session can also feed the §1 UNVERIFIED rows.
 
