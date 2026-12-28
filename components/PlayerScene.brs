@@ -162,6 +162,14 @@ sub Init()
     m.subtitleTask = CreateObject("roSGNode", "ApiTask")
     m.subtitleTask.ObserveField("response", "OnSubtitleResponse")
     m.top.Append(m.subtitleTask)
+    ' [S-roku-052 phlix-roku-059] Dedicated one-shot node for the proactive
+    ' signed-URL re-mint (getItem refetch near the minted expiry) — separate
+    ' node per the conjoining law the transcodePollTask comment records: the
+    ' re-mint must never share a task with the up-next/session legs riding
+    ' m.apiTask, and its response has its own observer.
+    m.resignTask = CreateObject("roSGNode", "ApiTask")
+    m.resignTask.ObserveField("response", "OnResignResponse")
+    m.top.Append(m.resignTask)
 
     m.itemId = ""
     m.item = invalid
@@ -188,6 +196,21 @@ sub Init()
     ' here so the field is never invalid on first read; the ceiling is
     ' TranscodePollFailureBudget()).
     m.transcodePollFailures = 0
+    ' [S-roku-052 phlix-roku-059] Proactive signed-URL re-mint ledger
+    ' (declared here so the fields are never invalid on first read): the
+    ' minted expiry read off the direct-play URL (0 = no bound on the wire,
+    ' the leg stays inert), the clock at that stamp (the TTL anchor), the
+    ' container token the live stream was built with (the swap must re-build
+    ' with the SAME format), the in-flight latch, consecutive degraded
+    ' re-mint answers, the last attempt's clock and the last cadence-check
+    ' position.
+    m.signedExpirySeen = 0
+    m.signedExpiryAnchor = 0
+    m.directStreamFormat = ""
+    m.resignInFlight = false
+    m.resignFailures = 0
+    m.resignLastAttempt = 0
+    m.resignLastCheckPos = 0
     m.resumeSeconds = 0.0
     m.resumeApplied = false
 
@@ -485,6 +508,16 @@ sub Show(itemId as String, args as Object)
     m.transcodePollInterval  = 1.0
     ' S-roku-051: a new item starts the transcode-wait streak from zero.
     m.transcodePollFailures = 0
+    ' [S-roku-052 phlix-roku-059] ...and the signed-URL re-mint ledger with
+    ' it: a stale expiry/in-flight latch from the previous item must never
+    ' fire a swap into this one.
+    m.signedExpirySeen = 0
+    m.signedExpiryAnchor = 0
+    m.directStreamFormat = ""
+    m.resignInFlight = false
+    m.resignFailures = 0
+    m.resignLastAttempt = 0
+    m.resignLastCheckPos = 0
     ' R1.5: reset progress failure counter for the new item
     m.progressConsecutiveFailures = 0
     ' C20: arm the one-shot control reveal for this item's first "playing".
@@ -658,6 +691,15 @@ sub Show(itemId as String, args as Object)
     stream = CreateObject("roSGNode", "ContentNode")
     stream.url = streamUrl
     stream.streamformat = streamFormat
+    ' [S-roku-052 phlix-roku-059] Stamp the minted bound the wire carries
+    ' (exp is absolute unix-seconds; 0 answers "no bound readable" and the
+    ' proactive leg stays inert on the old reactive-only law), anchor the
+    ' TTL arithmetic to the clock at the stamp, and keep the container token
+    ' the swap re-builds with. See MaybeRefreshSignedStream.
+    m.signedExpirySeen = SignedUrlExpiry(streamUrl)
+    m.directStreamFormat = streamFormat
+    stampTime = CreateObject("roDateTime")
+    m.signedExpiryAnchor = stampTime.AsSeconds()
     ' [S-roku-42, phlix-roku-039] Sidecar subtitle tracks. The server ships
     ' EVERY subtitle playback-info advertises as an external signed URL
     ' (StreamTrackShaper S507/AD-8 — nothing is muxed into the container the
@@ -1202,6 +1244,18 @@ sub OnPositionUpdate(event as Object)
             m.lastReportedPosition = position
         end if
 
+        ' [S-roku-052 phlix-roku-059] Proactive signed-URL re-mint cadence
+        ' leg (the finding's LEVEL_UPDATED-cadence ask): a minted direct-play
+        ' URL carries a bounded lifetime as ?exp= unix-seconds on the wire.
+        ' Pre-step, re-sign was reactive-only (error -> transcode fallback),
+        ' so an item watched past the bound stalled until that leg recovered.
+        ' This checks the bound on the position cadence and re-mints BEFORE
+        ' it. Every guard inside is a cheap numeric compare until the clock
+        ' is actually consulted; a server whose answer carries no readable
+        ' exp (signedExpirySeen stays 0) never reaches the clock at all -
+        ' the old law, byte-unchanged.
+        MaybeRefreshSignedStream(position, duration)
+
         ' R7.2 [cured S-roku-06 / phlix-roku-028]: the last-60s window is a
         ' FETCH window ONLY. The pre-fix code routed this leg through
         ' ShowUpNextCard(), which started the 10s countdown at T-60 — auto-
@@ -1250,6 +1304,192 @@ sub OnPositionUpdate(event as Object)
             ShowUpNextCard()
         end if
     end if
+end sub
+
+' =================================================================
+' [S-roku-052 phlix-roku-059] Proactive re-sign of the direct-play URL.
+' CONFIRMED TTL FACT (server disk, phlix-server src/Auth/SignedUrl.php):
+' every minted media URL is BOUNDED — DEFAULT_TTL = 21600 s (6 h),
+' PHLIX_SIGNED_URL_TTL env override, and the bound rides the wire itself
+' as ?exp=<unix-seconds>. The client therefore never hardcodes a guess:
+' it reads the exp the answer carries and re-mints (GET /media/{id}
+' re-signs server-side, MediaItemController) inside a quarter of the
+' observed TTL — clamped [60, 900] s — of the bound. Pre-step the only
+' re-sign path was reactive (Video error -> transcode fallback): a
+' multi-hour watch crossing the bound stalled until that leg recovered.
+' The swap rides the PROVEN quality-switch machinery: the
+' switchingQuality guard (S-roku-018) swallows the firmware's transient
+' "stopped", and the resume-seed law (S-roku-27) carries the playhead
+' and re-bases the progress throttle across the source reassignment.
+' HLS/transcode-lane URLs are OUT of this leg: the rung playlist URLs
+' are signed per job and their children are baked into the playlist
+' file (server-side regeneration is that lane's own expiry story) —
+' disclosed as the residual in docs/wire-contract-gaps.md DN-5.
+' =================================================================
+
+' Named-constant idiom (TranscodeStartRetryBudget precedent): consecutive
+' degraded re-mint answers before the proactive leg retires for the item.
+' Retirement is silent by law: the reactive error -> transcode-fallback
+' arm still owns recovery, and a re-mint that keeps failing is a server
+' condition the viewer must not be spammed about mid-film.
+function SignedStreamResignBudget() as Integer
+    return 3
+end function
+
+' The cadence check, driven from OnPositionUpdate. Every early return is
+' the honest "nothing due": no bound on the wire, the transcode lane
+' (out of scope, see the header), a re-mint already in flight, the last
+' minute (Up Next custody owns the tail; a swap there is churn for a
+' stream that ends before any bound), and the 30-second clock cadence
+' floor (a rewind resets the floor through the absolute difference, so a
+' backward seek cannot starve the check for the rest of the item).
+sub MaybeRefreshSignedStream(position as Float, duration as Float)
+    ' Every read below is equality-guarded against invalid BEFORE it meets
+    ' an ordering compare or a `not`: the sibling PlayerScene door suites
+    ' (ProgressBaseline, FinalizeOrder, DurationGuard) seed only the fields
+    ' their own legs evaluate, and brs faults 'Attempting to compare non-
+    ' primitive values' on `invalid <= 0` (measured) where the device
+    ' coerces. BrightScript `and`/`or` are not short-circuit, so each arm
+    ' branches (the S-roku-27 sentinel-branch doctrine).
+    bound = m.signedExpirySeen
+    if bound = invalid then return
+    if bound <= 0 then return
+    if m.isPlaying <> true then return
+    if m.transcodeAttempted = true then return
+    if m.resignInFlight = true then return
+    if duration > 0 and duration - position <= 60 then return
+    floor = m.resignLastCheckPos
+    if floor = invalid then floor = 0
+    if Abs(position - floor) < 30 then return
+    m.resignLastCheckPos = position
+    clock = CreateObject("roDateTime")
+    nowSec = clock.AsSeconds()
+    ' The margin derives from the TTL the server ACTUALLY minted (exp
+    ' minus the clock at the stamp), never from a hardcoded 6 h. A clock
+    ' that disagrees with the server (negative observed TTL) still gets
+    ' the 60 s floor so the leg beats the bound instead of never firing.
+    observedTtl = m.signedExpirySeen - m.signedExpiryAnchor
+    margin = SignedStreamRefreshMargin(observedTtl)
+    if margin = 0 and observedTtl <= 0 then margin = 60
+    if margin = 0 then return
+    if not SignedUrlRefreshDue(m.signedExpirySeen, nowSec, margin) then return
+    if m.resignFailures >= SignedStreamResignBudget() then return
+    ' One attempt per minute minimum: a server that keeps answering with
+    ' the same (cached) bound is met by the no-improvement guard below,
+    ' and the attempt throttle keeps that meeting at most once a minute.
+    if nowSec - m.resignLastAttempt < 60 then return
+    m.resignLastAttempt = nowSec
+    if m.resignTask = invalid then return
+    if m.itemId = invalid or m.itemId = "" then return
+    ' Skip-if-busy (CHECK 11 doctrine): a re-mint in flight owns the swap.
+    if m.resignTask.state = "run" then return
+    m.resignInFlight = true
+    ' The id shape is judged at the task choke (ContentIdRequestRefused,
+    ' the CHECK102 single-judgment law — the ArmUpNextLaunch precedent:
+    ' a scene-side re-judgement would grow the call-site census).
+    m.resignTask.request = { op: "getItem", itemId: m.itemId }
+    m.resignTask.control = "run"
+end sub
+
+' The three-outcome response observer (scene law): ok:true re-signs, a
+' degraded answer counts toward the retirement budget, and the stale or
+' foreign-shape arms discard without counting (a late answer after the
+' item switched or the scene tore down is DATA with no owner). Copy is
+' never involved: the swap is silent by design (a 15-minutes-before-
+' expiry toast over a live film would be noise); the print mirrors the
+' transcode-poll degraded-recital idiom.
+sub OnResignResponse(event as Object)
+    resp = event.getData()
+    if resp = invalid or type(resp) <> "roAssociativeArray" then return
+    if resp.op <> "getItem" then return
+    if m.resignInFlight <> true then return
+    m.resignInFlight = false
+    if not resp.ok or resp.data = invalid or type(resp.data) <> "roAssociativeArray" then
+        m.resignFailures = m.resignFailures + 1
+        print "OnResignResponse: signed stream re-mint degraded, consecutive=" m.resignFailures
+        if m.resignFailures >= SignedStreamResignBudget() then
+            ' Retire the leg for this item: zeroing the bound sentinel
+            ' makes every future cadence check a cheap early return, and
+            ' the reactive error -> transcode-fallback arm takes over —
+            ' exactly the pre-step law, no worse.
+            m.signedExpirySeen = 0
+        end if
+        return
+    end if
+    item = resp.data
+    ' Same-item law: an answer for a foreign id never touches the live
+    ' stream (a deep-link or up-next chain could have swapped custody).
+    ' BrightScript `and` is NOT short-circuit, so the existence test
+    ' branches (the S-roku-27 sentinel-branch doctrine): an unbranched
+    ' conjunction would compare an absent id (invalid) against m.itemId.
+    if item.DoesExist("id") then
+        if item.id <> m.itemId then return
+    end if
+    rawUrl = item.stream_url
+    if rawUrl = invalid then
+        m.resignFailures = m.resignFailures + 1
+        return
+    end if
+    newUrl = AbsolutizeStreamUrl(GetServerUrl(), rawUrl)
+    if newUrl = "" then
+        m.resignFailures = m.resignFailures + 1
+        return
+    end if
+    ' The swap must be an actual EXTENSION of the bound: a same-or-earlier
+    ' exp (a cached answer, a server clock oddity) buys nothing and costs
+    ' a stream break. Counted, so a server stuck on a spent bound
+    ' retires the leg instead of polling once a minute forever.
+    newExpiry = SignedUrlExpiry(newUrl)
+    if newExpiry <= m.signedExpirySeen then
+        m.resignFailures = m.resignFailures + 1
+        return
+    end if
+    ' The same admission gates the Show() build rode (the MJ-19 TLS law +
+    ' the MN-24 scheme law, through the RT-092 pair-spelling gate). A
+    ' refused re-mint keeps the CURRENT stream playing untouched — the
+    ' bound may still be minutes away; the reactive arm owns the rest.
+    if PlayHlsUrlRefused(newUrl) then
+        m.resignFailures = m.resignFailures + 1
+        print "OnResignResponse: re-minted url refused by the admission law, keeping the live stream"
+        return
+    end if
+    if m.videoPlayer = invalid then return
+    fmt = m.directStreamFormat
+    if fmt = invalid or fmt = "" then return
+    ' Preserve the playhead across the source swap — the OnQualitySelected
+    ' law: seed the resume machinery and re-base the progress throttle
+    ' onto the carried position; the report-the-next-tick sentinel lands
+    ' where the seek is applied (OnPlayerStateChange's resume block,
+    ' S-roku-27), not here.
+    currentPos = m.videoPlayer.position
+    if currentPos > 0 then
+        m.resumeSeconds = currentPos
+        m.resumeApplied = false
+        m.lastReportedPosition = currentPos
+    end if
+    ' Arm the switch guard BEFORE the content reassignment (S-roku-018):
+    ' the firmware's transient "stopped" must not tear the session down.
+    m.switchingQuality = true
+    stream = CreateObject("roSGNode", "ContentNode")
+    stream.url = newUrl
+    stream.streamformat = fmt
+    ' [S-roku-42] The sidecar subtitle set rides the SAME content node the
+    ' swap builds — the menu is stream-url agnostic, so a re-sign must not
+    ' silently drop the viewer's subtitle track (the PlayHls twin law).
+    sidecars = SidecarSubtitleTrackList(m.subtitleTracks, GetServerUrl())
+    if sidecars.Count() > 0 then stream.subtitleTracks = sidecars
+    m.videoPlayer.content = stream
+    m.videoPlayer.control = "play"
+    m.isPlaying = true
+    ' Re-stamp the ledger from the fresh mint: the next bound and the new
+    ' TTL anchor (the clock now, since this is the moment the fresh exp
+    ' was minted server-side), and the failure streak ends with the
+    ' success.
+    m.signedExpirySeen = newExpiry
+    clock2 = CreateObject("roDateTime")
+    m.signedExpiryAnchor = clock2.AsSeconds()
+    m.resignFailures = 0
+    print "OnResignResponse: direct-play URL re-signed proactively, new expiry=" newExpiry
 end sub
 
 sub OnBackPressed()
@@ -1968,6 +2208,15 @@ sub ClosePlayer()
         m.trickplayTask.UnObserveField("response")
         m.trickplayTask = invalid
     end if
+
+    ' [S-roku-052 phlix-roku-059] Pair the re-mint task's Init observer the
+    ' same way: a teardown that leaves the latch or observer behind lets a
+    ' late getItem answer swap the content of a scene that is already gone.
+    if m.resignTask <> invalid then
+        m.resignTask.UnObserveField("response")
+        m.resignTask = invalid
+    end if
+    m.resignInFlight = false
 
     ' Clean up skip button - unobserve skipRequested field
     if m.skipButton <> invalid then

@@ -771,6 +771,90 @@ function AbsolutizeStreamUrl(originUrl as Dynamic, streamUrl as Dynamic) as Stri
     return ""
 end function
 
+' [S-roku-052 phlix-roku-059] Read the minted expiry off a signed media URL.
+' The server signer (phlix-server src/Auth/SignedUrl.php) mints every media
+' stream URL with a bounded "?exp=<unix-seconds>&sig=..." tail - default
+' 21600 s (6 h, SignedUrl::DEFAULT_TTL), PHLIX_SIGNED_URL_TTL env override.
+' The client never hardcodes that bound: it reads the exp the wire ITSELF
+' carries, so an operator who shortens or lengthens the TTL needs no client
+' change. Answers 0 - "no expiry on the wire" - for every shape it cannot
+' vouch for: no query, no exp pair, a non-digit or empty value, a value
+' longer than 12 digits (beyond Float custody), zero, and foreign wire
+' shapes (invalid / non-String). 0 is the caller's silence sentinel: the
+' proactive leg stays off and playback rests on the existing reactive
+' error -> transcode-fallback arm. Accepts BOTH String spellings (the
+' RT-092 pair law: JSON-parsed wire strings arrive boxed "roString" on
+' device, the headless harness boxes hand-built strings "String"). The
+' return is Dynamic because every consumer only compares the value
+' numerically (the CacheNowSeconds idiom) - a Float-to-typed-integer return
+' coercion is a measured brs crash family, so no coercion happens here.
+' Pure.
+function SignedUrlExpiry(url as Object) as Dynamic
+    if url = invalid then return 0
+    if type(url) <> "String" and type(url) <> "roString" then return 0
+    s = url.Trim()
+    q = InStr(1, s, "?")
+    if q <= 0 then return 0
+    query = Mid(s, q + 1)
+    ' A fragment (media URLs carry none, but the parse must not be fooled
+    ' by a hostile shape) ends the query.
+    f = InStr(1, query, "#")
+    if f > 0 then query = Left(query, f - 1)
+    digits = "0123456789"
+    for each pair in query.Split("&")
+        e = InStr(1, pair, "=")
+        if e > 0 and LCase(Left(pair, e - 1)) = "exp" then
+            v = Mid(pair, e + 1)
+            if v = "" then return 0
+            ' A duplicate exp is the EARLIER answer's problem, not this
+            ' parse's: first pair wins, which is the conservative expiry.
+            if Len(v) > 12 then return 0
+            for i = 1 to Len(v)
+                if InStr(1, digits, Mid(v, i, 1)) = 0 then return 0
+            end for
+            expiry = Val(v)
+            if expiry <= 0 then return 0
+            return expiry
+        end if
+    end for
+    return 0
+end function
+
+' True when a signed URL's lifetime has burned into the refresh margin:
+' the proactive leg's whole decision, as a truth table nobody has to
+' re-derive at the call site. exp <= 0 (no expiry on the wire) is never
+' due; an unreadable clock (nowSec <= 0) is never due - the leg must not
+' fire on a machine whose time is not trustworthy; otherwise due when the
+' remaining lifetime is under marginSec. A NEGATIVE remainder (already
+' past the bound) is due too: beating the reactive arm to a re-mint is
+' still the better outcome. Pure.
+function SignedUrlRefreshDue(exp as Dynamic, nowSec as Dynamic, marginSec as Integer) as Boolean
+    if exp = invalid or nowSec = invalid then return false
+    if exp <= 0 then return false
+    if nowSec <= 0 then return false
+    return (exp - nowSec) < marginSec
+end function
+
+' [S-roku-052 phlix-roku-059] The proactive-refresh margin for a minted
+' lifetime, as a pure truth table: a quarter of the TTL the server ACTUALLY
+' signed (the client derives it from exp-minus-mint-seen, never from a
+' hardcoded guess at the server's config), clamped to [60, 900] seconds.
+' phlix-server SignedUrl::DEFAULT_TTL (21600 s) therefore refreshes 15 min
+' before expiry; a short operator TTL (PHLIX_SIGNED_URL_TTL) still beats its
+' own deadline by a quarter of its length, and a long one never re-mints more
+' than every 15 minutes. 0 (or a foreign shape) answers 0: no bound, no
+' cadence. Int() keeps the answer off the Float-to-typed-Integer coercion
+' wall the harness's EXCLUDED family documents.
+function SignedStreamRefreshMargin(ttlSec as Dynamic) as Integer
+    if ttlSec = invalid then return 0
+    if type(ttlSec) <> "Integer" and type(ttlSec) <> "LongInteger" and type(ttlSec) <> "Float" and type(ttlSec) <> "Double" then return 0
+    if ttlSec <= 0 then return 0
+    margin = ttlSec / 4
+    if margin < 60 then return 60
+    if margin > 900 then return 900
+    return Int(margin)
+end function
+
 ' The path half of a URL: the "?query" and "#fragment" tails are stripped.
 ' "" for invalid, non-String and blank input. Pure.
 function UrlPathOnly(url as Dynamic) as String

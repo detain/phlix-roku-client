@@ -319,6 +319,15 @@ const ALLOWED = [
     // convicted through the injected picker; GenRandomInt rides only the
     // device default arm, which no headless leg touches.
     "MusicQueueLaws",
+    // S-roku-052: the proactive signed-URL re-mint laws (finding roku-059 —
+    // re-sign existed only reactively, so a multi-hour item whose minted
+    // ?exp= bound passed mid-play stalled until the error leg recovered)
+    // are component scope (MaybeRefreshSignedStream/OnResignResponse/
+    // SignedStreamResignBudget) plus the three pure leaves in
+    // source/lib/Utilities.brs (SignedUrlExpiry/SignedUrlRefreshDue/
+    // SignedStreamRefreshMargin, resolved through the source/ index);
+    // seventeenth PlayerScene door entry, per-test runs.
+    "PlayerSceneSignedResign",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -776,6 +785,12 @@ const EXTRA_SOURCES = {
     // door for NormalizeTransportKeyAlias to resolve (the RemoteKeys suite
     // precedent). No name clash between the two files (measured green).
     AudiobookPlayerLaws: ["components/AudiobookPlayerScene.brs", "components/RemoteKeys.brs"],
+    // S-roku-052 door: the proactive re-mint cadence + response arms are
+    // component scope (MaybeRefreshSignedStream/OnResignResponse/
+    // SignedStreamResignBudget); the three pure leaves ride the source/
+    // index (Utilities.brs). Seventeenth PlayerScene entry, one component
+    // per suite (brs refuses duplicate global fns across components).
+    PlayerSceneSignedResign: ["components/PlayerScene.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'

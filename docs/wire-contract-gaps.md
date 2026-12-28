@@ -231,3 +231,56 @@ yet. The client renders only what the wire carries; it never fabricates state.
   audio surface), not a wire change; if the owner ever wants it, that build
   is the card, and this row is where the ledger says why the TV queue stops
   when the screen does.
+
+## Design note DN-5 (phlix-roku-059 / S-roku-052): proactive re-sign of media URLs during long playback — CONFIRMED TTL, direct-play leg SHIPPED, HLS-lane residual DISCLOSED
+
+- **Finding (Low):** URL re-sign existed only reactively (Video error ->
+  transcode-fallback). A multi-hour item whose signed URL expires
+  mid-playback stalled until that error leg recovered. The seat's NOTE
+  gated the work on confirming the minted signed-URL TTL bound first
+  ("unverifiable off-device"); the confirmation came from the SERVER side
+  of the estate instead, which is verifiable on disk: phlix-server
+  `src/Auth/SignedUrl.php` mints every media URL BOUNDED —
+  `DEFAULT_TTL = 21600` s (6 h), `PHLIX_SIGNED_URL_TTL` env override —
+  and the bound rides the wire itself as `?exp=<unix-seconds>`. The
+  client therefore never hardcodes a guess: it reads the `exp` its own
+  answer carries (`SignedUrlExpiry`, `source/lib/Utilities.brs`) and
+  re-mints inside `SignedStreamRefreshMargin` (a quarter of the observed
+  TTL, clamped [60, 900] s) of the bound.
+- **Shipped (direct-play lane):** `PlayerScene` stamps the expiry at the
+  content build, checks it on the position cadence (`MaybeRefreshSigned-
+  Stream` — numeric early-outs, the clock consulted at most every 30 s,
+  never at all when the wire carries no bound), and on due re-fetches
+  `GET /media/{id}` (`MediaItemController` re-mints `stream_url` on every
+  detail read) through a DEDICATED `resignTask` node (the conjoining law
+  the transcodePollTask comment records). The swap rides the proven
+  quality-switch machinery: `switchingQuality` guard armed before the
+  content reassignment (S-roku-018), resume-seed + progress-baseline
+  re-base (S-roku-27), the same MJ-19/MN-24/RT-092 admission gates the
+  original build passed, and the S-roku-42 sidecar subtitle re-attach.
+  A same-or-earlier `exp` (cached answer, server clock oddity) is NOT
+  swapped — an extension must be an actual extension. Three consecutive
+  degraded/uneconomic answers retire the leg silently for the item
+  (`SignedStreamResignBudget`); the reactive error arm still owns
+  recovery, so the pre-step law remains the floor, never worse.
+- **Disclosed residual (HLS/transcode lane, not cured here):** the
+  transcode lane's `master_url`/variant `playlist_url`s are signed per
+  job (phlix-server `TranscodeController::signVariantUrls`), but the
+  MEDIA PLAYLISTS are files on disk whose child segment/variant URIs are
+  baked at generation time with their own expiries — a client re-fetch
+  of the master cannot re-sign the children inside it. Curing that lane
+  is server-side (playlist regeneration or segment-URI window signing),
+  so the client files no blind workaround: the leg deliberately returns
+  early once `m.transcodeAttempted` burns the lane flag, and the
+  multi-hour-HLS case keeps the reactive recovery it always had. If the
+  owner ever wants the HLS lane closed, the card is server-side and
+  lands as an ADD-ONLY contract fact (a TTL/refresh hint on the
+  playback-info response) this row can cite.
+- **Device-unverifiable honesty (the NOTE's other half):** the cadence,
+  the swap seam and the retirement budget ship headless-pinned
+  (`tests/unit/PlayerSceneSignedResign.test.brs`, component door) and
+  bsc-gated, but whether a given firmware re-opens a direct-play mp4
+  gaplessly at the swapped URL is a hardware arm — the same class the
+  quality-switch docs already declare. The worst case off the happy
+  path is one re-buffer at the swap, minutes before a bound that would
+  otherwise have stalled the item outright.

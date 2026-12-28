@@ -17281,7 +17281,15 @@ CREATE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*CreateObject\(\s*"roSGNode
 # owning m.top.Append keeps the per-file per-variable equality leg exact,
 # and the census is re-derived from the measured red (found 70) in this
 # same commit.
-EXPECTED_CREATE_SITES = 70
+# [S-roku-052 phlix-roku-059] rotation 70 -> 71: PlayerScene.brs Init adds
+# one ApiTask creation site (the proactive signed-URL re-mint's DEDICATED
+# resignTask node - the conjoining law the transcodePollTask comment
+# records keeps the fire-and-forget re-fetch off the shared up-next/
+# session lane); its owning m.top.Append plus the paired ClosePlayer
+# unobserve keep the per-file per-variable equality leg exact, and the
+# census is re-derived from the measured red (found 71) in this same
+# commit.
+EXPECTED_CREATE_SITES = 71
 
 brs_files = []
 for root in ("components", "source"):

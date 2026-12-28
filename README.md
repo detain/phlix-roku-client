@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **74 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **75 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 74 rooibos suites, one *.test.brs per module
+├── unit/                                   # 75 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── AdminSummaryLaws.test.brs  # admin-summary wire-enum laws (finding phlix-roku-016): frozen user-status/scan-status/scan-type enums, String-only membership gates, label-KEY maps with "" outside the enum, yes/no verdict rows (S-roku-015)
 │   ├── ApiClient.test.brs
@@ -577,6 +577,7 @@ tests/
 │   ├── PlayerSceneRungMiniMaster.test.brs  # pinned quality consumes the rung's mini-master index (playlist_url, verbatim / path-scoped-derived): the bare -an rung plays silent; the index is the only audio announcement (S-roku-003)
 │   ├── PlayerSceneAccessUnlock.test.brs  # access-schedule PIN unlock + stream-limit backoff (finding roku-036): wire-resolved active row, shape law before the verify, verdict table after it, grant through the one custody point, late-answer belt, named 10s x 3 driver every exit stops, BACK unwinds the ceremony first (S-roku-032)
 │   ├── PlayerSceneTrickplay.test.brs  # trickplay scrub legs on the real GET /media/{id}/trickplay route (S-roku-12)
+│   ├── PlayerSceneSignedResign.test.brs  # proactive signed-URL re-mint (finding roku-059, S-roku-052): the exp parse off the wire, the due truth table, the quarter-TTL margin clamp, the cadence matrix (inert without a bound / off the transcode lane / busy latch / last-minute tail / 30s floor / retirement budget), and the swap arms — an extended mint rides the quality-switch seam, a foreign id / same-or-earlier bound / degraded answer each decline silently (S-roku-052)
 │   ├── PlayerSceneSyncPlayInbound.test.brs  # SPEC §3 inbound consumption laws: roster dict/array normalize, typing self-expiry, queue snapshot, nudge seek law + cooldown, host-transfer crown relay (S-roku-36b)
 │   ├── PlayerSceneSyncPlayOutbound.test.brs  # SPEC §3 outbound sender half: composer joined-gate, typing edge latch + idle retract, send/cancel/fold custody, chrome resting math (S-roku-36c)
 │   ├── PlaylistSceneRoutines.test.brs  # playlist create/rename/delete request shapes + action-gate laws via the collections alias surface (S-roku-40)
