@@ -449,7 +449,7 @@ printf 'user = "rokudev:%s"\ndigest\nurl = "http://192.168.1.100/plugin_install"
 
 ### Unit Tests
 
-Unit tests live in `tests/unit/` — **75 rooibos unit suites** at time of writing, one
+Unit tests live in `tests/unit/` — **77 rooibos unit suites** at time of writing, one
 `*.test.brs` file per module. The full listing is the **Test Structure** block below;
 Check 62 pins this count and the listing to the shipped tree, so a re-drift reddens CI.
 
@@ -533,7 +533,7 @@ moment this block and the tree disagree, in either direction):
 
 ```
 tests/
-├── unit/                                   # 75 rooibos suites, one *.test.brs per module
+├── unit/                                   # 77 rooibos suites, one *.test.brs per module
 │   ├── AdminScanRoutines.test.brs
 │   ├── AdminSummaryLaws.test.brs  # admin-summary wire-enum laws (finding phlix-roku-016): frozen user-status/scan-status/scan-type enums, String-only membership gates, label-KEY maps with "" outside the enum, yes/no verdict rows (S-roku-015)
 │   ├── ApiClient.test.brs
@@ -559,6 +559,8 @@ tests/
 │   ├── HubRelayOriginLaw.test.brs
 │   ├── LibrarySceneRoutines.test.brs
 │   ├── ListTaskCaptionBelt.test.brs  # guide/recording/channel row caption boxed belt (finding roku-005, S-roku-005): TextOrEmpty titles / IsBoxedNumber times before FormatUnixTime's typed crossing, the String compares and the plus-concat; hostile-shape convictions + native no-regression legs headless (S-roku-005)
+│   ├── LivePlayerKeys.test.brs  # live-player affordance laws (finding roku-053, S-roku-046): the pure key map (LivePlayerKeyArm — Back/channelup/channeldown/arrows/info armed, the transport + OK arms convicted UNARMED per the S-roku-55 refusal law), the wrapping zap arithmetic (LivePlayerChannelStep, boxed-operand refusals) and the INFO detail composer (LiveTvProgramDetailText, title/window/description belts); pure source/lib laws, no door
+│   ├── LivePlayerSceneKeys.test.brs  # live-player dispatcher door (finding roku-053, S-roku-046): the scene's own OnKeyEvent raises the parent's step/info signals, Back keeps Teardown + requestClose, releases never fire, unarmed keys bubble (handled=false, nothing raised), the alias boundary is consulted and ShowProgramInfo lands the answer on the status label; first LivePlayerScene door entry (+ components/RemoteKeys.brs)
 │   ├── LiveTvLaws.test.brs  # live-tv DVR laws: playback target, delete-id gate, schedule bodies, task write-guard, deletable table (S-roku-39)
 │   ├── PanelStack.test.brs
 │   ├── PhlixApp.test.brs
@@ -806,6 +808,20 @@ deliberately absent from the server manifest.
 | Up | Open/close the **video quality picker** (Auto + each ABR rung the current transcode advertises, server-advertised; shows Auto-only when there's no ladder). While the overlay is open, Back/Up close it and the list owns Up/Down/Select. |
 | Down | Open/close the **Settings** panel (**Audio** / **Subtitles** track selection). Selecting a row opens the track list (or an empty-state message); Back/Down close the panel. |
 | Skip Button | Skip intro/outro section (shown automatically during marker ranges) |
+
+**Live TV plays by different rules (S-roku-046, finding phlix-roku-053).** The table above
+describes the VOD `PlayerScene` surface. On the dedicated **LivePlayerScene** there is no
+position to move, so the transport keys (`Select/Play`, `Pause`, `Left`, `Right`, `Rewind`,
+`Fast Forward`, `Replay`) are deliberately **not armed** — they stay with the `Video` node's
+native firmware handling and the channel consumes nothing. What the live surface does answer:
+`Back` (stop + close), `Channel Up`/`Channel Down` **and** the `Up`/`Down` arrows (zap to the
+next/previous channel in the list, WRAPPING at both ends, re-tuned over the same
+`getChannelStreamUrl` hop a row select drives), and `Info` (the program the EPG says is airing
+on this channel — title, its own start–end window and description — shown on the status line).
+The key set is the pure map `LivePlayerKeyArm` in `source/lib/LiveTvLaws.brs`, pinned headless
+by `tests/unit/LivePlayerKeys.test.brs` and `tests/unit/LivePlayerSceneKeys.test.brs`; which
+spelling a given remote actually sends for a channel change is a device question, so both are
+armed (see the §3.8 could-not-verify clause in `docs/certification.md`).
 
 ### Seek Interval Convention
 

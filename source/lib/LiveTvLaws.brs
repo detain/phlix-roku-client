@@ -335,3 +335,140 @@ function LiveTvFamilyMenu() as Object
         { key: "seriesrules_title", scene: "SeriesRulesScene" }
     ]
 end function
+
+' =========================================================================
+' [S-roku-046 phlix-roku-053] The LIVE PLAYER affordance map, the channel-
+' step arithmetic and the INFO detail line, PURE.
+'
+' The live player shipped as a video wall with one exit: OnKeyEvent armed
+' Back and nothing else, so a viewer mid-channel could not leave the channel
+' they were shown. The finding's own fix names the two affordances the
+' server live API can actually ANSWER — channel up/down (the roster the list
+' screen already holds, each row re-tuned through the existing
+' getChannelStreamUrl op) and INFO (the airing row of the existing
+' getGuideWindow read) — and the seat's NOTE keeps the on-device feel of the
+' result device-gated. What is host-verifiable is the MAP and the arithmetic,
+' so both live here as data-shaped laws and every arm is convicted in
+' tests/unit/LivePlayerKeys.test.brs; the scene handlers stay thin
+' dispatchers that cannot drift from them silently.
+'
+' NO Translate() and NO node access: the catalog path crashes the headless
+' interpreter (the module law above), so the scenes compose copy around
+' these verdicts.
+' =========================================================================
+
+' The live-player key map: a key that has arrived (already folded through
+' components/RemoteKeys.brs, the S-roku-55 boundary law) answers the NAME OF
+' THE ARM it drives, and every other key answers "" — which is the scene's
+' instruction to return handled=false and let the press keep bubbling,
+' exactly as an unlisted key always has.
+'
+' Arming law: a key is armed only when it has a referent the server can
+' answer. `up`/`down` ride the same arms as the dedicated
+' `channelup`/`channeldown` keys because a full-screen live surface owns no
+' list for the arrows to move and the finding names the arrows as the zap
+' keys. play/pause/rewind/fastforward/replay/left/right are NOT armed: a live
+' tuner stream has no position to move (the finding's own Roku-inherent-
+' unsupported half), so the Video node keeps whatever native handling
+' firmware gives them rather than the channel faking a seek. `OK`/`options`
+' is NOT armed either — this scene owns no dialog to open, and inventing
+' semantics the handlers never chose is the S-roku-55 refusal law.
+'
+' Lowercase-keyed for the same reason RemoteKeys.brs is: BrightScript `=` is
+' CASE-SENSITIVE (the case-insensitive operator is `like`) and the documented
+' RSG key families dispatch these names in fixed lowercase, so a mixed-case
+' spelling is not a key any documented path emits and passes through unarmed.
+function LivePlayerKeyArm(key as String) as String
+    if key = "back" then return "back"
+    if key = "channelup" then return "channelup"
+    if key = "up" then return "channelup"
+    if key = "channeldown" then return "channeldown"
+    if key = "down" then return "channeldown"
+    if key = "info" then return "info"
+    return ""
+end function
+
+' Channel-zap arithmetic over the roster the list screen holds: answer the
+' index `delta` rows from `index`, WRAPPING at either end — the live-TV
+' posture, channel up from the last row lands on the first, so the viewer is
+' never parked against the end of the list. Only a single-row step is in
+' contract (one press is one channel; the map above mints nothing else), so a
+' `delta` of 0 or |delta| > 1 is a caller bug and answers invalid rather than
+' inventing a multi-zap nobody asked for. invalid is also the answer for an
+' empty roster, an index the roster does not have (the list re-loaded under
+' the open player) and any boxed-wrong operand — every refusal is the scene's
+' instruction to do nothing, never to guess a channel.
+'
+' The answer is the AA { index: <row> }, the same shape LiveTvGuideWindow
+' above mints: a bare number crossing an `as Object` return arrives boxed as
+' roInt, which the headless oracle cannot compare against an intrinsic
+' literal — the AA member is intrinsic on both interpreters, so the pin
+' convicts the VALUE instead of tripping over the boxing.
+function LivePlayerChannelStep(index as Object, delta as Object, count as Object) as Object
+    if not IsBoxedNumber(index) then return invalid
+    if not IsBoxedNumber(delta) then return invalid
+    if not IsBoxedNumber(count) then return invalid
+
+    n = Int(count)
+    if n <= 0 then return invalid
+
+    i = Int(index)
+    if i < 0 or i >= n then return invalid
+
+    shift = Int(delta)
+    if shift = 0 or shift > 1 or shift < -1 then return invalid
+
+    nxt = i + shift
+    ' One pass each way is the whole wrap once |step| = 1 and n >= 1, both
+    ' proved above. BrightScript has no signed-safe modulo idiom this module
+    ' ships (and `Mod` follows the dividend's sign), so the end arm is spelled
+    ' out instead of folded into an operator nobody else here uses. The local
+    ' is named `shift`, never `step`: `step` is a reserved word here (the
+    ' `for ... step` clause) and brs rejects it as an identifier.
+    if nxt < 0 then nxt = nxt + n
+    if nxt >= n then nxt = nxt - n
+    return { index: nxt }
+end function
+
+' The INFO detail line for an airing program row, composed from the row's OWN
+' fields: "<title>  <start>-<end>", with the row's description on the tail
+' when it carries one. No catalog copy is minted here — the whole line is
+' server data, which is also what keeps CHECK-19's hardcoded-string law over
+' the rendering scene satisfied by the scene that shows it. Every field rides
+' the caption belt's own gates: TextOrEmpty for the display strings (a
+' boxed-number title never reaches the label write — the row answers "" and
+' the scene composes its honest line instead), IsBoxedNumber before
+' FormatUnixTime's typed crossing — the S-roku-005 lesson. A row with no
+' speakable title answers "": the scene then reports the honest "nothing is
+' airing" line it already ships rather than blanking the label in silence.
+function LiveTvProgramDetailText(program as Object) as String
+    if type(program) <> "roAssociativeArray" then return ""
+
+    title = ""
+    if program.DoesExist("title") then title = TextOrEmpty(program.title)
+    if title.trim() = "" then return ""
+    line = title.trim()
+
+    startText = ""
+    if program.DoesExist("start_time") and IsBoxedNumber(program.start_time) then
+        startText = FormatUnixTime(program.start_time)
+    end if
+    endText = ""
+    if program.DoesExist("end_time") and IsBoxedNumber(program.end_time) then
+        endText = FormatUnixTime(program.end_time)
+    end if
+
+    if startText <> "" then
+        if endText <> "" then
+            line = line + "  " + startText + "-" + endText
+        else
+            line = line + "  " + startText
+        end if
+    end if
+
+    desc = ""
+    if program.DoesExist("description") then desc = TextOrEmpty(program.description)
+    if desc.trim() <> "" then line = line + "  " + desc.trim()
+
+    return line
+end function

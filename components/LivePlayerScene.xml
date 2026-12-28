@@ -7,13 +7,29 @@
 <component name="LivePlayerScene" extends="Scene">
     <interface>
         <field id="requestClose" type="boolean" alwaysNotify="true" />
+        <!-- [S-roku-046 phlix-roku-053] The affordance signals. The player
+             owns the picture, NOT the channel roster or the tune chain — its
+             parent LiveTvScene holds both — so a zap press and an INFO press
+             are raised as observed fields and answered by that parent, the
+             same direction the requestClose contract already runs.
+             requestChannelStep carries the DELTA (+1 up / -1 down) and
+             alwaysNotify is load-bearing: two presses in the same direction
+             write the same integer, and without it the second is silent. -->
+        <field id="requestChannelStep" type="integer" alwaysNotify="true" />
+        <field id="requestProgramInfo" type="boolean" alwaysNotify="true" />
         <function name="LoadStream" />
+        <function name="ShowProgramInfo" />
     </interface>
 
     <script type="text/brightscript" uri="pkg:/source/lib/Storage.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Utilities.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/ApiClient.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/AppContext.brs" />
+    <!-- The pure affordance map + detail composer (S-roku-046), and the
+         legacy/ECP alias normalizer consumed at the OnKeyEvent boundary
+         (S-roku-55). A component scope does NOT auto-include pkg:/source. -->
+    <script type="text/brightscript" uri="pkg:/source/lib/LiveTvLaws.brs" />
+    <script type="text/brightscript" uri="pkg:/components/RemoteKeys.brs" />
     <script type="text/brightscript" uri="pkg:/components/LivePlayerScene.brs" />
 
     <children>

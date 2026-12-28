@@ -107,16 +107,67 @@ sub Teardown()
     end if
 end sub
 
+' [S-roku-046 phlix-roku-053] The live surface is no longer a video wall with
+' one exit. The key set is DATA, not an inline ladder: LivePlayerKeyArm() in
+' source/lib/LiveTvLaws.brs owns which key drives which arm and every headless
+' conviction sits there (tests/unit/LivePlayerKeys.test.brs), so the map cannot
+' drift from what the tests pin. This handler stays a thin dispatcher.
+'
+' The boundary law from S-roku-55 is honoured first: legacy/ECP alias
+' spellings fold through NormalizeTransportKeyAlias (components/RemoteKeys.brs,
+' included by this component's XML) before the arms, so an alias-delivering
+' remote or ECP client drives the same code.
+'
+' What the arms DO: Back is untouched behaviour (Teardown + requestClose).
+' channelup/channeldown (and the arrows, which this full-screen surface has no
+' list to spend them on) raise a STEP REQUEST on the parent — the roster and
+' the tune chain live in LiveTvScene, which is the only place that has ever
+' held the channel list, so the player asks rather than growing a second
+' source of truth. info asks the same parent for the airing program and the
+' answer lands on this scene's own status line.
+'
+' An unarmed key returns handled=false exactly as it always did, so the press
+' keeps bubbling. play/pause/rewind/fastforward/replay/left/right are
+' deliberately NOT armed: a live tuner stream has no position to move — the
+' finding's own Roku-inherent-unsupported half — and the Video node keeps
+' whatever native handling firmware gives it. Minting a fake seek here would
+' be the S-roku-55 invention the refusal law forbids.
+'
+' DEVICE HONESTY (the seat's NOTE gate): the map and the arithmetic are
+' headless-pinned; whether a real stick delivers channelup/channeldown (vs
+' only the arrows) and how the tuner answers a re-tune cannot be confirmed off
+' a build box, so the on-device feel of the result stays device-confirmed.
 function OnKeyEvent(key as String, press as Boolean) as Boolean
     handled = false
+    arm = LivePlayerKeyArm(NormalizeTransportKeyAlias(key))
 
     if press then
-        if key = "back" then
+        if arm = "back" then
             Teardown()
             m.top.requestClose = true
+            handled = true
+        else if arm = "channelup" then
+            m.top.requestChannelStep = 1
+            handled = true
+        else if arm = "channeldown" then
+            m.top.requestChannelStep = -1
+            handled = true
+        else if arm = "info" then
+            m.top.requestProgramInfo = true
             handled = true
         end if
     end if
 
     return handled
 end function
+
+' Interface fn: the parent's answer to an info request, landing on this
+' scene's own status label (the viewer is looking at the picture, not at the
+' list behind it). An empty line clears the label rather than printing a
+' placeholder. Coerced through the same belt the rest of this file uses so a
+' boxed payload can never Type-mismatch the label write.
+sub ShowProgramInfo(text as String)
+    line = text
+    if line = invalid then line = ""
+    SetStatus(line)
+end sub

@@ -328,6 +328,26 @@ const ALLOWED = [
     // SignedStreamRefreshMargin, resolved through the source/ index);
     // seventeenth PlayerScene door entry, per-test runs.
     "PlayerSceneSignedResign",
+    // S-roku-046: the LIVE PLAYER affordances (finding roku-053 — the scene
+    // armed Back only, so the surface was a video wall with an exit) are
+    // pure laws in source/lib/LiveTvLaws.brs: LivePlayerKeyArm (which key
+    // drives which arm, with the transport/OK arms convicted UNARMED — the
+    // S-roku-55 refusal law), LivePlayerChannelStep (the wrapping zap
+    // arithmetic) and LiveTvProgramDetailText (the INFO line, composed from
+    // the guide row's own fields). An indexed module, no component door (the
+    // MusicQueueLaws/LiveTvLaws precedent) — the scenes stay thin
+    // dispatchers over these verdicts, and the seat's NOTE gate keeps the
+    // on-device feel of the result device-confirmed.
+    "LivePlayerKeys",
+    // S-roku-046 (second entry, same finding): the player's OWN dispatcher —
+    // the file the finding cited for "OnKeyEvent handles Back only" — is
+    // component scope (components/LivePlayerScene.brs), so it rides the door
+    // plus components/RemoteKeys.brs for the alias map its handler consults
+    // at the boundary (the AudiobookPlayerLaws precedent: two entries, no
+    // name clash between those two files, measured). Convicts the raise-a-
+    // signal behaviour, the release guard, the unarmed transport keys and the
+    // ShowProgramInfo answer sink — legs the pure-map suite above cannot run.
+    "LivePlayerSceneKeys",
 ];
 // Suites kept off the headless list and why (measured, not assumed — each
 // entry was run and its crash reason recorded in the W-min91 fixlog).
@@ -791,6 +811,12 @@ const EXTRA_SOURCES = {
     // index (Utilities.brs). Seventeenth PlayerScene entry, one component
     // per suite (brs refuses duplicate global fns across components).
     PlayerSceneSignedResign: ["components/PlayerScene.brs"],
+    // S-roku-046 door: the live player's OnKeyEvent dispatcher + its
+    // ShowProgramInfo sink are component scope (components/LivePlayerScene.brs);
+    // the second entry is the PURE alias map the handler normalizes through
+    // before the arms (brs's symbol index covers source/ only — the
+    // AudiobookPlayerLaws/RemoteKeys precedent). First LivePlayerScene entry.
+    LivePlayerSceneKeys: ["components/LivePlayerScene.brs", "components/RemoteKeys.brs"],
 };
 // [S-roku-37 r4 fix] Completion sentinel: a sub that aborts mid-body (brs
 // silent typed-boundary abort, r5 MAJOR-1) never prints its 'Name passed'
