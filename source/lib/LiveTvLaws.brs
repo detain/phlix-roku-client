@@ -299,3 +299,39 @@ function SeriesRuleDeleteIdText(rule as Object) as String
     if text.trim() = "" then return ""
     return text
 end function
+
+' [S-roku-012 phlix-roku-012] The live-family ROSTER, pure.
+'
+' The owner ruling for this row ratifies that Live TV / Guide / Recordings /
+' Series Rules reach MEMBERS, not just admins. Three of those four surfaces
+' had exactly one creator in the whole channel - the Admin menu - and the
+' Admin menu itself sat behind the client's own is_admin reveal, so a
+' non-admin profile could not reach the live family at ANY depth. The roster
+' is the door the Home Live TV hop carries for every profile: one entry per
+' surface, each a {key, scene} pair where `key` is a CATALOG KEY THE SET
+' ALREADY SHIPS (common.live_tv, common.tv_guide, common.recordings,
+' seriesrules.title - this landing mints NOTHING, so CHECK-93 R3's leaf
+' census and the v1.50.0 version pins hold) and `scene` is the roSGNode type
+' to create.
+'
+' Order is the dialog's button order and is LAW, not decoration (the headless
+' pin asserts the exact sequence, and the scene walks it by index).
+' Entitlement is NOT decided here: this roster answers "what can the viewer
+' open", the server answers "what may they read or write". The read routes
+' ride the admin group this client vendored, so a member who opens a surface
+' meets the server's own refusal envelope and the scene reports it through
+' the honest copy it already ships ("Live TV unavailable") - the ratified
+' interim posture. Writes (POST/DELETE recordings + series rules) stay on the
+' admin routes because that IS what the server enforces: every live mutation
+' is AdminMiddleware-gated server-side.
+'
+' NO Translate() (the catalog path crashes the headless interpreter): the
+' scene composes copy around this verdict, exactly as its siblings do.
+function LiveTvFamilyMenu() as Object
+    return [
+        { key: "common_live_tv", scene: "LiveTvScene" }
+        { key: "common_tv_guide", scene: "GuideScene" }
+        { key: "common_recordings", scene: "RecordingsScene" }
+        { key: "seriesrules_title", scene: "SeriesRulesScene" }
+    ]
+end function

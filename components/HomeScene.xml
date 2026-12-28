@@ -14,6 +14,11 @@
          idiom), so HomeScene must declare it or GetToastManager is out of
          scope (BS1140). -->
     <script type="text/brightscript" uri="pkg:/source/lib/ToastManager.brs" />
+    <!-- [S-roku-012 phlix-roku-012] the Home Live TV hop's sibling roster is a
+         pure law in source/lib, and a component scope does NOT auto-include
+         pkg:/source - without this line LiveTvFamilyMenu() is an unresolved
+         symbol (BS1140) in HomeScene.brs. -->
+    <script type="text/brightscript" uri="pkg:/source/lib/LiveTvLaws.brs" />
     <script type="text/brightscript" uri="pkg:/components/HomeScene.brs" />
     <children>
         <!-- Header -->

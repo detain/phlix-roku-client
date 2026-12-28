@@ -835,14 +835,24 @@ at the ends — never wraps):
 - **Settings** — open the settings screen: account/logout, profile switching (`Settings → Profiles`,
   S-roku-10b), server URL, playback preferences,
   captions mode, notifications, clear watch history, and PiP. Every user gets it — the walk steps into Settings
-  from both sides (Playlists ↔ Settings, and for admins Settings ↔ Live TV), and for non-admins the chain
-  simply ends there.
-- **Live TV** — shown **only for admin users** (revealed on the same `GET /auth/me` proof of `is_admin` as
-  Admin, hidden by default). Opens the Live TV channel list directly, skipping the Admin-menu hop; the Admin
-  menu keeps its row as the longer route. Non-admins never see it and the walk never steps onto it.
+  from both sides (Playlists ↔ Settings ↔ Live TV), and the chain only ends at Live TV for a profile whose
+  session the server has not confirmed yet (the entry appears one `GET /auth/me` round-trip after boot).
+- **Live TV** — shown for **every signed-in profile**, member or admin. It ships hidden and is revealed on the
+  `GET /auth/me` **proof of session** (the ok answer), never on the `is_admin` flag: the owner ruling behind
+  phlix-roku-012 ratifies that Live TV / Guide / Recordings / Series Rules reach members, so a client-side admin
+  gate on the door is the ratified-away posture. Pressing it opens the live-family menu — **Live TV** (channels),
+  **TV Guide**, **Recordings**, **Series Rules** — through the pure roster `LiveTvFamilyMenu()` in
+  `source/lib/LiveTvLaws.brs`, which is now the member's only door to the three surfaces that previously had the
+  Admin menu as their sole creator. The Admin menu keeps its four rows as the longer route for admins. What a
+  given profile may actually READ or WRITE is the server's answer, not the client's: every live read and write
+  this client issues rides the `/admin/livetv/*` group the vendored route manifest carries, so an entitled member
+  gets the surface and a member the server refuses gets the refusal envelope rendered through the honest copy the
+  scenes already ship ("Live TV unavailable", "Could not schedule recording"). The walk steps onto Live TV through
+  the node's own `.visible` gate (both sides), so focus never lands on a hidden button.
 - **Admin** — shown **only for admin users**. On Home init the app calls `GET /auth/me` and reveals
   the button when the returned user is `is_admin`; for non-admins the button stays hidden and the
-  Right-nav skips it (no dead end / no focus on a hidden node). Opens the read-only admin flow:
+  Right-nav skips it (no dead end / no focus on a hidden node). Live TV is NOT behind this gate — see the
+  Live TV bullet. Opens the read-only admin flow:
   `Home → Admin (menu) → Dashboard | Libraries | Users | Live TV | TV Guide | Recordings | Series Rules`.
   The Admin menu has seven rows:
   - **Dashboard** — a read-only stats view (now-playing / storage / recent-activity) in a single list.

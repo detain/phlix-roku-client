@@ -287,3 +287,54 @@ sub TestSeriesRuleDeleteIdTextLaw()
     assertEqual(SeriesRuleDeleteIdText(invalid), "", "no row, no id")
     print "TestSeriesRuleDeleteIdTextLaw passed"
 end sub
+
+sub TestLiveTvFamilyMenuRoster()
+    ' [S-roku-012 phlix-roku-012] The member door's roster, pinned at the pure
+    ' home the scene dialog reads. The owner ruling ratifies that Live TV /
+    ' Guide / Recordings / Series Rules reach MEMBERS: before this commit three
+    ' of the four surfaces had exactly one creator (AdminScene, itself behind
+    ' the client's is_admin reveal), so a non-admin could not reach them at any
+    ' depth. This leg is the headless half of that cure - CHECK-93 R2 pins the
+    ' same four entries statically against the scene's launcher.
+    '
+    ' The assertions are ORDER-EXACT and IDENTITY-EXACT on purpose: the array
+    ' index is the dialog's button index (the scene walks it positionally and
+    ' launches family[index].scene), so a reorder is a UI change and a renamed
+    ' scene is a CreateObject of a node type that does not exist.
+    roster = LiveTvFamilyMenu()
+    assertTrue(roster <> invalid, "the roster answers")
+    assertTrue(type(roster) = "roArray", "the roster is an array the dialog can walk")
+    assertEqual(roster.Count(), 4, "the live family is exactly four surfaces")
+
+    wantKeys = ["common_live_tv", "common_tv_guide", "common_recordings", "seriesrules_title"]
+    wantScenes = ["LiveTvScene", "GuideScene", "RecordingsScene", "SeriesRulesScene"]
+    for i = 0 to roster.Count() - 1
+        entry = roster[i]
+        assertTrue(entry <> invalid, "every roster entry exists")
+        assertTrue(entry.DoesExist("key"), "every entry names its catalog key")
+        assertTrue(entry.DoesExist("scene"), "every entry names its scene")
+        assertEqual(entry.key, wantKeys[i], "roster key at the dialog index")
+        assertEqual(entry.scene, wantScenes[i], "roster scene at the dialog index")
+    end for
+
+    ' The keys are ones the shipped seven catalogs already hold - this landing
+    ' mints NOTHING, so the CHECK-93 R3 leaf census (634 at v1.50.0) rides
+    ' unchanged - and no key repeats: a duplicate would render two dialog
+    ' buttons with the same caption while launching different scenes.
+    seen = {}
+    for each entry in roster
+        assertTrue(entry.key <> "", "every entry speaks a key")
+        assertTrue(not seen.DoesExist(entry.key), "no key is reused across the family")
+        seen[entry.key] = true
+    end for
+    assertEqual(seen.Count(), 4, "four distinct catalog keys, one per surface")
+
+    ' The roster carries NO admin verdict: entitlement is the server's answer
+    ' (the refusal envelope at the route), never a client-side flag baked into
+    ' the door. Nothing here reads is_admin, so a member and an admin get the
+    ' identical four-surface list.
+    fresh = LiveTvFamilyMenu()
+    assertEqual(fresh.Count(), roster.Count(), "the answer is stable, not state-derived")
+    assertEqual(fresh[0].scene, "LiveTvScene", "the first entry is the channel list for every profile")
+    print "TestLiveTvFamilyMenuRoster passed"
+end sub

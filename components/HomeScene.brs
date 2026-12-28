@@ -87,10 +87,14 @@ sub Init()
         m.adminButton.ObserveField("buttonSelected", "OnAdminPressed")
     end if
 
-    ' Live TV entry (header, beside Admin) - MN-3. Same admin-gated reveal law
-    ' as the adminButton: hidden by XML default, shown only on proof of
-    ' is_admin (OnMeResponse). Saves the Admin-menu hop: press opens
-    ' LiveTvScene directly while the menu row stays the longer route.
+    ' Live TV entry (header, beside Admin) - MN-3, member-posture by S-roku-012.
+    ' Hidden by XML default and shown on proof of an authenticated profile
+    ' (OnMeResponse's ok arm) - NOT on proof of is_admin: the owner ruling for
+    ' phlix-roku-012 ratifies that Live TV / Guide / Recordings / Series Rules
+    ' reach members, and the server owns every entitlement behind them. Press
+    ' opens the live-family menu (channels / guide / recordings / series rules)
+    ' so a member reaches all four surfaces; the Admin menu keeps its rows as
+    ' the longer route for admins.
     m.tvButton = m.top.FindNode("tvButton")
     if m.tvButton <> invalid then
         m.tvButton.ObserveField("buttonSelected", "OnTvPressed")
@@ -135,7 +139,9 @@ sub Init()
     ' "search", "forYou", "favorites", "collections", "settings" or "admin"
     ' (default "search"). The walk follows the XML header row's x-order;
     ' Settings sits between Collections and Admin [review roku__gameux C2].
-    ' "admin" is only ever reached when m.isAdmin (the button is otherwise hidden).
+    ' "admin" is only ever reached when m.isAdmin (the button is otherwise
+    ' hidden); "tv" is reached whenever the Live TV entry is shown, which since
+    ' S-roku-012 is every profile whose session the server confirmed.
     m.headerCol = "search"
     m.isAdmin = false
     m.pendingResume = invalid
@@ -162,16 +168,19 @@ sub LoadMe()
     end if
     if m.fetchSpinner <> invalid then m.fetchSpinner.visible = true
 
+    ' serialized chain - one op at a time: never two control="run" outstanding.
     m.apiTask.request = { op: "getMe" }
     m.apiTask.control = "run"
 end sub
 
 sub LoadLibraries()
+    ' serialized chain - one op at a time: never two control="run" outstanding.
     m.apiTask.request = { op: "getLibraries" }
     m.apiTask.control = "run"
 end sub
 
 sub LoadContinueWatching()
+    ' serialized chain - one op at a time: never two control="run" outstanding.
     m.apiTask.request = { op: "getContinueWatching" }
     m.apiTask.control = "run"
 end sub
@@ -335,9 +344,13 @@ sub OnMeResponse(resp as Object)
         ' R7.9: Persist admin state for AdminScene menu filtering
         SetIsAdmin(m.isAdmin)
         if m.isAdmin and m.adminButton <> invalid then m.adminButton.visible = true
-        ' MN-3: the Live TV hop obeys the SAME reveal law as the Admin entry -
-        ' it rides the same proof of is_admin, never a separate decision.
-        if m.isAdmin and m.tvButton <> invalid then m.tvButton.visible = true
+        ' [S-roku-012 phlix-roku-012] MN-3's original law rode the tv hop on the
+        ' SAME proof of is_admin as the Admin entry; the owner ruling ratifies
+        ' the opposite posture - the live family reaches MEMBERS. The reveal now
+        ' rides the getMe PROOF OF SESSION only: any profile the server answered
+        ' for may open the live surfaces, and each one's own read/write routes
+        ' meet whatever the server enforces (the refusal envelope is the gate).
+        if m.tvButton <> invalid then m.tvButton.visible = true
     else
         ' R4 (fail closed): a failed/!ok getMe must NOT leave a previous
         ' SetIsAdmin(true) standing - without proof of is_admin the profile is
@@ -1318,15 +1331,43 @@ sub OnAdminPressed(event as Object)
     scene.SetFocus(true)
 end sub
 
-' Open Live TV directly (MN-3). Only reachable via the tv header button, which
-' ships hidden and is revealed on the same proof of is_admin as the Admin
-' entry. The launch mirrors the AdminScene scene-launch pattern - create,
-' append, wire the close, focus - so the child rides HomeScene's existing
-' OnChildRequestClose removal custody (a scene must never unobserve the field
-' from an arm registered before its own Teardown - the CHECK27 R6 law that
-' very custody docblock states).
+' Open the Live TV family (MN-3 entry, member-posture by [S-roku-012
+' phlix-roku-012]). Reachable via the tv header button, which ships hidden and
+' is revealed on the getMe proof of an authenticated session - since the owner
+' ruling ratifies that the live surfaces reach members, not just admins, this
+' hop is the member's ONLY door to Guide / Recordings / Series Rules (until
+' this commit the Admin menu was their sole creator, so a non-admin could not
+' reach them at any depth). The four surfaces come from the pure roster in
+' source/lib/LiveTvLaws.brs (LiveTvFamilyMenu) and the dialog speaks the keys
+' that catalog already ships - nothing is minted. The launch mirrors the
+' AdminScene scene-launch pattern - create, append, wire the close, focus - so
+' the child rides HomeScene's existing OnChildRequestClose removal custody (a
+' scene must never unobserve the field from an arm registered before its own
+' Teardown - the CHECK27 R6 law that very custody docblock states).
 sub OnTvPressed(event as Object)
-    scene = CreateObject("roSGNode", "LiveTvScene")
+    m.tvFamily = LiveTvFamilyMenu()
+    if m.tvFamily = invalid or m.tvFamily.Count() = 0 then return
+    buttons = []
+    for each entry in m.tvFamily
+        buttons.Push(Translate(entry.key))
+    end for
+    ShowErrorDialog(m.top, Translate("common_live_tv"), Translate("common_select_item"), buttons, OnTvFamilyChoice)
+end sub
+
+' The dialog's answer: index the roster, launch that scene through the four-
+' shape pattern. Payload cleared first so a late second callback can never
+' double-open a child (the LiveTvScene dialog-choice idiom).
+sub OnTvFamilyChoice(index as Integer)
+    family = m.tvFamily
+    m.tvFamily = invalid
+    if family = invalid then return
+    if index < 0 or index >= family.Count() then return
+    entry = family[index]
+    if entry = invalid then return
+    if not entry.DoesExist("scene") or entry.scene = invalid then return
+    if entry.scene = "" then return
+
+    scene = CreateObject("roSGNode", entry.scene)
     m.top.Append(scene)
     scene.ObserveField("requestClose", "OnChildRequestClose")
     scene.SetFocus(true)
@@ -1410,9 +1451,11 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
         ' at the ends (never wrapping). Settings reaches every user, not just
         ' admins — the era chain skipped it, and because these steps return
         ' handled=true the platform spatial fallback never fired to rescue it
-        ' [review roku__gameux C2]. The two admin-only entries (MN-3's Live TV
-        ' and the Admin menu) are only entered when m.isAdmin, so focus never
-        ' lands on a hidden button.
+        ' [review roku__gameux C2]. The Admin entry is admin-only and is only
+        ' entered when m.isAdmin; the Live TV entry is member-visible since
+        ' [S-roku-012 phlix-roku-012] and is entered whenever it is SHOWN -
+        ' both edges gate on the node's own .visible, so focus never lands on a
+        ' hidden button whichever way the reveal has swung.
         ' The header buttons never consume left/right themselves, so they bubble.
         if key = "left" and m.currentRail = "search" then
             ' The tv step is gated on both sides (MN-3): a demotion round can
@@ -1421,7 +1464,7 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
             ' node to another. Failing the gate leaves the key unhandled - the
             ' same posture CHECK29 R4's gated right step into admin already
             ' ships toward.
-            if m.headerCol = "admin" and m.isAdmin and m.tvButton <> invalid then
+            if m.headerCol = "admin" and m.tvButton <> invalid and m.tvButton.visible then
                 m.tvButton.SetFocus(true)
                 m.headerCol = "tv"
                 handled = true
@@ -1471,7 +1514,7 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 m.settingsButton.SetFocus(true)
                 m.headerCol = "settings"
                 handled = true
-            else if m.headerCol = "settings" and m.isAdmin and m.tvButton <> invalid then
+            else if m.headerCol = "settings" and m.tvButton <> invalid and m.tvButton.visible then
                 m.tvButton.SetFocus(true)
                 m.headerCol = "tv"
                 handled = true

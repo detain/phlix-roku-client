@@ -25,8 +25,21 @@
 ' offers a series rule (POST /api/v1/admin/livetv/series-rules). The programs
 ' themselves are NOT playable - the guide carries no media_item_id. All
 ' body/judgement maths lives in source/lib/LiveTvLaws.brs; the verdict lands
-' in the status label (Translate keys, all seven catalogs). AdminScene
-' self-creates + focuses this scene, so it has NO <interface>.
+' in the status label (Translate keys, all seven catalogs).
+'
+' ROUTE POSTURE [S-roku-012 phlix-roku-012]: the WRITE routes above ride the
+' admin group because that is what the server enforces — phlix-server's
+' loadLiveTvAdminRoutes registers every livetv mutation behind
+' AdminMiddleware, and its member group (loadLiveTvMemberRoutes) carries READS
+' ONLY (no POST/DELETE at all). Rotating a write to a member path would put
+' this client on the wire against a route the server does not register, so the
+' admin URIs are the honest mirror and a member who schedules meets the server's
+' own 403 refusal envelope, reported through the failure copy this scene already
+' ships. Reaching THIS scene is no longer admin-gated: the Home Live TV hop
+' reveals it to every signed-in profile (the ratified member posture), and
+' entitlement is the server's answer at the route, never a client-side flag.
+' AdminScene still self-creates + focuses this scene as the longer route for
+' admins, so it has NO <interface>.
 
  sub Init()
     ApplyXmlChrome()

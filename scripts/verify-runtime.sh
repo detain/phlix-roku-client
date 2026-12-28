@@ -14312,7 +14312,7 @@ PYEOF
 echo "$PYOUT"
 [[ $PYRET -eq 0 ]] && echo "  PASS" || VIOLATIONS=1
 
-echo "=== Check 93: the resume rail says where you left off and the admin meets Live TV without the menu hop (MN-2 + MN-3) ==="
+echo "=== Check 93: the resume rail says where you left off and members meet Live TV without the admin hop (MN-2 + MN-3 + S-roku-012) ==="
 # NUMBERING: 93 is the next-FREE leg (92 taken by the batch-21 era, measured
 # on this lane at 562e8a8; 'Check 93'/'CHECK93' appeared nowhere in scripts/,
 # tests/ or docs/ before this commit).
@@ -14330,22 +14330,42 @@ echo "=== Check 93: the resume rail says where you left off and the admin meets 
 # ships. Zero new catalog strings: the percent is numeric chrome and the
 # button title rides the shipped common.live_tv key x7.
 #
+# TRUTH-ROTATION (S-roku-012 phlix-roku-012, owner ruling 2026-12-28 'go'):
+# the MN-3 cure shipped the tv hop as a SECOND admin door, which left the
+# finding's actual complaint standing - Guide / Recordings / Series Rules had
+# exactly one creator (AdminScene) behind the client's own is_admin reveal, so
+# a member reached none of them. The owner ratified the member posture, so R2
+# now pins the OPPOSITE law: the reveal rides the getMe session proof, the
+# walk edges into tv gate on the node's own .visible (never on m.isAdmin - a
+# re-grown admin gate on the reveal or on an edge convicts), and the hop opens
+# the four-surface family through the pure LiveTvFamilyMenu roster. The
+# percent custody (R1), the key census (R3) and the docs pair (R4) are
+# untouched; the hidden-by-default XML posture stays because the reveal is
+# still a getMe round-trip, not a boot-time fact.
+#
 # WHAT IT PINS (fail-loud on unreadable inputs):
 #   R1 percent custody - the builder hands every continue tile its second
 #      description line from ONE function, and that function keeps every
 #      decision the cure made: boxed-type numeric lift on BOTH ticks, the
 #      degenerate-pair refusals, the exact ratio, the 1..100 clamps, the
 #      Str().trim() era idiom and the "%" suffix.
-#   R2 admin-route custody - tvButton ships hidden on the y=36 row in x-order
+#   R2 member-route custody - tvButton ships hidden on the y=36 row in x-order
 #      position six; init wires the observer; OnMeResponse reveals it on the
-#      SAME isAdmin proof as adminButton and hides it in the fail-closed else
-#      branch; OnTvPressed launches LiveTvScene through the four-shape scene
-#      launch with requestClose custody; both walks step settings <-> tv <->
-#      admin with every edge INTO a hidden-by-default entry gated on m.isAdmin
-#      (both sides - a mid-session demotion cannot strand focus by walking it
-#      onto a hidden node); FocusHeaderZone restores tv through its .visible
-#      gate (the CHECK-29 R5 guard family is {admin, tv} since this commit);
-#      ApplyXmlChrome speaks the shipped key; README walks the real chain.
+#      getMe SESSION proof (S-roku-012 owner ruling: the live family reaches
+#      MEMBERS - the isAdmin-gated reveal is the ratified-away posture and a
+#      re-grown `m.isAdmin and m.tvButton` arm convicts) and hides it in the
+#      fail-closed else branch; OnTvPressed opens the four-surface family
+#      through the pure LiveTvFamilyMenu roster (source/lib/LiveTvLaws.brs,
+#      the roster's own four entries pinned here) and OnTvFamilyChoice launches
+#      the chosen scene through the four-shape scene launch with requestClose
+#      custody; both walks step settings <-> tv <-> admin with every edge INTO
+#      tv gated on the node's own .visible (the reveal is session-proof, so
+#      the walk reads visibility, not the admin flag) and every edge INTO admin
+#      gated on m.isAdmin (both sides - a mid-session demotion cannot strand
+#      focus by walking it onto a hidden node); FocusHeaderZone restores tv
+#      through its .visible gate (the CHECK-29 R5 guard family is {admin, tv}
+#      since this commit); ApplyXmlChrome speaks the shipped key; README walks
+#      the real chain.
 #   R3 keyset-held absence law - the cure minted NOTHING, but the census
 #      literal is the CURRENT state and rotates with every later set move:
 #      en_US rides v1.50.0 and all seven ships hold exactly 634 leaf keys (556
@@ -14431,7 +14451,7 @@ else:
 if missing1:
     problems.append("  components/HomeScene.brs - CHECK93 R1: " + "; ".join(missing1) + " (the rail may not lie about where you left off - MN-2)")
 
-# ---- R2 admin-route custody (MN-3) ----------------------------------------------
+# ---- R2 member-route custody (MN-3 + S-roku-012) --------------------------------
 missing2 = []
 XMLS = read("components/HomeScene.xml")
 if XMLS is None:
@@ -14457,8 +14477,10 @@ if HOME:
     if om is None:
         missing2.append("OnMeResponse vanished")
     else:
-        if "if m.isAdmin and m.tvButton <> invalid then m.tvButton.visible = true" not in om:
-            missing2.append("the isAdmin reveal arm for tvButton left - the hop may only ride the SAME proof as the Admin entry")
+        if "if m.tvButton <> invalid then m.tvButton.visible = true" not in om:
+            missing2.append("the session-proof reveal arm for tvButton left - the member door rides the getMe ok proof (S-roku-012 owner ruling: the live family reaches members)")
+        if "m.isAdmin and m.tvButton <> invalid then m.tvButton.visible" in om:
+            missing2.append("the isAdmin-gated reveal for tvButton re-grew - member visibility is the ratified posture; the server's refusal envelope is the gate, not a client-side admin flag")
         hide = om.find("SetIsAdmin(false)")
         tvhide = om.find("m.tvButton.visible = false")
         if hide == -1 or tvhide == -1 or tvhide < hide:
@@ -14467,14 +14489,35 @@ if HOME:
     if otv is None:
         missing2.append("OnTvPressed vanished")
     else:
+        if "LiveTvFamilyMenu()" not in otv:
+            missing2.append("the tv hop no longer opens the live family through the pure roster - the member door must ride LiveTvFamilyMenu, not a scene baked into the handler")
+        if 'ShowErrorDialog(m.top, Translate("common_live_tv")' not in otv:
+            missing2.append("the family dialog does not speak the shipped common_live_tv title (a raw caption CHECK19 convicts; a missing call is a dead hop)")
+    ofc = sub_body(hc, "OnTvFamilyChoice")
+    if ofc is None:
+        missing2.append("OnTvFamilyChoice vanished - the family dialog's answer has no launcher")
+    else:
         for needle, why in (
-            ('CreateObject("roSGNode", "LiveTvScene")', "the direct Live TV scene launch is no longer the destination"),
+            ('CreateObject("roSGNode", entry.scene)', "the choice no longer launches the roster's scene"),
             ("m.top.Append(scene)", "the launch bypasses the append custody"),
             ('scene.ObserveField("requestClose", "OnChildRequestClose")', "the child close signal is unwired (a Back that dies on the floor)"),
             ("scene.SetFocus(true)", "the launched scene never takes focus"),
         ):
-            if needle not in otv:
+            if needle not in ofc:
                 missing2.append(why)
+    LAWS = read("source/lib/LiveTvLaws.brs")
+    lfm = sub_body(LAWS, "LiveTvFamilyMenu") if LAWS is not None else None
+    if lfm is None:
+        missing2.append("LiveTvFamilyMenu vanished from source/lib/LiveTvLaws.brs - the member roster has no pure home")
+    else:
+        for entry in (
+            '{ key: "common_live_tv", scene: "LiveTvScene" }',
+            '{ key: "common_tv_guide", scene: "GuideScene" }',
+            '{ key: "common_recordings", scene: "RecordingsScene" }',
+            '{ key: "seriesrules_title", scene: "SeriesRulesScene" }',
+        ):
+            if entry not in lfm:
+                missing2.append("the live-family roster drifted, losing %s - the member door must open all four surfaces" % entry)
     RIGHT = None
     m = re.search(r'if key = "right" and m\.currentRail = "search" then(.*?)else if key = "down"', hc, re.S)
     LEFT = None
@@ -14492,8 +14535,10 @@ if HOME:
             edge = re.search(r'm\.headerCol = "' + src + r'"([^\n]*)\n\s*m\.' + dst + r'Button\.SetFocus\(true\)\s*\n\s*m\.headerCol = "' + dst + '"', text)
             if edge is None:
                 missing2.append("the %s step %s->%s vanished from the header walk" % (label, src, dst))
-            elif dst in ("tv", "admin") and "m.isAdmin" not in edge.group(1):
+            elif dst == "admin" and "m.isAdmin" not in edge.group(1):
                 missing2.append("the %s step into %s is not gated on m.isAdmin - focus can land on a hidden button" % (label, dst))
+            elif dst == "tv" and "m.tvButton.visible" not in edge.group(1):
+                missing2.append("the %s step into %s is not gated on the node's own .visible - since S-roku-012 the reveal is session-proof, so the walk must read visibility, not the admin flag" % (label, dst))
     fhz = sub_body(HOME, "FocusHeaderZone")
     if fhz is None or not re.search(r'm\.headerCol = "tv" and m\.tvButton <> invalid and m\.tvButton\.visible then\s*\n\s*m\.tvButton\.SetFocus\(true\)', fhz, re.S):
         missing2.append("FocusHeaderZone cannot restore tv through its .visible gate - a grid->header return after a demotion would strand focus on a hidden node")
@@ -14508,7 +14553,7 @@ else:
     if "up to eight buttons" not in README:
         missing2.append("the README header section still counts the row wrong")
 if missing2:
-    problems.append("  components/HomeScene + README - CHECK93 R2: " + "; ".join(missing2) + " (the admin hop must exist, speak, and stay gated - MN-3)")
+    problems.append("  components/HomeScene + README - CHECK93 R2: " + "; ".join(missing2) + " (the member hop must exist, speak, and stay gated - MN-3 + S-roku-012)")
 
 # ---- R3 keyset-held absence law -------------------------------------------------
 missing3 = []
@@ -14555,9 +14600,9 @@ if problems:
         print(line)
     sys.exit(1)
 
-print("  CHECK93: the resume rail says where you left off and the admin meets Live TV")
-print("  in one hop - percent custody, the gated tv walk with hidden-entry law on both")
-print("  sides, the 634-key v1.50.0 absence census, and the docs pair")
+print("  CHECK93: the resume rail says where you left off and members reach Live TV")
+print("  in one hop - percent custody, the visible-gated tv walk with the member reveal")
+print("  law on both sides, the 634-key v1.50.0 absence census, and the docs pair")
 PYEOF
 ) || PYRET=$?
 echo "$PYOUT"
