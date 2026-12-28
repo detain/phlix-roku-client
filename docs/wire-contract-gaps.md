@@ -284,3 +284,76 @@ yet. The client renders only what the wire carries; it never fabricates state.
   quality-switch docs already declare. The worst case off the happy
   path is one re-buffer at the swap, minutes before a bound that would
   otherwise have stalled the item outright.
+
+## Design note DN-6 (phlix-roku-069 / S-roku-060): Roku voice / Deep Leaps integration posture — ADOPTED 2026-12-28 (owner `go`); the launch leg already ships, the title-resolution leg is a named follow-up
+
+- **Question:** finding phlix-roku-069 (Low) reported the platform's
+  remote-first affordances unused — no `DeepLeaps` reference anywhere in
+  `manifest`, `components/` or `source/` — so a viewer saying "Find Phlix…
+  play <title>" on a Roku voice remote has nothing in this channel to land on.
+  The seat framed it as an owner product decision on the GAP reel: adopt Deep
+  Leaps / voice intents, or record the deferral with reasons.
+- **Owner ruling (the dated basis for this row):** `go`, recorded 2026-12-28
+  against `phlix-roku-client::S-roku-060` (owner note n22 of 2026-12-27: bulk
+  go per the launcher recommendation, build-out preference). The posture is
+  therefore ADOPTED, not deferred: voice / Deep Leaps is in scope for this
+  channel.
+- **Premise correction (disk-verified at this landing):** the finding's
+  `grep DeepLeaps|voice = zero` is half stale. `DeepLeaps` is still nowhere on
+  disk, but the voice-remote arms are already named in the code this lane
+  read: the deep-link/voice/ECP reuse guard in `components/DetailScene.brs`
+  (the `[S-roku-37 r3 fix]` comment above the live-scene `LoadItem` re-entry),
+  and the play-on-OK path in `components/DetailScene.brs` (the
+  `[S-roku-01 phlix-roku-001]` arm) that exists precisely because current
+  voice remotes have no Play key — with the same admission in
+  `components/PlayerScene.xml` / `PlayerScene.brs` that Streamliner-era voice
+  remotes ship no crown keys, which is why S-roku-049 added a visible panel
+  picker. What is genuinely absent is the platform registration
+  and a TITLE-shaped intent, not the voice surface as a whole.
+- **What already ships (why the funded work is smaller than the finding
+  assumed):** the channel already speaks the deep-link parameter shape a
+  voice/search launch arrives as. `manifest` declares
+  `supports_input_launch=1` (its own comment carries the platform
+  deep-linking reference), `source/main.brs` gates every inbound id through
+  `ValidateDeepLinkContentId`, and `components/PhlixApp.brs` runs three lanes
+  over that intake: the cold lane (params captured in `Init`,
+  `ProcessDeepLink()` routing `action` `play` / `series` / `season` off the
+  fetched item's media type), the warm lane (`warmDeepLinkSeq` →
+  `OnWarmDeepLinkNotice` → `HandleWarmDeepLink`), and the unauthenticated
+  consent-stash lane (S-roku-033). A launch that arrives WITH a `contentId`
+  already routes to playback; no new handler is needed for it.
+- **What the funded work is:** two halves, and only one of them is repo
+  state. (1) *Client:* resolve an intent that arrives with a title instead of
+  an id. The seam exists and is proven — `ApiClient.search()` →
+  `GET /media?search=<q>` behind the ApiTask `search` op, which is what
+  `SearchScene` already drives. (2) *Platform:* the Roku-side registration
+  that lets voice and Roku Search offer this channel's content at all, plus
+  whatever content metadata Roku asks for there. That is Developer Portal /
+  store-listing state (see `docs/publishing.md`, `docs/certification.md`),
+  unverifiable from any checkout, and no manifest key stands in for it.
+- **Decision for this wave (S-roku-060, est 0):** posture only, docs only.
+  This step ships zero code and zero manifest keys, exactly as its acceptance
+  splits the work — a dated posture row here, and "if funded, deep-link
+  handlers for 'play <title>' land as their own follow-up step". The ruling
+  funds it, so the handlers go to that follow-up instead of riding in on a
+  decision row. Shipping a `[DeepLeaps]`-shaped knob now would be the
+  false-comfort manifest class CHECK 39 exists to convict, and CHECK 87 pins
+  the manifest to documented keys: an unregistered knob reads as integration
+  on a device and does nothing.
+- **Follow-up card (to file, client half):** *voice 'play <title>'
+  resolution.* Read the title-shaped params a voice/search launch delivers
+  through the same cold/warm intake the id-shaped links use; resolve them via
+  the existing `search` op; hand a single unambiguous hit to
+  `ProcessDeepLink`'s `play` route; send a no-hit or multi-hit answer to the
+  surfaces that already exist (`SearchScene` pre-filled with the spoken
+  title, `ShowDeepLinkError()` when nothing usable came back) rather than
+  guessing at an item. The S-roku-033 consent law carries over unchanged — an
+  unauthenticated title intent parks for consent before it can touch
+  playback, never auto-routes under a just-acquired session. The portal-side
+  registration above gates the whole card: until Roku offers the channel, no
+  client handler is reachable.
+- **Not a ticket:** no server field, route or capability is missing. The
+  search leg and the item-fetch leg the deep-link rail rides are already
+  registered and consumed; phlix-roku-069 is a platform-registration gap plus
+  one named client arm, and this row is where the ledger says which is which
+  and when the call was made.
