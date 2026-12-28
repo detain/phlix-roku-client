@@ -63,6 +63,17 @@ sub Init()
     m.results = []
     ' Focus zone: "keyboard" or "results".
     m.zone = "keyboard"
+    ' [S-roku-075 phlix-roku-087] The same non-stale bookkeeping law HomeScene
+    ' takes in its Init: RSG's built-in spatial search can move focus between
+    ' the keyboard and the results rail WITHOUT any OnKeyEvent arm ever
+    ' running, which left m.zone lagging reality by a jump. Observing the
+    ' scene's own focus chain restamps the cache from the tree on EVERY
+    ' movement, ours or the platform's; the explicit writes below stay, so the
+    ' cache is honest between dispatches too. No chain walk is needed here:
+    ' both surfaces are DIRECT children of the Scene and neither holds
+    ' focusable children (Keyboard and PosterGrid manage their cells
+    ' internally), so focusedChild already names the focused node.
+    m.top.ObserveField("focusedChild", "OnTopFocusedChild")
 
     ' Observe our own requestClose so a child can ask us to close.
     m.top.ObserveField("requestClose", "OnChildRequestClose")
@@ -430,6 +441,33 @@ sub Teardown()
     end if
     if m.retryButton <> invalid then
         m.retryButton.UnObserveField("buttonSelected")
+    end if
+    ' [S-roku-075 phlix-roku-087] Paired with the Init registration (the
+    ' ObserveField/UnObserveField law above). This is focusedChild, not
+    ' requestClose: CHECK27 R6 forbids unobserving the field whose dispatch
+    ' routes the teardown itself, and this unhook never runs inside a
+    ' focusedChild arm that matters (the scene is closing).
+    m.top.UnObserveField("focusedChild")
+end sub
+
+' [S-roku-075 phlix-roku-087] Spatial-nav resync. RSG's built-in focus search
+' can hop the cursor between the keyboard and the results rail without any
+' OnKeyEvent arm running, which left m.zone lagging reality by a jump. The
+' observer registered in Init fires on EVERY movement - ours or the
+' platform's - and restamps the cache from the tree. No chain walk is needed
+' (unlike HomeScene): both surfaces are DIRECT children of the Scene and
+' neither holds focusable children - Keyboard and PosterGrid manage their
+' cells internally - so focusedChild already names the focused node. An id
+' outside the two-value vocabulary (retryButton on the failure arm) leaves the
+' cache alone: nothing reads m.zone while another surface holds focus, so the
+' last honest value must not be overwritten with a lie.
+sub OnTopFocusedChild(event as Object)
+    node = m.top.focusedChild
+    if node = invalid then return
+    if node.id = "keyboard" then
+        m.zone = "keyboard"
+    else if node.id = "resultsGrid" then
+        m.zone = "results"
     end if
 end sub
 

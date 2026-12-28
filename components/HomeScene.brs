@@ -164,6 +164,18 @@ sub Init()
     ' move so an async response never yanks focus mid-interaction.
     m.continueGridFirstLoaded = false
 
+    ' [S-roku-075 phlix-roku-087] The currentRail/headerCol caches above are
+    ' bookkeeping: every explicit SetFocus site in this file writes them, but
+    ' RSG's built-in spatial search can move focus WITHOUT our key handlers
+    ' ever running, which left the caches lagging one jump behind reality. One
+    ' observer on the scene's own focus chain makes the bookkeeping
+    ' non-stale-by-construction: every movement - ours or the platform's -
+    ' restamps the caches from where focus actually is (the repo's
+    ' anti-stale-cache stance, taken through the observer arm the acceptance
+    ' allows; the explicit writes stay, so the cache is right even between
+    ' dispatches).
+    m.top.ObserveField("focusedChild", "OnTopFocusedChild")
+
     ' Init load chain (serialized through the single task): getMe FIRST (gates the
     ' admin button), which then chains libraries -> continue-watching from the
     ' getMe branch of OnApiResponse.
@@ -1634,6 +1646,69 @@ sub FocusHeaderZone()
     end if
     m.currentRail = "search"
 end sub
+
+' [S-roku-075 phlix-roku-087] Spatial-nav resync. Roku's built-in focus search
+' can move the cursor without any of this file's key handlers ever running,
+' which left the m.currentRail / m.headerCol bookkeeping lagging reality by a
+' jump. The observer registered in Init fires on EVERY focus movement - ours
+' or the platform's - and restamps the caches from where focus actually sits,
+' making the bookkeeping non-stale by construction (the repo's anti-stale-cache
+' stance, taken through the observer arm the acceptance allows). The judgment
+' is the pure ZoneStampForId below, headless-pinned; this sub is only the
+' descent and the sink.
+sub OnTopFocusedChild(event as Object)
+    node = DeepestFocusedNode(m.top.focusedChild)
+    stamp = ZoneStampForId(node)
+    if stamp = invalid then return
+    m.currentRail = stamp.rail
+    if stamp.headerCol <> invalid then m.headerCol = stamp.headerCol
+end sub
+
+' Walk the focus chain to the node the remote is really standing on. A Scene's
+' focusedChild names its DIRECT child in the chain (the header Rectangle when a
+' header button holds focus), so the last link is the focusable leaf; a grid
+' never goes deeper, because PosterGrid holds focus itself and manages its
+' cells internally. The hop cap is a hard bail for a pathological
+' self-reference - a legitimate chain is two or three deep, so 32 can never
+' truncate one.
+function DeepestFocusedNode(start as Object) as Object
+    node = start
+    if node = invalid then return invalid
+    for hop = 0 to 31
+        child = node.focusedChild
+        if child = invalid then return node
+        node = child
+    end for
+    return node
+end function
+
+' Pure (headless-pinned): the zone a focused node belongs to, read off the tree
+' by its id - the same ids the XML ships and BuildSlotRail mints. An id outside
+' the bookkeeping's vocabulary (retryButton, a dialog this scene owns, a pushed
+' child scene) answers invalid: the caches describe the header and the rails
+' and nothing reads them while another surface holds focus, so an unknown
+' cursor must not write a lie into them. A header button carries its headerCol
+' too, so a spatial move onto - say - Settings restamps BOTH halves the key
+' walk writes together (CHECK29's walk law reads headerCol; leaving it stale
+' would resume the walk from the wrong column).
+function ZoneStampForId(node as Object) as Object
+    if node = invalid then return invalid
+    id = node.id
+    if id = "continueGrid" then return { rail: "continue" }
+    if id = "upNextGrid" then return { rail: "upnext" }
+    if id = "mostWatchedGrid" then return { rail: "mostwatched" }
+    if id = "recentlyAddedGrid" then return { rail: "recentlyadded" }
+    if id = "libraryGrid" then return { rail: "library" }
+    if id = "searchButton" then return { rail: "search", headerCol: "search" }
+    if id = "forYouButton" then return { rail: "search", headerCol: "forYou" }
+    if id = "favoritesButton" then return { rail: "search", headerCol: "favorites" }
+    if id = "collectionsButton" then return { rail: "search", headerCol: "collections" }
+    if id = "playlistsButton" then return { rail: "search", headerCol: "playlists" }
+    if id = "settingsButton" then return { rail: "search", headerCol: "settings" }
+    if id = "tvButton" then return { rail: "search", headerCol: "tv" }
+    if id = "adminButton" then return { rail: "search", headerCol: "admin" }
+    return invalid
+end function
 
 ' requestClose contract (docs/navigation.md): the OBSERVING parent removes the
 ' child scene that raised the signal and takes focus back — the Home-level

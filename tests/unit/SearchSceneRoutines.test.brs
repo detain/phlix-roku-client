@@ -118,3 +118,47 @@ sub TestSearchBrowseOutcomeNeverInventsEmptiness()
     assertEqual(k2, "search_failed")
     print "TestSearchBrowseOutcomeNeverInventsEmptiness passed"
 end sub
+
+' ===============================================================
+' S-roku-075 phlix-roku-087 [Low] - the keyboard/results zone
+' cache (m.zone) goes stale when RSG spatial search moves focus
+' without any OnKeyEvent arm running. The cure: the focusedChild
+' observer registered in Init restamps the cache from the tree
+' on every movement. components/SearchScene.brs rides the
+' EXTRA_SOURCES door, so the sink executes here.
+' ===============================================================
+
+sub TestSearchTopFocusedChildRestampsZoneFromTree()
+    ' Spatial hop onto the results rail with the cache still saying
+    ' keyboard: the observer's judgment follows the tree, not the key.
+    g = GetGlobalAA()
+    g.top = { focusedChild: { id: "resultsGrid" } }
+    g.zone = "keyboard"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.zone, "results")
+
+    ' And back: focus on the keyboard restamps keyboard even when the
+    ' cache was left saying results.
+    g.top = { focusedChild: { id: "keyboard" } }
+    OnTopFocusedChild(invalid)
+    assertEqual(g.zone, "keyboard")
+    print "TestSearchTopFocusedChildRestampsZoneFromTree passed"
+end sub
+
+sub TestSearchTopFocusedChildNeverWritesALie()
+    ' A cursor outside the two-zone vocabulary (the failure-arm retry
+    ' button) and the boot state (focusedChild invalid) both leave the
+    ' cache at its last honest value — nothing reads m.zone while
+    ' another surface holds focus, but the sink must not invent one.
+    g = GetGlobalAA()
+    g.top = { focusedChild: { id: "retryButton" } }
+    g.zone = "results"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.zone, "results")
+
+    g.top = { focusedChild: invalid }
+    g.zone = "keyboard"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.zone, "keyboard")
+    print "TestSearchTopFocusedChildNeverWritesALie passed"
+end sub

@@ -592,3 +592,109 @@ sub TestHomeContinueDismissOutcomeJudgesEveryAnswer()
     assertEqual(ContinueDismissOutcome(invalid, invalid), "")
     print "TestHomeContinueDismissOutcomeJudgesEveryAnswer passed"
 end sub
+
+' ===============================================================
+' S-roku-075 phlix-roku-087 [Low] - the focus-zone bookkeeping
+' (m.currentRail / m.headerCol) goes stale when RSG spatial
+' search moves focus without any key handler running. The cure
+' is the focusedChild observer in Init plus the two leaves
+' below: DeepestFocusedNode (the chain walk) and ZoneStampForId
+' (the pure id->zone judgment, the repo's anti-stale-cache
+' stance read off the tree). components/HomeScene.brs rides the
+' EXTRA_SOURCES door, so all three execute here.
+' ===============================================================
+
+sub TestHomeZoneStampReadsEveryTrackedIdFromTheTree()
+    ' Every id the XML ships or BuildSlotRail mints answers its zone, and a
+    ' header button restamps BOTH halves the key walk writes together.
+    stamp = ZoneStampForId({ id: "continueGrid" })
+    assertEqual(stamp.rail, "continue")
+    assertEqual(stamp.headerCol, invalid)
+    stamp = ZoneStampForId({ id: "upNextGrid" })
+    assertEqual(stamp.rail, "upnext")
+    stamp = ZoneStampForId({ id: "mostWatchedGrid" })
+    assertEqual(stamp.rail, "mostwatched")
+    stamp = ZoneStampForId({ id: "recentlyAddedGrid" })
+    assertEqual(stamp.rail, "recentlyadded")
+    stamp = ZoneStampForId({ id: "libraryGrid" })
+    assertEqual(stamp.rail, "library")
+    stamp = ZoneStampForId({ id: "searchButton" })
+    assertEqual(stamp.rail, "search")
+    assertEqual(stamp.headerCol, "search")
+    stamp = ZoneStampForId({ id: "settingsButton" })
+    assertEqual(stamp.rail, "search")
+    assertEqual(stamp.headerCol, "settings")
+    stamp = ZoneStampForId({ id: "tvButton" })
+    assertEqual(stamp.headerCol, "tv")
+    stamp = ZoneStampForId({ id: "adminButton" })
+    assertEqual(stamp.headerCol, "admin")
+    print "TestHomeZoneStampReadsEveryTrackedIdFromTheTree passed"
+end sub
+
+sub TestHomeZoneStampRefusesIdsOutsideItsVocabulary()
+    ' The caches describe the header and the rails only: a cursor on the
+    ' retry button, a dialog or a pushed child scene must answer invalid so
+    ' the sink never writes a lie. invalid in, invalid out.
+    assertEqual(ZoneStampForId({ id: "retryButton" }), invalid)
+    assertEqual(ZoneStampForId({ id: "" }), invalid)
+    assertEqual(ZoneStampForId({}), invalid)
+    assertEqual(ZoneStampForId(invalid), invalid)
+    print "TestHomeZoneStampRefusesIdsOutsideItsVocabulary passed"
+end sub
+
+sub TestHomeDeepestFocusedNodeWalksToTheLeaf()
+    ' The Scene's focusedChild names its DIRECT child in the chain - the
+    ' header Rectangle when a header button holds focus - so the leaf is two
+    ' hops down. A grid holds focus itself and answers no deeper child, so it
+    ' is the leaf at one hop. invalid (the boot state) stays invalid. The
+    ' verdict is read off .id (brs refuses object-vs-object comparison, and
+    ' every real focusable in this vocabulary carries an id).
+    leaf = { id: "settingsButton" }
+    rect = { focusedChild: leaf }
+    assertEqual(DeepestFocusedNode(rect).id, "settingsButton")
+    grid = { id: "continueGrid" }
+    assertEqual(DeepestFocusedNode(grid).id, "continueGrid")
+    assertEqual(DeepestFocusedNode(invalid), invalid)
+    ' A pathological self-reference must BAIL, not spin: the cap returns the
+    ' node it stands on.
+    loop = { id: "loop", focusedChild: invalid }
+    loop.focusedChild = loop
+    assertEqual(DeepestFocusedNode(loop).id, "loop")
+    print "TestHomeDeepestFocusedNodeWalksToTheLeaf passed"
+end sub
+
+sub TestHomeTopFocusedChildRestampsBothCaches()
+    ' The sink itself: focus lands on a header button through the platform's
+    ' own spatial search (no OnKeyEvent ran), and both caches follow. The
+    ' stale pair is the premise: currentRail says continue, headerCol says
+    ' search, and reality is the Settings button under the Rectangle.
+    g = GetGlobalAA()
+    g.top = { focusedChild: { focusedChild: { id: "settingsButton" } } }
+    g.currentRail = "continue"
+    g.headerCol = "search"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.currentRail, "search")
+    assertEqual(g.headerCol, "settings")
+
+    ' A rail cursor restamps currentRail and leaves headerCol untouched -
+    ' the header column is not a rail fact.
+    g.top = { focusedChild: { id: "libraryGrid" } }
+    g.headerCol = "favorites"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.currentRail, "library")
+    assertEqual(g.headerCol, "favorites")
+
+    ' An unknown cursor writes nothing at all.
+    g.top = { focusedChild: { id: "retryButton" } }
+    g.currentRail = "upnext"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.currentRail, "upnext")
+
+    ' The boot state (focusedChild invalid) also writes nothing: the caches
+    ' keep their Init values instead of inheriting a phantom zone.
+    g.top = { focusedChild: invalid }
+    g.currentRail = "library"
+    OnTopFocusedChild(invalid)
+    assertEqual(g.currentRail, "library")
+    print "TestHomeTopFocusedChildRestampsBothCaches passed"
+end sub
