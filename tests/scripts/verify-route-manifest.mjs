@@ -9,13 +9,18 @@
  * against the VENDORED phlix-server route manifest
  * (`tests/fixtures/server-route-manifest.json`, a byte-for-byte copy of
  * `@phlix/contracts` `dist/server-route-manifest.json`). Current currency:
- * contracts master `6335d818de3af78804e6af98a64421f928e08edb` (untagged
- * regen era — the latest tag v0.5.7 still carries the 415 bytes) — content
- * regen at phlix-server `413765b6d4385a3445ac1dddbc4ced16e0e281f6`, 418
- * tuples (the v0.5.6-era 415 @ `58530ec207b0d40c3386ed10215d5bda3eaf54af`
- * was the previous currency; the 5-client lag cure of 2026-11-11 re-vendors
- * it byte-for-byte — the +3 tuples are POST /auth/logout plus GET/DELETE
- * /auth/sessions, server-side session routes this client does not issue).
+ * contracts tag v0.5.10 (tag peel 56d3b7fe9b8dc081b57f1ae639d22adc955415ab) —
+ * regen #43 at phlix-server `7c78e57a4ffe3ac459ad3568df9fd718a20b2aab`, 436
+ * tuples, re-vendored byte-for-byte by S-ctr-019 (2026-12-28, run d28ctr03);
+ * the +18 over the prior era (livetv rails ×9, people ×2, lyrics, readiness,
+ * auth password legs ×2, playlists import/export ×2, admin plugins jobs) are
+ * additions-only server routes this client does not issue, so every
+ * tuple-exact, ABSENT-from-manifest and coverage pin re-verified green on the
+ * new bytes. The previous currency was the 418-tuple era: contracts master
+ * `6335d818de3af78804e6af98a64421f928e08edb` (untagged regen at phlix-server
+ * `413765b6d4385a3445ac1dddbc4ced16e0e281f6`, md5 c2111cd3…, later released
+ * as tag #v0.5.8 and superseded in turn by #v0.5.9's provenance-only regen
+ * `626e475b…`/418 @ `262f01d3` — none of those bytes ever rode this gate).
  * The two address classes the HTTP manifest CANNOT own are declared, not
  * hidden (M-ROKU-13): HUB_SITES (hub-registry paths — asserted ABSENT from
  * the server manifest, the same staleness law as PARTITIONED) and WS_SITES
@@ -78,8 +83,8 @@ const SELF_TEST = process.argv.includes('--self-test');
 // pretending to guard, and the fixture is a byte-for-byte copy of the
 // contracts dist, so there is nowhere external for the token to survive in.
 
-const PROVENANCE_SHA = '413765b6d4385a3445ac1dddbc4ced16e0e281f6';
-const TOTAL_TUPLES = 418;
+const PROVENANCE_SHA = '7c78e57a4ffe3ac459ad3568df9fd718a20b2aab';
+const TOTAL_TUPLES = 436;
 
 /**
  * Sites the scanner DELIBERATELY does not check against the server manifest,
