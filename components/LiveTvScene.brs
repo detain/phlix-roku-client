@@ -151,7 +151,14 @@ sub OnApiResponse(event as Object)
                 m.playerScene.ShowProgramInfo(Translate("livetv_record_now_no_program"))
                 return
             end if
-            m.playerScene.ShowProgramInfo(LiveTvProgramDetailText(airingI))
+            detail = LiveTvProgramDetailText(airingI)
+            ' The belt answers "" for a row with no speakable title (the
+            ' S-roku-005 class) and ShowProgramInfo reads "" as "clear the
+            ' label" — so the scene speaks the honest no-program line it
+            ' already ships above rather than blanking the label in silence,
+            ' the guard the LiveTvProgramDetailText docblock promises.
+            if detail = "" then detail = Translate("livetv_record_now_no_program")
+            m.playerScene.ShowProgramInfo(detail)
             return
         end if
 
@@ -443,7 +450,11 @@ sub OnPlayerInfoRequest(event as Object)
     now = CreateObject("roDateTime").Seconds()
     window = LiveTvGuideWindow(now)
     if window = invalid then
-        m.playerScene.ShowProgramInfo(Translate("livetv_record_now_failed"))
+        ' The viewer pressed INFO, not Record-now, and nothing was ever
+        ' scheduled: the honest verdict for an uncomputable guide window is
+        ' the unavailable line this scene already speaks on the malformed
+        ' answer (OnApiResponse), not the recording-failure copy.
+        m.playerScene.ShowProgramInfo(Translate("livetv_unavailable"))
         return
     end if
 

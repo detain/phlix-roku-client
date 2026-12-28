@@ -59,7 +59,7 @@ end sub
 sub TestLivePlayerBackStillTearsDownAndCloses()
     ' THE no-regression leg: Back was the one key the wall answered, and it
     ' still stops the Video node, releases the state observer and raises
-    ' requestClose (never m.top.Close() — the &hF4 class CHECK-2 convicts).
+    ' requestClose (never the top's Close method — the &hF4 class CHECK-2 convicts).
     g = GetGlobalAA()
     seedLivePlayer(g)
     handled = OnKeyEvent("back", true)
