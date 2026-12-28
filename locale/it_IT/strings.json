@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "it_IT",
     "language_name": "Italiano (Italia)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "Impossibile caricare i contenuti della home — premi OK per riprovare",
     "start_failed": "Impossibile avviare la riproduzione — riprova",
     "most_watched": "I più visti",
-    "recently_added": "Aggiunti di recente"
+    "recently_added": "Aggiunti di recente",
+    "remove_message": "Eliminare i tuoi progressi e rimuovere questo titolo da Continua a guardare?",
+    "remove_progress": "Rimuovi da Continua a guardare",
+    "removed": "Rimosso da Continua a guardare",
+    "remove_failed": "Impossibile rimuovere questo elemento — riprova"
   },
   "dashboard": {
     "failed_row": "Impossibile caricare — premi OK per riprovare",

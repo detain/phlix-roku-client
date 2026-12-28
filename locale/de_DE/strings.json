@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "de_DE",
     "language_name": "Deutsch (Deutschland)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "Startinhalte konnten nicht geladen werden — OK zum Wiederholen",
     "start_failed": "Wiedergabe konnte nicht gestartet werden — erneut versuchen",
     "most_watched": "Meistgesehen",
-    "recently_added": "Neu hinzugefügt"
+    "recently_added": "Neu hinzugefügt",
+    "remove_message": "Wiedergabefortschritt löschen und diesen Titel aus Weiter schauen entfernen?",
+    "remove_progress": "Aus Weiter schauen entfernen",
+    "removed": "Aus Weiter schauen entfernt",
+    "remove_failed": "Dieser Eintrag konnte nicht entfernt werden — erneut versuchen"
   },
   "dashboard": {
     "failed_row": "Konnte nicht geladen werden — OK zum Wiederholen",

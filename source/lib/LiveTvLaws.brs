@@ -311,7 +311,7 @@ end function
 ' surface, each a {key, scene} pair where `key` is a CATALOG KEY THE SET
 ' ALREADY SHIPS (common.live_tv, common.tv_guide, common.recordings,
 ' seriesrules.title - this landing mints NOTHING, so CHECK-93 R3's leaf
-' census and the v1.50.0 version pins hold) and `scene` is the roSGNode type
+' census and the v1.51.0 version pins hold) and `scene` is the roSGNode type
 ' to create.
 '
 ' Order is the dialog's button order and is LAW, not decoration (the headless

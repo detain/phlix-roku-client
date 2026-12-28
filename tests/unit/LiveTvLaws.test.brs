@@ -318,7 +318,7 @@ sub TestLiveTvFamilyMenuRoster()
     end for
 
     ' The keys are ones the shipped seven catalogs already hold - this landing
-    ' mints NOTHING, so the CHECK-93 R3 leaf census (634 at v1.50.0) rides
+    ' mints NOTHING, so the CHECK-93 R3 leaf census (638 at v1.51.0) rides
     ' unchanged - and no key repeats: a duplicate would render two dialog
     ' buttons with the same caption while launching different scenes.
     seen = {}

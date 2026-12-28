@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "pt_BR",
     "language_name": "Português (Brasil)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "Não foi possível carregar o conteúdo inicial — pressione OK para tentar novamente",
     "start_failed": "Não foi possível iniciar a reprodução — tente novamente",
     "most_watched": "Mais assistidos",
-    "recently_added": "Adicionados recentemente"
+    "recently_added": "Adicionados recentemente",
+    "remove_message": "Apagar o seu progresso e remover este título de Continuar assistindo?",
+    "remove_progress": "Remover de Continuar assistindo",
+    "removed": "Removido de Continuar assistindo",
+    "remove_failed": "Não foi possível remover este item — tente novamente"
   },
   "dashboard": {
     "failed_row": "Falha ao carregar — pressione OK para tentar novamente",

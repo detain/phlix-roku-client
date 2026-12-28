@@ -147,6 +147,17 @@ sub Init()
     m.pendingResume = invalid
     ' R7.2: Pending up-next item while fetching its playback info.
     m.pendingUpNext = invalid
+    ' [S-roku-059 phlix-roku-068] Dismissal custody, two slots by law:
+    ' m.dismissChoice is the row an OPEN options dialog is about (armed at
+    ' every open, released by the button answer) and m.pendingDismiss is the
+    ' DELETE in flight (armed only by the confirmed choice, released by
+    ' whichever answer comes back).
+    m.dismissChoice = invalid
+    m.pendingDismiss = invalid
+    ' The row the rail's selection rests on, tracked from the grid's own
+    ' itemFocused signal (-1 = unknown). ArrayGrid exposes no focusedIndex,
+    ' so this observer is the only honest source for the Options key.
+    m.continueFocusIndex = -1
     ' Guards against the async continue-watching response stealing focus when the
     ' user has already moved focus away from the continue rail (line 208). Only
     ' set focus on the FIRST successful load; subsequent refreshes skip the focus
@@ -327,6 +338,11 @@ sub OnApiResponse(event as Object)
         else
             OnResumePlaybackInfoResponse(resp)
         end if
+    else if resp.op = "markUnwatched" then
+        ' [S-roku-059 phlix-roku-068] The continue-rail dismissal's DELETE.
+        ' It rides this scene's single serialized task (the resume chain's
+        ' door), so it dispatches here rather than on a task of its own.
+        OnContinueDismissResponse(resp)
     end if
 end sub
 
@@ -802,6 +818,11 @@ sub OnContinueWatchingResponse(resp as Object)
     end if
 
     m.continueItems = items
+    ' [S-roku-059 phlix-roku-068] The fresh rail starts standing on row 0, so
+    ' the Options key has an honest stamp to read even before the grid's own
+    ' itemFocused signal arrives (a stamp left at -1 would make the very first
+    ' (*) on a freshly loaded rail inert).
+    m.continueFocusIndex = 0
 
     content = CreateObject("roSGNode", "ContentNode")
     for each item in items
@@ -1155,6 +1176,12 @@ sub OnContinueItemFocused(event as Object)
     index = event.getData()
     if index < 0 or index >= m.continueItems.Count() then return
 
+    ' [S-roku-059 phlix-roku-068] The stamp the Options key reads. PosterGrid
+    ' exposes no readable focusedIndex, so this signal — the same payload the
+    ' selection handler already trusts — is the only honest source of "the row
+    ' the remote is standing on" for the dismissal menu.
+    m.continueFocusIndex = index
+
     cw = m.continueItems[index]
     if cw = invalid then return
 
@@ -1164,6 +1191,194 @@ sub OnContinueItemFocused(event as Object)
         nm = TextOrEmpty(cw.name)
         if nm <> "" then m.descriptionLabel.text = nm
     end if
+end sub
+
+' ---------------------------------------------------------------------
+' [S-roku-059 phlix-roku-068] CONTINUE-WATCHING DISMISSAL. The rail had no
+' way OUT: a finished or abandoned title stayed on the shelf until the
+' server's own feed dropped it, and the remote's Options (*) key - the
+' convention the sibling clients' "remove from Continue Watching" rides -
+' did nothing at all on Home. The wire was never the gap:
+' source/lib/ApiClient.brs markUnwatched() already DELETEs
+' /users/me/history/{mediaItemId} (the route the console client's
+' removeFromHistory() calls and the server registers), and
+' components/ApiTask.brs dispatches that op through the RT-093 content-id
+' choke with a cache invalidation behind it. What was missing is the UI
+' wiring: the (*) key over a focused rail row opens this scene's options
+' dialog, the confirmed choice arms the DELETE through the ONE serialized
+' m.apiTask (never a second task, never two control="run" outstanding), and
+' the answer either drops the row from both halves of the rail or speaks a
+' failure line. HomeScene never branches on "back" (CHECK47 R1): the dialog
+' node owns its own exit through Utilities.brs' OnDialogClosed.
+' ---------------------------------------------------------------------
+
+' Pure (headless-pinned): the row the menu is about, judged from the rail's
+' own array. Answers invalid for an out-of-range stamp, a missing row or a
+' media_item_id the shape law refuses, so the caller leaves the key inert
+' rather than arming a DELETE against a path-shaped id (RT-093's
+' producer-gate law, the OnContinueItemSelected twin). The id rides its own
+' local name on purpose: CHECK102 R1 counts the resume chain's shape-gate
+' calls by exact text, and a dismissal that borrowed that local name would
+' move the census without moving any law.
+function ContinueDismissTarget(items as Object, index as Integer) as Object
+    if items = invalid then return invalid
+    if index < 0 or index >= items.Count() then return invalid
+    cw = items[index]
+    if cw = invalid then return invalid
+    dismissId = cw.media_item_id
+    if not IsSafeContentId(dismissId) then return invalid
+    return { index: index, itemId: dismissId, name: TextOrEmpty(cw.name) }
+end function
+
+' Pure (headless-pinned): which copy a FAILED dismissal speaks. An answered
+' 401/403 is a verdict on the SESSION and the catalog's own unauthorized
+' line is the honest words for it; everything else - a 5xx, a transport
+' bucket, or the task's own shape refusal, which never sent HTTP and so
+' carries no status at all (the S-roku-56 absent-by-default law) - leaves
+' the row on the shelf, which is exactly what home_remove_failed says.
+' Nested guards: BrightScript `and` is not short-circuit, so a field probe
+' never shares a condition line with its own existence test (the
+' PlayerScene IsAuthStatusVerdict law this mirrors).
+function ContinueDismissSpeaksSession(resp as Object) as Boolean
+    if type(resp) = "roAssociativeArray"
+        if resp.DoesExist("status")
+            status = resp.status
+            if status = 401 or status = 403 then return true
+        end if
+    end if
+    return false
+end function
+
+' The (*) key's menu. The dialog is the OnTvPressed idiom this scene already
+' ships (ShowErrorDialog over Utilities.brs: a Dialog node the Scene owns,
+' focus restored by OnDialogClosed), so no new chrome joins HomeScene.xml -
+' nothing for CHECK25 to override and nothing for CHECK32 R2's slot
+' arithmetic to measure. The title is the ROW ITSELF: lifted data, never
+' catalog copy, so the menu always names the poster the remote stood on, and
+' a row with no name leaves the title empty while the message still reads
+' whole. Cancel is the shipped common_cancel row, not a minted twin
+' (CHECK25's byte-match law).
+sub ShowContinueOptions()
+    if m.currentRail <> "continue" then return
+    if m.continueGrid = invalid or not m.continueGrid.visible then return
+    target = ContinueDismissTarget(m.continueItems, m.continueFocusIndex)
+    if target = invalid then return
+    m.dismissChoice = target
+    buttons = [Translate("home_remove_progress"), Translate("common_cancel")]
+    ShowErrorDialog(m.top, target.name, Translate("home_remove_message"), buttons, OnContinueDismissChoice)
+end sub
+
+' The dialog's answer. The custody slot is cleared FIRST - the
+' OnTvFamilyChoice law: a late second callback can never re-arm a DELETE for
+' a row the user has since moved off. Only button 0 dismisses; Cancel, and
+' any index the two-button roster does not carry, arms nothing. The state
+' check is CHECK11's busy guard on this scene's single serialized task: a
+' resume chain already in flight owns the door, and this press is refused
+' rather than stacked behind it (the dialog is already gone by the time this
+' runs, so refusing is clean).
+sub OnContinueDismissChoice(index as Integer)
+    target = m.dismissChoice
+    m.dismissChoice = invalid
+    if target = invalid then return
+    if index <> 0 then return
+    if m.apiTask.state = "run" then return
+    m.pendingDismiss = target
+    ' serialized chain - one op at a time: never two control="run" outstanding.
+    m.apiTask.request = { op: "markUnwatched", itemId: target.itemId }
+    m.apiTask.control = "run"
+end sub
+
+' The DELETE's answer. Every arm releases m.pendingDismiss (a latched
+' custody slot would strand the serialized door for the resume chain) and
+' only the drop arm touches the rail. The dual-path unwrap is the
+' OnContinueWatchingResponse idiom: the held task's observer hands the raw
+' roSGNodeEvent, a dispatcher hands the frame. The judgment is the pure
+' ContinueDismissOutcome below; what stays here is the sink trio this file's
+' own [S-roku-44] note documents as device-only (GetToastManager lives in
+' source/lib/ToastManager.brs, which HomeScene.xml includes per-component and
+' the headless door therefore does not carry, and Translate rides the
+' LoadLocaleStrings function-object gap) - CHECK49's drain law is honored by
+' attaching the scene before the line is shown, the RaiseLaunchFailedToast
+' idiom this scene already ships.
+sub OnContinueDismissResponse(resp as Object)
+    if type(resp) = "roSGNodeEvent" then resp = resp.getData()
+    target = m.pendingDismiss
+    m.pendingDismiss = invalid
+    outcome = ContinueDismissOutcome(resp, target)
+    if outcome = "" then return
+
+    toast = GetToastManager()
+    toast.setScene(m.top)
+    if outcome = "drop" then
+        DropContinueRow(target.index)
+        toast.showInfo(Translate("home_removed"))
+    else if outcome = "session" then
+        ' MJ-4's lesson, kept: a failed mutation must speak, and an answered
+        ' 401/403 is a verdict on the SESSION - the catalog's own line says
+        ' so instead of minting a session twin (CHECK25's byte-match law).
+        toast.showWarning(Translate("utilities_err_unauthorized"))
+    else
+        ' Nothing on the rail changes - the row the user tried to dismiss is
+        ' still there, which is exactly what home_remove_failed says.
+        toast.showWarning(Translate("home_remove_failed"))
+    end if
+end sub
+
+' Pure (headless-pinned): what an answer MEANS, decided from the frame and
+' the custody slot the DELETE was armed with. "" = nothing owed (a replayed
+' or late frame for a dismissal nobody armed - the rail must not move twice);
+' "drop" = the server confirmed the row is gone; "session" = an answered
+' 401/403; "failed" = every other no, including the task's own shape refusal
+' and any frame that is not a transport envelope at all. The boxed-shape law
+' is honored by the type probe, so a foreign payload judges failed rather
+' than aborting the render thread on a member access.
+function ContinueDismissOutcome(resp as Object, armed as Object) as String
+    if armed = invalid then return ""
+    if type(resp) <> "roAssociativeArray" then return "failed"
+    if resp.ok then return "drop"
+    if ContinueDismissSpeaksSession(resp) then return "session"
+    return "failed"
+end function
+
+' Drop one row from BOTH halves of the rail: the array every handler indexes
+' and the ContentNode the grid renders, which OnContinueWatchingResponse
+' filled in the same order. The removal rides the two node APIs this channel
+' already uses everywhere (GetChild + RemoveChild) rather than an indexed
+' variant, and the index is re-judged instead of trusted - the DELETE was
+' armed against a snapshot. An emptied rail retracts to the hidden state the
+' XML ships it in and hands the shared top slot to the next populated rail
+' (the same exclusion OnContinueWatchingResponse enforces in the other
+' direction); with nothing left to show, focus falls to Libraries below.
+sub DropContinueRow(index as Integer)
+    if m.continueItems = invalid then return
+    if index < 0 or index >= m.continueItems.Count() then return
+    m.continueItems.Delete(index)
+    if m.continueContent <> invalid then
+        row = m.continueContent.GetChild(index)
+        if row <> invalid then m.continueContent.RemoveChild(row)
+    end if
+
+    remaining = m.continueItems.Count()
+    if remaining = 0 then
+        m.continueFocusIndex = -1
+        if m.continueGrid <> invalid then m.continueGrid.visible = false
+        if m.continueLabel <> invalid then m.continueLabel.visible = false
+        nxt = NextSlotRail("continue", true)
+        if nxt <> "" then
+            ShowSlotRail(nxt)
+        else if m.libraryGrid <> invalid then
+            m.libraryGrid.SetFocus(true)
+            m.currentRail = "library"
+        end if
+        return
+    end if
+
+    ' The grid keeps its selection at the same cell when the row under it
+    ' disappears, so the stamp follows whatever slid into that position -
+    ' clamped to the last survivor, because an index past the end would make
+    ' the next Options press inert.
+    if index > remaining - 1 then index = remaining - 1
+    m.continueFocusIndex = index
 end sub
 
 sub OnResumeItemResponse(resp as Object)
@@ -1595,6 +1810,20 @@ function OnKeyEvent(key as String, press as Boolean) as Boolean
                 handled = true
             else if m.currentRail = "recentlyadded" then
                 FocusHeaderZone()
+                handled = true
+            end if
+        else if key = "options" then
+            ' [S-roku-059 phlix-roku-068] The (*) key over a Continue Watching
+            ' row opens the dismissal menu — the Roku convention the finding
+            ' names, and the arm DetailScene already ships for its own
+            ' options menu. Claimed ONLY while that rail holds focus: every
+            ' other surface leaves the key unhandled, because an inert (*) is
+            ' honest and a dialog on the wrong rail is the dead-end chrome
+            ' CHECK47's trap era is named for. Back is never touched here —
+            ' the dialog's own wasClosed handler (Utilities.brs OnDialogClosed)
+            ' closes it and restores focus to the row it came from.
+            if m.currentRail = "continue" then
+                ShowContinueOptions()
                 handled = true
             end if
         else if (key = "right" or key = "left") and IsSlotRailFocus() then

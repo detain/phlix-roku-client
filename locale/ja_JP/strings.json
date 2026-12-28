@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "ja_JP",
     "language_name": "日本語 (日本)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "ホームコンテンツを読み込めませんでした — OKで再試行",
     "start_failed": "再生を開始できませんでした — もう一度お試しください",
     "most_watched": "よく再生された",
-    "recently_added": "最近追加された"
+    "recently_added": "最近追加された",
+    "remove_message": "再生位置を消去してこの作品を「続きを見る」から削除しますか?",
+    "remove_progress": "「続きを見る」から削除",
+    "removed": "「続きを見る」から削除しました",
+    "remove_failed": "この項目を削除できませんでした — もう一度お試しください"
   },
   "dashboard": {
     "failed_row": "読み込めませんでした — OKで再試行",

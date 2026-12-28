@@ -359,3 +359,236 @@ sub TestHomeHideSlotRailSiblingsCoversFullOrder()
     assertTrue(g.recentlyAddedLabel.visible)
     print "TestHomeHideSlotRailSiblingsCoversFullOrder passed"
 end sub
+
+' [S-roku-059 phlix-roku-068] ---- Continue-Watching dismissal (pure legs) ----
+' The two judges behind the (*)-key chain are pure and run here; the dialog
+' itself (ShowErrorDialog writes a Dialog node onto m.top) and the DELETE's
+' node half (ContentNode GetChild/RemoveChild) ride the DOCUMENTED brs gaps
+' named in run-headless-unit.mjs EXCLUDED_TESTS, exactly like the
+' response-driven rail fills above. What IS pinned is the law those device
+' sinks rest on: which row the menu may be about, which copy a failure
+' speaks, and that a dropped row leaves the array and the selection stamp in
+' step.
+
+sub TestHomeContinueDismissTargetJudgesRowShape()
+    ' A well-shaped row yields {index, itemId, name}; every hostile shape
+    ' yields invalid so the caller leaves the key INERT rather than arming a
+    ' DELETE the transport choke would refuse anyway (RT-093's producer-gate
+    ' law — the scene judges before the task does).
+    items = [{ media_item_id: "abc123_-45", name: "Dune" }]
+    t = ContinueDismissTarget(items, 0)
+    assertTrue(t <> invalid, "a shape-legal row is dismissable")
+    assertEqual(t.index, 0)
+    assertEqual(t.itemId, "abc123_-45")
+    assertEqual(t.name, "Dune")
+
+    ' A boxed name crosses the same RT-092 lift the rail's own builders use:
+    ' data, never a crash, and never the raw box.
+    boxed = [{ media_item_id: "mm9", name: 42 }]
+    tb = ContinueDismissTarget(boxed, 0)
+    assertTrue(tb <> invalid)
+    assertEqual(tb.name, "")
+
+    ' Out-of-range on both sides, a missing row, an absent id, a path-shaped
+    ' id and a null id all refuse.
+    assertEqual(ContinueDismissTarget(items, 1), invalid)
+    assertEqual(ContinueDismissTarget(items, -1), invalid)
+    assertEqual(ContinueDismissTarget(invalid, 0), invalid)
+    assertEqual(ContinueDismissTarget([], 0), invalid)
+    assertEqual(ContinueDismissTarget([{ media_item_id: "abc/../../evil" }], 0), invalid)
+    assertEqual(ContinueDismissTarget([{ media_item_id: 42 }], 0), invalid)
+    assertEqual(ContinueDismissTarget([{ media_item_id: invalid }], 0), invalid)
+    assertEqual(ContinueDismissTarget([{}], 0), invalid)
+    hole = CreateObject("roArray", 2, true)
+    hole.Push(invalid)
+    assertEqual(ContinueDismissTarget(hole, 0), invalid)
+    print "TestHomeContinueDismissTargetJudgesRowShape passed"
+end sub
+
+sub TestHomeContinueDismissSpeaksSessionArms()
+    ' An ANSWERED 401/403 is a verdict on the session and rides the catalog's
+    ' unauthorized line; a 5xx, a transport bucket, and the task's own shape
+    ' refusal (which never sent HTTP, so `status` is ABSENT by the S-roku-56
+    ' law) all keep the row on the shelf and speak home_remove_failed.
+    assertTrue(ContinueDismissSpeaksSession({ ok: false, status: 401 }))
+    assertTrue(ContinueDismissSpeaksSession({ ok: false, status: 403 }))
+    assertEqual(ContinueDismissSpeaksSession({ ok: false, status: 500 }), false)
+    assertEqual(ContinueDismissSpeaksSession({ ok: false, status: 0 }), false)
+    ' no status key at all: the probe must not raise, and absence is false.
+    assertEqual(ContinueDismissSpeaksSession({ ok: false }), false)
+    assertEqual(ContinueDismissSpeaksSession({ ok: false, error: "http_401" }), false)
+    assertEqual(ContinueDismissSpeaksSession(invalid), false)
+    ' A boxed/typed foreign value is refused, not compared (the non-primitive
+    ' compare class DetailScene's probe documented).
+    assertEqual(ContinueDismissSpeaksSession("401"), false)
+    print "TestHomeContinueDismissSpeaksSessionArms passed"
+end sub
+
+sub seedDismissRail(g)
+    mk = function()
+        node = { visible: true }
+        node.SetFocus = sub(f as Object)
+            m.focused = true
+        end sub
+        return node
+    end function
+    g.continueGrid = mk()
+    g.continueLabel = { visible: true }
+    g.upNextGrid = mk()
+    g.upNextLabel = { visible: true }
+    g.mostWatchedGrid = mk()
+    g.mostWatchedLabel = { visible: true }
+    g.recentlyAddedGrid = mk()
+    g.recentlyAddedLabel = { visible: true }
+    g.libraryGrid = mk()
+    g.upNextItems = []
+    g.mostWatchedItems = []
+    g.recentlyAddedItems = []
+    ' The node half is a documented brs gap (ContentNode child APIs); the
+    ' array half is what the handlers index, so it stands in for the pair.
+    g.continueContent = invalid
+    g.continueItems = CreateObject("roArray", 3, true)
+    g.continueItems.Push({ media_item_id: "one" })
+    g.continueItems.Push({ media_item_id: "two" })
+    g.continueItems.Push({ media_item_id: "three" })
+    g.continueFocusIndex = 1
+    g.currentRail = "continue"
+end sub
+
+sub TestHomeDropContinueRowKeepsStampAligned()
+    ' A middle drop leaves the survivors in order AND moves the selection
+    ' stamp onto whatever slid into that cell, so the next (*) press is about
+    ' the row the remote is actually standing on.
+    g = GetGlobalAA()
+    seedDismissRail(g)
+    DropContinueRow(1)
+    assertEqual(g.continueItems.Count(), 2)
+    assertEqual(g.continueItems[0].media_item_id, "one")
+    assertEqual(g.continueItems[1].media_item_id, "three")
+    assertEqual(g.continueFocusIndex, 1)
+    ' The rail still has rows: it must NOT retract.
+    assertTrue(g.continueGrid.visible)
+    assertTrue(g.continueLabel.visible)
+
+    ' The LAST row clamps instead of stamping past the end — an index equal
+    ' to the count would make the next Options press inert.
+    seedDismissRail(g)
+    DropContinueRow(2)
+    assertEqual(g.continueItems.Count(), 2)
+    assertEqual(g.continueFocusIndex, 1)
+
+    ' An out-of-range drop touches nothing.
+    seedDismissRail(g)
+    DropContinueRow(9)
+    assertEqual(g.continueItems.Count(), 3)
+    assertEqual(g.continueFocusIndex, 1)
+    DropContinueRow(-1)
+    assertEqual(g.continueItems.Count(), 3)
+    print "TestHomeDropContinueRowKeepsStampAligned passed"
+end sub
+
+sub TestHomeDropContinueRowToEmptyRetractsRailIntoSlot()
+    ' The honest-empty state is the rail's XML default (hidden), and the
+    ' shared top slot goes to the next populated rail — the same exclusion
+    ' OnContinueWatchingResponse enforces in the other direction.
+    g = GetGlobalAA()
+    seedDismissRail(g)
+    g.upNextItems = [{ id: "u1" }]
+    DropContinueRow(0)
+    assertEqual(g.continueItems.Count(), 2)
+    assertTrue(g.continueGrid.visible)
+    DropContinueRow(1)
+    assertEqual(g.continueItems.Count(), 1)
+    DropContinueRow(0)
+    assertEqual(g.continueItems.Count(), 0)
+    assertEqual(g.continueGrid.visible, false)
+    assertEqual(g.continueLabel.visible, false)
+    ' Up Next is the next populated rail: it claims the slot and the focus.
+    assertTrue(g.upNextGrid.visible)
+    assertTrue(g.upNextLabel.visible)
+    assertEqual(g.continueFocusIndex, -1)
+    assertEqual(g.currentRail, "upnext")
+
+    ' A home with no other populated rail falls through to Libraries rather
+    ' than stranding focus on the hidden grid.
+    seedDismissRail(g)
+    DropContinueRow(2)
+    DropContinueRow(1)
+    DropContinueRow(0)
+    assertEqual(g.continueItems.Count(), 0)
+    assertEqual(g.currentRail, "library")
+    assertTrue(g.libraryGrid.focused = true)
+    print "TestHomeDropContinueRowToEmptyRetractsRailIntoSlot passed"
+end sub
+
+sub TestHomeContinueDismissCustodyArmsOnlyTheVerb()
+    ' The dialog's answer is the ONLY producer of a DELETE: button 0 arms the
+    ' serialized task, Cancel (1), a foreign index and a cleared custody slot
+    ' all arm nothing, and a task already running refuses instead of stacking
+    ' a second control="run" (CHECK11's busy guard on this scene's one task).
+    g = GetGlobalAA()
+    g.dismissChoice = invalid
+    g.pendingDismiss = invalid
+    g.apiTask = { state: "", control: "", request: invalid }
+
+    ' no custody standing: nothing happens even on the verb index
+    OnContinueDismissChoice(0)
+    assertEqual(g.pendingDismiss, invalid)
+    assertEqual(g.apiTask.control, "")
+
+    g.dismissChoice = { index: 1, itemId: "two", name: "Two" }
+    OnContinueDismissChoice(1)
+    assertEqual(g.pendingDismiss, invalid)
+    assertEqual(g.apiTask.control, "")
+    assertEqual(g.dismissChoice, invalid, "the slot clears on every exit")
+
+    g.dismissChoice = { index: 1, itemId: "two", name: "Two" }
+    OnContinueDismissChoice(7)
+    assertEqual(g.pendingDismiss, invalid)
+
+    ' the verb, with the door free: armed DELETE on the single task
+    g.dismissChoice = { index: 1, itemId: "two", name: "Two" }
+    OnContinueDismissChoice(0)
+    assertTrue(g.pendingDismiss <> invalid)
+    assertEqual(g.pendingDismiss.itemId, "two")
+    assertEqual(g.apiTask.request.op, "markUnwatched")
+    assertEqual(g.apiTask.request.itemId, "two")
+    assertEqual(g.apiTask.control, "run")
+
+    ' the verb, with a resume chain in flight: refused, never stacked
+    g.dismissChoice = { index: 0, itemId: "one", name: "One" }
+    g.pendingDismiss = invalid
+    g.apiTask = { state: "run", control: "", request: invalid }
+    OnContinueDismissChoice(0)
+    assertEqual(g.pendingDismiss, invalid)
+    assertEqual(g.apiTask.request, invalid)
+    assertEqual(g.apiTask.control, "")
+    print "TestHomeContinueDismissCustodyArmsOnlyTheVerb passed"
+end sub
+
+sub TestHomeContinueDismissOutcomeJudgesEveryAnswer()
+    ' What an answer MEANS, decided without a toast, a Translate or a node -
+    ' the three device-only sinks (GetToastManager lives in a per-component
+    ' include the door does not carry; Translate rides the LoadLocaleStrings
+    ' function-object gap; DropContinueRow's ContentNode half is the third)
+    ' stay on the device leg, and the release of m.pendingDismiss that every
+    ' arm performs is the one line they all share, so it is pinned here as
+    ' the handler's shape: outcome first, then sinks, and "" answers nothing.
+    armed = { index: 1, itemId: "two", name: "Two" }
+    assertEqual(ContinueDismissOutcome({ ok: true, data: { message: "ok" } }, armed), "drop")
+    assertEqual(ContinueDismissOutcome({ ok: false, status: 401 }, armed), "session")
+    assertEqual(ContinueDismissOutcome({ ok: false, status: 403 }, armed), "session")
+    assertEqual(ContinueDismissOutcome({ ok: false, status: 500, error: "http_500" }, armed), "failed")
+    ' the task's own shape refusal never sent HTTP: no status key at all
+    assertEqual(ContinueDismissOutcome({ ok: false, error: "invalid_content_id" }, armed), "failed")
+    ' a frame that is not an envelope cannot abort the render thread
+    assertEqual(ContinueDismissOutcome(invalid, armed), "failed")
+    assertEqual(ContinueDismissOutcome("http_500", armed), "failed")
+    assertEqual(ContinueDismissOutcome(42, armed), "failed")
+    ' nothing owed: a replayed or late answer for a dismissal nobody armed
+    ' must not move the rail a second time
+    assertEqual(ContinueDismissOutcome({ ok: true }, invalid), "")
+    assertEqual(ContinueDismissOutcome({ ok: false, status: 401 }, invalid), "")
+    assertEqual(ContinueDismissOutcome(invalid, invalid), "")
+    print "TestHomeContinueDismissOutcomeJudgesEveryAnswer passed"
+end sub

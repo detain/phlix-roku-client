@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "es_ES",
     "language_name": "Español (España)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "No se pudo cargar el contenido de inicio — pulsa OK para reintentar",
     "start_failed": "No se pudo iniciar la reproducción — inténtalo de nuevo",
     "most_watched": "Más vistos",
-    "recently_added": "Añadidos recientemente"
+    "recently_added": "Añadidos recientemente",
+    "remove_message": "¿Quieres borrar tu progreso y quitar este título de Seguir viendo?",
+    "remove_progress": "Quitar de Seguir viendo",
+    "removed": "Quitado de Seguir viendo",
+    "remove_failed": "No se pudo quitar este elemento — inténtalo de nuevo"
   },
   "dashboard": {
     "failed_row": "No se pudo cargar — pulsa OK para reintentar",

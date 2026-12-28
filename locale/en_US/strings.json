@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "en_US",
     "language_name": "English (US)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "Couldn't load home content — press OK to retry",
     "start_failed": "Couldn't start playback — try again",
     "most_watched": "Most Watched",
-    "recently_added": "Recently Added"
+    "recently_added": "Recently Added",
+    "remove_message": "Clear your progress and remove this title from Continue Watching?",
+    "remove_progress": "Remove from Continue Watching",
+    "removed": "Removed from Continue Watching",
+    "remove_failed": "Couldn't remove this item — try again"
   },
   "dashboard": {
     "failed_row": "Couldn't load — press OK to retry",

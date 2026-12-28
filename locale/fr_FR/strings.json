@@ -2,7 +2,7 @@
   "_metadata": {
     "locale": "fr_FR",
     "language_name": "Français (France)",
-    "version": "1.50.0",
+    "version": "1.51.0",
     "source_files": [
       "components/AdminScene.brs",
       "components/AudiobookPlayerScene.brs",
@@ -419,7 +419,11 @@
     "rail_failed": "Échec du chargement du contenu d'accueil — appuyez sur OK pour réessayer",
     "start_failed": "Impossible de démarrer la lecture — réessayez",
     "most_watched": "Les plus vus",
-    "recently_added": "Ajoutés récemment"
+    "recently_added": "Ajoutés récemment",
+    "remove_message": "Effacer votre progression et retirer ce titre de Reprendre la lecture ?",
+    "remove_progress": "Retirer de Reprendre la lecture",
+    "removed": "Retiré de Reprendre la lecture",
+    "remove_failed": "Impossible de retirer cet élément — réessayez"
   },
   "dashboard": {
     "failed_row": "Échec du chargement — appuyez sur OK pour réessayer",
